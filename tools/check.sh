@@ -1,16 +1,24 @@
 #!/bin/sh
-# Runs all quality checks. The first failure stops the run.
-set -eu
-cd "$(dirname "$0")/.."
+# Runs all quality checks. Every check runs, so one run shows all findings.
+set -u
+cd "$(dirname "$0")/.." || exit 1
 
-sh tools/check-size.sh
+failed=""
+check() {
+    name=$1
+    shift
+    echo "== $name"
+    "$@" || failed="$failed $name"
+}
 
-if [ ! -f Cargo.toml ]; then
-    echo "no Rust workspace yet, only file sizes were checked"
-    exit 0
+check size sh tools/check-size.sh
+check format cargo fmt --all --check
+check lint cargo clippy --workspace --all-targets --locked -- -D warnings
+check test cargo test --workspace --locked
+check docs env RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
+
+if [ -n "$failed" ]; then
+    echo "failed:$failed"
+    exit 1
 fi
-
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
+echo "all checks passed"

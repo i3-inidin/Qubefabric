@@ -1,0 +1,10 @@
+[package]
+name = "qf-types"
+description = "Common types of all Qubefabric contracts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
