@@ -12,6 +12,8 @@ use crate::{bundle, runc};
 
 /// Time for cleaning up after the program has ended.
 const CLEANUP: Duration = Duration::from_secs(20);
+/// How often to look whether the program listens yet.
+const LISTEN_INTERVAL: Duration = Duration::from_millis(50);
 const KILL: i32 = 9;
 
 /// Result of a stop request.
@@ -24,6 +26,9 @@ pub enum Stopped {
     StillRunning {
         /// How long the request waited.
         seconds: u32,
+        /// Whether the program noticed the request at all. If not, waiting
+        /// longer does not help.
+        noticed: bool,
     },
 }
 
@@ -52,27 +57,51 @@ pub fn stop(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
             supervised,
             ..
         } => {
-            if !end_process(&process, &record, force)? {
-                return Ok(Stopped::StillRunning {
-                    seconds: record.stop_timeout_seconds,
-                });
+            let noticed = if force {
+                // The first process of a Cube takes all others with it.
+                process.signal(KILL)?;
+                true
+            } else {
+                ask(&process, &record)?
+            };
+            // A forced end needs a moment, but no patience.
+            let patience = if force { CLEANUP } else { Duration::ZERO };
+            if process.wait(patience)? {
+                return finish(cube, record, supervised);
             }
-            finish(cube, record, supervised)
+            Ok(Stopped::StillRunning {
+                seconds: record.stop_timeout_seconds,
+                noticed,
+            })
         }
         Observed::Ending => finish(cube, record, true),
         Observed::Gone => finish(cube, record, false),
     }
 }
 
-/// Returns whether the end is proven.
-fn end_process(process: &Process, record: &Record, force: bool) -> Result<bool, Failure> {
-    if force {
-        // The first process of a Cube takes all others with it.
-        process.signal(KILL)?;
-        return process.wait(CLEANUP);
+/// Sends the stop signal and waits until the program has ended or the time is
+/// up. Returns whether the program could notice the signal.
+///
+/// The signal is sent once, as soon as the program listens. Repeating it would
+/// be dangerous: some programs treat a second one as an order to break off.
+fn ask(process: &Process, record: &Record) -> Result<bool, Failure> {
+    let timeout = Duration::from_secs(record.stop_timeout_seconds.into());
+    let deadline = Instant::now() + timeout;
+    let mut before = false;
+    while Instant::now() < deadline {
+        // Twice in a row, so that a passing state does not count.
+        let now = process.listens_to(record.stop_signal);
+        if now && before {
+            process.signal(record.stop_signal)?;
+            process.wait(deadline.saturating_duration_since(Instant::now()))?;
+            return Ok(true);
+        }
+        before = now;
+        if process.wait(LISTEN_INTERVAL)? {
+            break;
+        }
     }
-    process.signal(record.stop_signal)?;
-    process.wait(Duration::from_secs(record.stop_timeout_seconds.into()))
+    Ok(false)
 }
 
 fn finish(cube: &Cube, mut record: Record, supervised: bool) -> Result<Stopped, Failure> {

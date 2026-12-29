@@ -13,7 +13,10 @@ use rustix::io::Errno;
 use rustix::process::{Pid, PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
 
 /// Handle to a process that was recognised by number and start time.
-pub(crate) struct Process(OwnedFd);
+pub(crate) struct Process {
+    handle: OwnedFd,
+    pid: i32,
+}
 
 impl Process {
     /// Finds the process. `None` means that it has ended.
@@ -22,7 +25,7 @@ impl Process {
             return Ok(None);
         };
         let handle = match pidfd_open(number, PidfdFlags::empty()) {
-            Ok(handle) => Self(handle),
+            Ok(handle) => Self { handle, pid },
             Err(Errno::SRCH) => return Ok(None),
             Err(error) => return Err(error).or_fail(ErrorCode::Unavailable, "cannot find process"),
         };
@@ -38,10 +41,20 @@ impl Process {
     pub(crate) fn signal(&self, number: i32) -> Result<(), Failure> {
         let signal = Signal::from_named_raw(number)
             .ok_or_else(|| Failure::new(ErrorCode::Invalid, "unknown signal"))?;
-        match pidfd_send_signal(&self.0, signal) {
+        match pidfd_send_signal(&self.handle, signal) {
             Ok(()) | Err(Errno::SRCH) => Ok(()),
             Err(error) => Err(error).or_fail(ErrorCode::UnknownOutcome, "cannot signal process"),
         }
+    }
+
+    /// Whether the program would notice this signal right now.
+    ///
+    /// The kernel silently drops a signal to the first process of a Cube if
+    /// the program has not set up a reaction. That is the case shortly after
+    /// the start, and forever for programs that do not care.
+    pub(crate) fn listens_to(&self, signal: i32) -> bool {
+        fs::read_to_string(format!("/proc/{}/status", self.pid))
+            .is_ok_and(|status| listens(&status, signal))
     }
 
     /// Waits for the end. `false` means that the process still exists.
@@ -50,7 +63,7 @@ impl Process {
         loop {
             let rest = deadline.saturating_duration_since(Instant::now());
             let limit = Timespec::try_from(rest).or_fail(ErrorCode::Invalid, "timeout")?;
-            let mut handles = [PollFd::new(&self.0, PollFlags::IN)];
+            let mut handles = [PollFd::new(&self.handle, PollFlags::IN)];
             match poll(&mut handles, Some(&limit)) {
                 Ok(0) => return Ok(false),
                 Ok(_) => return Ok(true),
@@ -73,6 +86,19 @@ pub(crate) fn start_ticks(pid: i32) -> Option<u64> {
 fn parse_ticks(stat: &str) -> Option<u64> {
     let (_, rest) = stat.rsplit_once(')')?;
     rest.split_whitespace().nth(19)?.parse().ok()
+}
+
+/// Looks for the signal among the caught (`SigCgt`) and the blocked (`SigBlk`)
+/// ones. A blocked signal is kept until the program collects it.
+fn listens(status: &str, signal: i32) -> bool {
+    let mask = |name: &str| {
+        status
+            .lines()
+            .find_map(|line| line.strip_prefix(name))
+            .and_then(|value| u64::from_str_radix(value.trim(), 16).ok())
+            .unwrap_or(0)
+    };
+    (mask("SigCgt:") | mask("SigBlk:")) >> (signal - 1) & 1 == 1
 }
 
 /// Translates the stop signal named by an image. Without a name it is SIGTERM.
@@ -101,6 +127,15 @@ mod tests {
         let stat = format!("7 (a) b (c)) {}", fields.join(" "));
         assert_eq!(parse_ticks(&stat), Some(22));
         assert_eq!(parse_ticks("damaged"), None);
+    }
+
+    #[test]
+    fn caught_and_blocked_signals_count_ignored_ones_do_not() {
+        let status = "SigBlk:\t0000000000000004\nSigIgn:\t0000000000000001\n\
+                      SigCgt:\t0000000000004000\n";
+        assert!(listens(status, 15) && listens(status, 3));
+        assert!(!listens(status, 1) && !listens(status, 2));
+        assert!(!listens("", 15));
     }
 
     #[test]

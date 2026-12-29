@@ -55,12 +55,16 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
 fn stopped(name: &str, force: bool) -> Result<ExitCode, Failure> {
     match stop(&cube(name)?, force)? {
         Stopped::Ended(end) => say(&format!("cube {name} has ended, {end}")),
-        Stopped::StillRunning { seconds } => {
+        Stopped::StillRunning { seconds, noticed } => {
+            let advice = if noticed {
+                "It was asked to stop. Wait for it, or end it now and lose unsaved work:"
+            } else {
+                "Its program does not react to the stop signal. To end it, unsaved work is lost:"
+            };
             let _ = writeln!(
                 std::io::stderr(),
                 "cube {name} is still running after {seconds} s and was not harmed.\n\
-                 Wait and stop it again, or end it now and lose unsaved work:\n  \
-                 qf cube stop {name} --force"
+                 {advice}\n  qf cube stop {name} --force"
             );
             Ok(ExitCode::from(STILL_RUNNING))
         }
