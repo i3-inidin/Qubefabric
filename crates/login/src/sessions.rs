@@ -75,12 +75,7 @@ impl Sessions {
     /// # Errors
     ///
     /// `Denied` if there is none, if it has ended or if the signature is wrong.
-    pub fn verify(
-        &self,
-        name: &str,
-        content: &[u8],
-        signature: &[u8],
-    ) -> Result<Session, Failure> {
+    pub fn verify(&self, name: &str, content: &[u8], signature: &[u8]) -> Result<Session, Failure> {
         self.0
             .get(name)
             .filter(|session| session.ends > Instant::now())

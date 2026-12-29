@@ -79,7 +79,9 @@ fn file() -> Result<PathBuf, Failure> {
     let what = "XDG_RUNTIME_DIR must name a private folder of yours";
     let missing = || Failure::new(ErrorCode::Unavailable, what);
     let folder = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
-    let folder = folder.filter(|path| path.is_absolute()).ok_or_else(missing)?;
+    let folder = folder
+        .filter(|path| path.is_absolute())
+        .ok_or_else(missing)?;
     let data = folder.metadata().or_fail(ErrorCode::Unavailable, what)?;
     let own = data.uid() == rustix::process::geteuid().as_raw();
     if !own || data.mode() & 0o077 != 0 {

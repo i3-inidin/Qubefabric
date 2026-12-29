@@ -30,7 +30,10 @@ pub fn preview_start(
     Image::open(images, &approval)?;
     let previous = Record::load(cube)?;
     if let Some(record) = &previous {
-        if !matches!(observe(cube, record)?, Observed::Recorded(_) | Observed::Gone) {
+        if !matches!(
+            observe(cube, record)?,
+            Observed::Recorded(_) | Observed::Gone
+        ) {
             let text = format!("cube {} is already running", cube.name());
             return Err(Failure::new(ErrorCode::Conflict, text));
         }
@@ -55,7 +58,10 @@ pub fn preview_start(
         manifest.processes,
     );
     for folder in &manifest.writable {
-        let line = format!("{:?}, {} MiB, lost at the end", folder.path, folder.size_mib);
+        let line = format!(
+            "{:?}, {} MiB, lost at the end",
+            folder.path, folder.size_mib
+        );
         text = format!("{text}\nWritable  {line}");
     }
     Ok(text + "\nNetwork   none")

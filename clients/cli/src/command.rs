@@ -212,7 +212,13 @@ mod tests {
 
     #[test]
     fn looking_needs_no_confirmation() {
-        for line in ["whoami", "audit", "audit --last 5", "cube status web", "image trusted"] {
+        for line in [
+            "whoami",
+            "audit",
+            "audit --last 5",
+            "cube status web",
+            "image trusted",
+        ] {
             assert!(matches!(run(line), Action::Ask(_)), "{line}");
         }
     }

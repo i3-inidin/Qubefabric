@@ -225,10 +225,68 @@ dependencies = [
 ]
 
 [[package]]
-name = "qf-cli"
+name = "qf-access"
 version = "0.0.1"
 dependencies = [
  "qf-types",
+]
+
+[[package]]
+name = "qf-api-app"
+version = "0.0.1"
+dependencies = [
+ "qf-access",
+ "qf-audit",
+ "qf-control",
+ "qf-crypto",
+ "qf-login",
+ "qf-protocol",
+ "qf-types",
+ "rustix",
+]
+
+[[package]]
+name = "qf-approval"
+version = "0.0.1"
+dependencies = [
+ "qf-access",
+ "qf-types",
+]
+
+[[package]]
+name = "qf-audit"
+version = "0.0.1"
+dependencies = [
+ "qf-crypto",
+ "qf-types",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "qf-cli"
+version = "0.0.1"
+dependencies = [
+ "qf-crypto",
+ "qf-protocol",
+ "qf-types",
+ "rustix",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "qf-control"
+version = "0.0.1"
+dependencies = [
+ "qf-access",
+ "qf-approval",
+ "qf-audit",
+ "qf-crypto",
+ "qf-login",
+ "qf-protocol",
+ "qf-types",
+ "serde_json",
 ]
 
 [[package]]
@@ -241,6 +299,26 @@ dependencies = [
 
 [[package]]
 name = "qf-identity"
+version = "0.0.1"
+dependencies = [
+ "qf-crypto",
+ "qf-types",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "qf-login"
+version = "0.0.1"
+dependencies = [
+ "qf-crypto",
+ "qf-types",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "qf-protocol"
 version = "0.0.1"
 dependencies = [
  "qf-crypto",

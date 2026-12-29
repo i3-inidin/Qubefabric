@@ -23,7 +23,10 @@ impl Helper {
         if program.is_file() {
             return Ok(Self { program });
         }
-        Err(Failure::new(ErrorCode::Unavailable, "qf-runtime is missing"))
+        Err(Failure::new(
+            ErrorCode::Unavailable,
+            "qf-runtime is missing",
+        ))
     }
 }
 
@@ -46,12 +49,19 @@ impl Executor for Helper {
         let output = child
             .wait_with_output()
             .or_fail(ErrorCode::UnknownOutcome, WHAT)?;
-        let code = output.status.code().and_then(|code| u8::try_from(code).ok());
+        let code = output
+            .status
+            .code()
+            .and_then(|code| u8::try_from(code).ok());
         let Some(code) = code else {
             let text = "qf-runtime was interrupted, please check the state";
             return Err(Failure::new(ErrorCode::UnknownOutcome, text));
         };
-        let text = if code == 0 { output.stdout } else { output.stderr };
+        let text = if code == 0 {
+            output.stdout
+        } else {
+            output.stderr
+        };
         let text = String::from_utf8_lossy(&text).trim_end().to_owned();
         Ok(Outcome { code, text })
     }

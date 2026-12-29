@@ -47,19 +47,18 @@ impl Accounts {
     ///
     /// `Conflict` if there is an account already: a second "first" one would be
     /// a way around the sign-in.
-    pub fn create_first(
-        &self,
-        name: &Id,
-        key: &PublicKey,
-        roles: &[&str],
-    ) -> Result<(), Failure> {
+    pub fn create_first(&self, name: &Id, key: &PublicKey, roles: &[&str]) -> Result<(), Failure> {
         let what = "cannot create the account";
         let folder = DirBuilder::new()
             .recursive(true)
             .mode(0o700)
             .create(&self.folder)
             .and_then(|()| fs::read_dir(&self.folder));
-        if folder.or_fail(ErrorCode::Unavailable, what)?.next().is_some() {
+        if folder
+            .or_fail(ErrorCode::Unavailable, what)?
+            .next()
+            .is_some()
+        {
             let text = "this server already has its first administrator";
             return Err(Failure::new(ErrorCode::Conflict, text));
         }

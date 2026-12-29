@@ -207,7 +207,11 @@ impl From<&Failure> for Reply {
     fn from(failure: &Failure) -> Self {
         let missing = failure.is_missing_function();
         Self::Result {
-            code: if missing { exit::NOT_AVAILABLE } else { exit::FAILED },
+            code: if missing {
+                exit::NOT_AVAILABLE
+            } else {
+                exit::FAILED
+            },
             text: failure.to_string(),
         }
     }

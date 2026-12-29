@@ -39,7 +39,10 @@ fn a_confirmed_order_takes_effect_once() {
     client.activate("operation");
     let preview = client.preview(&start());
     assert!(preview.missing_role.is_none());
-    assert!(server.calls().is_empty(), "a preview must not change anything");
+    assert!(
+        server.calls().is_empty(),
+        "a preview must not change anything"
+    );
     let first = client.confirm(&preview, &start(), None);
     assert!(succeeded(&first));
     // The answer was lost and is asked for again.

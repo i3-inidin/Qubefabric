@@ -7,9 +7,7 @@ use qf_audit::{Entry, Journal, Line, Reading};
 use qf_control::{Control, Executor, Outcome};
 use qf_crypto::{Purpose, SigningKey};
 use qf_login::Accounts;
-use qf_protocol::{
-    Command, Message, Order, Preview, Reply, request_content, sign_in_content,
-};
+use qf_protocol::{Command, Message, Order, Preview, Reply, request_content, sign_in_content};
 use qf_types::{ErrorCode, Failure, Id};
 
 /// The greeting of the only connection in these tests.

@@ -71,7 +71,9 @@ fn listen(path: &Path) -> Result<(UnixListener, File), Failure> {
     let folder = path.parent().unwrap_or(Path::new("/"));
     let mut builder = DirBuilder::new();
     builder.recursive(true).mode(0o755);
-    builder.create(folder).or_fail(ErrorCode::Unavailable, what)?;
+    builder
+        .create(folder)
+        .or_fail(ErrorCode::Unavailable, what)?;
     // The folder may exist from a Cube started earlier.
     fs::set_permissions(folder, Permissions::from_mode(0o755))
         .or_fail(ErrorCode::Unavailable, what)?;

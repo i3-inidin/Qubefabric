@@ -62,7 +62,9 @@ impl<E: Executor, J: Journal> Control<E, J> {
             Err(Failure::new(ErrorCode::Denied, text))
         };
         if let Err(failure) = permitted {
-            let _ = self.journal.record(entry(Step::Refused, &failure.to_string()));
+            let _ = self
+                .journal
+                .record(entry(Step::Refused, &failure.to_string()));
             return Err(failure);
         }
 
@@ -75,7 +77,9 @@ impl<E: Executor, J: Journal> Control<E, J> {
             let text = "this order is already being carried out";
             return Err(Failure::new(ErrorCode::Conflict, text));
         }
-        let recorded = self.journal.record(entry(Step::Confirmed, &facts(&shown.text)));
+        let recorded = self
+            .journal
+            .record(entry(Step::Confirmed, &facts(&shown.text)));
         let reply = match recorded {
             Err(failure) if !action.rule().protective => Reply::from(&failure),
             recorded => {

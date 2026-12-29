@@ -54,7 +54,10 @@ fn the_chain_continues_across_a_restart() {
 #[test]
 fn a_changed_or_missing_entry_is_noticed() {
     for (test, change) in [
-        ("changed", (|text| text.replacen("\"b\"", "\"x\"", 1)) as fn(String) -> String),
+        (
+            "changed",
+            (|text| text.replacen("\"b\"", "\"x\"", 1)) as fn(String) -> String,
+        ),
         ("missing", |text| {
             let mut lines: Vec<&str> = text.lines().collect();
             lines.remove(1);

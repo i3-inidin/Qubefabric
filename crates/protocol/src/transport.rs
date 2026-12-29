@@ -20,7 +20,9 @@ const WHAT: &str = "connection to the server";
 pub fn send<T: Serialize>(mut stream: &UnixStream, value: &T) -> Result<(), Failure> {
     let mut data = serde_json::to_vec(value).or_fail(ErrorCode::Invalid, WHAT)?;
     data.push(b'\n');
-    stream.write_all(&data).or_fail(ErrorCode::Unavailable, WHAT)
+    stream
+        .write_all(&data)
+        .or_fail(ErrorCode::Unavailable, WHAT)
 }
 
 /// Receives a document. With `patience`, the complete document must arrive

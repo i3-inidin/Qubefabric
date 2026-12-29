@@ -34,8 +34,8 @@ mod user;
 
 pub use admission::{Admission, Run};
 pub use cube::Cube;
-pub use preview::{preview_start, preview_stop};
 pub use manifest::Manifest;
+pub use preview::{preview_start, preview_stop};
 pub use start::start;
 pub use status::{Report, State, status};
 pub use stop::{Stopped, stop};

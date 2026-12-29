@@ -16,10 +16,12 @@ pub fn account(session: &Session, held: &[Role], active: Option<&Activations>) -
         session.minutes_left()
     );
     for role in held {
-        let state = active.and_then(|active| active.minutes_left(*role)).map_or_else(
-            || format!("not active, see: qf role activate {}", role.name()),
-            |minutes| format!("active for {minutes} min"),
-        );
+        let state = active
+            .and_then(|active| active.minutes_left(*role))
+            .map_or_else(
+                || format!("not active, see: qf role activate {}", role.name()),
+                |minutes| format!("active for {minutes} min"),
+            );
         let _ = write!(text, "\nRole      {:<12} {state}", role.name());
     }
     text

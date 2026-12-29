@@ -65,7 +65,11 @@ impl<E: Executor, J: Journal> Control<E, J> {
         for entry in open {
             let detail = "the service ended before the result was known".to_owned();
             let step = Step::Unclear;
-            journal.record(Entry { step, detail, ..entry })?;
+            journal.record(Entry {
+                step,
+                detail,
+                ..entry
+            })?;
         }
         journal.record(event("server", "service-start", "", Step::Done, ""))?;
         Ok(Self {
@@ -108,14 +112,19 @@ impl<E: Executor, J: Journal> Control<E, J> {
             .and_then(|name| self.accounts.find(&name))
             .and_then(|account| {
                 let key = PublicKey::from_raw(key)?;
-                self.state().sessions.open(&account, key, &content, signature)
+                self.state()
+                    .sessions
+                    .open(&account, key, &content, signature)
             });
         let Ok(session) = opened else {
             self.count_refusal();
             // Does not say why: that would reveal which accounts exist.
             return Err(Failure::new(ErrorCode::Denied, "sign-in refused"));
         };
-        if let Err(failure) = self.journal.record(event(account, "sign-in", "", Step::Done, "")) {
+        if let Err(failure) = self
+            .journal
+            .record(event(account, "sign-in", "", Step::Done, ""))
+        {
             self.state().sessions.close(&session);
             return Err(failure);
         }
@@ -178,7 +187,9 @@ impl<E: Executor, J: Journal> Control<E, J> {
                 state.roles.remove(caller.name);
                 drop(state);
                 // Ending access must always be possible, recorded or not.
-                let _ = self.journal.record(caller.event("sign-out", "", Step::Done, ""));
+                let _ = self
+                    .journal
+                    .record(caller.event("sign-out", "", Step::Done, ""));
                 Ok(done("signed out, all roles have ended".to_owned()))
             }
             Command::Activate { role, minutes } => self.activate(caller, &role, minutes),

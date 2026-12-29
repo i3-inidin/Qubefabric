@@ -79,8 +79,14 @@ mod tests {
     #[test]
     fn only_held_roles_count() {
         let mut roles = Activations::default();
-        assert!(roles.activate(Role::ForcedEnd, &[Role::Operation], 5).is_err());
-        roles.activate(Role::Operation, &[Role::Operation], 5).unwrap();
+        assert!(
+            roles
+                .activate(Role::ForcedEnd, &[Role::Operation], 5)
+                .is_err()
+        );
+        roles
+            .activate(Role::Operation, &[Role::Operation], 5)
+            .unwrap();
         // The role was taken away while it was active.
         assert!(roles.active(&[]).is_empty());
     }
@@ -89,7 +95,11 @@ mod tests {
     fn endless_and_empty_activations_are_refused() {
         let mut roles = Activations::default();
         for minutes in [0, LONGEST + 1] {
-            assert!(roles.activate(Role::Operation, &Role::ALL, minutes).is_err());
+            assert!(
+                roles
+                    .activate(Role::Operation, &Role::ALL, minutes)
+                    .is_err()
+            );
         }
     }
 }

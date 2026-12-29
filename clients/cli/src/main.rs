@@ -45,16 +45,16 @@ fn main() -> ExitCode {
 /// Replaces file names by what the files contain. The server never opens a file
 /// just because its name was mentioned, except for the image folder.
 fn complete(draft: Draft) -> Result<Order, Failure> {
-    let read = |file: &str, what: &str| {
-        std::fs::read_to_string(file).or_fail(ErrorCode::Invalid, what)
-    };
+    let read =
+        |file: &str, what: &str| std::fs::read_to_string(file).or_fail(ErrorCode::Invalid, what);
     Ok(match draft {
         Draft::Start {
             cube,
             manifest,
             images,
         } => {
-            let folder = std::fs::canonicalize(images).or_fail(ErrorCode::Invalid, "image folder")?;
+            let folder =
+                std::fs::canonicalize(images).or_fail(ErrorCode::Invalid, "image folder")?;
             let images = folder.into_os_string().into_string().map_err(|_| {
                 let text = "the path of the image folder has unusual characters";
                 Failure::new(ErrorCode::Invalid, text)

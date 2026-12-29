@@ -55,7 +55,10 @@ impl SigningKey {
         if lines.next() != Some(HEADER) {
             return Err(unknown());
         }
-        let parts: Vec<Vec<u8>> = lines.map(unhex).collect::<Option<_>>().ok_or_else(unknown)?;
+        let parts: Vec<Vec<u8>> = lines
+            .map(unhex)
+            .collect::<Option<_>>()
+            .ok_or_else(unknown)?;
         let [salt, nonce, tag, data] = parts.as_slice() else {
             return Err(unknown());
         };
