@@ -224,7 +224,6 @@ impl std::fmt::Display for Report {
             if let Some(used) = memory_mib {
                 write!(f, "\nMemory    {used} of {} MiB", self.memory_limit_mib)?;
             }
-            write!(f, "\nNetwork   none")?;
             if !supervised {
                 write!(f, "\nWarning   nobody watches this Cube, stop and start it")?;
             }

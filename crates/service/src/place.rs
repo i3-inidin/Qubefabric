@@ -3,13 +3,57 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use qf_types::Id;
+
 /// Everything that must survive a restart of the server.
 pub const DATA: &str = "/var/lib/qubefabric-prototype";
 /// Sockets and everything else that ends with the server.
 pub const RUN: &str = "/run/qubefabric-prototype";
 
-/// Last block of the numbers reserved for Cubes. No Cube ever gets it.
-const FIRST_USER: u32 = 0x7FFF_0000;
+/// User numbers for Cubes: 0x70000000 to 0x7FFFFFFF, a block of 65536 for each.
+/// Other programs that hand out user numbers, such as systemd and adduser, stay
+/// below.
+pub const FIRST_CUBE_USER: u32 = 0x7000_0000;
+/// How many numbers one Cube has.
+pub const CUBE_USERS: u32 = 0x1_0000;
+/// The last block belongs to the services of Qubefabric. No Cube ever gets it.
+pub const CUBE_LIMIT: u32 = 0x0FFF;
+const FIRST_USER: u32 = FIRST_CUBE_USER + CUBE_LIMIT * CUBE_USERS;
+/// Within the last block: one number for the endpoint of every Cube.
+const FIRST_ENDPOINT: u32 = FIRST_USER + 0x1000;
+
+/// Group of all endpoints. It opens their meeting places and nothing else.
+pub const ENDPOINTS: u32 = FIRST_ENDPOINT - 1;
+
+/// User number for the endpoint of the Cube whose own numbers begin here.
+#[must_use]
+pub const fn endpoint_user(first_user: u32) -> u32 {
+    FIRST_ENDPOINT + first_user.saturating_sub(FIRST_CUBE_USER) / CUBE_USERS
+}
+
+/// Whether a user number belongs to an endpoint.
+#[must_use]
+pub const fn is_endpoint(user: u32) -> bool {
+    user >= FIRST_ENDPOINT && user < FIRST_ENDPOINT + CUBE_LIMIT
+}
+
+/// Folder with the sockets at which endpoints meet.
+#[must_use]
+pub fn meeting_places() -> PathBuf {
+    Path::new(RUN).join("connect")
+}
+
+/// Where the endpoint of a service can be reached by others.
+#[must_use]
+pub fn meeting_place(service: &Id) -> PathBuf {
+    meeting_places().join(format!("{service}.sock"))
+}
+
+/// Folder with the sockets of the supervisors, for root only.
+#[must_use]
+pub fn supervisors() -> PathBuf {
+    Path::new(RUN).join("supervisors")
+}
 
 /// A service of this server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,5 +125,24 @@ impl Service {
 
     fn short(self) -> &'static str {
         self.name().trim_start_matches("qf-")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn user_numbers_never_overlap() {
+        let last = FIRST_CUBE_USER + (CUBE_LIMIT - 1) * CUBE_USERS;
+        let (one, two) = (endpoint_user(FIRST_CUBE_USER), endpoint_user(last));
+        assert!(one != two && is_endpoint(one) && is_endpoint(two));
+        assert!(last + CUBE_USERS <= FIRST_USER);
+        for user in [0, FIRST_CUBE_USER, last, ENDPOINTS, FIRST_USER] {
+            assert!(!is_endpoint(user));
+        }
+        for service in Service::STARTED {
+            assert!(!is_endpoint(service.user()) && service.user() != ENDPOINTS);
+        }
     }
 }

@@ -6,7 +6,21 @@ use std::process::{Command, Stdio};
 
 use qf_types::{ErrorCode, Failure, OrFail};
 
-const RUNC: [&str; 2] = ["/usr/sbin/runc", "/usr/bin/runc"];
+/// Programs from packages of the system, and their possible places.
+const PACKAGES: [([&str; 2], &str); 3] = [
+    (
+        ["/usr/sbin/runc", "/usr/bin/runc"],
+        "the package runc (apt install runc)",
+    ),
+    (
+        ["/usr/sbin/ip", "/usr/bin/ip"],
+        "the package iproute2 (apt install iproute2)",
+    ),
+    (
+        ["/usr/sbin/nft", "/usr/bin/nft"],
+        "the package nftables (apt install nftables)",
+    ),
+];
 
 /// Makes sure that this program runs as root.
 pub fn as_root() -> Result<(), Failure> {
@@ -25,8 +39,10 @@ pub fn missing() -> Vec<&'static str> {
     if !Path::new("/sys/fs/cgroup/cgroup.controllers").is_file() {
         missing.push("cgroup version 2");
     }
-    if !RUNC.iter().any(|place| Path::new(place).is_file()) {
-        missing.push("the package runc (apt install runc)");
+    for (places, package) in PACKAGES {
+        if !places.iter().any(|place| Path::new(place).is_file()) {
+            missing.push(package);
+        }
     }
     missing
 }

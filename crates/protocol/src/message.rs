@@ -90,6 +90,13 @@ pub enum Command {
     },
     /// Lists the keys whose images are accepted.
     TrustedKeys,
+    /// Lists who may reach whom.
+    Connections,
+    /// Shows which connections of a Cube were opened, ended and refused.
+    ConnectionLog {
+        /// Name of the Cube.
+        cube: String,
+    },
     /// Shows how the server itself is doing.
     Server,
     /// Shows the latest entries of the audit.
@@ -157,6 +164,24 @@ pub enum Order {
     DistrustKey {
         /// Short name of the key.
         key: String,
+    },
+    /// Lets one Cube open connections to another one.
+    Allow {
+        /// The Cube that opens the connection.
+        from: String,
+        /// The Cube that is reached.
+        to: String,
+        /// The TCP port at which it listens.
+        port: String,
+    },
+    /// No longer permits that and cuts off open connections.
+    Withdraw {
+        /// The Cube that opens the connection.
+        from: String,
+        /// The Cube that is reached.
+        to: String,
+        /// The TCP port at which it listens.
+        port: String,
     },
 }
 

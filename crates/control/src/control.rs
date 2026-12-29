@@ -198,6 +198,8 @@ impl<E: Executor, J: Journal> Control<E, J> {
             Command::Activate { role, minutes } => self.activate(caller, &role, minutes),
             Command::Status { cube } => self.look(&["status", name(&cube)?]),
             Command::TrustedKeys => self.look(&["trusted"]),
+            Command::Connections => self.look(&["connections"]),
+            Command::ConnectionLog { cube } => self.look(&["connection-log", name(&cube)?]),
             Command::Server => self.look(&["server"]),
             Command::Audit { last } => {
                 let last = usize::try_from(last.min(1000)).unwrap_or(1000);

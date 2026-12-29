@@ -17,11 +17,18 @@ pub enum Role {
     ForcedEnd,
     /// Decide whose signatures count for images.
     ImageTrust,
+    /// Decide which Cubes may reach each other.
+    Connections,
 }
 
 impl Role {
     /// All roles.
-    pub const ALL: [Self; 3] = [Self::Operation, Self::ForcedEnd, Self::ImageTrust];
+    pub const ALL: [Self; 4] = [
+        Self::Operation,
+        Self::ForcedEnd,
+        Self::ImageTrust,
+        Self::Connections,
+    ];
 
     /// The name used in commands and files.
     #[must_use]
@@ -30,6 +37,7 @@ impl Role {
             Self::Operation => "operation",
             Self::ForcedEnd => "forced-end",
             Self::ImageTrust => "image-trust",
+            Self::Connections => "connections",
         }
     }
 
@@ -53,6 +61,10 @@ pub enum Action {
     TrustKey,
     /// No longer accept images signed with a key.
     DistrustKey,
+    /// Permit a connection between two Cubes.
+    Allow,
+    /// No longer permit it.
+    Withdraw,
 }
 
 /// What an action needs.
@@ -77,6 +89,8 @@ impl Action {
             Self::ForceEnd => (Role::ForcedEnd, true, false),
             Self::TrustKey => (Role::ImageTrust, true, false),
             Self::DistrustKey => (Role::ImageTrust, false, true),
+            Self::Allow => (Role::Connections, true, false),
+            Self::Withdraw => (Role::Connections, false, true),
         };
         Rule {
             role,
@@ -94,6 +108,8 @@ impl Action {
             Self::ForceEnd => "force-end",
             Self::TrustKey => "trust-key",
             Self::DistrustKey => "distrust-key",
+            Self::Allow => "allow-connection",
+            Self::Withdraw => "withdraw-connection",
         }
     }
 }
@@ -128,6 +144,8 @@ mod tests {
             Action::ForceEnd,
             Action::TrustKey,
             Action::DistrustKey,
+            Action::Allow,
+            Action::Withdraw,
         ] {
             let role = action.rule().role;
             let others: Vec<Role> = Role::ALL.into_iter().filter(|&r| r != role).collect();
@@ -139,7 +157,7 @@ mod tests {
 
     #[test]
     fn losing_data_and_widening_trust_need_a_fresh_proof() {
-        for action in [Action::ForceEnd, Action::TrustKey] {
+        for action in [Action::ForceEnd, Action::TrustKey, Action::Allow] {
             let failure = authorize(action, &Role::ALL, false).unwrap_err();
             assert_eq!(failure.code(), ErrorCode::MissingProof);
             assert!(!action.rule().protective);

@@ -1,0 +1,22 @@
+[package]
+name = "qf-endpoint-app"
+description = "Encrypts and checks all connections of one Cube"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "qf-endpoint"
+path = "src/main.rs"
+
+[dependencies]
+qf-capability.workspace = true
+qf-crypto.workspace = true
+qf-flow.workspace = true
+qf-service.workspace = true
+qf-types.workspace = true
+rustix.workspace = true
+
+[lints]
+workspace = true

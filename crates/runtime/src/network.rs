@@ -1,0 +1,167 @@
+//! Prepares the network of a Cube: only the internal loopback device, and
+//! everything on it that is meant for others leads to the endpoint.
+//!
+//! The program in the Cube has no rights in this network. It cannot undo any
+//! of this.
+
+use std::fs::{self, File, Permissions};
+use std::io::{self, Write};
+use std::os::unix::fs::{PermissionsExt, lchown};
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+use qf_flow::{NAMES_PORT, OWN_ADDRESS, RESOLVER, SERVICES, TAKEOVER_PORT};
+use qf_types::{ErrorCode, Failure, Id, OrFail};
+use rustix::thread::{LinkNameSpaceType, move_into_link_name_space};
+
+/// Fixed places. A search path could be changed to point to other programs.
+const IP: [&str; 2] = ["/usr/sbin/ip", "/usr/bin/ip"];
+const NFT: [&str; 2] = ["/usr/sbin/nft", "/usr/bin/nft"];
+
+/// Whether the needed programs are installed.
+pub(crate) fn check() -> Result<(), Failure> {
+    find(IP, "iproute2").and_then(|_| find(NFT, "nftables"))?;
+    Ok(())
+}
+
+/// Moves this thread into the network of a process. All programs started by
+/// this thread work there as well. There is no way back.
+pub(crate) fn enter(process: i32) -> Result<(), Failure> {
+    let what = "cannot enter the network of the Cube";
+    let network = File::open(format!("/proc/{process}/ns/net"));
+    let network = network.or_fail(ErrorCode::Unavailable, what)?;
+    move_into_link_name_space(
+        std::os::fd::AsFd::as_fd(&network),
+        Some(LinkNameSpaceType::Network),
+    )
+    .or_fail(ErrorCode::Unavailable, what)
+}
+
+/// Sets up addresses and redirections in the network of this thread.
+pub(crate) fn prepare() -> Result<(), Failure> {
+    // On this device, the whole range then belongs to the Cube. Addresses
+    // outside of it remain unreachable.
+    let range = format!("{OWN_ADDRESS}/15");
+    let mut ip = Command::new(find(IP, "iproute2")?);
+    ip.args(["address", "add", &range, "dev", "lo"]);
+    run(ip, "")?;
+    let mut nft = Command::new(find(NFT, "nftables")?);
+    nft.args(["-f", "-"]);
+    run(nft, &rules())
+}
+
+/// Connections to other services go to the endpoint, and so do questions for
+/// names. The kernel remembers the original address.
+fn rules() -> String {
+    format!(
+        "table ip qubefabric {{\n\
+         chain out {{\n\
+         type nat hook output priority -100; policy accept;\n\
+         ip daddr {SERVICES}/16 tcp dport 1-65535 redirect to :{TAKEOVER_PORT}\n\
+         ip daddr {RESOLVER} udp dport 53 redirect to :{NAMES_PORT}\n\
+         }}\n\
+         }}\n"
+    )
+}
+
+/// Tells programs in the Cube where to ask for names. The folder belongs to an
+/// image, so no link in it is followed.
+pub(crate) fn write_names(root: &Path, name: &Id, first_user: u32) -> io::Result<()> {
+    let folder = root.join("etc");
+    match folder.symlink_metadata() {
+        Ok(data) if data.is_dir() => {}
+        Ok(_) => return Err(io::Error::other("/etc of the image is no folder")),
+        Err(_) => {
+            fs::create_dir(&folder)?;
+            lchown(&folder, Some(first_user), Some(first_user))?;
+            fs::set_permissions(&folder, Permissions::from_mode(0o755))?;
+        }
+    }
+    for (file, text) in [
+        ("resolv.conf", format!("nameserver {RESOLVER}\n")),
+        (
+            "hosts",
+            format!("127.0.0.1 localhost\n::1 localhost\n{OWN_ADDRESS} {name}\n"),
+        ),
+    ] {
+        let path = folder.join(file);
+        match fs::remove_file(&path) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        File::create_new(&path)?.write_all(text.as_bytes())?;
+        lchown(&path, Some(first_user), Some(first_user))?;
+        fs::set_permissions(&path, Permissions::from_mode(0o644))?;
+    }
+    Ok(())
+}
+
+fn find(places: [&'static str; 2], package: &str) -> Result<&'static str, Failure> {
+    let mut places = places.into_iter();
+    places
+        .find(|place| Path::new(place).is_file())
+        .ok_or_else(|| {
+            let text = format!("the package {package} is not installed");
+            Failure::new(ErrorCode::Unavailable, text)
+        })
+}
+
+fn run(mut command: Command, input: &str) -> Result<(), Failure> {
+    let what = "cannot prepare the network of the Cube";
+    let mut child = command
+        .env_clear()
+        .current_dir("/")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .or_fail(ErrorCode::Unavailable, what)?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(input.as_bytes())
+            .or_fail(ErrorCode::Unavailable, what)?;
+    }
+    let output = child
+        .wait_with_output()
+        .or_fail(ErrorCode::Unavailable, what)?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let reason = String::from_utf8_lossy(&output.stderr);
+    let text = format!("{what}: {}", reason.trim());
+    Err(Failure::new(ErrorCode::Unavailable, text))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::{MetadataExt, symlink};
+
+    #[test]
+    fn only_the_range_for_services_is_taken_over() {
+        let rules = rules();
+        assert!(rules.contains("ip daddr 198.18.0.0/16 tcp dport 1-65535 redirect to :15001"));
+        assert!(rules.contains("ip daddr 198.19.0.53 udp dport 53 redirect to :15053"));
+        assert_eq!(rules.matches("redirect").count(), 2);
+    }
+
+    #[test]
+    fn files_of_the_server_are_not_changed_through_links() {
+        let base = std::env::temp_dir().join(format!("qf-network-{}", std::process::id()));
+        fs::create_dir_all(base.join("root/etc")).unwrap();
+        fs::write(base.join("server"), "of the server").unwrap();
+        symlink(base.join("server"), base.join("root/etc/hosts")).unwrap();
+        let user = fs::metadata(&base).unwrap().uid();
+        let name = Id::parse("app").unwrap();
+        write_names(&base.join("root"), &name, user).unwrap();
+        let read = |path: &str| fs::read_to_string(base.join(path)).unwrap();
+        assert_eq!(read("server"), "of the server");
+        assert!(read("root/etc/hosts").contains("198.19.0.1 app\n"));
+        assert_eq!(read("root/etc/resolv.conf"), "nameserver 198.19.0.53\n");
+
+        fs::remove_dir_all(base.join("root/etc")).unwrap();
+        symlink(&base, base.join("root/etc")).unwrap();
+        assert!(write_names(&base.join("root"), &name, user).is_err());
+        fs::remove_dir_all(&base).unwrap();
+    }
+}

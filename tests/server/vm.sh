@@ -63,7 +63,7 @@ users:
     shell: /bin/bash
     sudo: ALL=(ALL) NOPASSWD:ALL
     ssh_authorized_keys: ["$(cat "$work/key.pub")"]
-packages: [runc, jq]
+packages: [runc, jq, nftables]
 EOF
 printf 'instance-id: test\nlocal-hostname: server\n' >"$work/meta"
 cloud-localds "$work/seed.img" "$work/user" "$work/meta"
@@ -73,7 +73,7 @@ vm 'cloud-init status --wait' >/dev/null
 
 mkdir "$work/test"
 cp "$here/inside.sh" "$here/lib.sh" "$here/chip.sh" "$here/chip.py" "$work/test"
-for name in qf qf-api qf-audit qf-host qf-issuer qf-local qf-runtime qf-setup qf-sign-image; do
+for name in qf qf-api qf-audit qf-endpoint qf-host qf-issuer qf-local qf-runtime qf-setup qf-sign-image; do
     cp "$programs/$name" "$work/test"
 done
 strip "$work"/test/qf*

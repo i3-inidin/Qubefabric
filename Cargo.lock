@@ -302,6 +302,7 @@ dependencies = [
  "qf-access",
  "qf-approval",
  "qf-audit",
+ "qf-capability",
  "qf-crypto",
  "qf-login",
  "qf-protocol",
@@ -316,6 +317,18 @@ dependencies = [
  "openssl",
  "qf-types",
  "serde",
+]
+
+[[package]]
+name = "qf-endpoint-app"
+version = "0.0.1"
+dependencies = [
+ "qf-capability",
+ "qf-crypto",
+ "qf-flow",
+ "qf-service",
+ "qf-types",
+ "rustix",
 ]
 
 [[package]]
@@ -407,7 +420,10 @@ dependencies = [
 name = "qf-runtime"
 version = "0.0.1"
 dependencies = [
+ "qf-capability",
  "qf-crypto",
+ "qf-flow",
+ "qf-protocol",
  "qf-service",
  "qf-supply",
  "qf-types",
@@ -421,6 +437,7 @@ dependencies = [
 name = "qf-runtime-app"
 version = "0.0.1"
 dependencies = [
+ "qf-capability",
  "qf-crypto",
  "qf-identity",
  "qf-quorum",

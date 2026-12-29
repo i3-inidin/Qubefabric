@@ -17,6 +17,9 @@ pub use call::{Errand, Report, call};
 pub use clock::{boot, uptime};
 pub use disk::store;
 pub use own::{claim, discard, is_own};
-pub use place::{DATA, RUN, Service};
+pub use place::{
+    CUBE_LIMIT, CUBE_USERS, DATA, ENDPOINTS, FIRST_CUBE_USER, RUN, Service, endpoint_user, is_endpoint,
+    meeting_place, meeting_places, supervisors,
+};
 pub use process::enter;
 pub use serve::{answer, serve};

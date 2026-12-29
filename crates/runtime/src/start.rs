@@ -5,7 +5,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use qf_crypto::random_name;
-use qf_service::boot;
+use qf_service::{CUBE_LIMIT, CUBE_USERS, FIRST_CUBE_USER, boot};
 use qf_supply::{Approval, Image, Trust};
 use qf_types::{ErrorCode, Failure, Generation, OrFail};
 
@@ -15,16 +15,9 @@ use crate::cube::{Cube, Lock};
 use crate::manifest::Manifest;
 use crate::process::stop_signal;
 use crate::record::{End, Phase, Record};
-use crate::runc;
+use crate::{network, runc};
 use crate::status::{Observed, observe, unclear};
 use crate::supervise::STARTED;
-use crate::unpack::USERS;
-
-/// User numbers for Cubes: 0x70000000 to 0x7FFFFFFF. Other programs that hand
-/// out user numbers, such as systemd and adduser, stay below. The last block
-/// belongs to the services of Qubefabric.
-const FIRST_USER: u32 = 0x7000_0000;
-const CUBE_LIMIT: u32 = 4095;
 
 /// Starts the Cube with an image from the given folder and returns the name of
 /// the new run. On return the program is running. The image must be signed by a
@@ -85,7 +78,8 @@ pub(crate) fn check_server() -> Result<(), Failure> {
         let text = "this server lacks cgroup version 2";
         return Err(Failure::new(ErrorCode::Unavailable, text));
     }
-    runc::check()
+    runc::check()?;
+    network::check()
 }
 
 /// Makes sure that the previous run is over, and removes its remains.
@@ -143,7 +137,7 @@ fn free_users(cube: &Cube) -> Result<u32, Failure> {
         }
     }
     (0..CUBE_LIMIT)
-        .map(|index| FIRST_USER + index * USERS)
+        .map(|index| FIRST_CUBE_USER + index * CUBE_USERS)
         .find(|first| !used.contains(first))
         .ok_or_else(|| Failure::new(ErrorCode::Exhausted, "too many Cubes on this server"))
 }

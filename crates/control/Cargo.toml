@@ -10,6 +10,7 @@ publish.workspace = true
 qf-access.workspace = true
 qf-approval.workspace = true
 qf-audit.workspace = true
+qf-capability.workspace = true
 qf-crypto.workspace = true
 qf-login.workspace = true
 qf-protocol.workspace = true

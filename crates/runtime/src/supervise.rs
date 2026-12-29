@@ -13,6 +13,7 @@ use rustix::process::{Pid, WaitOptions, getpid, set_child_subreaper, setsid, wai
 use crate::admission::{Admission, Run};
 use crate::cleanup::clean_up;
 use crate::cube::{Cube, Lock};
+use crate::keeper::Keeper;
 use crate::process::start_ticks;
 use crate::record::{End, Phase, Record, now};
 use crate::{log, runc};
@@ -29,7 +30,7 @@ pub(crate) const STARTED: &str = "started";
 /// reported as ended by [`crate::status()`] until that has been made up for.
 pub fn supervise(
     cube: &Cube,
-    admission: &mut impl Admission,
+    admission: &impl Admission,
     mut answer: impl Write,
 ) -> Result<(), Failure> {
     let _lock = cube.lock(Lock::Supervisor)?;
@@ -38,7 +39,7 @@ pub fn supervise(
         .ok_or_else(|| Failure::new(ErrorCode::Conflict, "no start is prepared"))?;
     let instance = cube.instance(record.generation);
 
-    let (pid, output) = match begin(cube, admission, &mut record, &instance) {
+    let (pid, output, keeper) = match begin(cube, admission, &mut record, &instance) {
         Ok(running) => running,
         Err(failure) => {
             // The start command cleans up and records the reason.
@@ -55,6 +56,7 @@ pub fn supervise(
     drop(answer);
 
     let end = wait(pid)?;
+    keeper.end();
     // First clean up, then record. "Ended" thus also means "nothing is left".
     clean_up(cube, &instance)?;
     let _ = writer.join();
@@ -63,24 +65,25 @@ pub fn supervise(
 
 fn begin(
     cube: &Cube,
-    admission: &mut impl Admission,
+    admission: &impl Admission,
     record: &mut Record,
     instance: &str,
-) -> Result<(Pid, PipeReader), Failure> {
+) -> Result<(Pid, PipeReader, Keeper), Failure> {
     // Independent of the terminal, and parent of the program that runc leaves
     // behind. Only a parent learns how a process ended.
     setsid().or_fail(ErrorCode::Unavailable, "cannot leave the terminal")?;
     set_child_subreaper(Some(getpid())).or_fail(ErrorCode::Unavailable, "cannot supervise")?;
 
     // Without an identity there will not even be a process.
-    record.identity = Some(admission.admit(&Run {
+    let papers = admission.admit(&Run {
         cube: cube.name().clone(),
         instance: record.instance.clone(),
         generation: Generation::new(record.generation),
         image: Digest::parse(&record.image).or_fail(ErrorCode::UnknownOutcome, "Cube state")?,
         signer: record.signer.clone(),
         boot: record.boot.clone(),
-    })?);
+    })?;
+    record.identity = Some(papers.name());
 
     let (reader, writer) = pipe().or_fail(ErrorCode::Unavailable, "cannot connect output")?;
     // Many programs open their output a second time by name, for example nginx
@@ -89,6 +92,7 @@ fn begin(
         .or_fail(ErrorCode::Unavailable, "cannot hand over output")?;
     let number = runc::create(cube, instance, writer)?;
     let gone = || Failure::new(ErrorCode::Invalid, "the prepared process has ended");
+    let pid = Pid::from_raw(number).ok_or_else(gone)?;
     record.phase = Phase::Running {
         pid: number,
         ticks: start_ticks(number)?,
@@ -96,8 +100,13 @@ fn begin(
     };
     // Recorded before the program runs: it can never run unknown to anyone.
     record.save(cube)?;
-    runc::start(cube, instance)?;
-    Ok((Pid::from_raw(number).ok_or_else(gone)?, reader))
+    // There is never a moment in which the program runs without its endpoint.
+    let keeper = Keeper::start(cube, number, record.first_user, papers)?;
+    if let Err(failure) = runc::start(cube, instance) {
+        keeper.end();
+        return Err(failure);
+    }
+    Ok((pid, reader, keeper))
 }
 
 fn wait(pid: Pid) -> Result<End, Failure> {

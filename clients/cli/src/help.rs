@@ -1,0 +1,51 @@
+//! What `qf help` shows.
+
+/// All commands with their effect.
+pub const HELP: &str = "\
+Qubefabric prototype. Not released for operation, do not use real data.
+
+Sign in:
+  qf account key <file>           create your personal key with a passphrase
+  qf login <account> --key <file> sign in
+  qf whoami                       show your account and your roles
+  qf role activate <role> [--minutes <number>]
+                                  activate a role, 60 minutes without a number
+  qf logout                       end the session and all roles
+
+Look, always possible:
+  qf server                       show the server and its protection
+  qf cube status <name>           show what the Cube is really doing
+  qf image trusted                list the accepted image keys
+  qf connection list              show which Cubes may reach each other
+  qf connection log <name>        show which connections of a Cube were opened,
+                                  ended and refused
+  qf order <name>                 show what became of an order
+  qf audit [--last <number>]      show who did what, 20 entries without a number
+
+Change, after a preview and your confirmation:
+  qf cube start <name> --manifest <file> --images <folder>
+                                  start a Cube, role operation
+  qf cube stop <name>             ask it to stop and wait, role operation
+  qf cube stop <name> --force     ask it, and end it when its time is up. Unsaved
+                                  work is lost then,
+                                  role forced-end
+  qf image trust <public key>     accept images signed with this key,
+                                  role image-trust
+  qf image distrust <key name>    no longer accept them, role image-trust
+  qf connection allow --from <name> --to <name> --port <number>
+                                  let one Cube reach another one, encrypted,
+                                  role connections
+  qf connection withdraw --from <name> --to <name> --port <number>
+                                  no longer allow it and cut off what is open,
+                                  role connections
+
+Without a server:
+  qf image key <file>             create a key for signing images
+  qf image sign <folder> --key <file> --source <where it comes from> [--offline]
+                                  list its packages, ask osv.dev for their known
+                                  weaknesses and accept it. Only names and versions
+                                  of packages are sent, with --offline nothing
+  qf version                      show the version
+
+Exit codes: 0 done, 1 failed or refused, 2 wrong command, 3 not available yet,
+4 the Cube is still running, 5 the order is still being carried out";

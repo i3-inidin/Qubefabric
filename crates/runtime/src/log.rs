@@ -1,37 +1,66 @@
-//! Keeps the latest output of a Cube without ever filling the disk.
+//! Keeps the latest output and connections of a Cube without ever filling the
+//! disk.
 
-use std::fs;
+use std::fs::{self, File};
 use std::io::{self, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::cube::create_private;
 
 /// Size of one file. At most two exist: the current and the previous one.
 const FILE_LIMIT: u64 = 1024 * 1024;
 
-/// Copies the output into the file until the writing side is closed.
-pub(crate) fn keep(reader: impl Read, path: &Path) -> io::Result<()> {
-    keep_limited(reader, path, FILE_LIMIT)
+/// A file that is replaced when it gets too large.
+pub(crate) struct Log {
+    path: PathBuf,
+    file: File,
+    size: u64,
+    limit: u64,
 }
 
-fn keep_limited(mut reader: impl Read, path: &Path, limit: u64) -> io::Result<()> {
-    let mut file = create_private(path)?;
-    let mut size = 0;
+impl Log {
+    /// Begins a new file. An older one is lost.
+    pub(crate) fn open(path: &Path) -> io::Result<Self> {
+        Self::limited(path, FILE_LIMIT)
+    }
+
+    fn limited(path: &Path, limit: u64) -> io::Result<Self> {
+        Ok(Self {
+            path: path.to_owned(),
+            file: create_private(path)?,
+            size: 0,
+            limit,
+        })
+    }
+
+    /// Adds something.
+    pub(crate) fn write(&mut self, data: &[u8]) -> io::Result<()> {
+        let count = data.len() as u64;
+        if self.size + count > self.limit {
+            fs::rename(&self.path, self.path.with_extension("previous.log"))?;
+            self.file = create_private(&self.path)?;
+            self.size = 0;
+        }
+        self.file.write_all(data)?;
+        self.size += count;
+        Ok(())
+    }
+}
+
+/// Copies the output into the file until the writing side is closed.
+pub(crate) fn keep(reader: impl Read, path: &Path) -> io::Result<()> {
+    copy(reader, Log::open(path)?)
+}
+
+fn copy(mut reader: impl Read, mut log: Log) -> io::Result<()> {
     let mut buffer = [0; 8192];
     loop {
-        let count = match reader.read(&mut buffer) {
+        match reader.read(&mut buffer) {
             Ok(0) => return Ok(()),
-            Ok(count) => count,
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Ok(count) => log.write(&buffer[..count])?,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
             Err(error) => return Err(error),
-        };
-        if size + count as u64 > limit {
-            fs::rename(path, path.with_extension("previous.log"))?;
-            file = create_private(path)?;
-            size = 0;
         }
-        file.write_all(&buffer[..count])?;
-        size += count as u64;
     }
 }
 
@@ -44,7 +73,7 @@ mod tests {
     fn output_is_kept_but_limited() {
         let path = std::env::temp_dir().join(format!("qf-log-{}.log", std::process::id()));
         let previous = path.with_extension("previous.log");
-        keep_limited(&[b'x'; 50_000][..], &path, 10_000).unwrap();
+        copy(&[b'x'; 50_000][..], Log::limited(&path, 10_000).unwrap()).unwrap();
         let size = |path: &Path| fs::metadata(path).unwrap().len();
         let mode = fs::metadata(&path).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);

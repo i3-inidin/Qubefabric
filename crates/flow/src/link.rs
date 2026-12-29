@@ -68,7 +68,7 @@ impl Ear {
     /// # Errors
     ///
     /// Fails if the other side is gone or says something else.
-    pub fn next<T: DeserializeOwned>(&mut self) -> Result<T, Failure> {
+    pub fn hear<T: DeserializeOwned>(&mut self) -> Result<T, Failure> {
         let mut line = Vec::new();
         let mut limited = (&mut self.0).take(LIMIT);
         let read = limited.read_until(b'\n', &mut line);

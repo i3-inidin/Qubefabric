@@ -60,6 +60,12 @@ impl Cube {
         self.folder.join("output.log")
     }
 
+    /// Which connections were opened, ended and refused in the latest run.
+    #[must_use]
+    pub fn connections_file(&self) -> PathBuf {
+        self.folder.join("connections.log")
+    }
+
     /// Exists once the current run has been asked to stop. It disappears
     /// together with the bundle when the run is over.
     pub(crate) fn asked_file(&self) -> PathBuf {

@@ -85,7 +85,7 @@ pub fn preview_start(
         );
         text = format!("{text}\nWritable  {line}");
     }
-    Ok(text + "\nNetwork   none")
+    Ok(text)
 }
 
 /// Describes a stop.

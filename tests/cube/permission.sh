@@ -92,6 +92,6 @@ cp -p "$work/copy.json" "$session"
 refuses "a kept copy of it is worthless" 1 qf whoami
 check "a new session opens" login
 refuses "roles do not survive the session" 1 qf image trust "$work/first.pub.pem"
-for role in operation forced-end image-trust; do
+for role in operation forced-end image-trust connections; do
     check "the role $role is activated" qf role activate "$role"
 done

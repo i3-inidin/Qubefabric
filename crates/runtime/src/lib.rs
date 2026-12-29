@@ -12,17 +12,23 @@
 //!
 //! Who may give an order is not decided here, but in front of it.
 //!
-//! **Not covered yet:** network (area 2) and volumes (area 3).
+//! The network of a Cube is empty except for its endpoint, see [`refresh()`].
+//!
+//! **Not covered yet:** volumes (area 3).
 
 mod admission;
 mod bundle;
 mod cleanup;
 mod cube;
+mod endpoint;
+mod keeper;
 mod log;
 mod manifest;
+mod network;
 mod preview;
 mod process;
 mod record;
+mod refresh;
 mod runc;
 mod seccomp;
 mod spec;
@@ -33,10 +39,11 @@ mod supervise;
 mod unpack;
 mod user;
 
-pub use admission::{Admission, Run};
+pub use admission::{Admission, Papers, Run};
 pub use cube::Cube;
 pub use manifest::Manifest;
 pub use preview::{preview_start, preview_stop, revision};
+pub use refresh::{Refreshed, refresh};
 pub use start::start;
 pub use status::{Report, State, status};
 pub use stop::{Stopped, stop};

@@ -22,7 +22,10 @@ const NOT_SUPPORTED: u8 = 4;
 
 /// Answers one question. `find` knows the addresses. `None` means that this was
 /// no question at all.
-pub fn answer(question: &[u8], find: impl Fn(&str) -> Option<Ipv4Addr>) -> Option<Vec<u8>> {
+pub fn answer(
+    question: &[u8],
+    find: impl FnOnce(&str) -> Option<Ipv4Addr>,
+) -> Option<Vec<u8>> {
     let header: &[u8; HEADER] = question.first_chunk()?;
     if header[2] & 0x80 != 0 {
         return None; // an answer

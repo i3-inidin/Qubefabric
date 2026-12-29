@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use qf_access::Action;
+use qf_capability::Connection;
 use qf_crypto::Fingerprint;
 use qf_protocol::{Order, exit};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
@@ -76,6 +77,12 @@ impl<'a> Checked<'a> {
                 Fingerprint::parse(key)?;
                 return Ok(Self::keys(Action::DistrustKey, vec!["distrust", key], &[]));
             }
+            Order::Allow { from, to, port } => {
+                return Self::connection(Action::Allow, ["allow", from, to, port]);
+            }
+            Order::Withdraw { from, to, port } => {
+                return Self::connection(Action::Withdraw, ["withdraw", from, to, port]);
+            }
         };
         Ok(Self {
             action,
@@ -92,6 +99,17 @@ impl<'a> Checked<'a> {
             words,
             input,
         }
+    }
+
+    fn connection(action: Action, words: [&'a str; 4]) -> Result<Self, Failure> {
+        let [_, from, to, port] = words;
+        let rule = Connection::parse(from, to, port)?;
+        Ok(Self {
+            action,
+            target: format!("connection {rule}"),
+            words: words.to_vec(),
+            input: &[],
+        })
     }
 
     /// Asks the helper what the order would do. Changes nothing.

@@ -1,4 +1,5 @@
 //! Tries to use proofs that belong to somebody or something else.
+#![allow(clippy::unwrap_used)] // Helpers here are used by tests only.
 
 use qf_capability::{Connection, Grant, LIFETIME, Pass};
 use qf_crypto::{PublicKey, SigningKey, digest};

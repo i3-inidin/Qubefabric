@@ -3,49 +3,14 @@
 use qf_protocol::Command;
 use qf_types::Id;
 
-const HELP: &str = "\
-Qubefabric prototype. Not released for operation, do not use real data.
-
-Sign in:
-  qf account key <file>           create your personal key with a passphrase
-  qf login <account> --key <file> sign in
-  qf whoami                       show your account and your roles
-  qf role activate <role> [--minutes <number>]
-                                  activate a role, 60 minutes without a number
-  qf logout                       end the session and all roles
-
-Look, always possible:
-  qf server                       show the server and its protection
-  qf cube status <name>           show what the Cube is really doing
-  qf image trusted                list the accepted image keys
-  qf order <name>                 show what became of an order
-  qf audit [--last <number>]      show who did what, 20 entries without a number
-
-Change, after a preview and your confirmation:
-  qf cube start <name> --manifest <file> --images <folder>
-                                  start a Cube, role operation
-  qf cube stop <name>             ask it to stop and wait, role operation
-  qf cube stop <name> --force     ask it, and end it when its time is up. Unsaved
-                                  work is lost then,
-                                  role forced-end
-  qf image trust <public key>     accept images signed with this key,
-                                  role image-trust
-  qf image distrust <key name>    no longer accept them, role image-trust
-
-Without a server:
-  qf image key <file>             create a key for signing images
-  qf image sign <folder> --key <file> --source <where it comes from> [--offline]
-                                  list its packages, ask osv.dev for their known
-                                  weaknesses and accept it. Only names and versions
-                                  of packages are sent, with --offline nothing
-  qf version                      show the version
-
-Exit codes: 0 done, 1 failed or refused, 2 wrong command, 3 not available yet,
-4 the Cube is still running, 5 the order is still being carried out";
+use crate::help::HELP;
 
 const START_EXAMPLE: &str = "qf cube start web --manifest web.json --images images/web";
 const SIGN_EXAMPLE: &str =
     "qf image sign images/web --key operator.pem --source docker.io/library/nginx:1.29";
+
+const ALLOW_EXAMPLE: &str = "qf connection allow --from app --to db --port 5432";
+const WITHDRAW_EXAMPLE: &str = "qf connection withdraw --from app --to db --port 5432";
 
 /// What `qf` does for a command.
 #[derive(Debug, PartialEq, Eq)]
@@ -105,6 +70,10 @@ pub enum Draft {
         /// Name of the key.
         key: String,
     },
+    /// Let one Cube reach another one: from, to and port.
+    Allow([String; 3]),
+    /// No longer allow that.
+    Withdraw([String; 3]),
 }
 
 /// Decides what to do for the arguments after the program name.
@@ -133,6 +102,7 @@ pub fn decide(arguments: &[String]) -> Action {
         ["audit", "--last", count] => audit(count),
         ["cube", rest @ ..] => cube(rest),
         ["image", rest @ ..] => image(rest),
+        ["connection", rest @ ..] => connection(rest),
         _ => unknown(),
     }
 }
@@ -200,6 +170,24 @@ fn image(words: &[&str]) -> Action {
             key: (*key).to_owned(),
         }),
         ["trusted"] => Action::Ask(Command::TrustedKeys),
+        _ => unknown(),
+    }
+}
+
+fn connection(words: &[&str]) -> Action {
+    let read = |rest: &[&str], example, draft: fn([String; 3]) -> Draft| {
+        match options(rest, ["--from", "--to", "--port"], example) {
+            Ok(values) => Action::Change(draft(values)),
+            Err(text) => Action::Refuse(text),
+        }
+    };
+    match words {
+        ["allow", rest @ ..] => read(rest, ALLOW_EXAMPLE, Draft::Allow),
+        ["withdraw", rest @ ..] => read(rest, WITHDRAW_EXAMPLE, Draft::Withdraw),
+        ["list"] => Action::Ask(Command::Connections),
+        ["log", cube] => Action::Ask(Command::ConnectionLog {
+            cube: (*cube).to_owned(),
+        }),
         _ => unknown(),
     }
 }
@@ -278,6 +266,8 @@ mod tests {
             "audit --last 5",
             "cube status web",
             "image trusted",
+            "connection list",
+            "connection log db",
         ] {
             assert!(matches!(run(line), Action::Ask(_)), "{line}");
         }
@@ -292,6 +282,8 @@ mod tests {
             "cube stop web --force",
             "image trust k.pub.pem",
             "image distrust abc",
+            "connection allow --from app --to db --port 5432",
+            "connection withdraw --port 5432 --from app --to db",
         ] {
             assert!(matches!(run(line), Action::Change(_)), "{line}");
         }
@@ -342,6 +334,8 @@ mod tests {
             "cube start web --images a --images b",
             "cube start web --images a --manifest",
             "image trust",
+            "connection allow app db 5432",
+            "connection allow --from app --to db",
             "login admin",
             "role activate operation --minutes soon",
             "nonsense",

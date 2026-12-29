@@ -4,6 +4,7 @@
 //! answers and passes on what the person confirms.
 
 mod command;
+mod help;
 mod server;
 mod session;
 mod terminal;
@@ -71,6 +72,8 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
             key: read(&file, "public key")?,
         },
         Draft::Distrust { key } => Order::DistrustKey { key },
+        Draft::Allow([from, to, port]) => Order::Allow { from, to, port },
+        Draft::Withdraw([from, to, port]) => Order::Withdraw { from, to, port },
     })
 }
 

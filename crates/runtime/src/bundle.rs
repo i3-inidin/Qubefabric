@@ -10,7 +10,7 @@ use qf_types::{ErrorCode, Failure, OrFail};
 use crate::cube::Cube;
 use crate::manifest::Manifest;
 use crate::spec::{self, Plan};
-use crate::{unpack, user};
+use crate::{network, unpack, user};
 
 /// Builds the folder from the verified image. An older one is replaced.
 /// Returns the user number the program will have on the server.
@@ -35,6 +35,8 @@ pub(crate) fn build(
     };
     prepare().or_fail(ErrorCode::Unavailable, "cannot create Cube folder")?;
     unpack::unpack(image, &root, first_user)?;
+    network::write_names(&root, cube.name(), first_user)
+        .or_fail(ErrorCode::Unavailable, "cannot write the names of other Cubes")?;
 
     let user = user::resolve(&image.defaults().user, &root)?;
     let plan = Plan {

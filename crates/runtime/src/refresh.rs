@@ -1,0 +1,66 @@
+//! Lets a running Cube know that permissions have changed.
+
+use std::fs;
+use std::io::ErrorKind;
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::PathBuf;
+use std::time::Duration;
+
+use qf_protocol::receive;
+use qf_service::supervisors;
+use qf_types::{ErrorCode, Failure, Id, OrFail};
+use serde::{Deserialize, Serialize};
+
+use crate::cube::Cube;
+
+/// Longer than a supervisor needs, even if it has to end the endpoint.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+/// How the new permissions took effect.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub enum Refreshed {
+    /// They are in force. So many connections had to end and are gone.
+    Ended(usize),
+    /// They could not be put in force. All connections of the Cube were ended
+    /// instead, for this reason.
+    AllEnded(String),
+}
+
+/// Puts the current permissions in force in a running Cube and waits until that
+/// is confirmed. `None` means that the Cube has no endpoint and thus no
+/// connections.
+///
+/// # Errors
+///
+/// `UnknownOutcome` if its supervisor does not answer. Connections then end
+/// when their time is over.
+pub fn refresh(cube: &Cube) -> Result<Option<Refreshed>, Failure> {
+    let stream = match UnixStream::connect(path(cube.name())) {
+        // An endpoint never outlives its supervisor.
+        Err(error)
+            if matches!(
+                error.kind(),
+                ErrorKind::NotFound | ErrorKind::ConnectionRefused
+            ) =>
+        {
+            return Ok(None);
+        }
+        stream => stream.or_fail(ErrorCode::UnknownOutcome, "supervisor")?,
+    };
+    let text = format!("cube {} did not confirm the new permissions", cube.name());
+    receive(&stream, Some(PATIENCE))
+        .map(Some)
+        .map_err(|_| Failure::new(ErrorCode::UnknownOutcome, text))
+}
+
+/// Opens the place where a supervisor is reached. Only root can enter it.
+pub(crate) fn open(name: &Id) -> Result<UnixListener, Failure> {
+    let path = path(name);
+    let _ = fs::remove_file(&path);
+    UnixListener::bind(&path).or_fail(ErrorCode::Unavailable, "cannot supervise")
+}
+
+pub(crate) fn path(name: &Id) -> PathBuf {
+    supervisors().join(format!("{name}.sock"))
+}

@@ -6,7 +6,7 @@ use std::os::unix::fs::{DirBuilderExt, PermissionsExt, chown};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 
-use qf_service::{DATA, RUN, Service, claim};
+use qf_service::{DATA, RUN, Service, claim, meeting_places, supervisors};
 use qf_types::{ErrorCode, Failure, OrFail};
 
 /// Creates all folders, but never uses a foreign one. The returned lock makes sure that this service runs
@@ -20,6 +20,8 @@ pub fn prepare() -> Result<File, Failure> {
         // Others may pass through, but not look inside: the user of a Cube has
         // to reach the file system of the Cube.
         folder(Path::new(DATA), 0o711, 0)?;
+        folder(&meeting_places(), 0o711, 0)?;
+        folder(&supervisors(), 0o700, 0)?;
         File::create(Path::new(RUN).join("host.lock"))
     };
     let lock = folders().or_fail(ErrorCode::Unavailable, what)?;

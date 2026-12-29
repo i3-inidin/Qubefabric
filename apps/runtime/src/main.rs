@@ -5,6 +5,7 @@
 //! whoever can start it with root rights already controls the server.
 
 mod admission;
+mod connections;
 mod keys;
 mod server;
 
@@ -14,6 +15,7 @@ use std::process::ExitCode;
 
 use admission::Desk;
 use keys::trust;
+use qf_capability::Connection;
 use qf_crypto::{Fingerprint, PublicKey};
 use qf_runtime::{
     Cube, Manifest, Stopped, preview_start, preview_stop, revision, start, status, stop, supervise,
@@ -57,7 +59,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
     match words {
         ["start", name, ..] => Ok(format!("{} {}", server()?, revision(&cube(name)?)?)),
         ["stop" | "force-end", name] => revision(&cube(name)?),
-        ["trust"] | ["distrust", _] => server(),
+        ["trust"] | ["distrust", _] | ["allow" | "withdraw", ..] => server(),
         _ => Err(unknown()),
     }
 }
@@ -67,12 +69,20 @@ fn check(words: &[&str]) -> Result<String, Failure> {
     match words {
         ["start", name, images] => {
             let manifest = Manifest::parse(&input()?)?;
-            preview_start(&cube(name)?, &manifest, Path::new(images), &trust()?)
+            let cube = cube(name)?;
+            let text = preview_start(&cube, &manifest, Path::new(images), &trust()?)?;
+            Ok(format!("{text}\n{}", connections::about(cube.name())?))
         }
         ["stop", name] => preview_stop(&cube(name)?, false),
         ["force-end", name] => preview_stop(&cube(name)?, true),
         ["trust"] => keys::preview_trust(&PublicKey::from_pem(&input()?)?),
         ["distrust", key] => keys::preview_distrust(&Fingerprint::parse(key)?),
+        ["allow", from, to, port] => {
+            connections::preview_allow(&Connection::parse(from, to, port)?)
+        }
+        ["withdraw", from, to, port] => {
+            connections::preview_withdraw(&Connection::parse(from, to, port)?)
+        }
         _ => Err(unknown()),
     }
 }
@@ -84,12 +94,15 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
             let instance = start(&cube(name)?, &manifest, Path::new(images), &trust()?)?;
             say(&format!("cube {name} is running as {instance}"))
         }
-        ["status", name] => say(&status(&cube(name)?)?.to_string()),
+        ["status", name] => {
+            let cube = cube(name)?;
+            let about = connections::about(cube.name())?;
+            say(&format!("{}\n{about}", status(&cube)?))
+        }
         ["stop", name] => stopped(name, false),
         ["force-end", name] => stopped(name, true),
         ["supervise", name] => {
-            let mut desk = Desk::default();
-            supervise(&cube(name)?, &mut desk, std::io::stdout()).map(|()| ExitCode::SUCCESS)
+            supervise(&cube(name)?, &Desk, std::io::stdout()).map(|()| ExitCode::SUCCESS)
         }
         ["trust"] => {
             let key = PublicKey::from_pem(&input()?)?;
@@ -104,6 +117,14 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
             ))
         }
         ["trusted"] => say(&keys::list()?),
+        ["allow", from, to, port] => {
+            say(&connections::allow(&Connection::parse(from, to, port)?)?)
+        }
+        ["withdraw", from, to, port] => {
+            say(&connections::withdraw(&Connection::parse(from, to, port)?)?)
+        }
+        ["connections"] => say(&connections::list()?),
+        ["connection-log", name] => say(&connections::log(&cube(name)?)?),
         ["server"] => say(&server::describe()?),
         _ => Err(unknown()),
     }
