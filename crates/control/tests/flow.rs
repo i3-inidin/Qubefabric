@@ -6,8 +6,8 @@ mod support;
 use qf_audit::Step;
 use qf_control::Control;
 use qf_crypto::SigningKey;
-use qf_types::{ErrorCode, Failure};
 use qf_protocol::{Command, Order, Reply};
+use qf_types::{ErrorCode, Failure};
 use support::{NONCE, Server, succeeded};
 
 const ALL: [&str; 3] = ["operation", "forced-end", "image-trust"];

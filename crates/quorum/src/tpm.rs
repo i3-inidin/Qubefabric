@@ -141,7 +141,10 @@ impl<D: Read + Write> TpmCounter<D> {
                 code => return Ok(Err(code)),
             }
         }
-        Err(Failure::new(ErrorCode::Unavailable, "the security chip is busy"))
+        Err(Failure::new(
+            ErrorCode::Unavailable,
+            "the security chip is busy",
+        ))
     }
 }
 
@@ -257,7 +260,11 @@ mod tests {
             body.extend([0, 0, 0, 8]);
             answer(0, &body)
         };
-        assert!(TpmCounter::open(chip(&[public(KIND | WRITTEN)])).unwrap().is_some());
+        assert!(
+            TpmCounter::open(chip(&[public(KIND | WRITTEN)]))
+                .unwrap()
+                .is_some()
+        );
         assert!(TpmCounter::open(chip(&[public(KIND | 1)])).is_err());
         let unknown = answer(UNKNOWN_INDEX, &[]);
         assert!(TpmCounter::open(chip(&[unknown])).unwrap().is_none());

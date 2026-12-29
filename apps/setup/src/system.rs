@@ -41,7 +41,11 @@ pub fn name() -> String {
             .map_or("unknown", |value| value.trim_matches('"'))
     };
     let tested = value("ID") == "debian" && value("VERSION_ID") == "13";
-    let remark = if tested { "" } else { " (only Debian 13 is tested)" };
+    let remark = if tested {
+        ""
+    } else {
+        " (only Debian 13 is tested)"
+    };
     format!("{}{remark}", value("PRETTY_NAME"))
 }
 

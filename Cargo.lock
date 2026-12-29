@@ -235,14 +235,13 @@ dependencies = [
 name = "qf-api-app"
 version = "0.0.1"
 dependencies = [
- "qf-access",
  "qf-audit",
  "qf-control",
  "qf-crypto",
- "qf-login",
  "qf-protocol",
+ "qf-quorum",
+ "qf-service",
  "qf-types",
- "rustix",
 ]
 
 [[package]]
@@ -258,9 +257,19 @@ name = "qf-audit"
 version = "0.0.1"
 dependencies = [
  "qf-crypto",
+ "qf-service",
  "qf-types",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "qf-audit-app"
+version = "0.0.1"
+dependencies = [
+ "qf-audit",
+ "qf-service",
+ "qf-types",
 ]
 
 [[package]]
@@ -298,13 +307,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "qf-host-app"
+version = "0.0.1"
+dependencies = [
+ "qf-service",
+ "qf-types",
+ "rustix",
+]
+
+[[package]]
 name = "qf-identity"
 version = "0.0.1"
 dependencies = [
  "qf-crypto",
+ "qf-service",
  "qf-types",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "qf-issuer-app"
+version = "0.0.1"
+dependencies = [
+ "qf-identity",
+ "qf-service",
+ "qf-types",
+]
+
+[[package]]
+name = "qf-local-app"
+version = "0.0.1"
+dependencies = [
+ "qf-quorum",
+ "qf-service",
+ "qf-types",
+ "rustix",
 ]
 
 [[package]]
@@ -328,6 +366,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "qf-quorum"
+version = "0.0.1"
+dependencies = [
+ "qf-crypto",
+ "qf-login",
+ "qf-service",
+ "qf-types",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "qf-runtime"
 version = "0.0.1"
 dependencies = [
@@ -345,9 +395,36 @@ version = "0.0.1"
 dependencies = [
  "qf-crypto",
  "qf-identity",
+ "qf-quorum",
  "qf-runtime",
+ "qf-service",
  "qf-supply",
  "qf-types",
+]
+
+[[package]]
+name = "qf-service"
+version = "0.0.1"
+dependencies = [
+ "qf-protocol",
+ "qf-types",
+ "rustix",
+ "serde",
+]
+
+[[package]]
+name = "qf-setup-app"
+version = "0.0.1"
+dependencies = [
+ "qf-access",
+ "qf-audit",
+ "qf-crypto",
+ "qf-login",
+ "qf-quorum",
+ "qf-runtime",
+ "qf-service",
+ "qf-types",
+ "rustix",
 ]
 
 [[package]]

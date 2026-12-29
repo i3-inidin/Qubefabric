@@ -17,13 +17,16 @@ fn main() -> ExitCode {
         Ok((listener, Issuer::open(&folder)?))
     });
     match started {
-        Ok((listener, issuer)) => {
-            answer(&listener, Service::Issuer, &[Service::Host], move |_, asked| {
+        Ok((listener, issuer)) => answer(
+            &listener,
+            Service::Issuer,
+            &[Service::Host],
+            move |_, asked| {
                 let damaged = || Failure::new(ErrorCode::Invalid, "damaged request");
                 let request = Request::from_document(asked).ok_or_else(damaged)?;
                 Issued::new(&issuer.issue(request)?, issuer.public())
-            })
-        }
+            },
+        ),
         Err(failure) => {
             let _ = writeln!(std::io::stderr(), "qf-issuer: {failure}");
             ExitCode::FAILURE

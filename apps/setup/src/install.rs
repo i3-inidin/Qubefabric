@@ -52,13 +52,22 @@ pub fn install(name: &str, key: &Path, chip: bool) -> Result<(), Failure> {
     }
     let done = copy(&programs)
         .or_fail(ErrorCode::Unavailable, "cannot copy the programs")
-        .and_then(|()| if chip { create_counter() } else { forget_counter() })
+        .and_then(|()| {
+            if chip {
+                create_counter()
+            } else {
+                forget_counter()
+            }
+        })
         .and_then(|()| start())
         .and_then(|()| apply(&account, "install"));
     if let Err(failure) = done {
         // Leaves nothing half done. The first failure counts.
         let rest = clean().err().map(|rest| format!("\nAlso: {rest}"));
-        let text = format!("{failure}\nEverything was removed again{}", rest.unwrap_or_default());
+        let text = format!(
+            "{failure}\nEverything was removed again{}",
+            rest.unwrap_or_default()
+        );
         return Err(Failure::new(failure.code(), text));
     }
     say(&format!(
@@ -102,7 +111,10 @@ fn check() -> Result<Vec<PathBuf>, Failure> {
 
 fn copy(programs: &[PathBuf]) -> io::Result<()> {
     let folder = Path::new(PROGRAMS);
-    DirBuilder::new().recursive(true).mode(0o755).create(folder)?;
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o755)
+        .create(folder)?;
     fs::set_permissions(folder, Permissions::from_mode(0o755))?;
     File::create_new(MARK)?;
     for program in programs {

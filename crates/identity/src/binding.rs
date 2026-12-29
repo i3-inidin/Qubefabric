@@ -171,6 +171,10 @@ impl Document {
             image: Digest::parse(&self.image).ok()?,
             boot: self.boot,
         };
-        Some((binding, PublicKey::from_raw(&self.key).ok()?, self.signature))
+        Some((
+            binding,
+            PublicKey::from_raw(&self.key).ok()?,
+            self.signature,
+        ))
     }
 }

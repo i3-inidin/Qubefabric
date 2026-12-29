@@ -19,7 +19,10 @@ pub fn administrator(name: &str, key: &Path) -> Result<Account, Failure> {
     Ok(Account {
         name: Id::parse(name).or_fail(ErrorCode::Invalid, "account name")?,
         key: PublicKey::from_pem(&pem)?,
-        roles: Role::ALL.iter().map(|role| role.name().to_owned()).collect(),
+        roles: Role::ALL
+            .iter()
+            .map(|role| role.name().to_owned())
+            .collect(),
     })
 }
 
@@ -36,7 +39,11 @@ pub fn apply(account: &Account, action: &str) -> Result<State, Failure> {
     let detail = format!("key {}", account.key.fingerprint());
     Writer.record(entry(Step::Confirmed, &detail))?;
     let result = change(Change::StartOver(account.to_record()?));
-    let step = if result.is_ok() { Step::Done } else { Step::Failed };
+    let step = if result.is_ok() {
+        Step::Done
+    } else {
+        Step::Failed
+    };
     let reason = result.as_ref().err().map(ToString::to_string);
     let _ = Writer.record(entry(step, &reason.unwrap_or_default()));
     result

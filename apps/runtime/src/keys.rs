@@ -59,7 +59,5 @@ pub fn list() -> Result<String, Failure> {
 }
 
 fn names() -> Result<Vec<Fingerprint>, Failure> {
-    Ok(trust()?
-        .keys()
-        .iter().map(PublicKey::fingerprint).collect())
+    Ok(trust()?.keys().iter().map(PublicKey::fingerprint).collect())
 }

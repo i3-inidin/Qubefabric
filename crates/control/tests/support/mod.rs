@@ -84,7 +84,9 @@ impl Accounts for Admin {
     fn find(&self, name: &Id) -> Result<Account, Failure> {
         let account = self.0.lock().unwrap().clone()?;
         let missing = || Failure::new(ErrorCode::Denied, "there is no such account");
-        (account.name == *name).then_some(account).ok_or_else(missing)
+        (account.name == *name)
+            .then_some(account)
+            .ok_or_else(missing)
     }
 }
 
