@@ -33,6 +33,7 @@ refuses() { # refuses <text> <expected exit code> <command...>
     shift 2
     "$@" >"$work/check" 2>&1
     have=$?
+    cp "$work/check" "$work/answer"
     if [ "$have" = "$want" ]; then pass "$text"; else
         fail "$text (exit code $have, expected $want)"
         sed 's/^/        /' "$work/check"
@@ -96,7 +97,7 @@ echo "A program that ignores the request to stop"
 check "starts" shell stubborn 'trap "" TERM; while :; do sleep 1; done'
 sleep 1
 refuses "is reported as still running, not as stopped" 4 qf cube stop stubborn
-check "the reason is named" grep -q "does not react" "$work/check"
+check "the reason is named" grep -q "does not react" "$work/answer"
 check "was not harmed" says stubborn "State     running"
 check "ends when forced" qf cube stop stubborn --force
 check "is reported as killed" says stubborn "killed (signal 9)"
@@ -105,9 +106,17 @@ check "leaves nothing behind" nothing_left stubborn
 echo "A program that needs time to finish its work"
 check "starts" shell careful 'trap "sleep 8; exit 0" TERM; while :; do sleep 1; done'
 refuses "is still running when the time is up" 4 qf cube stop careful
-check "is told apart from one that does not react" grep -q "was asked to stop" "$work/check"
+check "is told apart from one that does not react" grep -q "was asked to stop" "$work/answer"
 check "finishes its work and ends by itself" eventually says careful "exit code 0"
 check "leaves nothing behind" nothing_left careful
+
+echo "Asking twice"
+check "starts" shell twice 'trap "echo asked" TERM; while :; do sleep 1; done'
+refuses "the first request is noticed" 4 qf cube stop twice
+refuses "the second request only waits" 4 qf cube stop twice
+check "the program was asked once" sh -c "[ \$(grep -c asked '$data/twice/output.log') = 1 ]"
+check "its output is private" sh -c "[ \$(stat -c %a '$data/twice/output.log') = 600 ]"
+check "ends when forced" qf cube stop twice --force
 
 echo "A program that tries to break out"
 shell probe '

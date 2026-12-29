@@ -5,13 +5,13 @@ image from the command line, look at its state and stop it in an orderly way.
 
 ## Steps
 
-| Step | What works afterwards |
-|---|---|
-| 1.1 Foundation | The workspace builds, tests and quality checks run with one command. |
-| 1.2 First Cube | `qf` starts a local image as an isolated Cube without a volume, shows its real state and stops it. |
-| 1.3 Trust | Only an image with a matching digest and a valid signature starts. Every start gets a fresh identity. |
-| 1.4 Permission | An administrator signs in, sees a preview and confirms. Each action is recorded. |
-| 1.5 Installation | One command installs, one removes everything again. The services start with the server. |
+| Step | What works afterwards | State |
+|---|---|---|
+| 1.1 Foundation | The workspace builds, tests and quality checks run with one command. | done |
+| 1.2 First Cube | `qf` starts a local image as an isolated Cube without a volume, shows its real state and stops it. See [try a Cube](try-a-cube.md). | done |
+| 1.3 Trust | Only an image with a matching digest and a valid signature starts. Every start gets a fresh identity. | next |
+| 1.4 Permission | An administrator signs in, sees a preview and confirms. Each action is recorded. | open |
+| 1.5 Installation | One command installs, one removes everything again. The services start with the server. | open |
 
 Step 1.2 runs in the development environment only. It is not a release: until
 1.3 and 1.4 are done, the programs refuse to be installed on a server.
@@ -23,7 +23,19 @@ Step 1.2 runs in the development environment only. It is not a release: until
 - A manifest that asks for a volume is rejected with "not available yet".
 - Stopping sends the normal stop signal first and waits for the configured time.
   Success is only reported once the process has really ended.
+- The stop signal is sent once, as soon as the program listens to it. A program
+  that ignores it keeps running until an administrator forces its end.
 - Code that needs root rights stays in a small, separate program.
+
+## Isolation so far
+
+A Cube has its own user numbers, processes, network, host name and resource
+group. Its image is read-only, it has no special rights, cannot gain any and may
+only call listed kernel functions.
+
+It still shares the kernel with the server. The stronger boundary planned for
+each tenant (a kernel in user space) is **not built yet**. Therefore only the
+label L1 is accepted, and only for trying things out. L2 to L4 are refused.
 
 ## Needs a real machine
 

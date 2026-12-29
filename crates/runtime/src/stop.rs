@@ -2,9 +2,9 @@
 
 use std::time::{Duration, Instant};
 
-use qf_types::{ErrorCode, Failure};
+use qf_types::{ErrorCode, Failure, OrFail};
 
-use crate::cube::Cube;
+use crate::cube::{Cube, create_private};
 use crate::process::Process;
 use crate::record::{End, Record};
 use crate::status::{Observed, observe};
@@ -62,7 +62,7 @@ pub fn stop(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
                 process.signal(KILL)?;
                 true
             } else {
-                ask(&process, &record)?
+                ask(cube, &process, &record)?
             };
             // A forced end needs a moment, but no patience.
             let patience = if force { CLEANUP } else { Duration::ZERO };
@@ -84,14 +84,21 @@ pub fn stop(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
 ///
 /// The signal is sent once, as soon as the program listens. Repeating it would
 /// be dangerous: some programs treat a second one as an order to break off.
-fn ask(process: &Process, record: &Record) -> Result<bool, Failure> {
+fn ask(cube: &Cube, process: &Process, record: &Record) -> Result<bool, Failure> {
     let timeout = Duration::from_secs(record.stop_timeout_seconds.into());
     let deadline = Instant::now() + timeout;
+    let asked = cube.asked_file();
+    if asked.exists() {
+        // An earlier stop command already asked. Only wait this time.
+        process.wait(timeout)?;
+        return Ok(true);
+    }
     let mut before = false;
     while Instant::now() < deadline {
         // Twice in a row, so that a passing state does not count.
         let now = process.listens_to(record.stop_signal);
         if now && before {
+            create_private(&asked).or_fail(ErrorCode::Unavailable, "cannot note the stop")?;
             process.signal(record.stop_signal)?;
             process.wait(deadline.saturating_duration_since(Instant::now()))?;
             return Ok(true);

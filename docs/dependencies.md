@@ -1,0 +1,45 @@
+# Dependencies
+
+Every external building block has a reason. Versions are fixed in `Cargo.lock`,
+builds refuse to deviate from it.
+
+## Used directly
+
+| Package | Version | License | Purpose |
+|---|---|---|---|
+| `flate2` | 1.2.0 | MIT OR Apache-2.0 | Unpacks gzip layers of images. Only the `miniz_oxide` backend in safe Rust. |
+| `rustix` | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Safe access to kernel functions: process handles, waiting, sessions. |
+| `serde` | 1.0.230 | MIT OR Apache-2.0 | Reads typed documents and refuses unknown fields. |
+| `serde_json` | 1.0.157 | MIT OR Apache-2.0 | JSON for image documents, manifests and the runtime configuration. |
+| `sha2` | 0.10.9 | MIT OR Apache-2.0 | SHA-256 checksums. |
+| `tar` | 0.4.47 | MIT OR Apache-2.0 | Reads the archive format of image layers. Writing files is our own code. |
+
+## Used indirectly
+
+`adler2` 2.0.1 (0BSD OR MIT OR Apache-2.0), `bitflags` 2.13.3 (MIT OR
+Apache-2.0), `block-buffer` 0.10.4 (MIT OR Apache-2.0), `cfg-if` 1.0.5 (MIT OR
+Apache-2.0), `cpufeatures` 0.2.17 (MIT OR Apache-2.0), `crc32fast` 1.5.6 (MIT OR
+Apache-2.0), `crypto-common` 0.1.7 (MIT OR Apache-2.0), `digest` 0.10.7 (MIT OR
+Apache-2.0), `errno` 0.3.15 (MIT OR Apache-2.0), `filetime` 0.2.30
+(MIT/Apache-2.0), `generic-array` 0.14.7 (MIT), `itoa` 1.0.19 (MIT OR
+Apache-2.0), `libc` 0.2.192 (MIT OR Apache-2.0), `linux-raw-sys` 0.12.1
+(Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT), `memchr` 2.8.4 (Unlicense
+OR MIT), `miniz_oxide` 0.9.1 (MIT OR Zlib OR Apache-2.0), `proc-macro2` 1.0.113
+(MIT OR Apache-2.0), `quote` 1.0.47 (MIT OR Apache-2.0), `serde_core` 1.0.230
+(MIT OR Apache-2.0), `serde_derive` 1.0.230 (MIT OR Apache-2.0), `simd-adler32`
+0.3.10 (MIT), `syn` 3.0.12 (MIT OR Apache-2.0), `typenum` 1.20.1 (MIT OR
+Apache-2.0), `unicode-ident` 1.0.27 ((MIT OR Apache-2.0) AND Unicode-3.0),
+`version_check` 0.9.5 (MIT/Apache-2.0), `zmij` 1.0.23 (MIT).
+
+Packages for Windows appear in `Cargo.lock` but are never built.
+
+## Separate programs
+
+| Program | License | Purpose |
+|---|---|---|
+| `runc` | Apache-2.0 | Creates the isolated process. Taken from the distribution. |
+
+## Not used on purpose
+
+`flate2` offers the backends `zlib-rs` and `sirocco`. They are switched off: one
+backend is enough, and `sirocco` was only a few weeks old when this was decided.

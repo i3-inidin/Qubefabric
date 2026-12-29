@@ -1,8 +1,10 @@
 //! Keeps the latest output of a Cube without ever filling the disk.
 
-use std::fs::{self, File};
+use std::fs;
 use std::io::{self, Read, Write};
 use std::path::Path;
+
+use crate::cube::create_private;
 
 /// Size of one file. At most two exist: the current and the previous one.
 const FILE_LIMIT: u64 = 1024 * 1024;
@@ -13,7 +15,7 @@ pub(crate) fn keep(reader: impl Read, path: &Path) -> io::Result<()> {
 }
 
 fn keep_limited(mut reader: impl Read, path: &Path, limit: u64) -> io::Result<()> {
-    let mut file = File::create(path)?;
+    let mut file = create_private(path)?;
     let mut size = 0;
     let mut buffer = [0; 8192];
     loop {
@@ -25,7 +27,7 @@ fn keep_limited(mut reader: impl Read, path: &Path, limit: u64) -> io::Result<()
         };
         if size + count as u64 > limit {
             fs::rename(path, path.with_extension("previous.log"))?;
-            file = File::create(path)?;
+            file = create_private(path)?;
             size = 0;
         }
         file.write_all(&buffer[..count])?;
@@ -36,6 +38,7 @@ fn keep_limited(mut reader: impl Read, path: &Path, limit: u64) -> io::Result<()
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::PermissionsExt;
 
     #[test]
     fn output_is_kept_but_limited() {
@@ -43,6 +46,8 @@ mod tests {
         let previous = path.with_extension("previous.log");
         keep_limited(&[b'x'; 50_000][..], &path, 10_000).unwrap();
         let size = |path: &Path| fs::metadata(path).unwrap().len();
+        let mode = fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
         assert!(size(&path) <= 10_000 && size(&previous) <= 10_000);
         fs::remove_file(path).unwrap();
         fs::remove_file(previous).unwrap();

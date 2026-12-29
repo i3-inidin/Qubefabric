@@ -10,7 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use qf_types::{ErrorCode, Failure, OrFail};
 use serde::{Deserialize, Serialize};
 
-use crate::cube::Cube;
+use crate::cube::{Cube, create_private};
 
 /// Everything remembered about the latest run.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -97,7 +97,7 @@ impl Record {
         let draft = target.with_extension("new");
         let write = || -> std::io::Result<()> {
             let data = serde_json::to_vec_pretty(self)?;
-            let mut file = File::create(&draft)?;
+            let mut file = create_private(&draft)?;
             file.write_all(&data)?;
             file.sync_all()?;
             fs::rename(&draft, &target)?;

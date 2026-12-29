@@ -60,6 +60,12 @@ impl Cube {
         self.folder.join("output.log")
     }
 
+    /// Exists once the current run has been asked to stop. It disappears
+    /// together with the bundle when the run is over.
+    pub(crate) fn asked_file(&self) -> PathBuf {
+        self.bundle().join("asked-to-stop")
+    }
+
     /// Messages of the container runtime.
     pub(crate) fn runc_log(&self) -> PathBuf {
         self.folder.join("runc.log")
@@ -132,6 +138,17 @@ impl Cube {
             Lock::Supervisor => "supervisor.lock",
         })
     }
+}
+
+/// Creates or empties a file that only root may read. Output and state of a
+/// Cube are nobody else's business on this server.
+pub(crate) fn create_private(path: &Path) -> std::io::Result<File> {
+    OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .write(true)
+        .mode(0o600)
+        .open(path)
 }
 
 fn open_lock(path: &Path) -> Result<File, Failure> {
