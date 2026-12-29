@@ -77,7 +77,7 @@ flowchart LR
     subgraph Q["Qubefabric"]
         G ==>|"allowed, encrypted"| W["Cube<br/>Web server"]
         W ==>|"allowed, encrypted"| D["Cube<br/>Database"]
-        X["Cube<br/>Another application"] -.-x|"not allowed"| D
+        X["Cube<br/>Another application"] --x|"not allowed"| D
     end
 ```
 
