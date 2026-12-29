@@ -1,0 +1,60 @@
+//! Prepares the folder a run starts from: file system and configuration.
+
+use std::fs::{self, DirBuilder, Permissions};
+use std::io;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt, chown};
+
+use qf_supply::Image;
+use qf_types::{ErrorCode, Failure, OrFail};
+
+use crate::cube::Cube;
+use crate::manifest::Manifest;
+use crate::spec::{self, Plan};
+use crate::{unpack, user};
+
+/// Builds the folder from the verified image. An older one is replaced.
+pub(crate) fn build(
+    cube: &Cube,
+    instance: &str,
+    image: &Image,
+    manifest: &Manifest,
+    first_user: u32,
+) -> Result<(), Failure> {
+    remove(cube)?;
+    let folder = cube.bundle();
+    let root = folder.join("root");
+    let prepare = || -> io::Result<()> {
+        // Only root and this Cube's own user may enter.
+        DirBuilder::new().mode(0o710).create(&folder)?;
+        chown(&folder, Some(0), Some(first_user))?;
+        fs::set_permissions(&folder, Permissions::from_mode(0o710))?;
+        fs::create_dir(&root)?;
+        chown(&root, Some(first_user), Some(first_user))?;
+        fs::set_permissions(&root, Permissions::from_mode(0o755))
+    };
+    prepare().or_fail(ErrorCode::Unavailable, "cannot create Cube folder")?;
+    unpack::unpack(image, &root, first_user)?;
+
+    let plan = Plan {
+        name: cube.name(),
+        instance,
+        manifest,
+        defaults: image.defaults(),
+        user: user::resolve(&image.defaults().user, &root)?,
+        first_user,
+    };
+    let what = "cannot write Cube configuration";
+    let config = serde_json::to_vec_pretty(&spec::describe(&plan)?);
+    let config = config.or_fail(ErrorCode::Invalid, what)?;
+    fs::write(folder.join("config.json"), config).or_fail(ErrorCode::Unavailable, what)
+}
+
+/// Removes the folder of the previous run, if there is one.
+pub(crate) fn remove(cube: &Cube) -> Result<(), Failure> {
+    match fs::remove_dir_all(cube.bundle()) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => {
+            Err(error).or_fail(ErrorCode::Unavailable, "cannot remove the previous run")
+        }
+        _ => Ok(()),
+    }
+}

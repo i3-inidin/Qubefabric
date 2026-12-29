@@ -39,6 +39,12 @@ impl Digest {
         Ok(Self(value))
     }
 
+    /// The 64 hex digits without the method name, safe as a file name.
+    #[must_use]
+    pub fn hex(&self) -> String {
+        self.0.iter().map(|byte| format!("{byte:02x}")).collect()
+    }
+
     /// The raw 32 bytes.
     #[must_use]
     pub const fn as_bytes(&self) -> &[u8; 32] {
@@ -56,8 +62,7 @@ fn nibble(digit: u8) -> Result<u8, Malformed> {
 
 impl std::fmt::Display for Digest {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(Self::PREFIX)?;
-        self.0.iter().try_for_each(|byte| write!(f, "{byte:02x}"))
+        write!(f, "{}{}", Self::PREFIX, self.hex())
     }
 }
 

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "clients/cli"]
+members = ["crates/*", "apps/*", "clients/cli"]
 
 [workspace.package]
 version = "0.0.1"
@@ -9,7 +9,17 @@ license = "AGPL-3.0-only"
 publish = false
 
 [workspace.dependencies]
+qf-runtime = { path = "crates/runtime" }
+qf-supply = { path = "crates/supply" }
 qf-types = { path = "crates/types" }
+
+# Reasons and licenses: docs/dependencies.md
+flate2 = "1"
+rustix = { version = "1", features = ["event", "process"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tar = { version = "0.4", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

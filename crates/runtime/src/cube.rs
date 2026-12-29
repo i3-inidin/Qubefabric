@@ -1,0 +1,141 @@
+//! Where a Cube keeps its files, and the locks on them.
+
+use std::fs::{self, DirBuilder, File, OpenOptions, TryLockError};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use qf_types::{ErrorCode, Failure, Id, OrFail};
+
+/// Persistent data. The name says that this is not a released version.
+const BASE: &str = "/var/lib/qubefabric-prototype/cubes";
+
+/// A Cube, identified by its name. It does not have to exist.
+#[derive(Debug, Clone)]
+pub struct Cube {
+    name: Id,
+    folder: PathBuf,
+}
+
+/// The two jobs that exclude each other or prove that somebody is at work.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Lock {
+    /// Held while a start is being prepared.
+    Start,
+    /// Held by the supervisor for as long as it watches the Cube.
+    Supervisor,
+}
+
+impl Cube {
+    /// Names a Cube.
+    #[must_use]
+    pub fn new(name: Id) -> Self {
+        let folder = Path::new(BASE).join(name.as_str());
+        Self { name, folder }
+    }
+
+    /// The name of the Cube.
+    #[must_use]
+    pub const fn name(&self) -> &Id {
+        &self.name
+    }
+
+    /// Name of one particular run. Never used twice.
+    pub(crate) fn instance(&self, generation: u64) -> String {
+        format!("{}-{generation}", self.name)
+    }
+
+    /// The file with the last known state.
+    pub(crate) fn record_file(&self) -> PathBuf {
+        self.folder.join("state.json")
+    }
+
+    /// Configuration and file system of the current run.
+    pub(crate) fn bundle(&self) -> PathBuf {
+        self.folder.join("bundle")
+    }
+
+    /// What the program wrote to its output.
+    pub(crate) fn log_file(&self) -> PathBuf {
+        self.folder.join("output.log")
+    }
+
+    /// Messages of the container runtime.
+    pub(crate) fn runc_log(&self) -> PathBuf {
+        self.folder.join("runc.log")
+    }
+
+    /// Creates the folder. Others may pass through it, but not look inside:
+    /// the Cube's own unprivileged user has to reach its file system.
+    pub(crate) fn create_folder(&self) -> Result<(), Failure> {
+        DirBuilder::new()
+            .recursive(true)
+            .mode(0o711)
+            .create(&self.folder)
+            .or_fail(ErrorCode::Unavailable, "cannot create Cube folder")
+    }
+
+    /// Folders of all Cubes on this server.
+    pub(crate) fn all() -> Result<Vec<Self>, Failure> {
+        let mut cubes = Vec::new();
+        let what = "cannot list Cubes";
+        for entry in fs::read_dir(BASE).or_fail(ErrorCode::Unavailable, what)? {
+            let entry = entry.or_fail(ErrorCode::Unavailable, what)?;
+            if let Some(name) = entry.file_name().to_str().and_then(|name| Id::parse(name).ok()) {
+                cubes.push(Self::new(name));
+            }
+        }
+        Ok(cubes)
+    }
+
+    /// Prevents that two starts choose the same user numbers.
+    pub(crate) fn lock_allocation() -> Result<File, Failure> {
+        let file = open_lock(&Path::new(BASE).join(".lock"))?;
+        file.lock().or_fail(ErrorCode::Unavailable, "cannot lock")?;
+        Ok(file)
+    }
+
+    /// Takes a lock. It ends with the returned file or with the process.
+    pub(crate) fn lock(&self, lock: Lock) -> Result<File, Failure> {
+        let file = open_lock(&self.lock_file(lock))?;
+        // Others test the lock for an instant, so one failure means nothing.
+        for _ in 0..20 {
+            match file.try_lock() {
+                Ok(()) => return Ok(file),
+                Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(50)),
+                Err(TryLockError::Error(error)) => {
+                    return Err(error).or_fail(ErrorCode::Unavailable, "cannot lock Cube");
+                }
+            }
+        }
+        Err(Failure::new(
+            ErrorCode::Conflict,
+            format!("cube {} is being worked on", self.name),
+        ))
+    }
+
+    /// Whether somebody holds the lock right now. In doubt the answer is yes.
+    pub(crate) fn is_locked(&self, lock: Lock) -> bool {
+        match File::open(self.lock_file(lock)) {
+            Ok(file) => file.try_lock_shared().is_err(),
+            Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+        }
+    }
+
+    fn lock_file(&self, lock: Lock) -> PathBuf {
+        self.folder.join(match lock {
+            Lock::Start => "start.lock",
+            Lock::Supervisor => "supervisor.lock",
+        })
+    }
+}
+
+fn open_lock(path: &Path) -> Result<File, Failure> {
+    OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .mode(0o600)
+        .open(path)
+        .or_fail(ErrorCode::Unavailable, "cannot open lock file")
+}

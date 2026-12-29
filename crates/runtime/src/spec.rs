@@ -1,0 +1,203 @@
+//! Describes the boundary around a Cube for the container runtime.
+//!
+//! The program gets its own user numbers, processes, network, host name and
+//! file system. It has no special rights, cannot gain any and can only write
+//! to the folders named in the manifest. Nothing here depends on wishes of the
+//! image: it only supplies the program, user, folder and environment.
+
+use qf_supply::Defaults;
+use qf_types::{ErrorCode, Failure, Id};
+use serde_json::{Value, json};
+
+use crate::manifest::Manifest;
+use crate::unpack::USERS;
+use crate::user::User;
+
+const DEFAULT_PATH: &str = "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+
+/// Kernel files that would reveal or change something of the server.
+const MASKED: [&str; 10] = [
+    "/proc/acpi",
+    "/proc/asound",
+    "/proc/interrupts",
+    "/proc/kcore",
+    "/proc/keys",
+    "/proc/latency_stats",
+    "/proc/sched_debug",
+    "/proc/scsi",
+    "/proc/timer_list",
+    "/proc/timer_stats",
+];
+const READ_ONLY: [&str; 5] = [
+    "/proc/bus",
+    "/proc/fs",
+    "/proc/irq",
+    "/proc/sys",
+    "/proc/sysrq-trigger",
+];
+
+/// Everything that decides how one run looks.
+pub(crate) struct Plan<'a> {
+    pub(crate) name: &'a Id,
+    pub(crate) instance: &'a str,
+    pub(crate) manifest: &'a Manifest,
+    pub(crate) defaults: &'a Defaults,
+    pub(crate) user: User,
+    pub(crate) first_user: u32,
+}
+
+/// Builds the runtime configuration (`config.json`).
+pub(crate) fn describe(plan: &Plan<'_>) -> Result<Value, Failure> {
+    let command = plan.manifest.command.as_ref();
+    let command = command.unwrap_or(&plan.defaults.command);
+    if command.is_empty() {
+        return Err(Failure::new(
+            ErrorCode::Invalid,
+            "the image names no command, add one to the Cube manifest",
+        ));
+    }
+    let mut environment = plan.defaults.environment.clone();
+    if !environment.iter().any(|entry| entry.starts_with("PATH=")) {
+        environment.push(DEFAULT_PATH.to_owned());
+    }
+    let folder = match plan.defaults.directory.as_str() {
+        "" => "/",
+        folder => folder,
+    };
+    let none: [&str; 0] = [];
+    let users = json!([{ "containerID": 0, "hostID": plan.first_user, "size": USERS }]);
+    let memory = plan.manifest.memory_mib * 1024 * 1024;
+    Ok(json!({
+        "ociVersion": "1.0.2",
+        "hostname": plan.name.as_str(),
+        "root": { "path": "root", "readonly": true },
+        "process": {
+            "user": { "uid": plan.user.user, "gid": plan.user.group },
+            "args": command,
+            "env": environment,
+            "cwd": folder,
+            "noNewPrivileges": true,
+            "capabilities": {
+                "bounding": none, "effective": none, "inheritable": none,
+                "permitted": none, "ambient": none
+            },
+            "rlimits": [
+                { "type": "RLIMIT_CORE", "soft": 0, "hard": 0 },
+                { "type": "RLIMIT_NOFILE", "soft": 1024, "hard": 65536 }
+            ]
+        },
+        "mounts": mounts(plan.manifest),
+        "linux": {
+            "namespaces": [
+                { "type": "user" }, { "type": "pid" }, { "type": "network" }, { "type": "ipc" },
+                { "type": "uts" }, { "type": "mount" }, { "type": "cgroup" }
+            ],
+            "uidMappings": users,
+            "gidMappings": users,
+            "cgroupsPath": cgroup(plan.instance),
+            "resources": {
+                "devices": [{ "allow": false, "access": "rwm" }],
+                // Memory and swap together: no additional swap space.
+                "memory": { "limit": memory, "swap": memory },
+                "cpu": { "period": 100_000, "quota": plan.manifest.cpu_percent * 1000 },
+                "pids": { "limit": plan.manifest.processes }
+            },
+            "seccomp": crate::seccomp::filter(),
+            "maskedPaths": MASKED,
+            "readonlyPaths": READ_ONLY
+        }
+    }))
+}
+
+/// Path of a run's resource group below `/sys/fs/cgroup`.
+pub(crate) fn cgroup(instance: &str) -> String {
+    format!("/qubefabric-prototype/{instance}")
+}
+
+fn mounts(manifest: &Manifest) -> Vec<Value> {
+    let memory = |target: &str, options: &[&str], size: String| {
+        let mut options: Vec<String> = options.iter().map(|&text| text.to_owned()).collect();
+        options.push(size);
+        json!({ "destination": target, "type": "tmpfs", "source": "tmpfs", "options": options })
+    };
+    let closed = ["nosuid", "nodev", "noexec", "mode=1777"];
+    let mut mounts = vec![
+        json!({
+            "destination": "/proc", "type": "proc", "source": "proc",
+            "options": ["nosuid", "nodev", "noexec"]
+        }),
+        memory(
+            "/dev",
+            &["nosuid", "noexec", "strictatime", "mode=755"],
+            "size=64k".to_owned(),
+        ),
+        json!({
+            "destination": "/dev/pts", "type": "devpts", "source": "devpts",
+            "options": ["nosuid", "noexec", "newinstance", "ptmxmode=0666", "mode=0620"]
+        }),
+        memory("/dev/shm", &closed, "size=16m".to_owned()),
+    ];
+    mounts.extend(
+        manifest
+            .writable
+            .iter()
+            .map(|folder| memory(&folder.path, &closed, format!("size={}m", folder.size_mib))),
+    );
+    mounts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use qf_types::Digest;
+
+    fn describe_with(command: Option<Vec<String>>) -> Result<Value, Failure> {
+        let manifest = Manifest {
+            image: Digest::from_sha256([0; 32]),
+            command,
+            memory_mib: 64,
+            cpu_percent: 50,
+            processes: 32,
+            writable: vec![crate::manifest::Writable {
+                path: "/tmp".to_owned(),
+                size_mib: 8,
+            }],
+            stop_timeout_seconds: 10,
+        };
+        describe(&Plan {
+            name: &Id::parse("web").unwrap(),
+            instance: "web-1",
+            manifest: &manifest,
+            defaults: &Defaults::default(),
+            user: User { user: 101, group: 101 },
+            first_user: 1_000_000,
+        })
+    }
+
+    #[test]
+    fn the_boundary_is_complete() {
+        let spec = describe_with(Some(vec!["/run".to_owned()])).unwrap();
+        assert_eq!(spec["root"]["readonly"], true);
+        assert_eq!(spec["process"]["noNewPrivileges"], true);
+        for set in ["bounding", "effective", "inheritable", "permitted", "ambient"] {
+            assert_eq!(spec["process"]["capabilities"][set], json!([]), "{set}");
+        }
+        assert_eq!(spec["linux"]["namespaces"].as_array().unwrap().len(), 7);
+        assert_eq!(spec["linux"]["uidMappings"][0]["hostID"], 1_000_000);
+        assert_eq!(spec["linux"]["resources"]["memory"]["swap"], 64 * 1024 * 1024);
+        assert_eq!(spec["linux"]["resources"]["cpu"]["quota"], 50_000);
+    }
+
+    #[test]
+    fn only_listed_folders_are_writable_and_nothing_comes_from_the_server() {
+        let spec = describe_with(Some(vec!["/run".to_owned()])).unwrap();
+        let mounts = spec["mounts"].as_array().unwrap();
+        assert!(mounts.iter().any(|mount| mount["destination"] == "/tmp"));
+        assert!(mounts.iter().all(|mount| mount["type"] != "bind"));
+    }
+
+    #[test]
+    fn without_a_command_there_is_no_start() {
+        assert!(describe_with(None).is_err());
+    }
+}

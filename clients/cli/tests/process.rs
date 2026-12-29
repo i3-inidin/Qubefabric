@@ -19,14 +19,14 @@ fn version_goes_to_standard_output() {
 }
 
 #[test]
-fn a_missing_function_fails_and_leaves_standard_output_empty() {
+fn a_misunderstood_command_leaves_standard_output_empty() {
     let output = qf(&["cube", "start", "web-1"]);
-    assert_eq!(output.status.code(), Some(3));
+    assert_eq!(output.status.code(), Some(2));
     assert!(output.stdout.is_empty());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("not available yet"));
+    assert!(!output.stderr.is_empty());
 }
 
 #[test]
 fn a_dangerous_name_is_refused() {
-    assert_eq!(qf(&["cube", "start", "../x"]).status.code(), Some(2));
+    assert_eq!(qf(&["cube", "stop", "../x"]).status.code(), Some(2));
 }

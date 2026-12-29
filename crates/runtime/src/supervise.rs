@@ -1,0 +1,95 @@
+//! Accompanies one run of a Cube from its first to its last moment.
+//!
+//! The supervisor is a process of its own. It outlives the command that
+//! started the Cube, keeps the output, observes the end and cleans up.
+
+use std::io::{PipeReader, Write, pipe};
+use std::thread;
+
+use qf_types::{ErrorCode, Failure, OrFail};
+use rustix::process::{Pid, WaitOptions, getpid, set_child_subreaper, setsid, waitpid};
+
+use crate::cube::{Cube, Lock};
+use crate::process::start_ticks;
+use crate::record::{End, Phase, Record, now};
+use crate::{bundle, log, runc};
+
+/// Answer to the waiting start command once the program is running.
+pub(crate) const STARTED: &str = "started";
+
+/// Runs the prepared Cube until it ends. Writes one line to `answer`: either
+/// that the program is running or why it is not.
+///
+/// # Errors
+///
+/// Fails if the end could not be cleaned up or recorded. The Cube is then not
+/// reported as ended by [`crate::status()`] until that has been made up for.
+pub fn supervise(cube: &Cube, mut answer: impl Write) -> Result<(), Failure> {
+    let _lock = cube.lock(Lock::Supervisor)?;
+    let mut record = Record::load(cube)?
+        .filter(|record| matches!(record.phase, Phase::Starting))
+        .ok_or_else(|| Failure::new(ErrorCode::Conflict, "no start is prepared"))?;
+    let instance = cube.instance(record.generation);
+
+    let (pid, output) = match begin(cube, &mut record, &instance) {
+        Ok(running) => running,
+        Err(failure) => {
+            // The start command cleans up and records the reason.
+            let text = failure.to_string().replace('\n', " ");
+            let _ = writeln!(answer, "{text}");
+            return Err(failure);
+        }
+    };
+    let file = cube.log_file();
+    let writer = thread::spawn(move || log::keep(output, &file));
+    // The start command may have been interrupted. The Cube runs regardless.
+    let _ = writeln!(answer, "{STARTED}");
+    let _ = answer.flush();
+    drop(answer);
+
+    let end = wait(pid)?;
+    // First clean up, then record. "Ended" thus also means "nothing is left".
+    runc::delete(cube, &instance)?;
+    bundle::remove(cube)?;
+    let _ = writer.join();
+    record.finish(cube, end)
+}
+
+fn begin(cube: &Cube, record: &mut Record, instance: &str) -> Result<(Pid, PipeReader), Failure> {
+    // Independent of the terminal, and parent of the program that runc leaves
+    // behind. Only a parent learns how a process ended.
+    setsid().or_fail(ErrorCode::Unavailable, "cannot leave the terminal")?;
+    set_child_subreaper(Some(getpid())).or_fail(ErrorCode::Unavailable, "cannot supervise")?;
+
+    let (reader, writer) = pipe().or_fail(ErrorCode::Unavailable, "cannot connect output")?;
+    let number = runc::create(cube, instance, writer)?;
+    let gone = || Failure::new(ErrorCode::Invalid, "the prepared process has ended");
+    record.phase = Phase::Running {
+        pid: number,
+        ticks: start_ticks(number).ok_or_else(gone)?,
+        started_at: now(),
+    };
+    // Recorded before the program runs: it can never run unknown to anyone.
+    record.save(cube)?;
+    runc::start(cube, instance)?;
+    Ok((Pid::from_raw(number).ok_or_else(gone)?, reader))
+}
+
+fn wait(pid: Pid) -> Result<End, Failure> {
+    loop {
+        match waitpid(Some(pid), WaitOptions::empty()) {
+            Ok(Some((_, status))) => {
+                if let Some(code) = status.exit_status() {
+                    return Ok(End::Exit(code));
+                }
+                if let Some(signal) = status.terminating_signal() {
+                    return Ok(End::Signal(signal));
+                }
+            }
+            Ok(None) | Err(rustix::io::Errno::INTR) => {}
+            Err(error) => {
+                return Err(error).or_fail(ErrorCode::UnknownOutcome, "cannot observe the end");
+            }
+        }
+    }
+}

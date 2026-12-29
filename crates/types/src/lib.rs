@@ -7,11 +7,13 @@
 mod counter;
 mod digest;
 mod error;
+mod failure;
 mod id;
 
 pub use counter::{Generation, Revision};
 pub use digest::Digest;
 pub use error::ErrorCode;
+pub use failure::{Failure, OrFail};
 pub use id::Id;
 
 /// Why a text or number could not be turned into one of the common types.

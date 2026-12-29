@@ -27,3 +27,24 @@ jobs:
         run: rustup toolchain install
       - name: Run all checks
         run: sh tools/check.sh
+      # Formatting and dependency versions can be taken over from here.
+      - name: Show automatic corrections
+        if: failure()
+        run: |
+          cargo generate-lockfile
+          cargo fmt --all
+          git --no-pager diff --no-color
+
+  cube:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: rustup toolchain install && cargo build --workspace --locked
+      - name: Fetch test images
+        run: mkdir images && sh tests/cube/images.sh images
+      - name: Run real Cubes
+        run: sudo env QF_THROWAWAY_MACHINE=yes sh tests/cube/run.sh target/debug images

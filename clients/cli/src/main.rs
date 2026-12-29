@@ -5,23 +5,45 @@
 mod command;
 
 use std::io::Write;
-use std::process::ExitCode;
+use std::process::{Command, ExitCode};
+
+use command::Action;
+
+const USAGE: u8 = 2;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|argument| argument.to_string_lossy().into_owned())
         .collect();
-    let answer = command::answer(&arguments);
+    match command::decide(&arguments) {
+        // A closed pipe must not turn a failure into a success.
+        Action::Show(text) => match writeln!(std::io::stdout(), "{text}") {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(_) => ExitCode::FAILURE,
+        },
+        Action::Refuse(text) => {
+            let _ = writeln!(std::io::stderr(), "{text}");
+            ExitCode::from(USAGE)
+        }
+        Action::Runtime(arguments) => runtime(&arguments),
+    }
+}
 
-    // A closed pipe must not turn a failure into a success.
-    let written = if answer.exit == command::Exit::Success {
-        writeln!(std::io::stdout(), "{}", answer.text)
-    } else {
-        writeln!(std::io::stderr(), "{}", answer.text)
-    };
-    match written {
-        Ok(()) => ExitCode::from(answer.exit as u8),
-        Err(_) => ExitCode::FAILURE,
+/// Calls the helper that lies next to this program and passes on its result.
+fn runtime(arguments: &[String]) -> ExitCode {
+    let status = std::env::current_exe()
+        .map(|path| path.with_file_name("qf-runtime"))
+        .and_then(|path| Command::new(path).args(arguments).status());
+    match status {
+        // Without an exit code the helper was ended from outside.
+        Ok(status) => status
+            .code()
+            .and_then(|code| u8::try_from(code).ok())
+            .map_or(ExitCode::FAILURE, ExitCode::from),
+        Err(error) => {
+            let _ = writeln!(std::io::stderr(), "cannot run qf-runtime: {error}");
+            ExitCode::FAILURE
+        }
     }
 }

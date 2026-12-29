@@ -1,0 +1,18 @@
+[package]
+name = "qf-runtime-app"
+description = "Helper with root rights that starts and stops Cubes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "qf-runtime"
+path = "src/main.rs"
+
+[dependencies]
+qf-runtime.workspace = true
+qf-types.workspace = true
+
+[lints]
+workspace = true

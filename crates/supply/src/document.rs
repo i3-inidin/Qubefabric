@@ -1,0 +1,50 @@
+//! The parts of the OCI image documents that are used here.
+
+use serde::Deserialize;
+
+/// Points to a blob by checksum and size.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Descriptor {
+    pub(crate) media_type: String,
+    pub(crate) digest: String,
+    pub(crate) size: u64,
+}
+
+/// The image manifest.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ManifestDocument {
+    pub(crate) schema_version: u32,
+    pub(crate) config: Descriptor,
+    pub(crate) layers: Vec<Descriptor>,
+}
+
+/// The image configuration.
+#[derive(Debug, Deserialize)]
+pub(crate) struct ConfigDocument {
+    pub(crate) os: String,
+    pub(crate) architecture: String,
+    #[serde(default)]
+    pub(crate) config: Option<ProcessDocument>,
+    pub(crate) rootfs: RootDocument,
+}
+
+/// Checksums of the unpacked layers, lowest layer first.
+#[derive(Debug, Deserialize)]
+pub(crate) struct RootDocument {
+    pub(crate) diff_ids: Vec<String>,
+}
+
+/// What the image author suggests for the process. Tools write `null` as well
+/// as leaving fields out, so every field is optional.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub(crate) struct ProcessDocument {
+    pub(crate) user: Option<String>,
+    pub(crate) env: Option<Vec<String>>,
+    pub(crate) entrypoint: Option<Vec<String>>,
+    pub(crate) cmd: Option<Vec<String>>,
+    pub(crate) working_dir: Option<String>,
+    pub(crate) stop_signal: Option<String>,
+}
