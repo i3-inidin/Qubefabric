@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs real containers as Cubes and checks what happens on the server.
 #
-# Usage: run.sh <folder with qf and qf-runtime> <folder with test images>
+# Usage: run.sh <folder with the built programs> <folder with test images>
 # Needs root rights and changes the computer. Only for throwaway machines.
 set -u
 programs=$1
@@ -66,8 +66,12 @@ only_loopback() { # only_loopback <pid>: no other network device exists
 }
 identity() { qf cube status web | sed -n 's/^Identity  //p'; }
 no_stray_key() { # only the issuer stores a private key
-    [ "$(grep -rl 'PRIVATE KEY' /var/lib/qubefabric-prototype /run/qubefabric-prototype)" = \
-        /var/lib/qubefabric-prototype/issuer/key.pem ]
+    # Libraries inside the image contain the words as well, but no key.
+    grep -rl 'PRIVATE KEY' /var/lib/qubefabric-prototype /run/qubefabric-prototype |
+        grep -v "^$data/web/bundle/rootfs/" >"$work/keys"
+    cat "$work/keys"
+    [ "$(cat "$work/keys")" = /var/lib/qubefabric-prototype/issuer/key.pem ] &&
+        ! grep -rlx -- '-----BEGIN PRIVATE KEY-----' "$data"
 }
 nothing_left() { # nothing_left <name>
     ! ls -d "$groups/$1"-* 2>/dev/null && ! ls -d "$data/$1/bundle" 2>/dev/null

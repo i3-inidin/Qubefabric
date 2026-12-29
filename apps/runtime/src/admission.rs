@@ -15,8 +15,9 @@ const ISSUER: &str = "/var/lib/qubefabric-prototype/issuer";
 /// Holds the identity of one run for as long as the run lasts.
 ///
 /// The private key exists in the memory of the supervisor only. It is never
-/// written to disk and the program inside the Cube cannot reach it. The
-/// protected connections of area 2 will use it.
+/// stored in a file and the program inside the Cube cannot reach it. The
+/// protected connections of area 2 will use it. It is lost together with the
+/// supervisor: such a Cube needs a restart to get an identity again.
 #[derive(Default)]
 pub struct Desk {
     current: Option<(SigningKey, Identity)>,

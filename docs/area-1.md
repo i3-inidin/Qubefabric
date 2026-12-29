@@ -9,12 +9,12 @@ image from the command line, look at its state and stop it in an orderly way.
 |---|---|---|
 | 1.1 Foundation | The workspace builds, tests and quality checks run with one command. | done |
 | 1.2 First Cube | `qf` starts a local image as an isolated Cube without a volume, shows its real state and stops it. See [try a Cube](try-a-cube.md). | done |
-| 1.3 Trust | Only an image with a matching digest and a valid signature starts. Every start gets a fresh identity. | next |
-| 1.4 Permission | An administrator signs in, sees a preview and confirms. Each action is recorded. | open |
+| 1.3 Trust | Only an image with a matching digest and a valid signature starts. Every start gets a fresh identity. See [trust](trust.md). | done |
+| 1.4 Permission | An administrator signs in, sees a preview and confirms. Each action is recorded. | next |
 | 1.5 Installation | One command installs, one removes everything again. The services start with the server. | open |
 
-Step 1.2 runs in the development environment only. It is not a release: until
-1.3 and 1.4 are done, the programs refuse to be installed on a server.
+Everything so far runs on throwaway machines only. It is not a release: there is
+no installation before 1.4 is done.
 
 ## Boundaries
 
