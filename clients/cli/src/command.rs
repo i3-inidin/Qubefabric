@@ -101,7 +101,13 @@ mod tests {
 
     #[test]
     fn wrong_input_is_a_usage_error() {
-        for line in ["cube", "cube start", "cube start a b", "cube start ../x", "nonsense"] {
+        for line in [
+            "cube",
+            "cube start",
+            "cube start a b",
+            "cube start ../x",
+            "nonsense",
+        ] {
             assert_eq!(run(line).exit, Exit::Usage, "accepted {line:?}");
         }
     }

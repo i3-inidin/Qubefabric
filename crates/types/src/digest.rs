@@ -33,8 +33,8 @@ impl Digest {
             return Err(Malformed("digest must have 64 hex digits"));
         }
         let mut value = [0_u8; 32];
-        for (target, pair) in value.iter_mut().zip(hex.chunks_exact(2)) {
-            *target = (nibble(pair[0])? << 4) | nibble(pair[1])?;
+        for (target, [high, low]) in value.iter_mut().zip(hex.as_chunks::<2>().0) {
+            *target = (nibble(*high)? << 4) | nibble(*low)?;
         }
         Ok(Self(value))
     }
