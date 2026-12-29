@@ -12,8 +12,10 @@
 
 mod date;
 mod entry;
+mod remote;
 mod store;
 
 pub use date::date;
 pub use entry::{Entry, Line, Step};
+pub use remote::{Question, Reply, Writer, answer};
 pub use store::{Audit, Journal, Reading};

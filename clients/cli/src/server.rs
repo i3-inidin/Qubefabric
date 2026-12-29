@@ -140,7 +140,7 @@ fn request(saved: &Saved, command: &Command) -> Result<Reply, Failure> {
 
 fn connect() -> Result<(UnixStream, String), Failure> {
     let stream = UnixStream::connect(SOCKET)
-        .or_fail(ErrorCode::Unavailable, "the service qf-api does not answer")?;
+        .or_fail(ErrorCode::Unavailable, "the server does not answer, is Qubefabric running?")?;
     let greeting: Greeting = receive(&stream, Some(Duration::from_secs(10)))?;
     Ok((stream, greeting.nonce))
 }

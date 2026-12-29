@@ -35,6 +35,7 @@ check "a Cube is running" shell lasting 'trap "exit 0" TERM; while :; do sleep 1
 sleep 1
 kill "$service"
 wait "$service" 2>/dev/null
+check "all services end with it" eventually sh -c "! pgrep -x 'qf-(api|audit|issuer|local)'"
 : >"$work/api.log"
 serve
 refuses "every session has ended" 1 qf whoami

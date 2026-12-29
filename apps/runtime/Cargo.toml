@@ -13,7 +13,9 @@ path = "src/main.rs"
 [dependencies]
 qf-crypto.workspace = true
 qf-identity.workspace = true
+qf-quorum.workspace = true
 qf-runtime.workspace = true
+qf-service.workspace = true
 qf-supply.workspace = true
 qf-types.workspace = true
 

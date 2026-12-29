@@ -21,7 +21,9 @@ failed=0
 # and images, but nothing else needs to be open for them.
 chmod 755 "$work"
 mkdir "$bin"
-cp "$1/qf" "$1/qf-api" "$1/qf-runtime" "$1/qf-sign-image" "$bin"
+for name in qf qf-api qf-audit qf-host qf-issuer qf-local qf-runtime qf-setup qf-sign-image; do
+    cp "$1/$name" "$bin"
+done
 cp -r "$2" "$work/images"
 images=$work/images
 useradd --system --shell /bin/sh tester

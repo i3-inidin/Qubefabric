@@ -3,9 +3,8 @@
 
 mod sample;
 
-use std::fs::{self, Permissions};
+use std::fs;
 use std::io::Read;
-use std::os::unix::fs::PermissionsExt;
 
 use qf_crypto::SigningKey;
 use qf_supply::{Image, Trust, sign};
@@ -18,8 +17,7 @@ fn signed(test: &str) -> (Sample, Trust) {
     let key = SigningKey::generate().unwrap();
     let approval = sign(&sample.folder, &key).unwrap();
     assert_eq!(*approval.digest(), sample.image);
-    let trust = Trust::new(sample.folder.join("keys"));
-    trust.add(&key.public().unwrap()).unwrap();
+    let trust = Trust::new(vec![key.public().unwrap()]);
     (sample, trust)
 }
 
@@ -44,10 +42,10 @@ fn a_signed_image_opens_and_names_its_defaults() {
 #[test]
 fn unsigned_and_strangely_signed_images_are_refused() {
     let sample = sample("unsigned", native());
-    let trust = Trust::new(sample.folder.join("keys"));
-    assert_eq!(refused(&sample, &trust), ErrorCode::MissingProof); // no key at all
+    let nobody = Trust::new(Vec::new());
+    assert_eq!(refused(&sample, &nobody), ErrorCode::MissingProof); // no key at all
     let ours = SigningKey::generate().unwrap().public().unwrap();
-    trust.add(&ours).unwrap();
+    let trust = Trust::new(vec![ours.clone()]);
     assert_eq!(refused(&sample, &trust), ErrorCode::MissingProof); // no signature
     let stranger = SigningKey::generate().unwrap();
     sign(&sample.folder, &stranger).unwrap();
@@ -60,23 +58,6 @@ fn unsigned_and_strangely_signed_images_are_refused() {
     let copy = folder.join(format!("{}.sig", ours.fingerprint()));
     fs::rename(folder.join(format!("{theirs}.sig")), copy).unwrap();
     assert_eq!(refused(&sample, &trust), ErrorCode::Denied); // passed off as ours
-}
-
-#[test]
-fn a_removed_key_no_longer_counts() {
-    let (sample, trust) = signed("removed");
-    let name = trust.keys().unwrap()[0].fingerprint();
-    trust.remove(&name).unwrap();
-    assert_eq!(refused(&sample, &trust), ErrorCode::MissingProof);
-    assert!(trust.remove(&name).is_err());
-}
-
-#[test]
-fn a_list_of_keys_that_others_can_change_is_not_used() {
-    let (sample, trust) = signed("writable");
-    let keys = sample.folder.join("keys");
-    fs::set_permissions(&keys, Permissions::from_mode(0o777)).unwrap();
-    assert_eq!(refused(&sample, &trust), ErrorCode::Denied);
 }
 
 #[test]

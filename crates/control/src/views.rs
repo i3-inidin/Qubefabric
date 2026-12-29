@@ -28,15 +28,13 @@ pub fn account(session: &Session, held: &[Role], active: Option<&Activations>) -
 }
 
 /// The latest entries of the audit and everything that is wrong with it.
-pub fn audit(reading: &Reading, last: u32) -> String {
-    let count = usize::try_from(last).unwrap_or(usize::MAX);
-    let first = reading.lines.len().saturating_sub(count);
+pub fn audit(reading: &Reading) -> String {
     let mut text = String::new();
-    for line in &reading.lines[first..] {
+    for line in &reading.lines {
         let _ = writeln!(text, "{}", entry(line));
     }
     if reading.damage.is_empty() {
-        let _ = write!(text, "{} entries, complete", reading.lines.len());
+        let _ = write!(text, "{} entries, complete", reading.total);
     } else {
         let _ = write!(text, "WARNING: the audit was damaged or changed");
         for place in &reading.damage {

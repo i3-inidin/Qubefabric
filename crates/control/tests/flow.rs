@@ -6,7 +6,7 @@ mod support;
 use qf_audit::Step;
 use qf_control::Control;
 use qf_crypto::SigningKey;
-use qf_login::Accounts;
+use qf_types::{ErrorCode, Failure};
 use qf_protocol::{Command, Order, Reply};
 use support::{NONCE, Server, succeeded};
 
@@ -34,7 +34,7 @@ fn force() -> Order {
 
 #[test]
 fn a_confirmed_order_takes_effect_once() {
-    let server = Server::new("once", &ALL);
+    let server = Server::new(&ALL);
     let client = server.sign_in(&server.person).unwrap();
     client.activate("operation");
     let preview = client.preview(&start());
@@ -52,7 +52,7 @@ fn a_confirmed_order_takes_effect_once() {
 
 #[test]
 fn without_an_active_role_nothing_happens() {
-    let server = Server::new("role", &["operation"]);
+    let server = Server::new(&["operation"]);
     let client = server.sign_in(&server.person).unwrap();
     let preview = client.preview(&start());
     assert_eq!(preview.missing_role.as_deref(), Some("operation"));
@@ -66,7 +66,7 @@ fn without_an_active_role_nothing_happens() {
 
 #[test]
 fn a_changed_situation_needs_a_new_look() {
-    let server = Server::new("stale", &ALL);
+    let server = Server::new(&ALL);
     let client = server.sign_in(&server.person).unwrap();
     client.activate("operation");
     let preview = client.preview(&stop());
@@ -79,7 +79,7 @@ fn a_changed_situation_needs_a_new_look() {
 
 #[test]
 fn a_confirmation_fits_only_what_was_shown() {
-    let server = Server::new("swap", &ALL);
+    let server = Server::new(&ALL);
     let client = server.sign_in(&server.person).unwrap();
     client.activate("operation");
     client.activate("forced-end");
@@ -100,7 +100,7 @@ fn a_confirmation_fits_only_what_was_shown() {
 
 #[test]
 fn losing_data_needs_the_personal_key_for_this_very_order() {
-    let server = Server::new("proof", &ALL);
+    let server = Server::new(&ALL);
     let client = server.sign_in(&server.person).unwrap();
     client.activate("forced-end");
     let preview = client.preview(&force());
@@ -117,7 +117,7 @@ fn losing_data_needs_the_personal_key_for_this_very_order() {
 
 #[test]
 fn what_cannot_be_recorded_does_not_happen_unless_it_protects() {
-    let server = Server::new("full", &ALL);
+    let server = Server::new(&ALL);
     let client = server.sign_in(&server.person).unwrap();
     client.activate("operation");
     let (starting, stopping) = (client.preview(&start()), client.preview(&stop()));
@@ -133,7 +133,7 @@ fn what_cannot_be_recorded_does_not_happen_unless_it_protects() {
 
 #[test]
 fn only_the_right_key_signs_in_and_only_for_as_long_as_the_account_exists() {
-    let server = Server::new("access", &ALL);
+    let server = Server::new(&ALL);
     assert!(server.sign_in(&SigningKey::generate().unwrap()).is_err());
     let client = server.sign_in(&server.person).unwrap();
     assert!(succeeded(&client.ask(&Command::Account)));
@@ -141,13 +141,14 @@ fn only_the_right_key_signs_in_and_only_for_as_long_as_the_account_exists() {
     let recorded = client.message(&Command::Account);
     assert!(succeeded(&server.control.answer(NONCE, &recorded)));
     assert!(!succeeded(&server.control.answer("another", &recorded)));
-    std::fs::remove_file(server.folder.join("admin.json")).unwrap();
+    let gone = Failure::new(ErrorCode::Denied, "there is no such account");
+    *server.accounts.0.lock().unwrap() = Err(gone);
     assert!(!succeeded(&client.ask(&Command::Account)));
 }
 
 #[test]
 fn a_closed_session_stays_closed_and_takes_its_roles_along() {
-    let server = Server::new("closed", &ALL);
+    let server = Server::new(&ALL);
     let client = server.sign_in(&server.person).unwrap();
     client.activate("operation");
     assert!(succeeded(&client.ask(&Command::SignOut)));
@@ -160,7 +161,7 @@ fn a_closed_session_stays_closed_and_takes_its_roles_along() {
 
 #[test]
 fn the_audit_names_everything_but_no_command_line() {
-    let server = Server::new("audit", &ALL);
+    let server = Server::new(&ALL);
     let client = server.sign_in(&server.person).unwrap();
     client.activate("operation");
     let preview = client.preview(&start());
@@ -183,17 +184,28 @@ fn the_audit_names_everything_but_no_command_line() {
 
 #[test]
 fn an_order_without_a_known_end_is_marked_after_a_restart() {
-    let server = Server::new("unclear", &ALL);
+    let server = Server::new(&ALL);
     let client = server.sign_in(&server.person).unwrap();
     client.activate("operation");
     let preview = client.preview(&start());
     client.confirm(&preview, &start(), None);
     // The service ended before it could record the result.
     server.audit.entries.lock().unwrap().pop();
-    let accounts = Accounts::new(server.folder.clone());
+    let accounts = Box::new(server.accounts.clone());
     Control::new(accounts, server.helper.clone(), server.audit.clone()).unwrap();
     let entries = server.audit.entries.lock().unwrap();
     let unclear = &entries[entries.len() - 2];
     assert_eq!(unclear.step, Step::Unclear);
     assert_eq!(unclear.target, "cube web");
+}
+
+#[test]
+fn a_state_that_cannot_be_confirmed_is_named_as_the_reason() {
+    let server = Server::new(&ALL);
+    let client = server.sign_in(&server.person).unwrap();
+    let old = Failure::new(ErrorCode::Stale, "a backup was restored");
+    *server.accounts.0.lock().unwrap() = Err(old);
+    assert!(!succeeded(&client.ask(&Command::Account)));
+    let refusal = server.sign_in(&server.person).err().unwrap();
+    assert!(matches!(refusal, Reply::Result { code: 1, text } if text.contains("backup")));
 }

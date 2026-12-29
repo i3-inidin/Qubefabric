@@ -1,0 +1,57 @@
+//! Runs the helper `qf-runtime`.
+
+use std::io::Write;
+use std::process::{Command, Stdio};
+
+use qf_service::{Errand, Report};
+use qf_types::{ErrorCode, Failure, OrFail};
+
+use crate::start::sibling;
+
+const WHAT: &str = "cannot run qf-runtime";
+
+/// What `qf-api` may ask for. Everything else the helper can do is internal.
+const ALLOWED: [&str; 9] = [
+    "check",
+    "start",
+    "stop",
+    "force-end",
+    "status",
+    "trust",
+    "distrust",
+    "trusted",
+    "server",
+];
+
+/// Runs the helper once and returns what it says.
+pub fn run(errand: &Errand) -> Result<Report, Failure> {
+    let first = errand.words.first().map(String::as_str);
+    if !first.is_some_and(|word| ALLOWED.contains(&word)) {
+        return Err(Failure::new(ErrorCode::Denied, "unknown errand"));
+    }
+    let mut child = Command::new(sibling("qf-runtime")?)
+        .args(&errand.words)
+        .env_clear()
+        .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
+        .current_dir("/")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .or_fail(ErrorCode::Unavailable, WHAT)?;
+    if let Some(mut stdin) = child.stdin.take() {
+        // A helper that refuses early does not read its input.
+        let _ = stdin.write_all(errand.input.as_bytes());
+    }
+    let output = child
+        .wait_with_output()
+        .or_fail(ErrorCode::UnknownOutcome, WHAT)?;
+    let code = output.status.code().and_then(|code| u8::try_from(code).ok());
+    let Some(code) = code else {
+        let text = "qf-runtime was interrupted, please check the state";
+        return Err(Failure::new(ErrorCode::UnknownOutcome, text));
+    };
+    let text = if code == 0 { output.stdout } else { output.stderr };
+    let text = String::from_utf8_lossy(&text).trim_end().to_owned();
+    Ok(Report { code, text })
+}

@@ -1,0 +1,19 @@
+[package]
+name = "qf-host-app"
+description = "Starts the services and runs the helper with root rights"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "qf-host"
+path = "src/main.rs"
+
+[dependencies]
+qf-service.workspace = true
+qf-types.workspace = true
+rustix.workspace = true
+
+[lints]
+workspace = true

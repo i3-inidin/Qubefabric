@@ -10,18 +10,44 @@ check "a personal key is created" create_key "$passphrase" "$passphrase"
 check "it is private" sh -c "[ \$(stat -c %a '$key') = 600 ]"
 check "it is protected by the passphrase" sh -c "! grep -q 'PRIVATE KEY' '$key'"
 public=$work/session/admin.pub.pem
-refuses "an ordinary user cannot create accounts" 1 \
-    runuser -u tester -- "$bin/qf-api" setup admin "$public"
-check "the installation creates the account" "$bin/qf-api" setup admin "$public"
-refuses "there is no second first administrator" 1 "$bin/qf-api" setup other "$public"
 
 echo "Sign-in"
 refuses "without the service nothing happens" 1 login
+refuses "no service runs on its own" 1 "$bin/qf-api"
 # A small disk of its own, so that it can really be filled later.
 mkdir -p "$audit"
 mount -t tmpfs -o size=1m,mode=700 none "$audit"
 serve
-refuses "a second service is refused" 1 "$bin/qf-api" serve
+refuses "a second service is refused" 1 "$bin/qf-host"
+refuses "without an account nobody gets in" 1 login
+first() { echo "$1" | "$bin/qf-setup" start-over admin "$public"; }
+refuses "an ordinary user cannot create accounts" 1 \
+    runuser -u tester -- "$bin/qf-setup" start-over admin "$public"
+refuses "without a confirmation no account is created" 1 first no
+check "root creates the first administrator" first yes
+service_user() { ps -o uid= -C "$1" | tr -d ' '; }
+for name in qf-api qf-audit qf-issuer qf-local; do
+    check "$name has a user number of its own" test "$(service_user "$name")" -gt 2147418112
+    check "$name cannot gain rights" grep -qx 'NoNewPrivs:	1' "/proc/$(pgrep -x "$name")/status"
+done
+check "all of them differ" sh -c "[ \$(ps -o uid= -C qf-api,qf-audit,qf-issuer,qf-local | sort -u | wc -l) = 4 ]"
+as_api() { setpriv --reuid "$(service_user qf-api)" --regid "$(service_user qf-api)" --clear-groups "$@"; }
+refuses "qf-api cannot open the audit" 2 as_api ls "$audit"
+refuses "qf-api cannot open the key of the issuer" 1 \
+    as_api cat /var/lib/qubefabric-prototype/issuer/key.pem
+cat >"$work/ask.py" <<'EOF'
+import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.connect("/run/qubefabric-prototype/" + sys.argv[1] + ".sock")
+s.sendall(sys.argv[2].encode() + b"\n")
+print(s.recv(100000).decode())
+EOF
+denies() { "$@" | grep -q '"code":"denied"'; }
+errand='{"words":["trusted"],"input":""}'
+check "an ordinary user reaches no internal service" denies runuser -u tester -- python3 "$work/ask.py" host "$errand"
+check "qf-api cannot change the accounts" denies as_api python3 "$work/ask.py" local '{"change":{"distrustKey":"x"}}'
+check "qf-api can only ask for known errands" denies as_api \
+    python3 "$work/ask.py" host '{"words":["supervise","web"],"input":""}'
 refuses "without a session nothing is shown" 1 qf cube status web
 wrong() { printf 'another passphrase\n' | person login admin --key "$key"; }
 refuses "a wrong passphrase is refused" 1 wrong

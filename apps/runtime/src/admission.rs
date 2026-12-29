@@ -1,16 +1,9 @@
 //! Connects the runtime with the issuer of identities.
-//!
-//! Until the services run separately (step 1.5), the issuer works inside this
-//! program. Its key is only readable for root.
-
-use std::path::Path;
 
 use qf_crypto::SigningKey;
-use qf_identity::{Binding, Identity, Issuer, Request};
+use qf_identity::{Binding, Identity, Request, obtain};
 use qf_runtime::{Admission, Run};
-use qf_types::{ErrorCode, Failure};
-
-const ISSUER: &str = "/var/lib/qubefabric-prototype/issuer";
+use qf_types::Failure;
 
 /// Holds the identity of one run for as long as the run lasts.
 ///
@@ -32,12 +25,7 @@ impl Admission for Desk {
             boot: run.boot.clone(),
         };
         let key = SigningKey::generate()?;
-        let issuer = Issuer::open(Path::new(ISSUER))?;
-        let identity = issuer.issue(Request::new(binding.clone(), &key)?)?;
-        if !identity.is_for(&binding, issuer.public()) {
-            let text = "the issued identity does not belong to this run";
-            return Err(Failure::new(ErrorCode::Denied, text));
-        }
+        let identity = obtain(&Request::new(binding, &key)?)?;
         let name = identity.key().fingerprint().to_string();
         self.current = Some((key, identity));
         Ok(name)

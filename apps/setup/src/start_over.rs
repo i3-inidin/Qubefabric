@@ -1,0 +1,75 @@
+//! Makes one person the only administrator.
+
+use std::path::Path;
+
+use qf_access::Role;
+use qf_audit::{Entry, Journal, Step, Writer};
+use qf_crypto::PublicKey;
+use qf_login::Account;
+use qf_quorum::{Change, State, change, read};
+use qf_types::{ErrorCode, Failure, Id, OrFail};
+
+use crate::system::as_root;
+use crate::{confirm, say};
+
+/// Reads the name and the public key of the person. They hold every role but
+/// must activate it before use. One person is enough to run the server.
+pub fn administrator(name: &str, key: &Path) -> Result<Account, Failure> {
+    let pem = std::fs::read(key).or_fail(ErrorCode::Invalid, "public key")?;
+    Ok(Account {
+        name: Id::parse(name).or_fail(ErrorCode::Invalid, "account name")?,
+        key: PublicKey::from_pem(&pem)?,
+        roles: Role::ALL.iter().map(|role| role.name().to_owned()).collect(),
+    })
+}
+
+/// Records and carries out the change.
+pub fn apply(account: &Account, action: &str) -> Result<State, Failure> {
+    let entry = |step, detail: &str| Entry {
+        actor: "root".to_owned(),
+        action: action.to_owned(),
+        target: format!("account {}", account.name),
+        order: String::new(),
+        step,
+        detail: detail.to_owned(),
+    };
+    let detail = format!("key {}", account.key.fingerprint());
+    Writer.record(entry(Step::Confirmed, &detail))?;
+    let result = change(Change::StartOver(account.to_record()?));
+    let step = if result.is_ok() { Step::Done } else { Step::Failed };
+    let reason = result.as_ref().err().map(ToString::to_string);
+    let _ = Writer.record(entry(step, &reason.unwrap_or_default()));
+    result
+}
+
+/// Shows what will be lost, asks and starts over.
+pub fn start_over(name: &str, key: &Path) -> Result<(), Failure> {
+    as_root()?;
+    let account = administrator(name, key)?;
+    let now = match read() {
+        Ok(state) => {
+            let accounts: Vec<&str> = state.accounts.iter().map(|one| one.name()).collect();
+            format!(
+                "Forgets   accounts: {}, trusted image keys: {}",
+                if accounts.is_empty() {
+                    "none".to_owned()
+                } else {
+                    accounts.join(", ")
+                },
+                state.image_keys.len()
+            )
+        }
+        Err(failure) if failure.code() == ErrorCode::Stale => format!("Reason    {failure}"),
+        Err(failure) => return Err(failure),
+    };
+    confirm(&format!(
+        "{now}\n\
+         Afterwards {} with key {} is the only administrator\n\
+         Remains   Cubes keep running, the audit continues",
+        account.name,
+        account.key.fingerprint()
+    ))?;
+    apply(&account, "start-over")?;
+    say(&format!("{name} is now the only administrator"));
+    Ok(())
+}

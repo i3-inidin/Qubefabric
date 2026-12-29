@@ -1,11 +1,12 @@
 //! The local issuer and its memory of what it has issued.
 
 use std::fs::{self, DirBuilder, File, OpenOptions};
-use std::io::{self, Write};
+use std::io;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 use qf_crypto::{PublicKey, SigningKey};
+use qf_service::store;
 use qf_types::{ErrorCode, Failure, Generation, Id, OrFail};
 
 use crate::binding::{Identity, Request};
@@ -118,17 +119,4 @@ fn lock(folder: &Path) -> Result<File, Failure> {
     let file = file.or_fail(ErrorCode::Unavailable, what)?;
     file.lock().or_fail(ErrorCode::Unavailable, what)?;
     Ok(file)
-}
-
-/// Writes a file completely or not at all, readable for its owner only.
-fn store(path: &Path, data: &[u8]) -> io::Result<()> {
-    let draft = path.with_extension("new");
-    let mut options = OpenOptions::new();
-    options.create(true).truncate(true).write(true).mode(0o600);
-    let mut file = options.open(&draft)?;
-    file.write_all(data)?;
-    file.sync_all()?;
-    fs::rename(&draft, path)?;
-    path.parent()
-        .map_or(Ok(()), |folder| File::open(folder)?.sync_all())
 }

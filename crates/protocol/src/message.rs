@@ -88,6 +88,8 @@ pub enum Command {
     },
     /// Lists the keys whose images are accepted.
     TrustedKeys,
+    /// Shows how the server itself is doing.
+    Server,
     /// Shows the latest entries of the audit.
     Audit {
         /// How many.

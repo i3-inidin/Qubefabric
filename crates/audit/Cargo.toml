@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 qf-crypto.workspace = true
+qf-service.workspace = true
 qf-types.workspace = true
 serde.workspace = true
 serde_json.workspace = true

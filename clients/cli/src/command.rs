@@ -15,6 +15,7 @@ Sign in:
   qf logout                       end the session and all roles
 
 Look, always possible:
+  qf server                       show the server and its protection
   qf cube status <name>           show what the Cube is really doing
   qf image trusted                list the accepted image keys
   qf audit [--last <number>]      show who did what, 20 entries without a number
@@ -116,6 +117,7 @@ pub fn decide(arguments: &[String]) -> Action {
         ["whoami"] => Action::Ask(Command::Account),
         ["role", "activate", role] => activate(role, "60"),
         ["role", "activate", role, "--minutes", minutes] => activate(role, minutes),
+        ["server"] => Action::Ask(Command::Server),
         ["audit"] => audit("20"),
         ["audit", "--last", count] => audit(count),
         ["cube", rest @ ..] => cube(rest),
@@ -214,6 +216,7 @@ mod tests {
     fn looking_needs_no_confirmation() {
         for line in [
             "whoami",
+            "server",
             "audit",
             "audit --last 5",
             "cube status web",

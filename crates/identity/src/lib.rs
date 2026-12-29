@@ -6,12 +6,14 @@
 //!
 //! An identity says who somebody is. It permits nothing.
 //!
-//! **Not covered yet:** expiry (needs trusted time), withdrawal (area 2) and
-//! protection against resetting the whole server to an older state (needs the
-//! counter of a security chip, step 1.5).
+//! **Not covered yet:** expiry (needs trusted time), withdrawal (area 2). An
+//! identity is bound to one start of the server, so the memory of the issuer needs
+//! no protection against being reset to an older state.
 
 mod binding;
 mod issuer;
+mod remote;
 
-pub use binding::{Binding, Identity, Request};
+pub use binding::{Binding, Document, Identity, Request};
 pub use issuer::Issuer;
+pub use remote::{Issued, obtain};

@@ -18,9 +18,10 @@ use crate::supervise::STARTED;
 use crate::unpack::USERS;
 
 /// User numbers for Cubes: 0x70000000 to 0x7FFFFFFF. Other programs that hand
-/// out user numbers, such as systemd and adduser, stay below.
+/// out user numbers, such as systemd and adduser, stay below. The last block
+/// belongs to the services of Qubefabric.
 const FIRST_USER: u32 = 0x7000_0000;
-const CUBE_LIMIT: u32 = 4096;
+const CUBE_LIMIT: u32 = 4095;
 
 /// Starts the Cube with an image from the given folder and returns the name of
 /// the new run. On return the program is running. The image must be signed by a

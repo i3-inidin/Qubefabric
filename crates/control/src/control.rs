@@ -22,7 +22,7 @@ const REFUSAL_INTERVAL: Duration = Duration::from_secs(10);
 
 /// The service behind all user interfaces.
 pub struct Control<E, J> {
-    accounts: Accounts,
+    accounts: Box<dyn Accounts>,
     pub(crate) executor: E,
     pub(crate) journal: J,
     pub(crate) state: Mutex<State>,
@@ -54,15 +54,8 @@ impl<E: Executor, J: Journal> Control<E, J> {
     /// # Errors
     ///
     /// Fails if the audit cannot be read or written.
-    pub fn new(accounts: Accounts, executor: E, journal: J) -> Result<Self, Failure> {
-        let mut open: Vec<Entry> = Vec::new();
-        for line in journal.read()?.lines {
-            open.retain(|entry| entry.order != line.entry.order);
-            if line.entry.step == Step::Confirmed {
-                open.push(line.entry);
-            }
-        }
-        for entry in open {
+    pub fn new(accounts: Box<dyn Accounts>, executor: E, journal: J) -> Result<Self, Failure> {
+        for entry in journal.unfinished()? {
             let detail = "the service ended before the result was known".to_owned();
             let step = Step::Unclear;
             journal.record(Entry {
@@ -107,15 +100,21 @@ impl<E: Executor, J: Journal> Control<E, J> {
         signature: &[u8],
     ) -> Result<Reply, Failure> {
         let content = sign_in_content(nonce, account, key);
-        let opened = Id::parse(account)
+        let found = Id::parse(account)
             .or_fail(ErrorCode::Denied, "account")
-            .and_then(|name| self.accounts.find(&name))
-            .and_then(|account| {
-                let key = PublicKey::from_raw(key)?;
-                self.state()
-                    .sessions
-                    .open(&account, key, &content, signature)
-            });
+            .and_then(|name| self.accounts.find(&name));
+        if let Err(failure) = &found
+            && failure.code() != ErrorCode::Denied
+        {
+            // A fault of the server. It says nothing about any account.
+            return Err(failure.clone());
+        }
+        let opened = found.and_then(|account| {
+            let key = PublicKey::from_raw(key)?;
+            self.state()
+                .sessions
+                .open(&account, key, &content, signature)
+        });
         let Ok(session) = opened else {
             self.count_refusal();
             // Does not say why: that would reveal which accounts exist.
@@ -195,9 +194,10 @@ impl<E: Executor, J: Journal> Control<E, J> {
             Command::Activate { role, minutes } => self.activate(caller, &role, minutes),
             Command::Status { cube } => self.look(&["status", name(&cube)?]),
             Command::TrustedKeys => self.look(&["trusted"]),
+            Command::Server => self.look(&["server"]),
             Command::Audit { last } => {
-                let reading = self.journal.read()?;
-                Ok(done(views::audit(&reading, last.min(1000))))
+                let last = usize::try_from(last.min(1000)).unwrap_or(1000);
+                Ok(done(views::audit(&self.journal.read(last)?)))
             }
             Command::Preview { order } => self.preview(caller, order),
             Command::Execute {

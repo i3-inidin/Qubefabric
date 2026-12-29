@@ -71,6 +71,7 @@ pub fn status(cube: &Cube) -> Result<Report, Failure> {
             supervised,
         },
         Observed::Ending => State::Ending,
+        Observed::Gone if record.boot != boot()? => State::Ended(End::ServerRestarted),
         Observed::Gone => State::Ended(End::Unobserved),
         Observed::Recorded(end) => State::Ended(end),
     };

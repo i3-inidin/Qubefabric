@@ -1,0 +1,158 @@
+//! The local authority of a single server.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use qf_service::store;
+use qf_types::{ErrorCode, Failure, OrFail};
+use serde::{Deserialize, Serialize};
+
+use crate::state::{Change, State};
+
+/// A number outside of the disk that can only go up.
+pub trait Counter: Send {
+    /// The current value.
+    ///
+    /// # Errors
+    ///
+    /// Fails if it cannot be read.
+    fn value(&mut self) -> Result<u64, Failure>;
+
+    /// Goes up by one and returns the new value.
+    ///
+    /// # Errors
+    ///
+    /// Fails if it is unclear whether it went up.
+    fn increment(&mut self) -> Result<u64, Failure>;
+}
+
+/// Confirms the state of this server and every change to it.
+pub struct Authority {
+    file: PathBuf,
+    counter: Option<Box<dyn Counter>>,
+    /// Empty until the file was compared with the counter.
+    confirmed: Option<Stored>,
+}
+
+/// The file. `count` is what the counter must say.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Stored {
+    count: Option<u64>,
+    state: State,
+}
+
+impl Authority {
+    /// Uses the state in this folder and, if there is one, a counter.
+    #[must_use]
+    pub fn new(folder: &Path, counter: Option<Box<dyn Counter>>) -> Self {
+        Self {
+            file: folder.join("state.json"),
+            counter,
+            confirmed: None,
+        }
+    }
+
+    /// The confirmed state.
+    ///
+    /// # Errors
+    ///
+    /// `Stale` if the file is older than the last confirmed state. Nothing in
+    /// it can be relied on then.
+    pub fn state(&mut self) -> Result<&State, Failure> {
+        self.confirm().map(|stored| &stored.state)
+    }
+
+    /// Changes the state. On return the change survives a power failure.
+    ///
+    /// # Errors
+    ///
+    /// Fails without any effect if the change is not possible.
+    /// `UnknownOutcome` means that the state must be read again.
+    pub fn change(&mut self, change: Change) -> Result<&State, Failure> {
+        let starting_over = matches!(change, Change::StartOver(_));
+        let (previous, bound) = match self.confirm() {
+            Ok(stored) => (stored.state.clone(), stored.count.is_some()),
+            // The way out of a state that cannot be confirmed any more.
+            Err(_) if starting_over => (State::default(), false),
+            Err(failure) => return Err(failure),
+        };
+        let mut state = previous.after(change)?;
+        let counter = self.counter.as_mut();
+        let mut counter = counter.filter(|_| bound || starting_over);
+        let count = match &mut counter {
+            Some(counter) => Some(counter.value()? + 1),
+            None => None,
+        };
+        state.protected = count.is_some();
+        // First the file, then the counter. If the power fails in between, the
+        // file is exactly one ahead, and `confirm` completes the change.
+        self.confirmed = None;
+        let stored = Stored { count, state };
+        self.write(&stored)?;
+        if let Some(counter) = self.counter.as_mut().filter(|_| count.is_some()) {
+            let value = counter
+                .increment()
+                .map_err(|failure| Failure::new(ErrorCode::UnknownOutcome, failure.to_string()))?;
+            if Some(value) != count {
+                return Err(stale());
+            }
+        }
+        Ok(&self.confirmed.insert(stored).state)
+    }
+
+    fn confirm(&mut self) -> Result<&Stored, Failure> {
+        let stored = match self.confirmed.take() {
+            Some(stored) => stored,
+            None => self.load()?,
+        };
+        Ok(self.confirmed.insert(stored))
+    }
+
+    /// Reads the file and compares it with the counter.
+    fn load(&mut self) -> Result<Stored, Failure> {
+        let what = "cannot read the state of this server";
+        let data = match fs::read(&self.file) {
+            // Without accounts nobody gets in, so this opens nothing.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return self.empty(),
+            data => data.or_fail(ErrorCode::Unavailable, what)?,
+        };
+        let stored: Stored = serde_json::from_slice(&data).or_fail(ErrorCode::Unavailable, what)?;
+        let Some(count) = stored.count else {
+            return Ok(stored);
+        };
+        let counter = self.counter.as_mut().ok_or_else(|| {
+            let text = "the counter in the security chip that protects this server is missing";
+            Failure::new(ErrorCode::Unavailable, text)
+        })?;
+        let value = counter.value()?;
+        if count == value || (count == value + 1 && counter.increment()? == count) {
+            return Ok(stored);
+        }
+        Err(stale())
+    }
+
+    fn empty(&mut self) -> Result<Stored, Failure> {
+        let count = match &mut self.counter {
+            Some(counter) => Some(counter.value()?),
+            None => None,
+        };
+        let mut state = State::default();
+        state.protected = count.is_some();
+        Ok(Stored { count, state })
+    }
+
+    fn write(&self, stored: &Stored) -> Result<(), Failure> {
+        let what = "cannot store the state of this server";
+        let data = serde_json::to_vec_pretty(stored).or_fail(ErrorCode::Invalid, what)?;
+        store(&self.file, &data).or_fail(ErrorCode::Unavailable, what)
+    }
+}
+
+fn stale() -> Failure {
+    let text = "the state of this server is not the last confirmed one, for example because a \
+                backup was restored. Removed accounts and keys could be valid again, so nothing \
+                in it is used. As root, see: qf-setup start-over";
+    Failure::new(ErrorCode::Stale, text)
+}

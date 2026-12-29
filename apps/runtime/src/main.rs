@@ -1,11 +1,12 @@
 //! `qf-runtime`, the part of Qubefabric that needs root rights.
 //!
-//! It is called by the service `qf-api` with checked, positional arguments,
+//! It is called by the service `qf-host` with checked, positional arguments,
 //! after a person has signed in and confirmed. It does not check that again:
 //! whoever can start it with root rights already controls the server.
 
 mod admission;
 mod keys;
+mod server;
 
 use std::io::{Read, Write};
 use std::path::Path;
@@ -49,7 +50,7 @@ fn check(words: &[&str]) -> Result<String, Failure> {
     match words {
         ["start", name, images] => {
             let manifest = Manifest::parse(&input()?)?;
-            preview_start(&cube(name)?, &manifest, Path::new(images), &trust())
+            preview_start(&cube(name)?, &manifest, Path::new(images), &trust()?)
         }
         ["stop", name] => preview_stop(&cube(name)?, false),
         ["force-end", name] => preview_stop(&cube(name)?, true),
@@ -63,7 +64,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
     match words {
         ["start", name, images] => {
             let manifest = Manifest::parse(&input()?)?;
-            let instance = start(&cube(name)?, &manifest, Path::new(images), &trust())?;
+            let instance = start(&cube(name)?, &manifest, Path::new(images), &trust()?)?;
             say(&format!("cube {name} is running as {instance}"))
         }
         ["status", name] => say(&status(&cube(name)?)?.to_string()),
@@ -74,16 +75,19 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
             supervise(&cube(name)?, &mut desk, std::io::stdout()).map(|()| ExitCode::SUCCESS)
         }
         ["trust"] => {
-            let name = trust().add(&PublicKey::from_pem(&input()?)?)?;
+            let key = PublicKey::from_pem(&input()?)?;
+            keys::add(&key)?;
+            let name = key.fingerprint();
             say(&format!("images signed by {name} are now accepted"))
         }
         ["distrust", key] => {
-            trust().remove(&Fingerprint::parse(key)?)?;
+            keys::remove(&Fingerprint::parse(key)?)?;
             say(&format!(
                 "images signed by {key} are no longer accepted, running Cubes continue"
             ))
         }
         ["trusted"] => say(&keys::list()?),
+        ["server"] => say(&server::describe()?),
         _ => Err(unknown()),
     }
 }

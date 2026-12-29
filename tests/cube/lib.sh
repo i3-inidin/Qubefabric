@@ -9,10 +9,10 @@ qf() { # confirms every question and gives the passphrase if it is asked for
 }
 login() { printf '%s\n' "$passphrase" | person login admin --key "$work/session/admin.key"; }
 serve() { # starts the service and waits until it listens
-    "$bin/qf-api" serve 2>>"$work/api.log" &
+    "$bin/qf-host" 2>>"$work/api.log" &
     service=$!
     eventually test -S /run/qubefabric-prototype/api.sock
-    eventually grep -q ready "$work/api.log"
+    eventually grep -q "qf-api: ready" "$work/api.log"
 }
 pass() { echo "  ok    $1"; }
 fail() { echo "  FAIL  $1"; failed=1; }

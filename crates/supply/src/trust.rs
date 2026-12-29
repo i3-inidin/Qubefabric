@@ -3,9 +3,8 @@
 //! For an unchanged image from elsewhere, the signature documents that the
 //! operator has accepted it. It does not prove who built it.
 
-use std::fs::{self, DirBuilder, OpenOptions};
-use std::io::{self, Write};
-use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use qf_crypto::{Fingerprint, PublicKey, Purpose, SigningKey};
@@ -35,90 +34,21 @@ impl Approval {
     }
 }
 
-/// The keys this server accepts, one file per key.
+/// The keys this server accepts.
 #[derive(Debug, Clone)]
-pub struct Trust {
-    folder: PathBuf,
-}
+pub struct Trust(Vec<PublicKey>);
 
 impl Trust {
-    /// Uses the keys in this folder. It does not have to exist.
+    /// Accepts images signed by one of these keys.
     #[must_use]
-    pub fn new(folder: PathBuf) -> Self {
-        Self { folder }
-    }
-
-    /// Accepts images signed by this key from now on.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the key cannot be stored.
-    pub fn add(&self, key: &PublicKey) -> Result<Fingerprint, Failure> {
-        let what = "cannot store the key";
-        let name = key.fingerprint();
-        let pem = key.to_pem()?;
-        let write = || -> io::Result<()> {
-            let mut builder = DirBuilder::new();
-            builder.recursive(true).mode(0o755).create(&self.folder)?;
-            let draft = self.folder.join("new");
-            let mut file = OpenOptions::new()
-                .create(true)
-                .truncate(true)
-                .write(true)
-                .mode(0o644)
-                .open(&draft)?;
-            file.write_all(&pem)?;
-            file.sync_all()?;
-            fs::rename(draft, self.file(&name))
-        };
-        write().or_fail(ErrorCode::Unavailable, what)?;
-        Ok(name)
-    }
-
-    /// No longer accepts images signed by this key. Running Cubes continue.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the key is not trusted or cannot be removed.
-    pub fn remove(&self, name: &Fingerprint) -> Result<(), Failure> {
-        match fs::remove_file(self.file(name)) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Err(Failure::new(
-                ErrorCode::Invalid,
-                format!("the key {name} is not trusted here"),
-            )),
-            result => result.or_fail(ErrorCode::Unavailable, "cannot remove the key"),
-        }
+    pub const fn new(keys: Vec<PublicKey>) -> Self {
+        Self(keys)
     }
 
     /// All accepted keys.
-    ///
-    /// # Errors
-    ///
-    /// Fails if a key is damaged or if somebody other than the owner of the
-    /// folder could have changed it. A doubtful list is not used at all.
-    pub fn keys(&self) -> Result<Vec<PublicKey>, Failure> {
-        let what = "cannot read the trusted keys";
-        let entries = match fs::read_dir(&self.folder) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-            entries => entries.or_fail(ErrorCode::Unavailable, what)?,
-        };
-        let owner = protected(&self.folder, None)?;
-        let mut keys = Vec::new();
-        for entry in entries {
-            let path = entry.or_fail(ErrorCode::Unavailable, what)?.path();
-            if path.extension().is_none_or(|extension| extension != "pem") {
-                continue;
-            }
-            protected(&path, Some(owner))?;
-            let pem = fs::read(&path).or_fail(ErrorCode::Unavailable, what)?;
-            let key = PublicKey::from_pem(&pem)?;
-            if self.file(&key.fingerprint()) != path {
-                let text = format!("the trusted key {} has a wrong name", path.display());
-                return Err(Failure::new(ErrorCode::Denied, text));
-            }
-            keys.push(key);
-        }
-        Ok(keys)
+    #[must_use]
+    pub fn keys(&self) -> &[PublicKey] {
+        &self.0
     }
 
     /// Looks for a valid signature of a trusted key.
@@ -128,15 +58,14 @@ impl Trust {
     /// `MissingProof` if there is none, `Denied` if one was damaged or made
     /// for another image.
     pub fn approve(&self, images: &Path, digest: &Digest) -> Result<Approval, Failure> {
-        let keys = self.keys()?;
-        if keys.is_empty() {
+        if self.0.is_empty() {
             return Err(Failure::new(
                 ErrorCode::MissingProof,
                 "no key for images is trusted on this server, see: qf image trust",
             ));
         }
         let mut damaged = false;
-        for key in keys {
+        for key in &self.0 {
             let signer = key.fingerprint();
             let Ok(signature) = read_signature(&signature_file(images, digest, &signer)) else {
                 continue;
@@ -156,10 +85,6 @@ impl Trust {
             let text = format!("image {digest} is not signed by a trusted key");
             Failure::new(ErrorCode::MissingProof, text)
         })
-    }
-
-    fn file(&self, name: &Fingerprint) -> PathBuf {
-        self.folder.join(format!("{name}.pem"))
     }
 }
 
@@ -194,17 +119,4 @@ fn read_signature(path: &Path) -> io::Result<Vec<u8>> {
         return Err(io::Error::other("this is no signature"));
     }
     fs::read(path)
-}
-
-/// Makes sure that only the owner can write. Returns the owner.
-fn protected(path: &Path, owner: Option<u32>) -> Result<u32, Failure> {
-    let data = path
-        .symlink_metadata()
-        .or_fail(ErrorCode::Unavailable, "cannot read the trusted keys")?;
-    let foreign = owner.is_some_and(|owner| owner != data.uid());
-    if foreign || data.is_symlink() || data.mode() & 0o022 != 0 {
-        let text = format!("others could have changed {}", path.display());
-        return Err(Failure::new(ErrorCode::Denied, text));
-    }
-    Ok(data.uid())
 }

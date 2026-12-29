@@ -8,8 +8,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use qf_crypto::digest;
 use qf_types::{ErrorCode, Failure, OrFail};
+use serde::{Deserialize, Serialize};
 
-use crate::entry::{Entry, Line};
+use crate::entry::{Entry, Line, Step};
 
 /// Something that remembers events.
 pub trait Journal: Send + Sync {
@@ -20,19 +21,29 @@ pub trait Journal: Send + Sync {
     /// Fails if that is not certain. The event must then not happen.
     fn record(&self, entry: Entry) -> Result<(), Failure>;
 
-    /// Reads and checks everything.
+    /// Checks everything and returns the latest entries.
     ///
     /// # Errors
     ///
     /// Fails if the files cannot be read. Damage is part of the answer instead.
-    fn read(&self) -> Result<Reading, Failure>;
+    fn read(&self, last: usize) -> Result<Reading, Failure>;
+
+    /// Confirmed orders whose end was never recorded.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the files cannot be read.
+    fn unfinished(&self) -> Result<Vec<Entry>, Failure>;
 }
 
-/// Everything found in the audit.
-#[derive(Debug, Default)]
+/// What was found in the audit.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Reading {
-    /// All readable entries, oldest first.
+    /// The latest readable entries, oldest first.
     pub lines: Vec<Line>,
+    /// Number of all readable entries.
+    pub total: usize,
     /// Places where the chain is broken.
     pub damage: Vec<String>,
 }
@@ -97,6 +108,11 @@ impl Audit {
             }),
         })
     }
+
+    fn everything(&self) -> Result<Reading, Failure> {
+        let _end = self.end.lock().unwrap_or_else(PoisonError::into_inner);
+        scan(&files(&self.folder)?).map(|(reading, _)| reading)
+    }
 }
 
 impl Journal for Audit {
@@ -130,9 +146,24 @@ impl Journal for Audit {
         Ok(())
     }
 
-    fn read(&self) -> Result<Reading, Failure> {
-        let _end = self.end.lock().unwrap_or_else(PoisonError::into_inner);
-        scan(&files(&self.folder)?).map(|(reading, _)| reading)
+    fn read(&self, last: usize) -> Result<Reading, Failure> {
+        let mut reading = self.everything()?;
+        let older = reading.lines.len().saturating_sub(last);
+        reading.lines.drain(..older);
+        // One fault can have many consequences. The first ones tell enough.
+        reading.damage.truncate(20);
+        Ok(reading)
+    }
+
+    fn unfinished(&self) -> Result<Vec<Entry>, Failure> {
+        let mut open: Vec<Entry> = Vec::new();
+        for Line { entry, .. } in self.everything()?.lines {
+            open.retain(|other| other.order != entry.order);
+            if entry.step == Step::Confirmed {
+                open.push(entry);
+            }
+        }
+        Ok(open)
     }
 }
 
@@ -181,5 +212,6 @@ fn scan(files: &[PathBuf]) -> Result<(Reading, Chain), Failure> {
             reading.lines.push(line);
         }
     }
+    reading.total = reading.lines.len();
     Ok((reading, chain))
 }

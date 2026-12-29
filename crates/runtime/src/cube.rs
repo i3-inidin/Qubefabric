@@ -81,11 +81,19 @@ impl Cube {
             .or_fail(ErrorCode::Unavailable, "cannot create Cube folder")
     }
 
-    /// Folders of all Cubes on this server.
-    pub(crate) fn all() -> Result<Vec<Self>, Failure> {
+    /// All Cubes that were ever started on this server.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the list cannot be read.
+    pub fn all() -> Result<Vec<Self>, Failure> {
         let mut cubes = Vec::new();
         let what = "cannot list Cubes";
-        for entry in fs::read_dir(BASE).or_fail(ErrorCode::Unavailable, what)? {
+        let entries = match fs::read_dir(BASE) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(cubes),
+            entries => entries.or_fail(ErrorCode::Unavailable, what)?,
+        };
+        for entry in entries {
             let entry = entry.or_fail(ErrorCode::Unavailable, what)?;
             if let Some(name) = entry
                 .file_name()

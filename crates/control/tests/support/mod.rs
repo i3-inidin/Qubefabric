@@ -1,12 +1,11 @@
 //! A server without a real helper, and an administrator who uses it.
 
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use qf_audit::{Entry, Journal, Line, Reading};
+use qf_audit::{Entry, Journal, Line, Reading, Step};
 use qf_control::{Control, Executor, Outcome};
 use qf_crypto::{Purpose, SigningKey};
-use qf_login::Accounts;
+use qf_login::{Account, Accounts};
 use qf_protocol::{Command, Message, Order, Preview, Reply, request_content, sign_in_content};
 use qf_types::{ErrorCode, Failure, Id};
 
@@ -52,7 +51,16 @@ impl Journal for Memory {
         Ok(())
     }
 
-    fn read(&self) -> Result<Reading, Failure> {
+    fn unfinished(&self) -> Result<Vec<Entry>, Failure> {
+        let entries = self.entries.lock().unwrap();
+        let last = entries.last().cloned();
+        Ok(last
+            .filter(|entry| entry.step == Step::Confirmed)
+            .into_iter()
+            .collect())
+    }
+
+    fn read(&self, _last: usize) -> Result<Reading, Failure> {
         let entries = self.entries.lock().unwrap();
         let lines = entries.iter().map(|entry| Line {
             number: 0,
@@ -61,13 +69,26 @@ impl Journal for Memory {
             entry: entry.clone(),
         });
         Ok(Reading {
+            total: entries.len(),
             lines: lines.collect(),
             damage: Vec::new(),
         })
     }
 }
 
-/// The server under test. Its accounts are removed at the end.
+/// The only account, as long as it exists.
+#[derive(Clone)]
+pub struct Admin(pub Arc<Mutex<Result<Account, Failure>>>);
+
+impl Accounts for Admin {
+    fn find(&self, name: &Id) -> Result<Account, Failure> {
+        let account = self.0.lock().unwrap().clone()?;
+        let missing = || Failure::new(ErrorCode::Denied, "there is no such account");
+        (account.name == *name).then_some(account).ok_or_else(missing)
+    }
+}
+
+/// The server under test.
 pub struct Server {
     /// The service.
     pub control: Control<Helper, Memory>,
@@ -75,31 +96,31 @@ pub struct Server {
     pub helper: Helper,
     /// Its audit.
     pub audit: Memory,
-    /// Folder of the accounts.
-    pub folder: PathBuf,
+    /// Its accounts.
+    pub accounts: Admin,
     /// The personal key of the administrator.
     pub person: SigningKey,
 }
 
 impl Server {
     /// A server with one administrator who holds these roles.
-    pub fn new(test: &str, roles: &[&str]) -> Self {
-        let name = format!("qf-control-{test}-{}", std::process::id());
-        let folder = std::env::temp_dir().join(name);
-        let accounts = Accounts::new(folder.clone());
+    pub fn new(roles: &[&str]) -> Self {
         let person = SigningKey::generate().unwrap();
-        let admin = Id::parse("admin").unwrap();
-        accounts
-            .create_first(&admin, &person.public().unwrap(), roles)
-            .unwrap();
+        let account = Account {
+            name: Id::parse("admin").unwrap(),
+            key: person.public().unwrap(),
+            roles: roles.iter().map(|&role| role.to_owned()).collect(),
+        };
+        let accounts = Admin(Arc::new(Mutex::new(Ok(account))));
         let (helper, audit) = (Helper::default(), Memory::default());
         *helper.facts.lock().unwrap() = "Start web-1\nProgram secret".to_owned();
-        let control = Control::new(accounts, helper.clone(), audit.clone()).unwrap();
+        let known = Box::new(accounts.clone());
+        let control = Control::new(known, helper.clone(), audit.clone()).unwrap();
         Self {
             control,
             helper,
             audit,
-            folder,
+            accounts,
             person,
         }
     }
@@ -127,12 +148,6 @@ impl Server {
     /// Everything the helper was told to do.
     pub fn calls(&self) -> Vec<String> {
         self.helper.calls.lock().unwrap().clone()
-    }
-}
-
-impl Drop for Server {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.folder);
     }
 }
 

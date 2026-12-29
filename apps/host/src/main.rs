@@ -1,0 +1,44 @@
+//! `qf-host`, the only service that runs with root rights.
+//!
+//! It is started by the system together with the server, without anybody signing
+//! in. It starts the other services with a user number of their own, starts them
+//! again if they end, and runs the helper `qf-runtime` for `qf-api`.
+//!
+//! Running Cubes do not depend on it: if it ends, they continue.
+//!
+//! **Not covered yet:** starting Cubes again after a restart of the server
+//! (area 3), and replacing itself with a newer version (area 6).
+
+mod helper;
+mod place;
+mod start;
+
+use std::io::Write;
+use std::process::ExitCode;
+
+use qf_service::{Service, answer};
+use qf_types::{ErrorCode, Failure};
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(never) => never,
+        Err(failure) => {
+            let _ = writeln!(std::io::stderr(), "qf-host: {failure}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<ExitCode, Failure> {
+    if !rustix::process::geteuid().is_root() {
+        return Err(Failure::new(ErrorCode::Denied, "root rights are needed"));
+    }
+    let _lock = place::prepare()?;
+    let own = place::listen(Service::Host)?;
+    for service in Service::STARTED {
+        start::keep_running(service, place::listen(service)?)?;
+    }
+    answer(&own, Service::Host, &[Service::Api], |_, errand| {
+        helper::run(&errand)
+    })
+}

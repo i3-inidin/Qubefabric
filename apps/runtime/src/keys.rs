@@ -1,16 +1,24 @@
 //! The keys whose images this server accepts.
 
-use std::path::PathBuf;
-
 use qf_crypto::{Fingerprint, PublicKey};
+use qf_quorum::{Change, State, change, read};
 use qf_supply::Trust;
-use qf_types::{ErrorCode, Failure};
+use qf_types::{ErrorCode, Failure, OrFail};
 
-const FOLDER: &str = "/etc/qubefabric-prototype/image-keys";
+/// The accepted keys, as confirmed by the local authority.
+pub fn trust() -> Result<Trust, Failure> {
+    read()?.keys().map(Trust::new)
+}
 
-/// The accepted keys.
-pub fn trust() -> Trust {
-    Trust::new(PathBuf::from(FOLDER))
+/// Accepts a key.
+pub fn add(key: &PublicKey) -> Result<(), Failure> {
+    let pem = String::from_utf8(key.to_pem()?).or_fail(ErrorCode::Invalid, "key")?;
+    change(Change::TrustKey(pem)).map(|_: State| ())
+}
+
+/// No longer accepts a key.
+pub fn remove(name: &Fingerprint) -> Result<(), Failure> {
+    change(Change::DistrustKey(name.to_string())).map(|_: State| ())
 }
 
 /// Says what accepting a key means.
@@ -51,6 +59,7 @@ pub fn list() -> Result<String, Failure> {
 }
 
 fn names() -> Result<Vec<Fingerprint>, Failure> {
-    let keys = trust().keys()?;
-    Ok(keys.iter().map(PublicKey::fingerprint).collect())
+    Ok(trust()?
+        .keys()
+        .iter().map(PublicKey::fingerprint).collect())
 }

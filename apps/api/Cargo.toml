@@ -1,6 +1,6 @@
 [package]
 name = "qf-api-app"
-description = "Service that checks and carries out orders of administrators"
+description = "Service that checks the orders of administrators"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,14 +11,13 @@ name = "qf-api"
 path = "src/main.rs"
 
 [dependencies]
-qf-access.workspace = true
 qf-audit.workspace = true
 qf-control.workspace = true
 qf-crypto.workspace = true
-qf-login.workspace = true
 qf-protocol.workspace = true
+qf-quorum.workspace = true
+qf-service.workspace = true
 qf-types.workspace = true
-rustix.workspace = true
 
 [lints]
 workspace = true

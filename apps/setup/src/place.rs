@@ -1,0 +1,102 @@
+//! What an installation consists of, and how to tell it from anything else.
+
+use std::fs;
+use std::path::Path;
+
+/// Folder with all programs.
+pub const PROGRAMS: &str = "/opt/qubefabric-prototype";
+/// First file of an installation and last one of a removal. As long as it
+/// exists, the folder belongs to Qubefabric.
+pub const MARK: &str = "/opt/qubefabric-prototype/installed-by-qf-setup";
+
+/// Every program of the server.
+pub const NAMES: [&str; 9] = [
+    "qf",
+    "qf-api",
+    "qf-audit",
+    "qf-host",
+    "qf-issuer",
+    "qf-local",
+    "qf-runtime",
+    "qf-setup",
+    "qf-sign-image",
+];
+
+/// Links that make programs available without their folder.
+pub const LINKS: [(&str, &str); 2] = [
+    ("/usr/local/bin/qf", "/opt/qubefabric-prototype/qf"),
+    (
+        "/usr/local/sbin/qf-setup",
+        "/opt/qubefabric-prototype/qf-setup",
+    ),
+];
+
+/// Name of the only service that the system starts.
+pub const UNIT: &str = "qubefabric-prototype.service";
+/// Its description for the system.
+pub const UNIT_FILE: &str = "/etc/systemd/system/qubefabric-prototype.service";
+/// Other places where a service of the same name could come from.
+const UNIT_FOLDERS: [&str; 4] = [
+    "/etc/systemd/system",
+    "/run/systemd/system",
+    "/usr/local/lib/systemd/system",
+    "/usr/lib/systemd/system",
+];
+
+/// `KillMode=process`: Cubes continue when the service ends.
+pub const UNIT_TEXT: &str = "\
+# Installed by qf-setup of Qubefabric. Remove it with: qf-setup remove
+[Unit]
+Description=Qubefabric prototype
+After=local-fs.target
+
+[Service]
+ExecStart=/opt/qubefabric-prototype/qf-host
+KillMode=process
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target
+";
+
+/// Whether the unit file is the one from this program.
+pub fn is_own_unit() -> bool {
+    let first = UNIT_TEXT.lines().next();
+    fs::read_to_string(UNIT_FILE).is_ok_and(|text| text.lines().next() == first)
+}
+
+/// Whether a link leads to the program of this installation.
+pub fn is_own_link(link: &str, target: &str) -> bool {
+    fs::read_link(link).is_ok_and(|found| found == Path::new(target))
+}
+
+/// Whether there is an installation, complete or not.
+pub fn is_installed() -> bool {
+    exists(MARK)
+}
+
+/// Things that do not belong to Qubefabric but lie in its places.
+pub fn foreign() -> Vec<String> {
+    let mut found = Vec::new();
+    if exists(PROGRAMS) && !is_installed() {
+        found.push(PROGRAMS.to_owned());
+    }
+    for (link, target) in LINKS {
+        if exists(link) && !is_own_link(link, target) {
+            found.push(link.to_owned());
+        }
+    }
+    for folder in UNIT_FOLDERS {
+        let file = format!("{folder}/{UNIT}");
+        if exists(&file) && !(file == UNIT_FILE && is_own_unit()) {
+            found.push(file);
+        }
+    }
+    found
+}
+
+/// Whether there is anything, even a link that leads nowhere.
+pub fn exists(path: &str) -> bool {
+    Path::new(path).symlink_metadata().is_ok()
+}

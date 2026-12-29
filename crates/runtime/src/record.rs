@@ -67,6 +67,8 @@ pub enum End {
     StartFailed(String),
     /// The program has ended, but nobody was there to see how.
     Unobserved,
+    /// It ended together with the server.
+    ServerRestarted,
 }
 
 impl std::fmt::Display for End {
@@ -76,6 +78,7 @@ impl std::fmt::Display for End {
             Self::Signal(9) => f.write_str("killed (signal 9)"),
             Self::Signal(signal) => write!(f, "ended by signal {signal}"),
             Self::StartFailed(reason) => write!(f, "start failed: {reason}"),
+            Self::ServerRestarted => f.write_str("the server was restarted"),
             Self::Unobserved => f.write_str("the reason was not observed"),
         }
     }

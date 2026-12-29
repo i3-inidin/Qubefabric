@@ -1,0 +1,146 @@
+//! Resets the state of a server and interrupts changes.
+#![allow(clippy::unwrap_used)] // Helpers here are used by tests only.
+
+use std::fs;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use qf_crypto::SigningKey;
+use qf_login::Account;
+use qf_quorum::{Authority, Change, Counter};
+use qf_types::{ErrorCode, Failure, Id};
+
+/// A chip whose value outlives the authority.
+#[derive(Clone, Default)]
+struct Chip {
+    value: Arc<Mutex<u64>>,
+    broken: Arc<Mutex<bool>>,
+}
+
+impl Counter for Chip {
+    fn value(&mut self) -> Result<u64, Failure> {
+        Ok(*self.value.lock().unwrap())
+    }
+
+    fn increment(&mut self) -> Result<u64, Failure> {
+        if *self.broken.lock().unwrap() {
+            return Err(Failure::new(ErrorCode::Unavailable, "power failure"));
+        }
+        *self.value.lock().unwrap() += 1;
+        self.value()
+    }
+}
+
+struct Server {
+    folder: PathBuf,
+    chip: Chip,
+}
+
+impl Server {
+    fn new(test: &str) -> Self {
+        let name = format!("qf-quorum-{test}-{}", std::process::id());
+        let folder = std::env::temp_dir().join(name);
+        fs::create_dir_all(&folder).unwrap();
+        let chip = Chip::default();
+        *chip.value.lock().unwrap() = 40; // used before
+        Self { folder, chip }
+    }
+
+    /// As after a restart of the service.
+    fn authority(&self) -> Authority {
+        Authority::new(&self.folder, Some(Box::new(self.chip.clone())))
+    }
+
+    fn file(&self) -> PathBuf {
+        self.folder.join("state.json")
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.folder);
+    }
+}
+
+fn start_over(name: &str) -> Change {
+    let key = SigningKey::generate().unwrap().public().unwrap();
+    let name = Id::parse(name).unwrap();
+    let roles = Vec::new();
+    Change::StartOver(Account { name, key, roles }.to_record().unwrap())
+}
+
+fn key() -> (String, String) {
+    let key = SigningKey::generate().unwrap().public().unwrap();
+    let pem = String::from_utf8(key.to_pem().unwrap()).unwrap();
+    (key.fingerprint().to_string(), pem)
+}
+
+#[test]
+fn a_change_survives_a_restart() {
+    let server = Server::new("restart");
+    let (name, pem) = key();
+    let mut authority = server.authority();
+    assert!(authority.state().unwrap().accounts.is_empty());
+    authority.change(start_over("admin")).unwrap();
+    authority.change(Change::TrustKey(pem.clone())).unwrap();
+    assert!(authority.change(Change::TrustKey(pem.clone())).is_err());
+    let mut authority = server.authority();
+    let state = authority.state().unwrap();
+    assert!(state.protected);
+    assert_eq!((state.accounts.len(), &state.image_keys[0]), (1, &pem));
+    authority.change(Change::DistrustKey(name.clone())).unwrap();
+    assert!(authority.change(Change::DistrustKey(name)).is_err());
+    assert!(server.authority().state().unwrap().image_keys.is_empty());
+}
+
+#[test]
+fn an_older_state_is_not_used_any_more() {
+    let server = Server::new("reset");
+    let (name, pem) = key();
+    let mut authority = server.authority();
+    authority.change(start_over("admin")).unwrap();
+    authority.change(Change::TrustKey(pem.clone())).unwrap();
+    let backup = fs::read(server.file()).unwrap();
+    authority.change(Change::DistrustKey(name)).unwrap();
+    fs::write(server.file(), backup).unwrap();
+    let mut authority = server.authority();
+    assert_eq!(authority.state().unwrap_err().code(), ErrorCode::Stale);
+    assert!(authority.change(Change::TrustKey(pem)).is_err());
+    // Only starting over helps, and it brings nothing old back.
+    let state = authority.change(start_over("other")).unwrap();
+    assert!(state.protected && state.image_keys.is_empty());
+    assert!(server.authority().state().is_ok());
+}
+
+#[test]
+fn a_deleted_state_lets_nobody_in() {
+    let server = Server::new("deleted");
+    server.authority().change(start_over("admin")).unwrap();
+    fs::remove_file(server.file()).unwrap();
+    assert!(server.authority().state().unwrap().accounts.is_empty());
+}
+
+#[test]
+fn an_interrupted_change_is_completed() {
+    let server = Server::new("interrupted");
+    let mut authority = server.authority();
+    authority.change(start_over("admin")).unwrap();
+    *server.chip.broken.lock().unwrap() = true;
+    let failure = authority.change(Change::TrustKey(key().1)).unwrap_err();
+    assert_eq!(failure.code(), ErrorCode::UnknownOutcome);
+    assert!(authority.state().is_err());
+    *server.chip.broken.lock().unwrap() = false;
+    assert_eq!(server.authority().state().unwrap().image_keys.len(), 1);
+    assert_eq!(*server.chip.value.lock().unwrap(), 42);
+}
+
+#[test]
+fn a_protected_state_is_not_used_without_its_chip() {
+    let server = Server::new("chip");
+    server.authority().change(start_over("admin")).unwrap();
+    let mut without = Authority::new(&server.folder, None);
+    assert_eq!(without.state().unwrap_err().code(), ErrorCode::Unavailable);
+    // The other way round the state says honestly that it is not protected.
+    without.change(start_over("admin")).unwrap();
+    assert!(!server.authority().state().unwrap().protected);
+}

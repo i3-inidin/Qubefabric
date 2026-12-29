@@ -56,6 +56,23 @@ impl Request {
         })
     }
 
+    /// The form in which it is sent.
+    #[must_use]
+    pub fn to_document(&self) -> Document {
+        Document::new(&self.binding, &self.key, &self.signature)
+    }
+
+    /// Reads it back. Nothing is checked yet.
+    #[must_use]
+    pub fn from_document(document: Document) -> Option<Self> {
+        let (binding, key, signature) = document.parts()?;
+        Some(Self {
+            binding,
+            key,
+            signature,
+        })
+    }
+
     pub(crate) fn is_genuine(&self) -> bool {
         let bytes = self.binding.bytes(&self.key);
         self.key
@@ -104,40 +121,56 @@ impl Identity {
         issuer.verify(Purpose::Identity, &bytes, &self.signature)
     }
 
-    pub(crate) fn to_document(&self) -> Document {
-        Document {
-            cube: self.binding.cube.to_string(),
-            generation: self.binding.generation.get(),
-            image: self.binding.image.to_string(),
-            boot: self.binding.boot.clone(),
-            key: self.key.as_raw().to_vec(),
-            signature: self.signature.clone(),
-        }
+    /// The form in which it is stored and sent.
+    #[must_use]
+    pub fn to_document(&self) -> Document {
+        Document::new(&self.binding, &self.key, &self.signature)
     }
 
-    pub(crate) fn from_document(document: Document) -> Option<Self> {
+    /// Reads it back. Nothing is checked yet.
+    #[must_use]
+    pub fn from_document(document: Document) -> Option<Self> {
+        let (binding, key, signature) = document.parts()?;
         Some(Self {
-            binding: Binding {
-                cube: Id::parse(&document.cube).ok()?,
-                generation: Generation::new(document.generation),
-                image: Digest::parse(&document.image).ok()?,
-                boot: document.boot,
-            },
-            key: PublicKey::from_raw(&document.key).ok()?,
-            signature: document.signature,
+            binding,
+            key,
+            signature,
         })
     }
 }
 
-/// An identity as stored by the issuer. The form for sending it to others is
+/// A request or an identity as stored or sent. The form for other servers is
 /// decided together with the protected connections in area 2.
-#[derive(Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(crate) struct Document {
+pub struct Document {
     cube: String,
     generation: u64,
     image: String,
     boot: String,
     key: Vec<u8>,
     signature: Vec<u8>,
+}
+
+impl Document {
+    fn new(binding: &Binding, key: &PublicKey, signature: &[u8]) -> Self {
+        Self {
+            cube: binding.cube.to_string(),
+            generation: binding.generation.get(),
+            image: binding.image.to_string(),
+            boot: binding.boot.clone(),
+            key: key.as_raw().to_vec(),
+            signature: signature.to_vec(),
+        }
+    }
+
+    fn parts(self) -> Option<(Binding, PublicKey, Vec<u8>)> {
+        let binding = Binding {
+            cube: Id::parse(&self.cube).ok()?,
+            generation: Generation::new(self.generation),
+            image: Digest::parse(&self.image).ok()?,
+            boot: self.boot,
+        };
+        Some((binding, PublicKey::from_raw(&self.key).ok()?, self.signature))
+    }
 }
