@@ -26,14 +26,14 @@ fn main() -> ExitCode {
             let _ = writeln!(std::io::stderr(), "{text}");
             ExitCode::from(USAGE)
         }
-        Action::Runtime(arguments) => runtime(&arguments),
+        Action::Order(program, arguments) => call(program, &arguments),
     }
 }
 
 /// Calls the helper that lies next to this program and passes on its result.
-fn runtime(arguments: &[String]) -> ExitCode {
+fn call(program: &str, arguments: &[String]) -> ExitCode {
     let status = std::env::current_exe()
-        .map(|path| path.with_file_name("qf-runtime"))
+        .map(|path| path.with_file_name(program))
         .and_then(|path| Command::new(path).args(arguments).status());
     match status {
         // Without an exit code the helper was ended from outside.
@@ -42,7 +42,7 @@ fn runtime(arguments: &[String]) -> ExitCode {
             .and_then(|code| u8::try_from(code).ok())
             .map_or(ExitCode::FAILURE, ExitCode::from),
         Err(error) => {
-            let _ = writeln!(std::io::stderr(), "cannot run qf-runtime: {error}");
+            let _ = writeln!(std::io::stderr(), "cannot run {program}: {error}");
             ExitCode::FAILURE
         }
     }

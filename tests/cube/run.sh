@@ -64,12 +64,32 @@ eventually() { # eventually <command...>: gives it up to ten seconds
 only_loopback() { # only_loopback <pid>: no other network device exists
     [ "$(nsenter -t "$1" -n ip -o link | cut -d: -f2 | tr -d ' ')" = lo ]
 }
+identity() { qf cube status web | sed -n 's/^Identity  //p'; }
+no_stray_key() { # only the issuer stores a private key
+    [ "$(grep -rl 'PRIVATE KEY' /var/lib/qubefabric-prototype /run/qubefabric-prototype)" = \
+        /var/lib/qubefabric-prototype/issuer/key.pem ]
+}
 nothing_left() { # nothing_left <name>
     ! ls -d "$groups/$1"-* 2>/dev/null && ! ls -d "$data/$1/bundle" 2>/dev/null
 }
 
-echo "A web server from a public image"
+echo "Only approved images"
 manifest web null
+refuses "without a trusted key nothing starts" 1 start web web
+check "a key is created" qf image key "$work/operator.pem"
+refuses "an existing key is not overwritten" 1 qf image key "$work/operator.pem"
+check "the secret part is private" sh -c "[ \$(stat -c %a '$work/operator.pem') = 600 ]"
+refuses "the secret part cannot be trusted by mistake" 1 qf image trust "$work/operator.pem"
+check "the public part is trusted" qf image trust "$work/operator.pub.pem"
+refuses "an unsigned image is refused" 1 start web web
+check "the reason is named" grep -q "not signed by a trusted key" "$work/answer"
+qf image key "$work/stranger.pem" >/dev/null
+qf image sign "$images/web" --key "$work/stranger.pem" >/dev/null
+refuses "an image signed by a stranger is refused" 1 start web web
+check "an image is signed" qf image sign "$images/web" --key "$work/operator.pem"
+check "another image is signed" qf image sign "$images/box" --key "$work/operator.pem"
+
+echo "A web server from a public image"
 check "starts" start web web
 one=$(pid web)
 check "is reported as running" says web "State     running"
@@ -85,13 +105,23 @@ if [ "$failed" != 0 ]; then
     tail -n 30 "$data/web/output.log"
 fi
 refuses "cannot be started twice" 1 start web web
+first=$(identity)
+check "has an identity" test -n "$first"
+check "keeps its key out of the file system" no_stray_key
 check "stops in order" qf cube stop web
 check "ended by itself" says web "exit code 0"
 check "is gone" sh -c "! kill -0 $one"
 check "leaves nothing behind" nothing_left web
 check "starts again" start web web
 check "is a new run" says web "Instance  web-2"
+second=$(identity)
+check "has a new identity" sh -c "[ -n '$second' ] && [ '$second' != '$first' ]"
+operator=$(qf image trusted)
+check "the key is no longer trusted" qf image distrust "$operator"
+check "the running Cube continues" says web "State     running"
 check "stops again" qf cube stop web
+refuses "does not start any more" 1 start web web
+check "the key is trusted again" qf image trust "$work/operator.pub.pem"
 
 echo "A program that ignores the request to stop"
 check "starts" shell stubborn 'trap "" TERM; while :; do sleep 1; done'
@@ -149,7 +179,7 @@ layer=$(jq -r '.layers[0].digest | sub("sha256:"; "")' \
     "$work/damaged/blobs/sha256/$(digest box | cut -d: -f2)")
 printf 'X' | dd of="$work/damaged/blobs/sha256/$layer" bs=1 seek=5000 conv=notrunc 2>/dev/null
 manifest box '["/bin/true"]'
-refuses "a changed image is refused" 1 \
+refuses "a changed image is refused despite its signature" 1 \
     qf cube start changed --manifest "$work/box.json" --images "$work/damaged"
 check "nothing is left of it" nothing_left changed
 

@@ -164,7 +164,12 @@ impl PublicKey {
     #[must_use]
     pub fn fingerprint(&self) -> Fingerprint {
         let hash = sha256(&self.raw);
-        Fingerprint(hash[..20].iter().map(|byte| format!("{byte:02x}")).collect())
+        Fingerprint(
+            hash[..20]
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect(),
+        )
     }
 
     /// Checks a signature. Any doubt counts as "no".

@@ -13,10 +13,21 @@ Usage:
   qf cube stop <name>             ask it to stop and wait for its end
   qf cube stop <name> --force     end it at once, unsaved work is lost
 
-The cube commands need root rights.
+  qf image key <file>             create a key for signing images
+  qf image sign <folder> --key <file>
+                                  check an image and approve it
+  qf image trust <public key>     accept images signed with this key
+  qf image distrust <key name>    no longer accept them
+  qf image trusted                list the accepted keys
+
+The cube commands, trust and distrust need root rights.
 
 Exit codes: 0 done, 1 failed, 2 wrong command, 3 not available yet,
 4 the Cube is still running";
+
+/// The helper with root rights and the one that signs images.
+const RUNTIME: &str = "qf-runtime";
+const SIGNER: &str = "qf-sign-image";
 
 /// What `qf` does for a command.
 #[derive(Debug, PartialEq, Eq)]
@@ -25,8 +36,8 @@ pub enum Action {
     Show(String),
     /// Refuses a command that was not understood. Nothing happens.
     Refuse(String),
-    /// Hands the order to the helper `qf-runtime` with these arguments.
-    Runtime(Vec<String>),
+    /// Hands the order to a helper program with these arguments.
+    Order(&'static str, Vec<String>),
 }
 
 /// Decides what to do for the arguments after the program name.
@@ -55,17 +66,27 @@ pub fn decide(arguments: &[String]) -> Action {
             images,
             "--manifest",
             manifest,
-        ] => order(name, &["start", name, manifest, images]),
-        ["cube", "status", name] => order(name, &["status", name]),
-        ["cube", "stop", name] => order(name, &["stop", name]),
-        ["cube", "stop", name, "--force"] => order(name, &["stop", name, "force"]),
+        ] => cube(name, &["start", name, manifest, images]),
+        ["cube", "status", name] => cube(name, &["status", name]),
+        ["cube", "stop", name] => cube(name, &["stop", name]),
+        ["cube", "stop", name, "--force"] => cube(name, &["stop", name, "force"]),
+        ["image", "key", file] => order(SIGNER, &["key", file]),
+        ["image", "sign", folder, "--key", file] | ["image", "sign", "--key", file, folder] => {
+            order(SIGNER, &["sign", folder, file])
+        }
+        ["image", action @ ("trust" | "distrust"), key] => order(RUNTIME, &[action, key]),
+        ["image", "trusted"] => order(RUNTIME, &["trusted"]),
         _ => Action::Refuse("unknown command, see: qf help".to_owned()),
     }
 }
 
-fn order(name: &str, words: &[&str]) -> Action {
+fn order(program: &'static str, words: &[&str]) -> Action {
+    Action::Order(program, words.iter().map(|&word| word.to_owned()).collect())
+}
+
+fn cube(name: &str, words: &[&str]) -> Action {
     match Id::parse(name) {
-        Ok(_) => Action::Runtime(words.iter().map(|&word| word.to_owned()).collect()),
+        Ok(_) => order(RUNTIME, words),
         Err(reason) => Action::Refuse(format!("invalid Cube name: {reason}")),
     }
 }
@@ -80,7 +101,16 @@ mod tests {
     }
 
     fn runtime(line: &str) -> Action {
-        Action::Runtime(line.split_whitespace().map(str::to_owned).collect())
+        order(RUNTIME, &line.split_whitespace().collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn signing_goes_to_the_program_without_root_rights() {
+        let sign = order(SIGNER, &["sign", "img", "k.pem"]);
+        assert_eq!(run("image sign img --key k.pem"), sign);
+        assert_eq!(run("image key k.pem"), order(SIGNER, &["key", "k.pem"]));
+        assert_eq!(run("image trust k.pub.pem"), runtime("trust k.pub.pem"));
+        assert_eq!(run("image trusted"), runtime("trusted"));
     }
 
     #[test]
@@ -109,6 +139,8 @@ mod tests {
             "cube stop web --now",
             "cube stop ../x",
             "cube status --force",
+            "image sign img",
+            "image trust",
             "nonsense",
         ] {
             assert!(matches!(run(line), Action::Refuse(_)), "accepted {line:?}");

@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,7 +36,7 @@ jobs:
           git --no-pager diff --no-color
 
   cube:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,3 +48,29 @@ jobs:
         run: mkdir images && sh tests/cube/images.sh images
       - name: Run real Cubes
         run: sudo env QF_THROWAWAY_MACHINE=yes sh tests/cube/run.sh target/debug images
+
+  # The system the prototype is made for, with its own OpenSSL.
+  debian:
+    runs-on: ubuntu-26.04
+    container: debian:13
+    timeout-minutes: 20
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            ca-certificates curl gcc git libc6-dev libssl-dev pkg-config procps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain
+        run: |
+          base=https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu
+          curl -fsSL --proto '=https' -o /tmp/rustup-init "$base/rustup-init"
+          curl -fsSL --proto '=https' "$base/rustup-init.sha256" | cut -d' ' -f1 >/tmp/sum
+          echo "$(cat /tmp/sum)  /tmp/rustup-init" | sha256sum --check
+          chmod +x /tmp/rustup-init
+          /tmp/rustup-init -y -q --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >>"$GITHUB_PATH"
+      - name: Build and test
+        run: rustup toolchain install && cargo test --workspace --locked

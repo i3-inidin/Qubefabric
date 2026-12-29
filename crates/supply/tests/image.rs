@@ -53,7 +53,10 @@ fn unsigned_and_strangely_signed_images_are_refused() {
     sign(&sample.folder, &stranger).unwrap();
     assert_eq!(refused(&sample, &trust), ErrorCode::MissingProof); // not trusted
     let theirs = stranger.public().unwrap().fingerprint();
-    let folder = sample.folder.join("qubefabric-signatures").join(sample.image.hex());
+    let folder = sample
+        .folder
+        .join("qubefabric-signatures")
+        .join(sample.image.hex());
     let copy = folder.join(format!("{}.sig", ours.fingerprint()));
     fs::rename(folder.join(format!("{theirs}.sig")), copy).unwrap();
     assert_eq!(refused(&sample, &trust), ErrorCode::Denied); // passed off as ours

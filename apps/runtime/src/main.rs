@@ -71,12 +71,16 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         }
         ["trusted"] => {
             let keys = trust().keys()?;
-            let names: Vec<String> = keys.iter().map(|key| key.fingerprint().to_string()).collect();
+            let names: Vec<String> = keys
+                .iter()
+                .map(|key| key.fingerprint().to_string())
+                .collect();
             say(if names.is_empty() {
                 "no key is trusted, no image can be started".to_owned()
             } else {
                 names.join("\n")
-            }.as_str())
+            }
+            .as_str())
         }
         _ => Err(Failure::new(ErrorCode::Invalid, "please use qf")),
     }
