@@ -11,7 +11,12 @@ name = "qf"
 path = "src/main.rs"
 
 [dependencies]
+qf-crypto.workspace = true
+qf-protocol.workspace = true
 qf-types.workspace = true
+rustix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

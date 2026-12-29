@@ -1,28 +1,31 @@
 //! `qf-runtime`, the part of Qubefabric that needs root rights.
 //!
-//! It is called by `qf` with checked, positional arguments and is not meant to
-//! be used directly. **Development only:** permission checks and audit follow
-//! in step 1.4. Until then it must not be installed on a server.
+//! It is called by the service `qf-api` with checked, positional arguments,
+//! after a person has signed in and confirmed. It does not check that again:
+//! whoever can start it with root rights already controls the server.
 
 mod admission;
+mod keys;
 
-use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::io::{Read, Write};
+use std::path::Path;
 use std::process::ExitCode;
 
 use admission::Desk;
+use keys::trust;
 use qf_crypto::{Fingerprint, PublicKey};
-use qf_runtime::{Cube, Manifest, Stopped, start, status, stop, supervise};
-use qf_supply::Trust;
+use qf_runtime::{
+    Cube, Manifest, Stopped, preview_start, preview_stop, start, status, stop, supervise,
+};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
-/// Keys whose images this server accepts.
-const IMAGE_KEYS: &str = "/etc/qubefabric-prototype/image-keys";
-
-/// Exit codes shared with `qf`.
+/// Exit codes that `qf` passes on.
 const FAILED: u8 = 1;
 const NOT_AVAILABLE: u8 = 3;
 const STILL_RUNNING: u8 = 4;
+
+/// Largest manifest or key.
+const INPUT_LIMIT: u64 = 1024 * 1024;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args_os()
@@ -30,37 +33,48 @@ fn main() -> ExitCode {
         .map(|argument| argument.to_string_lossy().into_owned())
         .collect();
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
-    match run(&words) {
-        Ok(code) => code,
-        Err(failure) => {
-            let _ = writeln!(std::io::stderr(), "{failure}");
-            ExitCode::from(if failure.is_missing_function() {
-                NOT_AVAILABLE
-            } else {
-                FAILED
-            })
+    let result = match words.as_slice() {
+        ["check", order @ ..] => check(order).and_then(|text| say(&text)),
+        order => run(order),
+    };
+    result.unwrap_or_else(|failure| {
+        let _ = writeln!(std::io::stderr(), "{failure}");
+        let missing = failure.is_missing_function();
+        ExitCode::from(if missing { NOT_AVAILABLE } else { FAILED })
+    })
+}
+
+/// Says what an order would do.
+fn check(words: &[&str]) -> Result<String, Failure> {
+    match words {
+        ["start", name, images] => {
+            let manifest = Manifest::parse(&input()?)?;
+            preview_start(&cube(name)?, &manifest, Path::new(images), &trust())
         }
+        ["stop", name] => preview_stop(&cube(name)?, false),
+        ["force-end", name] => preview_stop(&cube(name)?, true),
+        ["trust"] => keys::preview_trust(&PublicKey::from_pem(&input()?)?),
+        ["distrust", key] => keys::preview_distrust(&Fingerprint::parse(key)?),
+        _ => Err(unknown()),
     }
 }
 
 fn run(words: &[&str]) -> Result<ExitCode, Failure> {
     match words {
-        ["start", name, manifest, images] => {
-            let data = std::fs::read(manifest).or_fail(ErrorCode::Invalid, "Cube manifest")?;
-            let manifest = Manifest::parse(&data)?;
+        ["start", name, images] => {
+            let manifest = Manifest::parse(&input()?)?;
             let instance = start(&cube(name)?, &manifest, Path::new(images), &trust())?;
             say(&format!("cube {name} is running as {instance}"))
         }
         ["status", name] => say(&status(&cube(name)?)?.to_string()),
         ["stop", name] => stopped(name, false),
-        ["stop", name, "force"] => stopped(name, true),
+        ["force-end", name] => stopped(name, true),
         ["supervise", name] => {
             let mut desk = Desk::default();
             supervise(&cube(name)?, &mut desk, std::io::stdout()).map(|()| ExitCode::SUCCESS)
         }
-        ["trust", file] => {
-            let pem = std::fs::read(file).or_fail(ErrorCode::Invalid, "public key")?;
-            let name = trust().add(&PublicKey::from_pem(&pem)?)?;
+        ["trust"] => {
+            let name = trust().add(&PublicKey::from_pem(&input()?)?)?;
             say(&format!("images signed by {name} are now accepted"))
         }
         ["distrust", key] => {
@@ -69,20 +83,8 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
                 "images signed by {key} are no longer accepted, running Cubes continue"
             ))
         }
-        ["trusted"] => {
-            let keys = trust().keys()?;
-            let names: Vec<String> = keys
-                .iter()
-                .map(|key| key.fingerprint().to_string())
-                .collect();
-            say(if names.is_empty() {
-                "no key is trusted, no image can be started".to_owned()
-            } else {
-                names.join("\n")
-            }
-            .as_str())
-        }
-        _ => Err(Failure::new(ErrorCode::Invalid, "please use qf")),
+        ["trusted"] => say(&keys::list()?),
+        _ => Err(unknown()),
     }
 }
 
@@ -105,14 +107,25 @@ fn stopped(name: &str, force: bool) -> Result<ExitCode, Failure> {
     }
 }
 
-fn trust() -> Trust {
-    Trust::new(PathBuf::from(IMAGE_KEYS))
+/// Reads a manifest or key. It comes with the order and not as a file name, so
+/// that what was shown and what is used cannot differ.
+fn input() -> Result<Vec<u8>, Failure> {
+    let mut data = Vec::new();
+    std::io::stdin()
+        .take(INPUT_LIMIT)
+        .read_to_end(&mut data)
+        .or_fail(ErrorCode::Invalid, "cannot read the order")?;
+    Ok(data)
 }
 
 fn cube(name: &str) -> Result<Cube, Failure> {
     Id::parse(name)
         .map(Cube::new)
         .or_fail(ErrorCode::Invalid, "invalid Cube name")
+}
+
+fn unknown() -> Failure {
+    Failure::new(ErrorCode::Invalid, "please use qf")
 }
 
 fn say(text: &str) -> Result<ExitCode, Failure> {

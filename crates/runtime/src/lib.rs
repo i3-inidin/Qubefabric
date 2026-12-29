@@ -10,14 +10,16 @@
 //! - **A timeout is not an end.** Stopping only succeeds once the end of this
 //!   very process has been proven through its handle.
 //!
-//! **Not covered yet:** permissions and audit (step 1.4), network (area 2) and
-//! volumes (area 3).
+//! Who may give an order is not decided here, but in front of it.
+//!
+//! **Not covered yet:** network (area 2) and volumes (area 3).
 
 mod admission;
 mod bundle;
 mod cube;
 mod log;
 mod manifest;
+mod preview;
 mod process;
 mod record;
 mod runc;
@@ -32,6 +34,7 @@ mod user;
 
 pub use admission::{Admission, Run};
 pub use cube::Cube;
+pub use preview::{preview_start, preview_stop};
 pub use manifest::Manifest;
 pub use start::start;
 pub use status::{Report, State, status};

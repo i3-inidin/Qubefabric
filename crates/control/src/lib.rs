@@ -1,0 +1,21 @@
+//! The only way to change something on the server.
+//!
+//! Every change takes the same path, whatever interface it comes from:
+//!
+//! 1. **Preview.** The person sees what would happen. Nothing changes yet.
+//! 2. **Confirmation.** It is bound to exactly what was shown.
+//! 3. **Check.** Session, role and proof are checked again, and the effects are
+//!    determined anew. If anything differs, the person has to look again.
+//! 4. **Audit, then effect.** What cannot be recorded does not happen. Only
+//!    orders that make the server safer or quieter are exempt from that.
+//!
+//! A confirmed preview takes effect once. Asking again returns the first answer.
+
+mod control;
+mod execution;
+mod orders;
+mod previews;
+mod views;
+
+pub use control::Control;
+pub use orders::{Executor, Outcome};

@@ -1,6 +1,6 @@
 //! What an identity consists of and how it is checked.
 
-use qf_crypto::{PublicKey, Purpose, SigningKey};
+use qf_crypto::{PublicKey, Purpose, SigningKey, join};
 use qf_types::{Digest, Failure, Generation, Id};
 use serde::{Deserialize, Serialize};
 
@@ -18,8 +18,7 @@ pub struct Binding {
 }
 
 impl Binding {
-    /// The exact bytes to be signed. Every field is preceded by its length, so
-    /// two different bindings can never lead to the same bytes.
+    /// The exact bytes to be signed.
     fn bytes(&self, key: &PublicKey) -> Vec<u8> {
         let generation = self.generation.get().to_be_bytes();
         let fields: [&[u8]; 5] = [
@@ -29,12 +28,7 @@ impl Binding {
             self.boot.as_bytes(),
             key.as_raw(),
         ];
-        let mut bytes = Vec::new();
-        for field in fields {
-            bytes.extend_from_slice(&(field.len() as u64).to_be_bytes());
-            bytes.extend_from_slice(field);
-        }
-        bytes
+        join(&fields)
     }
 }
 

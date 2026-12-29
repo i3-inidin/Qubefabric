@@ -1,0 +1,48 @@
+# Checks the audit and a restart of the service. Included by run.sh.
+# shellcheck shell=sh disable=SC2154
+
+echo "The audit"
+recorded() { qf audit --last 1000 | grep -q -- "$1"; }
+check "names who started what" recorded "admin  start-cube  cube web  done"
+check "names a forced end" recorded "admin  force-end  cube stubborn  done"
+check "names failures" recorded "start-cube  cube missing  FAILED"
+check "names refused sign-ins" recorded "unknown  sign-in .*REFUSED"
+check "is complete" recorded "entries, complete"
+check "is private" sh -c "[ \$(stat -c %a '$audit'/*.jsonl | sort -u) = 600 ]"
+check "contains no secret" sh -c "! grep -rqE 'PRIVATE KEY|passphrase for' '$audit'"
+
+echo "A full disk"
+check "a Cube is running" shell quiet 'trap "exit 0" TERM; while :; do sleep 1; done'
+sleep 1
+dd if=/dev/zero of="$audit/filler" bs=4096 2>/dev/null
+fill() { # uses up what is left of the last block
+    for _ in $(seq 40); do qf role activate operation >/dev/null 2>&1 || return 0; done
+    return 1
+}
+check "nothing more can be recorded" fill
+refuses "a start is refused" 1 shell another 'exit 0'
+check "the reason is named" grep -q "cannot write the audit" "$work/answer"
+check "nothing was started" sh -c "[ ! -e '$data/another' ]"
+check "the running Cube continues" says quiet "State     running"
+check "an orderly stop is still possible" qf cube stop quiet
+check "the gap is pointed out" grep -q "could not be recorded" "$work/check"
+rm "$audit/filler"
+check "with free space it goes on" shell another 'exit 0'
+check "no half line was left behind" recorded "entries, complete"
+
+echo "A restart of the service"
+check "a Cube is running" shell lasting 'trap "exit 0" TERM; while :; do sleep 1; done'
+sleep 1
+kill "$service"
+wait "$service" 2>/dev/null
+: >"$work/api.log"
+serve
+refuses "every session has ended" 1 qf whoami
+check "a new session opens" login
+check "the Cube continued without the service" says lasting "State     running"
+check "the audit continues" recorded "entries, complete"
+check "the role is activated" qf role activate operation
+check "the Cube can be stopped" qf cube stop lasting
+
+sed -i '3s/admin/other/' "$audit/00000001.jsonl"
+check "a changed audit is noticed" recorded "WARNING: the audit was damaged or changed"

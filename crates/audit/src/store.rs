@@ -1,0 +1,185 @@
+//! Writes and checks the files of the audit.
+
+use std::fs::{self, DirBuilder, File, OpenOptions};
+use std::os::unix::fs::{DirBuilderExt, FileExt, OpenOptionsExt};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use qf_crypto::digest;
+use qf_types::{ErrorCode, Failure, OrFail};
+
+use crate::entry::{Entry, Line};
+
+/// Something that remembers events.
+pub trait Journal: Send + Sync {
+    /// Stores an entry safely on disk before it returns.
+    ///
+    /// # Errors
+    ///
+    /// Fails if that is not certain. The event must then not happen.
+    fn record(&self, entry: Entry) -> Result<(), Failure>;
+
+    /// Reads and checks everything.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the files cannot be read. Damage is part of the answer instead.
+    fn read(&self) -> Result<Reading, Failure>;
+}
+
+/// Everything found in the audit.
+#[derive(Debug, Default)]
+pub struct Reading {
+    /// All readable entries, oldest first.
+    pub lines: Vec<Line>,
+    /// Places where the chain is broken.
+    pub damage: Vec<String>,
+}
+
+/// The audit in a folder. Every start of the service begins a new file.
+#[derive(Debug)]
+pub struct Audit {
+    folder: PathBuf,
+    end: Mutex<End>,
+}
+
+/// The place where the next entry goes.
+#[derive(Debug)]
+struct End {
+    file: File,
+    length: u64,
+    chain: Chain,
+}
+
+/// What the next line has to refer to.
+#[derive(Debug, Clone)]
+struct Chain {
+    number: u64,
+    previous: String,
+}
+
+impl Audit {
+    /// Continues the audit in this folder.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the folder cannot be used. Damage does not prevent this, but it
+    /// is reported by every reading from then on.
+    pub fn open(folder: &Path) -> Result<Self, Failure> {
+        let what = "cannot open the audit";
+        DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(folder)
+            .or_fail(ErrorCode::Unavailable, what)?;
+        let files = files(folder)?;
+        let (_, chain) = scan(&files)?;
+        let next = files
+            .last()
+            .and_then(|path| path.file_stem()?.to_str()?.parse::<u64>().ok())
+            .map_or(1, |last| last + 1);
+        let file = OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .mode(0o600)
+            .open(folder.join(format!("{next:08}.jsonl")))
+            .or_fail(ErrorCode::Unavailable, what)?;
+        File::open(folder)
+            .and_then(|folder| folder.sync_all())
+            .or_fail(ErrorCode::Unavailable, what)?;
+        Ok(Self {
+            folder: folder.to_owned(),
+            end: Mutex::new(End {
+                file,
+                length: 0,
+                chain,
+            }),
+        })
+    }
+}
+
+impl Journal for Audit {
+    fn record(&self, entry: Entry) -> Result<(), Failure> {
+        let what = "cannot write the audit";
+        let mut end = self.end.lock().unwrap_or_else(PoisonError::into_inner);
+        let time = SystemTime::now().duration_since(UNIX_EPOCH);
+        let line = Line {
+            number: end.chain.number,
+            time: time.map_or(0, |time| time.as_secs()),
+            previous: end.chain.previous.clone(),
+            entry,
+        };
+        let mut data = serde_json::to_vec(&line).or_fail(ErrorCode::Invalid, what)?;
+        let previous = digest(&data).to_string();
+        data.push(b'\n');
+        let written = end
+            .file
+            .write_all_at(&data, end.length)
+            .and_then(|()| end.file.sync_data());
+        if let Err(error) = written {
+            // Removes half a line. The next entry goes to the same place.
+            let _ = end.file.set_len(end.length);
+            return Err(error).or_fail(ErrorCode::Unavailable, what);
+        }
+        end.length += data.len() as u64;
+        end.chain = Chain {
+            number: line.number + 1,
+            previous,
+        };
+        Ok(())
+    }
+
+    fn read(&self) -> Result<Reading, Failure> {
+        let _end = self.end.lock().unwrap_or_else(PoisonError::into_inner);
+        scan(&files(&self.folder)?).map(|(reading, _)| reading)
+    }
+}
+
+fn files(folder: &Path) -> Result<Vec<PathBuf>, Failure> {
+    let what = "cannot read the audit";
+    let mut files = Vec::new();
+    for entry in fs::read_dir(folder).or_fail(ErrorCode::Unavailable, what)? {
+        let path = entry.or_fail(ErrorCode::Unavailable, what)?.path();
+        if path.extension().is_some_and(|kind| kind == "jsonl") {
+            files.push(path);
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
+/// Follows the chain through all files. After damage it goes on from the next
+/// readable line, so that one fault does not hide everything after it.
+fn scan(files: &[PathBuf]) -> Result<(Reading, Chain), Failure> {
+    let mut reading = Reading::default();
+    let mut chain = Chain {
+        number: 1,
+        previous: "none".to_owned(),
+    };
+    for path in files {
+        let data = fs::read(path).or_fail(ErrorCode::Unavailable, "cannot read the audit")?;
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let rows = data.split_inclusive(|&byte| byte == b'\n').enumerate();
+        for (index, row) in rows {
+            let place = format!("{name} line {}", index + 1);
+            let line = row
+                .strip_suffix(b"\n")
+                .and_then(|row| Some((row, serde_json::from_slice::<Line>(row).ok()?)));
+            let Some((row, line)) = line else {
+                reading.damage.push(format!("{place} is not readable"));
+                continue;
+            };
+            if line.number != chain.number || line.previous != chain.previous {
+                let text = format!("{place} does not follow the entry before it");
+                reading.damage.push(text);
+            }
+            chain = Chain {
+                number: line.number + 1,
+                previous: digest(row).to_string(),
+            };
+            reading.lines.push(line);
+        }
+    }
+    Ok((reading, chain))
+}

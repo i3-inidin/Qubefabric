@@ -66,7 +66,7 @@ pub fn start(
     Ok(instance)
 }
 
-fn check_server() -> Result<(), Failure> {
+pub(crate) fn check_server() -> Result<(), Failure> {
     if !rustix::process::geteuid().is_root() {
         let text = "starting a Cube needs root rights";
         return Err(Failure::new(ErrorCode::Denied, text));

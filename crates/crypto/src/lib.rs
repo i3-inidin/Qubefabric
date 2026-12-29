@@ -8,8 +8,46 @@
 //! is worthless for any other, even with the same key.
 
 mod key;
+mod locked;
+
+use openssl::rand::rand_bytes;
+use openssl::sha::sha256;
+use qf_types::{Digest, ErrorCode, Failure, OrFail};
 
 pub use key::{Fingerprint, PublicKey, SigningKey};
+
+/// Joins fields into one text to be signed or hashed. Every field is preceded
+/// by its length, so different fields can never lead to the same bytes.
+#[must_use]
+pub fn join(fields: &[&[u8]]) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for field in fields {
+        bytes.extend_from_slice(&(field.len() as u64).to_be_bytes());
+        bytes.extend_from_slice(field);
+    }
+    bytes
+}
+
+/// The SHA-256 checksum.
+#[must_use]
+pub fn digest(data: &[u8]) -> Digest {
+    Digest::from_sha256(sha256(data))
+}
+
+/// A random name nobody can guess, as 64 hex digits.
+///
+/// # Errors
+///
+/// Fails if the system has no random numbers.
+pub fn random_name() -> Result<String, Failure> {
+    let mut bytes = [0; 32];
+    rand_bytes(&mut bytes).or_fail(ErrorCode::Unavailable, "no random numbers")?;
+    Ok(hex(&bytes))
+}
+
+pub(crate) fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
 
 /// What a signature is good for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +58,12 @@ pub enum Purpose {
     IdentityRequest,
     /// The issuer confirms the identity of a run.
     Identity,
+    /// A person proves who they are and vouches for the key of a session.
+    SignIn,
+    /// A session asks the server for something.
+    Request,
+    /// A person confirms exactly one critical order.
+    Confirmation,
 }
 
 impl Purpose {
@@ -28,6 +72,9 @@ impl Purpose {
             Self::ImageApproval => "image-approval",
             Self::IdentityRequest => "identity-request",
             Self::Identity => "identity",
+            Self::SignIn => "sign-in",
+            Self::Request => "request",
+            Self::Confirmation => "confirmation",
         }
     }
 

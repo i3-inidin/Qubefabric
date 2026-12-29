@@ -1,0 +1,97 @@
+//! Says what an order would do, without doing it.
+//!
+//! A person decides on the basis of these texts. They name everything the
+//! decision depends on, and nothing that changes by itself every second.
+
+use std::path::Path;
+
+use qf_supply::{Image, Trust};
+use qf_types::{ErrorCode, Failure};
+
+use crate::cube::Cube;
+use crate::manifest::Manifest;
+use crate::record::Record;
+use crate::start::check_server;
+use crate::status::{Observed, observe};
+
+/// Describes a start.
+///
+/// # Errors
+///
+/// Fails if it could not succeed, for example because of a missing signature.
+pub fn preview_start(
+    cube: &Cube,
+    manifest: &Manifest,
+    images: &Path,
+    trust: &Trust,
+) -> Result<String, Failure> {
+    check_server()?;
+    let approval = trust.approve(images, &manifest.image)?;
+    Image::open(images, &approval)?;
+    let previous = Record::load(cube)?;
+    if let Some(record) = &previous {
+        if !matches!(observe(cube, record)?, Observed::Recorded(_) | Observed::Gone) {
+            let text = format!("cube {} is already running", cube.name());
+            return Err(Failure::new(ErrorCode::Conflict, text));
+        }
+    }
+    let next = previous.map_or(1, |record| record.generation + 1);
+    let program = manifest.command.as_ref().map_or_else(
+        || "as set in the image".to_owned(),
+        |command| format!("{command:?}"),
+    );
+    let mut text = format!(
+        "Start     cube {} as {}\n\
+         Image     {}\n\
+         Signed by {}\n\
+         Program   {program}\n\
+         Limits    {} MiB memory, {} % of one processor core, {} processes",
+        cube.name(),
+        cube.instance(next),
+        approval.digest(),
+        approval.signer(),
+        manifest.memory_mib,
+        manifest.cpu_percent,
+        manifest.processes,
+    );
+    for folder in &manifest.writable {
+        let line = format!("{:?}, {} MiB, lost at the end", folder.path, folder.size_mib);
+        text = format!("{text}\nWritable  {line}");
+    }
+    Ok(text + "\nNetwork   none")
+}
+
+/// Describes a stop.
+///
+/// # Errors
+///
+/// Fails if the Cube is not running.
+pub fn preview_stop(cube: &Cube, force: bool) -> Result<String, Failure> {
+    let name = cube.name();
+    let record = Record::load(cube)?.ok_or_else(|| {
+        let text = format!("cube {name} has never been started");
+        Failure::new(ErrorCode::Invalid, text)
+    })?;
+    match observe(cube, &record)? {
+        Observed::Recorded(end) => {
+            let text = format!("cube {name} has already ended, {end}");
+            return Err(Failure::new(ErrorCode::Conflict, text));
+        }
+        Observed::Starting => {
+            let text = format!("cube {name} is still starting");
+            return Err(Failure::new(ErrorCode::Conflict, text));
+        }
+        Observed::Alive { .. } | Observed::Ending | Observed::Gone => {}
+    }
+    let instance = cube.instance(record.generation);
+    Ok(if force {
+        format!("End       {instance} at once\nEffect    unsaved work of its program is lost")
+    } else {
+        format!(
+            "Stop      {instance}\n\
+             Effect    its program is asked to finish and gets {} s for it\n\
+             \u{20}         If it needs longer, it keeps running unharmed",
+            record.stop_timeout_seconds
+        )
+    })
+}

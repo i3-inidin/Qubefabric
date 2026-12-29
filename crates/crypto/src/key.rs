@@ -8,7 +8,7 @@ use openssl::sha::sha256;
 use openssl::sign::{Signer, Verifier};
 use qf_types::{ErrorCode, Failure, OrFail};
 
-use crate::Purpose;
+use crate::{Purpose, hex};
 
 const METHOD: KeyType = KeyType::ML_DSA_65;
 
@@ -164,12 +164,7 @@ impl PublicKey {
     #[must_use]
     pub fn fingerprint(&self) -> Fingerprint {
         let hash = sha256(&self.raw);
-        Fingerprint(
-            hash[..20]
-                .iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect(),
-        )
+        Fingerprint(hex(&hash[..20]))
     }
 
     /// Checks a signature. Any doubt counts as "no".

@@ -9,8 +9,14 @@ license = "AGPL-3.0-only"
 publish = false
 
 [workspace.dependencies]
+qf-access = { path = "crates/access" }
+qf-approval = { path = "crates/approval" }
+qf-audit = { path = "crates/audit" }
+qf-control = { path = "crates/control" }
 qf-crypto = { path = "crates/crypto" }
 qf-identity = { path = "crates/identity" }
+qf-login = { path = "crates/login" }
+qf-protocol = { path = "crates/protocol" }
 qf-runtime = { path = "crates/runtime" }
 qf-supply = { path = "crates/supply" }
 qf-types = { path = "crates/types" }
@@ -18,7 +24,7 @@ qf-types = { path = "crates/types" }
 # Reasons and licenses: docs/dependencies.md
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 openssl = "0.10.83"
-rustix = { version = "1", features = ["event", "process"] }
+rustix = { version = "1", features = ["event", "process", "termios"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"

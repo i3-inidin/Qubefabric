@@ -1,0 +1,126 @@
+//! From the preview to the effect.
+
+use std::sync::Mutex;
+
+use qf_access::authorize;
+use qf_audit::{Entry, Journal, Step};
+use qf_crypto::Purpose;
+use qf_protocol::{Order, Preview, Reply};
+use qf_types::{ErrorCode, Failure};
+
+use crate::control::{Caller, Control, State, lock};
+use crate::orders::{Checked, Executor, Outcome};
+use crate::previews::Found;
+
+impl<E: Executor, J: Journal> Control<E, J> {
+    /// Shows what an order would do.
+    pub(crate) fn preview(&self, caller: &Caller<'_>, order: Order) -> Result<Reply, Failure> {
+        let checked = Checked::new(&order)?;
+        let rule = checked.action.rule();
+        let text = checked.describe(&self.executor)?;
+        let missing = !self.active(caller).contains(&rule.role);
+        let preview = Preview {
+            name: String::new(),
+            text,
+            missing_role: missing.then(|| rule.role.name().to_owned()),
+            needs_proof: rule.fresh_proof,
+        };
+        let kept = self.state().previews.add(caller.name, order, preview)?;
+        Ok(Reply::Preview(kept))
+    }
+
+    /// Carries out a confirmed order, at most once.
+    pub(crate) fn execute(
+        &self,
+        caller: &Caller<'_>,
+        preview: &str,
+        order: &Order,
+        digest: &str,
+        proof: Option<&[u8]>,
+    ) -> Result<Reply, Failure> {
+        let found = self.state().previews.find(preview, caller.name, order)?;
+        let shown = match found {
+            Found::Open(shown) => shown,
+            Found::Finished(reply) => return Ok(reply),
+        };
+        let checked = Checked::new(order)?;
+        let (action, target) = (checked.action, checked.target.as_str());
+        let entry = |step, detail: &str| Entry {
+            order: preview.to_owned(),
+            ..caller.event(action.name(), target, step, detail)
+        };
+
+        let expected = shown.digest(order);
+        let proven = proof.is_some_and(|proof| {
+            let key = &caller.account.key;
+            key.verify(Purpose::Confirmation, expected.as_bytes(), proof)
+        });
+        let permitted = if expected.to_string() == digest {
+            authorize(action, &self.active(caller), proven)
+        } else {
+            let text = "the confirmation belongs to another preview";
+            Err(Failure::new(ErrorCode::Denied, text))
+        };
+        if let Err(failure) = permitted {
+            let _ = self.journal.record(entry(Step::Refused, &failure.to_string()));
+            return Err(failure);
+        }
+
+        let _busy = self.reserve(target)?;
+        if checked.describe(&self.executor)? != shown.text {
+            let text = "the situation has changed since the preview, please look again";
+            return Err(Failure::new(ErrorCode::Stale, text));
+        }
+        if !self.state().previews.begin(preview) {
+            let text = "this order is already being carried out";
+            return Err(Failure::new(ErrorCode::Conflict, text));
+        }
+        let recorded = self.journal.record(entry(Step::Confirmed, &facts(&shown.text)));
+        let reply = match recorded {
+            Err(failure) if !action.rule().protective => Reply::from(&failure),
+            recorded => {
+                let outcome = checked.run(&self.executor);
+                let (step, code, mut text) = match outcome {
+                    Ok(Outcome { code: 0, text }) => (Step::Done, 0, text),
+                    Ok(Outcome { code, text }) => (Step::Failed, code, text),
+                    Err(failure) => (Step::Unclear, 1, failure.to_string()),
+                };
+                let result = self.journal.record(entry(step, &text));
+                if recorded.is_err() || result.is_err() {
+                    text.push_str("\nWARNING: this could not be recorded in the audit");
+                }
+                Reply::Result { code, text }
+            }
+        };
+        self.state().previews.finish(preview, &reply);
+        Ok(reply)
+    }
+
+    /// Keeps other orders away from this target until the guard is dropped.
+    fn reserve(&self, target: &str) -> Result<Busy<'_>, Failure> {
+        if self.state().busy.insert(target.to_owned()) {
+            let state = &self.state;
+            let target = target.to_owned();
+            return Ok(Busy { state, target });
+        }
+        let text = format!("another order for {target} is being carried out");
+        Err(Failure::new(ErrorCode::Conflict, text))
+    }
+}
+
+struct Busy<'a> {
+    state: &'a Mutex<State>,
+    target: String,
+}
+
+impl Drop for Busy<'_> {
+    fn drop(&mut self) {
+        lock(self.state).busy.remove(&self.target);
+    }
+}
+
+/// What was shown, without the command line: it may contain a password.
+fn facts(text: &str) -> String {
+    let lines = text.lines().filter(|line| !line.starts_with("Program"));
+    lines.collect::<Vec<_>>().join("\n")
+}

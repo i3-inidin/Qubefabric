@@ -1,0 +1,113 @@
+//! Translates orders for the helper with root rights.
+
+use std::path::Path;
+
+use qf_access::Action;
+use qf_crypto::Fingerprint;
+use qf_protocol::{Order, exit};
+use qf_types::{ErrorCode, Failure, Id, OrFail};
+
+/// The helper that really does the work.
+pub trait Executor: Send + Sync {
+    /// Runs the helper with these words and this input.
+    ///
+    /// # Errors
+    ///
+    /// Fails if it is unclear what the helper has done.
+    fn run(&self, words: &[&str], input: &[u8]) -> Result<Outcome, Failure>;
+}
+
+/// The answer of the helper.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Outcome {
+    /// Its exit code, 0 for success.
+    pub code: u8,
+    /// Its output for people.
+    pub text: String,
+}
+
+/// An order with checked fields. Only this can reach the helper.
+pub struct Checked<'a> {
+    /// What it is.
+    pub action: Action,
+    /// What it is about. Two orders for the same target never overlap.
+    pub target: String,
+    words: Vec<&'a str>,
+    input: &'a [u8],
+}
+
+impl<'a> Checked<'a> {
+    /// Checks the fields of an order.
+    pub fn new(order: &'a Order) -> Result<Self, Failure> {
+        let (action, target, words, input) = match order {
+            Order::StartCube {
+                cube,
+                manifest,
+                images,
+            } => {
+                if !Path::new(images).is_absolute() {
+                    let text = "the image folder must be an absolute path";
+                    return Err(Failure::new(ErrorCode::Invalid, text));
+                }
+                let words = vec!["start", name(cube)?, images];
+                (Action::StartCube, cube, words, manifest.as_bytes())
+            }
+            Order::StopCube { cube } => {
+                (Action::StopCube, cube, vec!["stop", name(cube)?], &[][..])
+            }
+            Order::ForceEnd { cube } => {
+                let words = vec!["force-end", name(cube)?];
+                (Action::ForceEnd, cube, words, &[][..])
+            }
+            Order::TrustKey { key } => {
+                let words = vec!["trust"];
+                return Ok(Self::keys(Action::TrustKey, words, key.as_bytes()));
+            }
+            Order::DistrustKey { key } => {
+                Fingerprint::parse(key)?;
+                return Ok(Self::keys(Action::DistrustKey, vec!["distrust", key], &[]));
+            }
+        };
+        Ok(Self {
+            action,
+            target: format!("cube {target}"),
+            words,
+            input,
+        })
+    }
+
+    fn keys(action: Action, words: Vec<&'a str>, input: &'a [u8]) -> Self {
+        Self {
+            action,
+            target: "image keys".to_owned(),
+            words,
+            input,
+        }
+    }
+
+    /// Asks the helper what the order would do. Changes nothing.
+    pub fn describe(&self, executor: &impl Executor) -> Result<String, Failure> {
+        let mut words = vec!["check"];
+        words.extend(&self.words);
+        let outcome = executor.run(&words, self.input)?;
+        match outcome.code {
+            0 => Ok(outcome.text),
+            exit::NOT_AVAILABLE => {
+                let text = outcome.text.trim_end_matches(": not available yet");
+                Err(Failure::not_available_yet(text))
+            }
+            _ => Err(Failure::new(ErrorCode::Invalid, outcome.text)),
+        }
+    }
+
+    /// Carries the order out.
+    pub fn run(&self, executor: &impl Executor) -> Result<Outcome, Failure> {
+        executor.run(&self.words, self.input)
+    }
+}
+
+/// Checks the name of a Cube.
+pub fn name(text: &str) -> Result<&str, Failure> {
+    Id::parse(text).or_fail(ErrorCode::Invalid, "invalid Cube name")?;
+    Ok(text)
+}

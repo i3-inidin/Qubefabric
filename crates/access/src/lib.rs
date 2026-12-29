@@ -1,0 +1,157 @@
+//! The table of rights: what an action needs before it may happen.
+//!
+//! Signing in and looking are always possible. Every change needs a role that
+//! was activated for a limited time. Actions that lose data or widen what may
+//! run have a role of their own and need a fresh proof as well.
+//!
+//! One person may hold all roles. A second person is never required.
+
+use qf_types::{ErrorCode, Failure};
+
+/// A set of duties that can be activated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    /// Start Cubes and stop them in an orderly way.
+    Operation,
+    /// End a Cube at once and lose its unsaved work.
+    ForcedEnd,
+    /// Decide whose signatures count for images.
+    ImageTrust,
+}
+
+impl Role {
+    /// All roles.
+    pub const ALL: [Self; 3] = [Self::Operation, Self::ForcedEnd, Self::ImageTrust];
+
+    /// The name used in commands and files.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Operation => "operation",
+            Self::ForcedEnd => "forced-end",
+            Self::ImageTrust => "image-trust",
+        }
+    }
+
+    /// Finds a role by its name.
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|role| role.name() == name)
+    }
+}
+
+/// Something a person can order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    /// Start a Cube.
+    StartCube,
+    /// Ask a Cube to stop.
+    StopCube,
+    /// End a Cube at once.
+    ForceEnd,
+    /// Accept images signed with a further key.
+    TrustKey,
+    /// No longer accept images signed with a key.
+    DistrustKey,
+}
+
+/// What an action needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rule {
+    /// This role must be active.
+    pub role: Role,
+    /// The person must prove themselves again, for exactly this order.
+    pub fresh_proof: bool,
+    /// The action only makes the server safer or quieter. It must stay possible
+    /// even if it cannot be recorded, for example because the disk is full.
+    pub protective: bool,
+}
+
+impl Action {
+    /// The rule for this action.
+    #[must_use]
+    pub const fn rule(self) -> Rule {
+        let (role, fresh_proof, protective) = match self {
+            Self::StartCube => (Role::Operation, false, false),
+            Self::StopCube => (Role::Operation, false, true),
+            Self::ForceEnd => (Role::ForcedEnd, true, false),
+            Self::TrustKey => (Role::ImageTrust, true, false),
+            Self::DistrustKey => (Role::ImageTrust, false, true),
+        };
+        Rule {
+            role,
+            fresh_proof,
+            protective,
+        }
+    }
+
+    /// The name used in the audit.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::StartCube => "start-cube",
+            Self::StopCube => "stop-cube",
+            Self::ForceEnd => "force-end",
+            Self::TrustKey => "trust-key",
+            Self::DistrustKey => "distrust-key",
+        }
+    }
+}
+
+/// Checks an action against the active roles and the fresh proof.
+///
+/// # Errors
+///
+/// `Denied` without the role, `MissingProof` without the proof.
+pub fn authorize(action: Action, active: &[Role], proven: bool) -> Result<(), Failure> {
+    let rule = action.rule();
+    if !active.contains(&rule.role) {
+        let text = format!("the role {} is not active", rule.role.name());
+        return Err(Failure::new(ErrorCode::Denied, text));
+    }
+    if rule.fresh_proof && !proven {
+        let text = "this order must be confirmed with the personal key";
+        return Err(Failure::new(ErrorCode::MissingProof, text));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_action_needs_its_own_role() {
+        for action in [
+            Action::StartCube,
+            Action::StopCube,
+            Action::ForceEnd,
+            Action::TrustKey,
+            Action::DistrustKey,
+        ] {
+            let role = action.rule().role;
+            let others: Vec<Role> = Role::ALL.into_iter().filter(|&r| r != role).collect();
+            assert!(authorize(action, &others, true).is_err());
+            assert!(authorize(action, &[], true).is_err());
+            assert!(authorize(action, &[role], true).is_ok());
+        }
+    }
+
+    #[test]
+    fn losing_data_and_widening_trust_need_a_fresh_proof() {
+        for action in [Action::ForceEnd, Action::TrustKey] {
+            let failure = authorize(action, &Role::ALL, false).unwrap_err();
+            assert_eq!(failure.code(), ErrorCode::MissingProof);
+            assert!(!action.rule().protective);
+        }
+        assert!(authorize(Action::StartCube, &Role::ALL, false).is_ok());
+    }
+
+    #[test]
+    fn roles_are_found_by_name() {
+        for role in Role::ALL {
+            assert_eq!(Role::parse(role.name()), Some(role));
+        }
+        assert_eq!(Role::parse("root"), None);
+    }
+}

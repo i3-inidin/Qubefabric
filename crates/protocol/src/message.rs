@@ -1,0 +1,249 @@
+//! What can be said.
+
+use qf_crypto::{digest, join};
+use qf_types::{Digest, Failure};
+use serde::{Deserialize, Serialize};
+
+/// Exit codes shared by all programs.
+pub mod exit {
+    /// The order failed or was refused.
+    pub const FAILED: u8 = 1;
+    /// The function does not exist yet.
+    pub const NOT_AVAILABLE: u8 = 3;
+}
+
+/// First words of the server.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Greeting {
+    /// Random and only valid for this connection.
+    pub nonce: String,
+}
+
+/// The one message of a client.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum Message {
+    /// Opens a session.
+    SignIn {
+        /// Name of the account.
+        account: String,
+        /// Public key of the new session.
+        session_key: Vec<u8>,
+        /// Made with the personal key over [`sign_in_content`].
+        signature: Vec<u8>,
+    },
+    /// Asks for something within a session.
+    Request {
+        /// Name of the session.
+        session: String,
+        /// A [`Command`] as JSON. The signature covers exactly these characters.
+        body: String,
+        /// Made with the key of the session over [`request_content`].
+        signature: Vec<u8>,
+    },
+}
+
+/// The content signed with the personal key when signing in.
+#[must_use]
+pub fn sign_in_content(nonce: &str, account: &str, session_key: &[u8]) -> Vec<u8> {
+    join(&[nonce.as_bytes(), account.as_bytes(), session_key])
+}
+
+/// The content signed with the key of the session.
+#[must_use]
+pub fn request_content(nonce: &str, session: &str, body: &str) -> Vec<u8> {
+    join(&[nonce.as_bytes(), session.as_bytes(), body.as_bytes()])
+}
+
+/// What a signed-in person can ask for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "ask",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum Command {
+    /// Shows the own account and its roles.
+    Account,
+    /// Ends the session.
+    SignOut,
+    /// Activates a role for a limited time.
+    Activate {
+        /// Name of the role.
+        role: String,
+        /// Duration.
+        minutes: u32,
+    },
+    /// Shows what a Cube is doing.
+    Status {
+        /// Name of the Cube.
+        cube: String,
+    },
+    /// Lists the keys whose images are accepted.
+    TrustedKeys,
+    /// Shows the latest entries of the audit.
+    Audit {
+        /// How many.
+        last: u32,
+    },
+    /// Shows what an order would do. Changes nothing.
+    Preview {
+        /// The order.
+        order: Order,
+    },
+    /// Carries out an order after its preview was confirmed.
+    Execute {
+        /// Name of the preview.
+        preview: String,
+        /// The same order again, in full.
+        order: Order,
+        /// What was shown, see [`Preview::digest`].
+        digest: String,
+        /// Made with the personal key over the digest, if the order needs it.
+        proof: Option<Vec<u8>>,
+    },
+}
+
+/// Something that changes the server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "order",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum Order {
+    /// Starts a Cube.
+    StartCube {
+        /// Name of the Cube.
+        cube: String,
+        /// Its manifest, as written.
+        manifest: String,
+        /// Absolute path of the image folder on the server.
+        images: String,
+    },
+    /// Asks a Cube to stop.
+    StopCube {
+        /// Name of the Cube.
+        cube: String,
+    },
+    /// Ends a Cube at once. Unsaved work is lost.
+    ForceEnd {
+        /// Name of the Cube.
+        cube: String,
+    },
+    /// Accepts images signed with this key.
+    TrustKey {
+        /// The public key in PEM form.
+        key: String,
+    },
+    /// No longer accepts images signed with this key.
+    DistrustKey {
+        /// Short name of the key.
+        key: String,
+    },
+}
+
+/// What an order would do, in words for the person who decides.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Preview {
+    /// Name of this preview. It can be used for one order only.
+    pub name: String,
+    /// The effects.
+    pub text: String,
+    /// The role that is needed but not active.
+    pub missing_role: Option<String>,
+    /// Whether the person must confirm with their personal key.
+    pub needs_proof: bool,
+}
+
+impl Preview {
+    /// Checksum of what was shown together with the order it belongs to. Both
+    /// sides calculate it, so a person confirms exactly what they have seen.
+    #[must_use]
+    pub fn digest(&self, order: &Order) -> Digest {
+        let order = serde_json::to_vec(order).unwrap_or_default();
+        let fields = [self.name.as_bytes(), &order, self.text.as_bytes()];
+        digest(&join(&fields))
+    }
+}
+
+/// The last words of the server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum Reply {
+    /// The session is open.
+    SignedIn {
+        /// Its name.
+        session: String,
+        /// When it ends.
+        minutes: u64,
+    },
+    /// The effects of an order.
+    Preview(Preview),
+    /// Anything else. The code is the exit code for the user, 0 means success.
+    Result {
+        /// Exit code.
+        code: u8,
+        /// What to tell the person.
+        text: String,
+    },
+}
+
+impl From<&Failure> for Reply {
+    fn from(failure: &Failure) -> Self {
+        let missing = failure.is_missing_function();
+        Self::Result {
+            code: if missing { exit::NOT_AVAILABLE } else { exit::FAILED },
+            text: failure.to_string(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_order_survives_the_trip_and_unknown_fields_do_not() {
+        let command = Command::Preview {
+            order: Order::StopCube {
+                cube: "web".to_owned(),
+            },
+        };
+        let text = serde_json::to_string(&command).unwrap();
+        assert_eq!(serde_json::from_str::<Command>(&text).unwrap(), command);
+        let extended = text.replace("\"web\"", "\"web\",\"force\":true");
+        assert!(serde_json::from_str::<Command>(&extended).is_err());
+    }
+
+    #[test]
+    fn the_digest_covers_name_order_and_text() {
+        let order = |cube: &str| Order::StopCube {
+            cube: cube.to_owned(),
+        };
+        let preview = Preview {
+            name: "n".to_owned(),
+            text: "t".to_owned(),
+            missing_role: None,
+            needs_proof: false,
+        };
+        let mut other = preview.clone();
+        other.text.push('!');
+        assert_ne!(preview.digest(&order("a")), preview.digest(&order("b")));
+        assert_ne!(preview.digest(&order("a")), other.digest(&order("a")));
+    }
+}

@@ -1,13 +1,19 @@
 //! `qf`, the command line of Qubefabric.
 //!
-//! This file only connects the process to [`command`]. It makes no decisions.
+//! It needs no root rights and decides nothing: it shows what the server
+//! answers and passes on what the person confirms.
 
 mod command;
+mod server;
+mod session;
+mod terminal;
 
-use std::io::Write;
+use std::path::Path;
 use std::process::{Command, ExitCode};
 
-use command::Action;
+use command::{Action, Draft};
+use qf_protocol::{Order, exit};
+use qf_types::{ErrorCode, Failure, OrFail};
 
 const USAGE: u8 = 2;
 
@@ -16,34 +22,64 @@ fn main() -> ExitCode {
         .skip(1)
         .map(|argument| argument.to_string_lossy().into_owned())
         .collect();
-    match command::decide(&arguments) {
+    let result = match command::decide(&arguments) {
         // A closed pipe must not turn a failure into a success.
-        Action::Show(text) => match writeln!(std::io::stdout(), "{text}") {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(_) => ExitCode::FAILURE,
-        },
+        Action::Show(text) => terminal::say(&text).map(|()| 0),
         Action::Refuse(text) => {
-            let _ = writeln!(std::io::stderr(), "{text}");
-            ExitCode::from(USAGE)
+            terminal::warn(&text);
+            Ok(USAGE)
         }
-        Action::Order(program, arguments) => call(program, &arguments),
-    }
+        Action::Sign(words) => sign(&words),
+        Action::CreateKey(file) => server::create_key(Path::new(&file)),
+        Action::SignIn { account, key } => server::sign_in(&account, Path::new(&key)),
+        Action::SignOut => server::sign_out(),
+        Action::Ask(command) => server::ask(&command),
+        Action::Change(draft) => complete(draft).and_then(server::change),
+    };
+    ExitCode::from(result.unwrap_or_else(|failure| {
+        terminal::warn(&failure.to_string());
+        exit::FAILED
+    }))
 }
 
-/// Calls the helper that lies next to this program and passes on its result.
-fn call(program: &str, arguments: &[String]) -> ExitCode {
-    let status = std::env::current_exe()
-        .map(|path| path.with_file_name(program))
-        .and_then(|path| Command::new(path).args(arguments).status());
-    match status {
-        // Without an exit code the helper was ended from outside.
-        Ok(status) => status
-            .code()
-            .and_then(|code| u8::try_from(code).ok())
-            .map_or(ExitCode::FAILURE, ExitCode::from),
-        Err(error) => {
-            let _ = writeln!(std::io::stderr(), "cannot run {program}: {error}");
-            ExitCode::FAILURE
+/// Replaces file names by what the files contain. The server never opens a file
+/// just because its name was mentioned, except for the image folder.
+fn complete(draft: Draft) -> Result<Order, Failure> {
+    let read = |file: &str, what: &str| {
+        std::fs::read_to_string(file).or_fail(ErrorCode::Invalid, what)
+    };
+    Ok(match draft {
+        Draft::Start {
+            cube,
+            manifest,
+            images,
+        } => {
+            let folder = std::fs::canonicalize(images).or_fail(ErrorCode::Invalid, "image folder")?;
+            let images = folder.into_os_string().into_string().map_err(|_| {
+                let text = "the path of the image folder has unusual characters";
+                Failure::new(ErrorCode::Invalid, text)
+            })?;
+            Order::StartCube {
+                cube,
+                manifest: read(&manifest, "Cube manifest")?,
+                images,
+            }
         }
-    }
+        Draft::Stop { cube } => Order::StopCube { cube },
+        Draft::ForceEnd { cube } => Order::ForceEnd { cube },
+        Draft::Trust { file } => Order::TrustKey {
+            key: read(&file, "public key")?,
+        },
+        Draft::Distrust { key } => Order::DistrustKey { key },
+    })
+}
+
+/// Calls the program for signing images that lies next to this one.
+fn sign(words: &[String]) -> Result<u8, Failure> {
+    let program = std::env::current_exe().map(|path| path.with_file_name("qf-sign-image"));
+    let status = program.and_then(|path| Command::new(path).args(words).status());
+    let status = status.or_fail(ErrorCode::Unavailable, "cannot run qf-sign-image")?;
+    // Without an exit code it was ended from outside.
+    let code = status.code().and_then(|code| u8::try_from(code).ok());
+    Ok(code.unwrap_or(exit::FAILED))
 }
