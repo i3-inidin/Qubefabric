@@ -48,6 +48,4 @@ follow in area 2.
 |---|---|
 | Expiry of an identity, which needs trusted time | area 2 |
 | Withdrawing an identity while its Cube runs | area 2 |
-| Noticing that the whole server was reset to an older state, which needs a TPM | step 1.5 |
-| A separate service for the issuer. For now its key is a file for root only. | step 1.5 |
 | Proof of origin, component list and check for known weaknesses | not assigned to an area yet |

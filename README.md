@@ -13,7 +13,7 @@ in six areas. Each area ends with something you can try out.
 
 | Area | Result | State |
 |---|---|---|
-| 1 | A Cube runs | in progress, see [area 1](docs/area-1.md) |
+| 1 | A Cube runs | built, being reviewed, see [area 1](docs/area-1.md) |
 | 2 | Two Cubes talk over a protected connection, a third one cannot | planned |
 | 3 | Data and Cubes survive a server restart | planned |
 | 4 | Web interface | planned |

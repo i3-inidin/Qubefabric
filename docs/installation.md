@@ -100,7 +100,8 @@ the audit.** Copy `/var/lib/qubefabric-prototype/audit` first if you need it.
 Your images and your keys remain. Messages in the system journal remain until the
 system deletes them.
 
-An interrupted installation or removal is finished with the same command.
+If the power fails during an installation or a removal, run `qf-setup remove` once
+more. It recognizes what is left and removes it.
 
 ## Not covered yet
 

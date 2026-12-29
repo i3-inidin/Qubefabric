@@ -9,7 +9,7 @@ builds refuse to deviate from it.
 |---|---|---|---|
 | `flate2` | 1.2.0 | MIT OR Apache-2.0 | Unpacks gzip layers of images. Only the `miniz_oxide` backend in safe Rust. |
 | `openssl` | 0.10.83 | Apache-2.0 | Safe access to the OpenSSL library of the system: ML-DSA signatures, and AES-256-GCM with Argon2id for the personal key. |
-| `rustix` | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Safe access to kernel functions: process handles, waiting, sessions, and a hidden passphrase at the terminal. |
+| `rustix` | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Safe access to kernel functions: process handles, waiting, sessions, the caller of a local connection, giving up rights, and a hidden passphrase at the terminal. |
 | `serde` | 1.0.230 | MIT OR Apache-2.0 | Reads typed documents and refuses unknown fields. |
 | `serde_json` | 1.0.157 | MIT OR Apache-2.0 | JSON for image documents, manifests and the runtime configuration. |
 | `sha2` | 0.10.9 | MIT OR Apache-2.0 | SHA-256 checksums. |
