@@ -10,6 +10,7 @@ removes it again. Both show first what they would do and wait for your `yes`.
 | Debian 13 with systemd | The only system this is tested on |
 | The package `runc` | Creates the isolated processes |
 | The packages `iproute2` and `nftables` | Lead the connections of a Cube to its endpoint |
+| The packages `cryptsetup-bin` and `e2fsprogs` | Create and open encrypted [volumes](volumes.md) |
 | Rust, `gcc`, `libssl-dev`, `pkg-config` | Only for building. There are no finished packages yet |
 | A security chip (TPM 2.0) | Notices when the server is reset to an older state. Without one you have to say so, see below |
 
@@ -46,7 +47,7 @@ qf server
 | `/opt/qubefabric-prototype` | The programs |
 | `/usr/local/bin/qf`, `/usr/local/sbin/qf-setup` | Links to two of them |
 | `/etc/systemd/system/qubefabric-prototype.service` | The only entry in systemd |
-| `/var/lib/qubefabric-prototype` | Accounts, trusted keys, permitted connections, audit and Cubes |
+| `/var/lib/qubefabric-prototype` | Accounts, trusted keys, permitted connections, audit, images, volumes and Cubes |
 | `/run/qubefabric-prototype` | Connections between the services, gone after a restart |
 | `/sys/fs/cgroup/qubefabric-prototype` | Limits of the running Cubes, gone after a restart |
 | One counter in the security chip | See below |
@@ -65,6 +66,7 @@ systemd starts `qf-host` together with the server, without anybody signing in.
 | `qf-audit` | Writes the audit | its own files only |
 | `qf-issuer` | Gives every run of a Cube its identity | its own key, and the question which state is in force |
 | `qf-local` | Confirms accounts, trusted keys and permitted connections | its own file and the counter |
+| `qf-keys` | Talks to the [key management service](volumes.md) | none, and it stores nothing |
 
 In addition, every running Cube has a `qf-endpoint` for its
 [connections](connections.md).
@@ -74,6 +76,12 @@ with. Each one only answers those it is meant for.
 
 Running Cubes do not depend on the services. They continue if all of them fail. Only
 their connections end after five minutes if nobody can confirm them any more.
+
+## Restart of the server
+
+Before a shutdown, every Cube is asked to finish and gets the time from its manifest.
+After the start, all Cubes that were running before start again by themselves, without
+anybody signing in. A Cube you have stopped stays stopped.
 
 **Limit:** `qf-host` believes what `qf-api` tells it. Whoever takes over `qf-api`
 cannot change accounts or the audit, but can start and stop Cubes and accept
@@ -126,7 +134,8 @@ is deleted and the services start again.
 
 Only after the certain end of all Cubes, all
 programs, services, data and the counter are deleted for good. **This includes
-the audit.** Copy `/var/lib/qubefabric-prototype/audit` first if you need it.
+all volumes and the audit.** Before you confirm, the command names the folder with the
+audit. Copy it first if you need it.
 
 Your images and your keys remain. Messages in the system journal remain until the
 system deletes them.
@@ -153,7 +162,6 @@ If this file is gone as well, use the `qf-setup` you have built.
 | Missing | Planned with |
 |---|---|
 | Finished packages for download | area 6 |
-| Starting Cubes again after a restart of the server | area 3 |
 | Replacing a version by a newer one, with a way back | area 6 |
 | Hardening a server that is exposed to the internet | area 5 |
 | The sign-in as a service of its own (`qf-login`) | area 4 |

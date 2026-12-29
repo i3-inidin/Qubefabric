@@ -1,5 +1,14 @@
 //! Dates for people.
 
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Seconds since 1970, by the clock of the server.
+#[must_use]
+pub fn now() -> u64 {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    now.map_or(0, |now| now.as_secs())
+}
+
 /// Writes seconds since 1970 as date and time in UTC.
 #[must_use]
 pub fn date(seconds: u64) -> String {

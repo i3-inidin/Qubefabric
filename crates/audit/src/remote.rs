@@ -1,14 +1,16 @@
 //! Asks the audit, which runs as a service of its own.
 
-use qf_service::{Service, call};
+use std::path::{Path, PathBuf};
+
+use qf_service::{Service, call, call_and_wait};
 use qf_types::{ErrorCode, Failure};
 use serde::{Deserialize, Serialize};
 
 use crate::entry::{Entry, Line};
 use crate::store::{Audit, Journal, Reading};
 
-/// What the service `qf-audit` can be asked. Changing or deleting is not among
-/// it, for anybody.
+/// What the service `qf-audit` can be asked. Changing or deleting entries is
+/// not among it, for anybody.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub enum Question {
@@ -20,6 +22,10 @@ pub enum Question {
     Order(String),
     /// Orders whose end was never recorded.
     Unfinished,
+    /// Tries to write to the disk.
+    Probe,
+    /// Moves everything to this folder. Only the helper with root rights may ask.
+    Move(PathBuf),
 }
 
 /// Its answers, in the same order.
@@ -34,6 +40,10 @@ pub enum Reply {
     Order(Vec<Line>),
     /// The open orders.
     Unfinished(Vec<Entry>),
+    /// The disk can be written.
+    Writable,
+    /// Everything was moved. Names what was left at the earlier place.
+    Moved(Option<String>),
 }
 
 /// Answers a question from the files of the audit.
@@ -41,12 +51,15 @@ pub enum Reply {
 /// # Errors
 ///
 /// Fails if the files cannot be read or written.
-pub fn answer(audit: &Audit, question: Question) -> Result<Reply, Failure> {
+pub fn answer(audit: &Audit, caller: Service, question: Question) -> Result<Reply, Failure> {
     match question {
         Question::Record(entry) => audit.record(entry).map(|()| Reply::Recorded),
         Question::Read(last) => audit.read(last).map(Reply::Reading),
         Question::Order(name) => audit.order(&name).map(Reply::Order),
         Question::Unfinished => audit.unfinished().map(Reply::Unfinished),
+        Question::Probe => audit.probe().map(|()| Reply::Writable),
+        Question::Move(to) if caller == Service::Host => audit.relocate(&to).map(Reply::Moved),
+        Question::Move(_) => Err(Failure::new(ErrorCode::Denied, "not for this service")),
     }
 }
 
@@ -81,6 +94,31 @@ impl Journal for Writer {
             Reply::Unfinished(entries) => Ok(entries),
             _ => Err(unexpected()),
         }
+    }
+}
+
+/// Asks the service to try whether it can write.
+///
+/// # Errors
+///
+/// Fails if it cannot, or if it does not answer.
+pub fn probe() -> Result<(), Failure> {
+    match call(Service::Audit, &Question::Probe)? {
+        Reply::Writable => Ok(()),
+        _ => Err(unexpected()),
+    }
+}
+
+/// Asks the service to move the audit, however long that takes. Returns what
+/// was left at the earlier place.
+///
+/// # Errors
+///
+/// Fails if it stays where it is.
+pub fn move_to(folder: &Path) -> Result<Option<String>, Failure> {
+    match call_and_wait(Service::Audit, &Question::Move(folder.to_owned()))? {
+        Reply::Moved(left) => Ok(left),
+        _ => Err(unexpected()),
     }
 }
 

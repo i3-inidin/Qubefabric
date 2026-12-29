@@ -1,16 +1,17 @@
 //! Writes and checks the files of the audit.
 
 use std::fs::{self, DirBuilder, File, OpenOptions};
+use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, FileExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use qf_crypto::digest;
-use qf_types::{ErrorCode, Failure, OrFail};
+use qf_types::{ErrorCode, Failure, OrFail, now};
 use serde::{Deserialize, Serialize};
 
 use crate::entry::{Entry, Line, Step};
+use crate::place::{Copy, current, switch};
 
 /// Something that remembers events.
 pub trait Journal: Send + Sync {
@@ -58,13 +59,18 @@ pub struct Reading {
 /// The audit in a folder. Every start of the service begins a new file.
 #[derive(Debug)]
 pub struct Audit {
-    folder: PathBuf,
+    /// The original folder. It names the place if the audit was moved.
+    home: PathBuf,
     end: Mutex<End>,
+    /// Held while the audit is being moved.
+    moving: Mutex<()>,
 }
 
 /// The place where the next entry goes.
 #[derive(Debug)]
 struct End {
+    folder: PathBuf,
+    path: PathBuf,
     file: File,
     length: u64,
     chain: Chain,
@@ -78,58 +84,121 @@ struct Chain {
 }
 
 impl Audit {
-    /// Continues the audit in this folder.
+    /// Continues the audit in this folder, or where it was moved to.
     ///
     /// # Errors
     ///
     /// Fails if the folder cannot be used. Damage does not prevent this, but it
     /// is reported by every reading from then on.
-    pub fn open(folder: &Path) -> Result<Self, Failure> {
+    pub fn open(home: &Path) -> Result<Self, Failure> {
         let what = "cannot open the audit";
         DirBuilder::new()
             .recursive(true)
             .mode(0o700)
-            .create(folder)
+            .create(home)
             .or_fail(ErrorCode::Unavailable, what)?;
+        let folder = &current(home)?;
+        if !folder.is_dir() {
+            // Creating it would hide that a disk is missing, and all its entries.
+            let text = format!("the logs lie in {}, is its disk missing?", folder.display());
+            return Err(Failure::new(ErrorCode::Unavailable, text));
+        }
         let files = files(folder)?;
         let (_, chain) = scan(&files)?;
         let next = files
             .last()
             .and_then(|path| path.file_stem()?.to_str()?.parse::<u64>().ok())
             .map_or(1, |last| last + 1);
+        let path = folder.join(format!("{next:08}.jsonl"));
         let file = OpenOptions::new()
             .create_new(true)
             .write(true)
             .mode(0o600)
-            .open(folder.join(format!("{next:08}.jsonl")))
+            .open(&path)
             .or_fail(ErrorCode::Unavailable, what)?;
         File::open(folder)
             .and_then(|folder| folder.sync_all())
             .or_fail(ErrorCode::Unavailable, what)?;
         Ok(Self {
-            folder: folder.to_owned(),
+            home: home.to_owned(),
             end: Mutex::new(End {
+                folder: folder.clone(),
+                path,
                 file,
                 length: 0,
                 chain,
             }),
+            moving: Mutex::new(()),
         })
     }
 
+    fn end(&self) -> MutexGuard<'_, End> {
+        self.end.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Moves the audit to another folder. Entries can be added meanwhile. Says
+    /// what could not be deleted at the earlier place.
+    ///
+    /// # Errors
+    ///
+    /// Fails if not everything arrives there. The audit then stays where it is.
+    pub fn relocate(&self, to: &Path) -> Result<Option<String>, Failure> {
+        let _moving = self.moving.lock().unwrap_or_else(PoisonError::into_inner);
+        let from = self.end().folder.clone();
+        let copy = Copy::begin(&from, to)?;
+        let mut end = self.end();
+        let path = to.join(end.path.file_name().unwrap_or_default());
+        let moved = copy.complete().and_then(|()| {
+            let file = OpenOptions::new().write(true).open(&path);
+            let file = file.or_fail(ErrorCode::Unavailable, "cannot open the copy")?;
+            switch(&self.home, to).map(|()| file)
+        });
+        match moved {
+            Ok(file) => {
+                end.file = file;
+                end.path = path;
+                to.clone_into(&mut end.folder);
+            }
+            Err(failure) => {
+                copy.give_up();
+                return Err(failure);
+            }
+        }
+        drop(end);
+        let old = files(&from)?;
+        let deleted = old.iter().try_for_each(fs::remove_file);
+        Ok(deleted.err().map(|error| error.to_string()))
+    }
+
+    /// Tries to write to the disk of the audit.
+    ///
+    /// # Errors
+    ///
+    /// Fails if that is not possible.
+    pub fn probe(&self) -> Result<(), Failure> {
+        let path = self.end().folder.join("probe");
+        let written = File::create(&path).and_then(|mut file| {
+            file.write_all(&[1; 4096])?;
+            file.sync_all()
+        });
+        let removed = fs::remove_file(&path);
+        let result = written.and(removed);
+        result.or_fail(ErrorCode::Unavailable, "cannot write the audit")
+    }
+
     fn everything(&self) -> Result<Reading, Failure> {
-        let _end = self.end.lock().unwrap_or_else(PoisonError::into_inner);
-        scan(&files(&self.folder)?).map(|(reading, _)| reading)
+        let end = self.end();
+        scan(&files(&end.folder)?).map(|(reading, _)| reading)
     }
 }
 
 impl Journal for Audit {
     fn record(&self, entry: Entry) -> Result<(), Failure> {
         let what = "cannot write the audit";
-        let mut end = self.end.lock().unwrap_or_else(PoisonError::into_inner);
-        let time = SystemTime::now().duration_since(UNIX_EPOCH);
+        let mut end = self.end();
         let line = Line {
             number: end.chain.number,
-            time: time.map_or(0, |time| time.as_secs()),
+            time: now(),
             previous: end.chain.previous.clone(),
             entry,
         };
@@ -180,7 +249,7 @@ impl Journal for Audit {
     }
 }
 
-fn files(folder: &Path) -> Result<Vec<PathBuf>, Failure> {
+pub(crate) fn files(folder: &Path) -> Result<Vec<PathBuf>, Failure> {
     let what = "cannot read the audit";
     let mut files = Vec::new();
     for entry in fs::read_dir(folder).or_fail(ErrorCode::Unavailable, what)? {

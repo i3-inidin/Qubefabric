@@ -15,6 +15,8 @@
 //! A Cube that is supposed to run is started again when its program has ended and
 //! when the server was restarted, see [`watch()`].
 //!
+//! While the logs cannot be written, no Cube runs, see [`Logs`].
+//!
 //! Folders of a Cube are lost when it ends, except for its volumes, see
 //! `qf-volume`.
 //!
@@ -26,6 +28,7 @@ mod cleanup;
 mod cube;
 mod endpoint;
 mod group;
+mod guard;
 mod keeper;
 mod log;
 mod manifest;
@@ -34,6 +37,7 @@ mod preview;
 mod process;
 mod record;
 mod refresh;
+mod room;
 mod runc;
 mod seccomp;
 mod spec;
@@ -51,6 +55,7 @@ pub use cube::Cube;
 pub use manifest::Manifest;
 pub use preview::{preview_start, preview_stop, revision};
 pub use refresh::{Refreshed, refresh};
+pub use room::{Level, Logs, Room, halted};
 pub use start::{resume, start};
 pub use status::{Report, State, status};
 pub use stop::{Stopped, stop};

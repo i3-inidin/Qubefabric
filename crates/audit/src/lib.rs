@@ -7,13 +7,14 @@
 //! **Limit on a single server:** whoever is root there can replace the complete
 //! audit. Only a separate log server protects against that.
 //!
-//! **Not covered yet:** retention, moving logs, a warning before the disk is
-//! full, and a separate log server (area 3 and later).
+//! **Not covered yet:** retention and a separate log server.
 
 mod entry;
+mod place;
 mod remote;
 mod store;
 
 pub use entry::{Entry, Line, Step};
-pub use remote::{Question, Reply, Writer, answer};
+pub use place::location;
+pub use remote::{Question, Reply, Writer, answer, move_to, probe};
 pub use store::{Audit, Journal, Reading};

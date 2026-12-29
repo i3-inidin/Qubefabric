@@ -9,7 +9,8 @@ use std::time::Duration;
 
 use openssl::rand::rand_bytes;
 use qf_types::{ErrorCode, Failure, Id, OrFail};
-use rustix::fs::{FallocateFlags, fallocate};
+use qf_service::DATA;
+use rustix::fs::{FallocateFlags, fallocate, statvfs};
 
 use crate::store::{Keys, Note, Spec, Volume, create_folder, folder, mounts, purpose};
 use crate::tools::{Tool, run};
@@ -17,6 +18,9 @@ use crate::tools::{Tool, run};
 /// Two keys of 256 bits each, as AES-256-XTS needs them.
 const KEY_BYTES: usize = 64;
 const MIB: u64 = 1024 * 1024;
+/// A volume never takes the last room of the disk. On a server that has run out
+/// of it, all Cubes stop.
+const KEPT_MIB: u64 = 1024;
 /// The part of the file system that the Cube gets to see. Next to it lies
 /// `lost+found`, which some databases do not tolerate in their folder.
 const CONTENT: &str = "content";
@@ -109,6 +113,14 @@ fn create(cube: &Id, name: &Id, size_mib: u64, keys: &dyn Keys) -> Result<Volume
     };
 
     let place = folder(cube, name);
+    let disk = statvfs(DATA).or_fail(ErrorCode::Unavailable, what)?;
+    if disk.f_bavail * disk.f_frsize < (size_mib + KEPT_MIB) * MIB {
+        let text = format!(
+            "there is no room for a volume of {size_mib} MiB. {KEPT_MIB} MiB must stay free \
+             for the logs and the server itself"
+        );
+        return Err(Failure::new(ErrorCode::Exhausted, text));
+    }
     if place.exists() {
         fs::remove_dir_all(&place).or_fail(ErrorCode::Unavailable, what)?;
     }

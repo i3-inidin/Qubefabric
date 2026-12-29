@@ -30,6 +30,9 @@ An account *holds* roles. Holding one changes nothing until it is activated, for
 | `forced-end` | End a Cube that does not stop in time, unsaved work is lost | yes |
 | `image-trust` | Decide whose signatures count for images | yes, for a new key |
 | `connections` | Decide which Cubes may reach each other | yes, for a new permission |
+| `keys` | Connect the server to a key management service | yes |
+| `data-deletion` | Delete a volume with its data for good | yes |
+| `logs` | Move the logs to another disk | yes |
 
 *Fresh proof* means that the passphrase is asked for again, for this very order.
 
@@ -68,8 +71,8 @@ shown as a warning.
 starts. An orderly stop, withdrawing trust from a key and signing out remain
 possible, with a warning about the gap.
 
-Cubes that are already running continue for now. The planned behavior is
-stricter: a server that can no longer write its logs halts its operation.
+Running Cubes are stopped then as well. The server warns long before that, see
+[logs](logs.md).
 
 **Limit:** whoever is root on a single server can replace the complete audit and
 can also start programs without Qubefabric. Protection against that needs a
@@ -88,7 +91,7 @@ Old sessions of a replaced key end at once.
 
 | Missing | Planned with |
 |---|---|
-| Halting the server when logs cannot be written, a warning before that, moving logs, retention | area 3 |
+| How long entries are kept | after the prototype |
 | Further accounts, replacing a single key, passkeys and hardware keys, the web interface | area 4 |
 | External identity services | not assigned to an area yet |
 | A separate log server | several servers |

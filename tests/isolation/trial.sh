@@ -56,7 +56,7 @@ start() { # start <name> <image> <script> [<memory>]
         version: 1, label: "L1", image: $image, command: ["/bin/sh", "-c", $script],
         user: "postgres", memoryMib: $memory, cpuPercent: 200, processes: 256,
         writable: [{ path: "/tmp", sizeMib: 32 }, { path: "/var/lib/postgresql", sizeMib: 128 },
-            { path: "/var/run/postgresql", sizeMib: 1 }], stopTimeoutSeconds: 10
+            { path: "/var/run/postgresql", sizeMib: 1 }], stopTimeoutSeconds: 10, restart: false
     }' | helper start "$1" "$images/$2"
 }
 last() { # last <name> <text>: the Cube says this now

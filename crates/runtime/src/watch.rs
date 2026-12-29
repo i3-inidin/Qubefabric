@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 use std::thread::{JoinHandle, sleep, spawn};
 use std::time::Duration;
 
@@ -16,7 +17,9 @@ use qf_types::{ErrorCode, Failure, Id, OrFail};
 use rustix::process::{Signal, set_parent_process_death_signal};
 
 use crate::cube::{Cube, Lock};
+use crate::guard::Guard;
 use crate::record::{End, Record};
+use crate::room::{Logs, halted};
 use crate::status::{Observed, observe, unclear};
 use crate::stop::{Stopped, halt};
 use crate::wanted::note;
@@ -45,12 +48,20 @@ struct Attempts {
 /// # Errors
 ///
 /// Fails if the kernel does not cooperate at the beginning.
-pub fn watch() -> Result<(), Failure> {
+pub fn watch(logs: Arc<dyn Logs>) -> Result<(), Failure> {
     let what = "cannot watch over the Cubes";
     // Ends together with `qf-host`, which starts it again.
     set_parent_process_death_signal(Some(Signal::TERM)).or_fail(ErrorCode::Unavailable, what)?;
+    let mut guard = Guard::new(logs);
+    // Before the first Cube is started.
+    guard.look();
+    let guard = guard.run();
     let mut all: HashMap<Id, Attempts> = HashMap::new();
     loop {
+        if guard.is_finished() {
+            // Nobody watches over the logs any more. `qf-host` starts all anew.
+            return Err(Failure::new(ErrorCode::Unavailable, what));
+        }
         // A failure here says nothing about any Cube. It is tried again.
         if let (Ok(cubes), Ok(now), false) = (Cube::all(), uptime(), is_closing()) {
             for cube in cubes {
@@ -92,7 +103,9 @@ fn look(cube: &Cube, now: u64, all: &mut HashMap<Id, Attempts>) {
                 // It has just ended, or it is seen for the first time.
                 note(cube, Some(&why));
             }
-            if now >= attempts.next {
+            if halted().is_some() {
+                note(cube, Some("the logs cannot be written, see: qf server"));
+            } else if now >= attempts.next {
                 let cube = cube.clone();
                 attempts.current = Some(spawn(move || start(&cube)));
             }

@@ -2,8 +2,9 @@
 
 use std::fs;
 use std::io::{self, ErrorKind};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use qf_audit::location;
 use qf_chip::{Chip, DEVICE};
 use qf_quorum::{TpmCounter, relies_on_counter};
 use qf_runtime::{Cube, State, Stopped, status, stop};
@@ -41,12 +42,14 @@ pub fn remove() -> Result<(), Failure> {
             names.join(", ")
         )
     };
+    let audit = moved_logs().unwrap_or_else(|| Path::new(DATA).join("audit"));
+    let audit = audit.display();
     confirm(&format!(
         "Remove    Qubefabric with all its programs, services and links\n\
          Cubes     {cubes}\n\
          Data      {DATA} is deleted for good, with all accounts,\n\
          \u{20}         trusted keys, all volumes, output of Cubes and the audit. To keep the audit,\n\
-         \u{20}         copy {DATA}/audit first\n\
+         \u{20}         copy {audit} first\n\
          Unchanged packages, users and settings of this server, your images and keys"
     ))?;
     for note in clean(&names)? {
@@ -140,6 +143,10 @@ fn delete() -> Result<Vec<String>, Failure> {
             fs::remove_file(link).or_fail(ErrorCode::Unavailable, WHAT)?;
         }
     }
+    // Named by a file in the data, so this comes first.
+    if let Some(folder) = moved_logs() {
+        discard(&folder).or_fail(ErrorCode::Unavailable, WHAT)?;
+    }
     for folder in [DATA, RUN] {
         if is_own(Path::new(folder)) {
             discard(Path::new(folder)).or_fail(ErrorCode::Unavailable, WHAT)?;
@@ -194,6 +201,12 @@ fn forget_counter() -> Option<String> {
     Some(format!(
         "If there is a counter in the security chip, it stays: {failure}. {harmless}"
     ))
+}
+
+/// The logs, if they lie outside of the data.
+fn moved_logs() -> Option<PathBuf> {
+    let folder = location().ok()?;
+    (!folder.starts_with(DATA) && is_own(&folder)).then_some(folder)
 }
 
 fn running() -> Result<Vec<Running>, Failure> {

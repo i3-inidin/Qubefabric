@@ -13,7 +13,7 @@ mod place;
 mod process;
 mod serve;
 
-pub use call::{Errand, Report, call};
+pub use call::{Errand, Report, call, call_and_wait};
 pub use clock::{boot, uptime};
 pub use disk::store;
 pub use own::{claim, discard, is_own};

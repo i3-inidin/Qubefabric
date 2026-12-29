@@ -85,3 +85,44 @@ fn half_a_line_after_a_power_failure_stays_visible_and_blocks_nothing() {
     assert_eq!(reading.lines.len(), 2);
     assert_eq!(reading.damage, ["00000001.jsonl line 2 is not readable"]);
 }
+
+#[test]
+fn moving_keeps_every_entry_and_survives_a_restart() {
+    let (home, to) = (Folder::new("home"), Folder::new("moved"));
+    fs::create_dir(&to.0).unwrap();
+    write(&Audit::open(&home.0).unwrap(), &["a"]);
+    let audit = Audit::open(&home.0).unwrap();
+    write(&audit, &["b"]);
+    assert_eq!(audit.relocate(&to.0).unwrap(), None);
+    assert!(!home.first().exists() && to.first().exists());
+    write(&audit, &["c"]);
+    drop(audit);
+    let audit = Audit::open(&home.0).unwrap();
+    write(&audit, &["d"]);
+    let reading = audit.read(1000).unwrap();
+    let targets: Vec<_> = reading.lines.iter().map(|line| &line.entry.target).collect();
+    assert_eq!(targets, ["a", "b", "c", "d"]);
+    assert!(reading.damage.is_empty(), "{:?}", reading.damage);
+
+    // Without the disk, no second audit begins.
+    drop(audit);
+    let away = to.0.with_extension("away");
+    fs::rename(&to.0, &away).unwrap();
+    assert!(Audit::open(&home.0).is_err());
+    assert!(!to.0.exists());
+    fs::rename(&away, &to.0).unwrap();
+    assert!(Audit::open(&home.0).is_ok());
+}
+
+#[test]
+fn a_move_that_fails_changes_nothing() {
+    let (home, to) = (Folder::new("stays"), Folder::new("occupied"));
+    write(&Audit::open(&to.0).unwrap(), &["foreign"]);
+    let audit = Audit::open(&home.0).unwrap();
+    write(&audit, &["a"]);
+    assert!(audit.relocate(&to.0).is_err());
+    assert!(audit.relocate(&to.0.join("missing")).is_err());
+    write(&audit, &["b"]);
+    assert_eq!(audit.read(1000).unwrap().total, 2);
+    assert_eq!(Audit::open(&to.0).unwrap().read(1000).unwrap().total, 1);
+}

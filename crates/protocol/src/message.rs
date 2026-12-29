@@ -212,6 +212,11 @@ pub enum Order {
         /// Its name.
         volume: String,
     },
+    /// Moves the logs to another disk.
+    MoveLogs {
+        /// Full path of an existing folder there.
+        to: String,
+    },
 }
 
 /// What an order would do, in words for the person who decides.

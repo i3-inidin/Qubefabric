@@ -98,6 +98,14 @@ impl<'a> Checked<'a> {
                     input: fields.to_string().into_bytes().into(),
                 });
             }
+            Order::MoveLogs { to } => {
+                return Ok(Self {
+                    action: Action::MoveLogs,
+                    target: "logs".to_owned(),
+                    words: vec!["log-move", to],
+                    input: Cow::default(),
+                });
+            }
             Order::DeleteVolume { cube, volume } => {
                 // The same target as for a start: both never happen together.
                 let words = vec!["volume-delete", name(cube)?, name(volume)?];

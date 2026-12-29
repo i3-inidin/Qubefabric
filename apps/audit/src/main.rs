@@ -1,7 +1,8 @@
 //! `qf-audit`, the service that writes the audit.
 //!
 //! Its files belong to a user number of its own. Other services can add entries
-//! and read them, but not change or delete any.
+//! and read them, but not change or delete any. Only the helper with root rights
+//! can have it move them to another disk.
 
 use std::io::Write;
 use std::process::ExitCode;
@@ -19,8 +20,8 @@ fn main() -> ExitCode {
     match started {
         Ok((listener, audit)) => {
             let callers = [Service::Api, Service::Host];
-            answer(&listener, Service::Audit, &callers, move |_, question| {
-                reply(&audit, question)
+            answer(&listener, Service::Audit, &callers, move |caller, question| {
+                reply(&audit, caller, question)
             })
         }
         Err(failure) => {

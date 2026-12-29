@@ -7,7 +7,7 @@ virtual machine is fine. The first two steps are explained in
 ## 1. Build and install
 
 ```sh
-sudo apt install runc nftables skopeo jq curl gcc git libssl-dev pkg-config
+sudo apt install runc nftables cryptsetup-bin skopeo jq curl gcc git libssl-dev pkg-config
 cargo build --workspace --release
 target/release/qf account key admin.key
 sudo target/release/qf-setup install admin admin.pub.pem
@@ -71,13 +71,16 @@ EOF
 | `user` | Optional. A user of the image. Needed for images that begin as root and change the user themselves, because a Cube cannot do that. |
 | `memoryMib`, `cpuPercent`, `processes` | Limits. 100 percent is one processor core. |
 | `writable` | Temporary folders. Everything else is read-only. |
+| `volumes` | Optional. Folders whose content is kept, encrypted. They need a key management service, see [volumes](volumes.md). |
 | `stopTimeoutSeconds` | How long `qf cube stop` waits. Afterwards the Cube keeps running. |
+| `restart` | Optional. With `false`, the Cube is not started again by itself. |
 
 ## 5. Start, look, stop
 
 ```sh
 qf cube start web --manifest web.json --images images/web
 qf cube status web
+qf cube log web
 qf cube stop web
 qf audit
 ```
@@ -91,7 +94,9 @@ process number from the status:
 sudo nsenter -t <process> -n curl http://127.0.0.1:8080/
 ```
 
-Its output is in `/var/lib/qubefabric-prototype/cubes/web/output.log`.
+From now on, the Cube is supposed to run. If its program ends or the server restarts,
+it is started again until you stop it. If that does not work, `qf cube status web` says
+why. The server keeps a copy of the image for this.
 
 To let two Cubes talk to each other, continue with [connections](connections.md).
 

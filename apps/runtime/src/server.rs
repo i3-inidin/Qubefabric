@@ -6,6 +6,8 @@ use qf_quorum::read;
 use qf_runtime::{Cube, State, status};
 use qf_types::{ErrorCode, Failure, OrFail};
 
+use crate::logs;
+
 /// What an administrator should know about this server.
 pub fn describe() -> Result<String, Failure> {
     let state = read()?;
@@ -19,6 +21,7 @@ pub fn describe() -> Result<String, Failure> {
         format!("Reset     {protection}"),
         format!("State     revision {}", state.revision),
     ];
+    lines.extend(logs::about());
     for cube in Cube::all()? {
         let report = status(&cube);
         let waits = matches!(&report, Ok(report) if report.waiting.is_some());

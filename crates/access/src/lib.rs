@@ -23,17 +23,20 @@ pub enum Role {
     Keys,
     /// Delete the data of a Cube for good.
     DataDeletion,
+    /// Decide where the logs lie.
+    Logs,
 }
 
 impl Role {
     /// All roles.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Operation,
         Self::ForcedEnd,
         Self::ImageTrust,
         Self::Connections,
         Self::Keys,
         Self::DataDeletion,
+        Self::Logs,
     ];
 
     /// The name used in commands and files.
@@ -46,6 +49,7 @@ impl Role {
             Self::Connections => "connections",
             Self::Keys => "keys",
             Self::DataDeletion => "data-deletion",
+            Self::Logs => "logs",
         }
     }
 
@@ -77,6 +81,8 @@ pub enum Action {
     SetKms,
     /// Delete a volume with its data.
     DeleteVolume,
+    /// Move the logs to another disk.
+    MoveLogs,
 }
 
 /// What an action needs.
@@ -105,6 +111,8 @@ impl Action {
             Self::Withdraw => (Role::Connections, false, true),
             Self::SetKms => (Role::Keys, true, false),
             Self::DeleteVolume => (Role::DataDeletion, true, false),
+            // Solves the very problem that nothing can be recorded.
+            Self::MoveLogs => (Role::Logs, true, true),
         };
         Rule {
             role,
@@ -126,6 +134,7 @@ impl Action {
             Self::Withdraw => "withdraw-connection",
             Self::SetKms => "set-kms",
             Self::DeleteVolume => "delete-volume",
+            Self::MoveLogs => "move-logs",
         }
     }
 }
@@ -164,6 +173,7 @@ mod tests {
             Action::Withdraw,
             Action::SetKms,
             Action::DeleteVolume,
+            Action::MoveLogs,
         ] {
             let role = action.rule().role;
             let others: Vec<Role> = Role::ALL.into_iter().filter(|&r| r != role).collect();

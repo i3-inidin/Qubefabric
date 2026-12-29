@@ -17,6 +17,7 @@ use crate::group::{self, EndpointGroup};
 use crate::manifest::Manifest;
 use crate::process::stop_signal;
 use crate::record::{End, Phase, Record};
+use crate::room::halted;
 use crate::status::{Observed, observe, unclear};
 use crate::supervise::STARTED;
 use crate::watch::is_closing;
@@ -149,6 +150,10 @@ pub(crate) fn check_server() -> Result<(), Failure> {
     if !Path::new("/sys/fs/cgroup/cgroup.controllers").is_file() {
         let text = "this server lacks cgroup version 2";
         return Err(Failure::new(ErrorCode::Unavailable, text));
+    }
+    if let Some(reason) = halted() {
+        let text = format!("no Cube can run at the moment: {reason}, see: qf server");
+        return Err(Failure::new(ErrorCode::Blocked, text));
     }
     runc::check()?;
     network::check()?;

@@ -49,6 +49,7 @@ Change, after a preview and your confirmation:
                                   computer, role keys
   qf volume delete <cube> <name>  delete a volume with its data for good,
                                   role data-deletion
+  qf log move --to <folder>       move the logs to another disk, role logs
 
 Without a server:
   qf image key <file>             create a key for signing images

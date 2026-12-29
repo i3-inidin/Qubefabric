@@ -86,6 +86,11 @@ pub enum Draft {
         /// Its name.
         volume: String,
     },
+    /// Move the logs.
+    MoveLogs {
+        /// Folder on another disk.
+        to: String,
+    },
 }
 
 /// Decides what to do for the arguments after the program name.
@@ -123,6 +128,9 @@ pub fn decide(arguments: &[String]) -> Action {
                 Err(text) => Action::Refuse(text),
             }
         }
+        ["log", "move", "--to", to] => Action::Change(Draft::MoveLogs {
+            to: (*to).to_owned(),
+        }),
         ["volume", "list"] => Action::Ask(Command::Volumes),
         ["volume", "delete", cube, volume] => Action::Change(Draft::DeleteVolume {
             cube: (*cube).to_owned(),
@@ -328,6 +336,7 @@ mod tests {
             "image distrust abc",
             "kms set --address https://k --certificate k.pem --key one",
             "volume delete db data",
+            "log move --to /srv/logs",
             "connection allow --from app --to db --port 5432",
             "connection withdraw --port 5432 --from app --to db",
         ] {
@@ -385,6 +394,7 @@ mod tests {
             "login admin",
             "kms set --address https://k",
             "volume delete db",
+            "log move",
             "role activate operation --minutes soon",
             "nonsense",
         ] {

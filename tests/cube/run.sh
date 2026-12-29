@@ -39,6 +39,7 @@ if [ "$part" = cubes ] || [ "$part" = all ]; then
     . "$here/changes.sh"
     . "$here/audit.sh"
     . "$here/restart.sh"
+    . "$here/logs.sh"
 fi
 if [ "$part" = connections ] || [ "$part" = all ]; then
     . "$here/connections.sh"

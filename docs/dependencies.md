@@ -8,7 +8,7 @@ builds refuse to deviate from it.
 | Package | Version | License | Purpose |
 |---|---|---|---|
 | `flate2` | 1.2.0 | MIT OR Apache-2.0 | Unpacks gzip layers of images. Only the `miniz_oxide` backend in safe Rust. |
-| `openssl` | 0.10.83 | Apache-2.0 | Safe access to the OpenSSL library of the system: ML-DSA signatures, TLS 1.3 between endpoints, and AES-256-GCM with Argon2id for the personal key. |
+| `openssl` | 0.10.83 | Apache-2.0 | Safe access to the OpenSSL library of the system: ML-DSA signatures, TLS 1.3 between endpoints and to the key management service, and AES-256-GCM with Argon2id for the personal key. |
 | `rustix` | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Safe access to kernel functions: process handles, waiting, sessions, the caller of a local connection, giving up rights, entering the network of a Cube, and a hidden passphrase at the terminal. |
 | `serde` | 1.0.230 | MIT OR Apache-2.0 | Reads typed documents and refuses unknown fields. |
 | `serde_json` | 1.0.157 | MIT OR Apache-2.0 | JSON for image documents, manifests and the runtime configuration. |
@@ -47,9 +47,21 @@ Packages for Windows appear in `Cargo.lock` but are never built.
 | `runc` | Apache-2.0 | Creates the isolated process. Taken from the distribution. |
 | `ip` (iproute2) | GPL-2.0-or-later | Gives a Cube its internal addresses. Taken from the distribution, called as a program. |
 | `nft` (nftables) | GPL-2.0-only | Leads connections of a Cube to its endpoint. Taken from the distribution, called as a program. |
+| `cryptsetup` | GPL-2.0-or-later WITH cryptsetup-OpenSSL-exception | Encrypts volumes. Taken from the distribution, called as a program. |
+| `mkfs.ext4` (e2fsprogs) | GPL-2.0-only | Creates the file system of a volume. Taken from the distribution, called as a program. |
 | `curl` | curl | Asks osv.dev for known weaknesses when an image is accepted. Taken from the distribution, only needed there. |
 
+## For tests only
+
+| Program | License | Purpose |
+|---|---|---|
+| OpenBao 2.7.4 | MPL-2.0 | Plays the key management service on another computer. |
+
 ## Not used on purpose
+
+`systemd-creds` could bind the access to the key management service to the security
+chip. It needs further libraries and leaves an object of its own in the chip. The few
+commands needed are written out in `crates/chip` instead.
 
 `flate2` offers the backends `zlib-rs` and `sirocco`. They are switched off: one
 backend is enough, and `sirocco` was only a few weeks old when this was decided.

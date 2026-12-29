@@ -13,7 +13,7 @@ mod id;
 mod text;
 
 pub use counter::{Generation, Revision};
-pub use date::date;
+pub use date::{date, now};
 pub use digest::Digest;
 pub use error::ErrorCode;
 pub use failure::{Failure, OrFail};

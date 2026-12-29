@@ -54,12 +54,7 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
             manifest,
             images,
         } => {
-            let folder =
-                std::fs::canonicalize(images).or_fail(ErrorCode::Invalid, "image folder")?;
-            let images = folder.into_os_string().into_string().map_err(|_| {
-                let text = "the path of the image folder has unusual characters";
-                Failure::new(ErrorCode::Invalid, text)
-            })?;
+            let images = full_path(&images, "image folder")?;
             Order::StartCube {
                 cube,
                 manifest: read(&manifest, "Cube manifest")?,
@@ -78,8 +73,20 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
             authority: read(&authority, "certificate of the KMS")?,
             key,
         },
+        Draft::MoveLogs { to } => Order::MoveLogs {
+            to: full_path(&to, "new folder")?,
+        },
         Draft::DeleteVolume { cube, volume } => Order::DeleteVolume { cube, volume },
         Draft::Withdraw([from, to, port]) => Order::Withdraw { from, to, port },
+    })
+}
+
+/// The server has another working folder than this program.
+fn full_path(folder: &str, what: &str) -> Result<String, Failure> {
+    let folder = std::fs::canonicalize(folder).or_fail(ErrorCode::Invalid, what)?;
+    folder.into_os_string().into_string().map_err(|_| {
+        let text = format!("the path of the {what} has unusual characters");
+        Failure::new(ErrorCode::Invalid, text)
     })
 }
 

@@ -8,12 +8,14 @@ mod admission;
 mod connections;
 mod keys;
 mod kms;
+mod logs;
 mod server;
 mod volumes;
 
 use std::io::{Read, Write};
 use std::path::Path;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use admission::Desk;
 use keys::trust;
@@ -65,6 +67,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
         ["start", name, ..] => Ok(format!("{} {}", server()?, revision(&cube(name)?)?)),
         ["stop" | "force-end", name] => revision(&cube(name)?),
         ["kms-set"] => kms::revision(),
+        ["log-move", _] => logs::revision(),
         ["volume-delete", cube, name] => volumes::revision(cube, name),
         ["trust"] | ["distrust", _] | ["allow" | "withdraw", ..] => server(),
         _ => Err(unknown()),
@@ -86,6 +89,7 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["stop", name] => preview_stop(&cube(name)?, false),
         ["force-end", name] => preview_stop(&cube(name)?, true),
         ["kms-set"] => kms::preview(&kms::parse(&input()?)?),
+        ["log-move", to] => logs::preview(to),
         ["volume-delete", cube, name] => volumes::preview_delete(cube, name),
         ["trust"] => keys::preview_trust(&PublicKey::from_pem(&input()?)?),
         ["distrust", key] => keys::preview_distrust(&Fingerprint::parse(key)?),
@@ -120,7 +124,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
                 .or_fail(ErrorCode::Invalid, "number of lines")?;
             say(&output(&cube(name)?, last)?)
         }
-        ["watch"] => watch().map(|()| ExitCode::SUCCESS),
+        ["watch"] => watch(Arc::new(logs::Disk)).map(|()| ExitCode::SUCCESS),
         ["resume", name] => {
             let instance = resume(&cube(name)?, &trust()?, &Vault, |instance| {
                 record(name, instance)
@@ -157,6 +161,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["connections"] => say(&connections::list()?),
         ["connection-log", name] => say(&connections::log(&cube(name)?)?),
         ["kms-set"] => say(&kms::set(&kms::parse(&input()?)?)?),
+        ["log-move", to] => say(&logs::relocate(to)?),
         ["kms"] => say(&kms::status()?),
         ["kms-certificate"] => say(&kms::certificate()?),
         ["volumes"] => say(&volumes::list()?),

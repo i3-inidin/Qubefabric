@@ -1,6 +1,7 @@
 //! Asks another service.
 
 use std::os::unix::net::UnixStream;
+use std::time::Duration;
 
 use qf_protocol::{receive, send};
 use qf_types::{ErrorCode, Failure, OrFail};
@@ -83,10 +84,30 @@ pub fn call<Q: Serialize, A: DeserializeOwned>(
     service: Service,
     question: &Q,
 ) -> Result<A, Failure> {
+    ask(service, question, service.patience())
+}
+
+/// The same for work that may take any time.
+///
+/// # Errors
+///
+/// The same.
+pub fn call_and_wait<Q: Serialize, A: DeserializeOwned>(
+    service: Service,
+    question: &Q,
+) -> Result<A, Failure> {
+    ask(service, question, None)
+}
+
+fn ask<Q: Serialize, A: DeserializeOwned>(
+    service: Service,
+    question: &Q,
+    patience: Option<Duration>,
+) -> Result<A, Failure> {
     let what = format!("the service {} does not answer", service.name());
     let stream = UnixStream::connect(service.socket()).or_fail(ErrorCode::Unavailable, &what)?;
     send(&stream, question)?;
-    receive::<Answer<A>>(&stream, service.patience())
+    receive::<Answer<A>>(&stream, patience)
         .map_err(|_| Failure::new(ErrorCode::UnknownOutcome, what))?
         .into()
 }
