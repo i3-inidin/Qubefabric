@@ -187,6 +187,26 @@ restarted)
     check "a role is activated" qf role activate operation
     check "the Cube starts again" qf cube start web --manifest "$PWD/web.json" --images "$PWD/images/web"
     check "it is a new run" says web "Instance  web-2"
+
+    echo "== Another Cube starts while a removal waits for its confirmation"
+    mkfifo /var/tmp/answer
+    ./qf-setup remove </var/tmp/answer >/var/tmp/removal 2>&1 &
+    removal=$!
+    exec 9>/var/tmp/answer
+    check "the removal waits" eventually grep -q "Type yes" /var/tmp/removal
+    check "another Cube starts" qf cube start late --manifest "$PWD/web.json" --images "$PWD/images/web"
+    echo yes >&9
+    exec 9>&-
+    refuses "the removal is refused" wait "$removal"
+    check "the new Cube is named" grep -q "late-1 has started since" /var/tmp/removal
+    check "nothing was deleted" grep -q "Nothing was deleted" /var/tmp/removal
+    rm /var/tmp/answer /var/tmp/removal
+    check "the services are running again" eventually all_services
+    check "the administrator signs in" login
+    check "the first Cube continues" says web "State     running"
+    check "the new Cube continues" says late "State     running"
+    check "a role is activated" qf role activate operation
+    check "the new Cube stops" qf cube stop late
     ;;
 reset)
     echo "== An older state is brought back"
