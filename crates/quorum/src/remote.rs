@@ -1,5 +1,6 @@
 //! Asks the local authority, which runs as a service of its own.
 
+use qf_capability::Sheet;
 use qf_login::{Account, Accounts};
 use qf_service::{Service, call};
 use qf_types::{ErrorCode, Failure, Id};
@@ -16,6 +17,13 @@ pub enum Question {
     Read,
     /// A fresh signed confirmation of it.
     Standing,
+    /// What one run may connect to. Only root may ask for it.
+    Sheet {
+        /// The service of the run.
+        service: Id,
+        /// Checksum of its identity.
+        identity: String,
+    },
     /// A change. Only root may ask for it.
     Change(Change),
 }
@@ -28,6 +36,8 @@ pub enum Reply {
     State(State),
     /// The signed confirmation.
     Standing(Standing),
+    /// The permitted connections.
+    Sheet(Sheet),
 }
 
 /// Reads the confirmed state.
@@ -56,14 +66,30 @@ pub fn change(change: Change) -> Result<State, Failure> {
 pub fn standing() -> Result<Standing, Failure> {
     match call(Service::Local, &Question::Standing)? {
         Reply::Standing(standing) => standing.check().map(|()| standing),
-        Reply::State(_) => Err(unexpected()),
+        _ => Err(unexpected()),
+    }
+}
+
+/// Asks which connections one run of a service may use at this moment.
+///
+/// # Errors
+///
+/// See [`crate::Authority::sheet`].
+pub fn sheet(service: &Id, identity: &str) -> Result<Sheet, Failure> {
+    let question = Question::Sheet {
+        service: service.clone(),
+        identity: identity.to_owned(),
+    };
+    match call(Service::Local, &question)? {
+        Reply::Sheet(sheet) => Ok(sheet),
+        _ => Err(unexpected()),
     }
 }
 
 fn state(question: &Question) -> Result<State, Failure> {
     match call(Service::Local, question)? {
         Reply::State(state) => Ok(state),
-        Reply::Standing(_) => Err(unexpected()),
+        _ => Err(unexpected()),
     }
 }
 

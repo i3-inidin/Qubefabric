@@ -1,5 +1,5 @@
-//! Confirms the state that all permissions depend on: who may sign in, and
-//! whose signatures count for images.
+//! Confirms the state that all permissions depend on: who may sign in, whose
+//! signatures count for images, and which Cubes may reach each other.
 //!
 //! On a single server, the local authority [`Authority`] does this alone. It
 //! compares its file with a counter that only ever goes up and lies outside of
@@ -23,7 +23,7 @@ mod state;
 mod tpm;
 
 pub use authority::{Authority, Counter, relies_on_counter};
-pub use remote::{Question, Registry, Reply, change, read, standing};
+pub use remote::{Question, Registry, Reply, change, read, sheet, standing};
 pub use standing::Standing;
 pub use state::{Change, State};
 pub use tpm::{DEVICE, TpmCounter};

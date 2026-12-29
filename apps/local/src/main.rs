@@ -1,6 +1,7 @@
 //! `qf-local`, the local authority of a single server.
 //!
-//! It confirms who may sign in and whose signatures count for images. Reading
+//! It confirms who may sign in, whose signatures count for images, and which
+//! Cubes may reach each other. Reading
 //! is open to `qf-api`, changing only to root. `qf-issuer` only gets the signed
 //! confirmation of which state is in force.
 
@@ -34,8 +35,11 @@ fn main() -> ExitCode {
                     Question::Change(change) if caller == Service::Host => {
                         authority.change(change).cloned().map(Reply::State)
                     }
-                    Question::Read | Question::Change(_) => {
-                        let text = "only root may change the state of this server";
+                    Question::Sheet { service, identity } if caller == Service::Host => {
+                        authority.sheet(&service, &identity).map(Reply::Sheet)
+                    }
+                    Question::Read | Question::Change(_) | Question::Sheet { .. } => {
+                        let text = "only root may ask for that";
                         Err(Failure::new(ErrorCode::Denied, text))
                     }
                 }

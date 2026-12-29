@@ -5,6 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use qf_capability::Connection;
 use qf_crypto::SigningKey;
 use qf_login::Account;
 use qf_quorum::{Authority, Change, Counter, Standing};
@@ -190,4 +191,36 @@ fn a_changed_confirmation_is_worthless() {
         change(&mut changed);
         assert_eq!(changed.check().unwrap_err().code(), ErrorCode::Denied);
     }
+}
+
+#[test]
+fn a_connection_counts_from_its_permission_to_its_withdrawal() {
+    let server = Server::new("connections");
+    let mut authority = server.authority();
+    let rule = Connection::parse("app", "db", "5432").unwrap();
+    let (app, db) = (Id::parse("app").unwrap(), Id::parse("db").unwrap());
+    assert!(authority.sheet(&app, "run").is_err());
+    authority.change(start_over("admin")).unwrap();
+    assert!(authority.sheet(&app, "run").unwrap().outgoing.is_empty());
+
+    authority.change(Change::Allow(rule.clone())).unwrap();
+    let again = authority.change(Change::Allow(rule.clone()));
+    assert_eq!(again.unwrap_err().code(), ErrorCode::Conflict);
+    let sheet = authority.sheet(&app, "run").unwrap();
+    assert_eq!(sheet.outgoing[0].connection, rule);
+    assert!(sheet.incoming.is_empty());
+    let sheet = authority.sheet(&db, "run").unwrap();
+    assert!(sheet.outgoing.is_empty());
+    assert_eq!(sheet.incoming, [rule.clone()]);
+
+    let backup = fs::read(server.file()).unwrap();
+    authority.change(Change::Withdraw(rule.clone())).unwrap();
+    assert!(authority.sheet(&app, "run").unwrap().outgoing.is_empty());
+    assert!(authority.change(Change::Withdraw(rule.clone())).is_err());
+    // A backup does not bring the withdrawn permission back.
+    fs::write(server.file(), backup).unwrap();
+    let old = authority.sheet(&app, "run");
+    assert_eq!(old.unwrap_err().code(), ErrorCode::Stale);
+    authority.change(start_over("admin")).unwrap();
+    assert!(authority.state().unwrap().connections.is_empty());
 }

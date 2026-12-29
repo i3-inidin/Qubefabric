@@ -42,7 +42,7 @@ impl fmt::Display for Fingerprint {
 }
 
 /// A key that can sign. It never appears in output or error messages.
-pub struct SigningKey(PKey<Private>);
+pub struct SigningKey(pub(crate) PKey<Private>);
 
 impl SigningKey {
     /// Creates a new random key.

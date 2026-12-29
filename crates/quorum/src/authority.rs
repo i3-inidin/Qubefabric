@@ -4,9 +4,10 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use qf_capability::{Grant, LIFETIME, Sheet};
 use qf_crypto::{SigningKey, random_name};
-use qf_service::store;
-use qf_types::{ErrorCode, Failure, OrFail};
+use qf_service::{store, uptime};
+use qf_types::{ErrorCode, Failure, Id, OrFail};
 use serde::{Deserialize, Serialize};
 
 use crate::standing::Standing;
@@ -93,6 +94,39 @@ impl Authority {
             return Standing::sign(&stored.state, &SigningKey::generate()?);
         }
         Standing::sign(&stored.state, &SigningKey::from_pem(stored.key.as_bytes())?)
+    }
+
+    /// Says which connections one run of a service may use at this moment, after
+    /// comparing the file with the counter once more. `identity` is the checksum
+    /// of the identity of that run.
+    ///
+    /// # Errors
+    ///
+    /// As with [`Authority::state`], or if nobody administers this server yet.
+    pub fn sheet(&mut self, service: &Id, identity: &str) -> Result<Sheet, Failure> {
+        self.confirmed = None;
+        let stored = self.confirm()?;
+        let state = &stored.state;
+        if state.epoch == 0 {
+            return Err(nobody());
+        }
+        let key = SigningKey::from_pem(stored.key.as_bytes())?;
+        let authority = String::from_utf8(key.public()?.to_pem()?);
+        let now = uptime()?;
+        let rules = state.connections.iter();
+        let outgoing = rules
+            .clone()
+            .filter(|rule| rule.from == *service)
+            .map(|rule| Grant::sign(rule, identity, state.revision, now, &key));
+        Ok(Sheet {
+            host: state.host.clone(),
+            epoch: state.epoch,
+            authority: authority.or_fail(ErrorCode::Invalid, "key")?,
+            revision: state.revision,
+            until: now + LIFETIME,
+            outgoing: outgoing.collect::<Result<_, _>>()?,
+            incoming: rules.filter(|rule| rule.to == *service).cloned().collect(),
+        })
     }
 
     /// Changes the state. On return the change survives a power failure.
@@ -191,6 +225,12 @@ impl Authority {
         let data = serde_json::to_vec_pretty(stored).or_fail(ErrorCode::Invalid, what)?;
         store(&self.file, &data).or_fail(ErrorCode::Unavailable, what)
     }
+}
+
+/// The answer as long as there is no administrator.
+pub(crate) fn nobody() -> Failure {
+    let text = "nobody administers this server yet, see: qf-setup";
+    Failure::new(ErrorCode::Denied, text)
 }
 
 fn stale() -> Failure {

@@ -5,6 +5,7 @@ use qf_service::{boot, uptime};
 use qf_types::{ErrorCode, Failure, OrFail};
 use serde::{Deserialize, Serialize};
 
+use crate::authority::nobody;
 use crate::state::State;
 
 /// How long a confirmation is good for, in seconds.
@@ -18,8 +19,8 @@ const LIFETIME: u64 = 5 * 60;
 ///
 /// **Limit:** it brings its key along. The signature shows that nothing in it was
 /// changed, not who made it. On a single server the origin is certain because it
-/// comes through a socket that only root can create. Before it leaves the server
-/// (area 2), its receiver must know the key beforehand.
+/// comes through a socket that only root can create. Before it leaves the server,
+/// its receiver must know the key beforehand, as endpoints already do for grants.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Standing {
@@ -45,8 +46,7 @@ pub struct Standing {
 impl Standing {
     pub(crate) fn sign(state: &State, key: &SigningKey) -> Result<Self, Failure> {
         if state.epoch == 0 {
-            let text = "nobody administers this server yet, see: qf-setup";
-            return Err(Failure::new(ErrorCode::Denied, text));
+            return Err(nobody());
         }
         let what = "cannot confirm the state";
         let data = serde_json::to_vec(state).or_fail(ErrorCode::Invalid, what)?;

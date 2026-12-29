@@ -31,12 +31,13 @@ impl Issued {
     }
 }
 
-/// Obtains an identity and checks that it belongs to this very request.
+/// Obtains an identity and checks that it belongs to this very request. Also
+/// returns the key of the issuer, with which others can be checked.
 ///
 /// # Errors
 ///
 /// Fails if the issuer refuses or its answer does not fit.
-pub fn obtain(request: &Request) -> Result<Identity, Failure> {
+pub fn obtain(request: &Request) -> Result<(Identity, PublicKey), Failure> {
     let answer: Issued = call(Service::Issuer, &request.to_document())?;
     let issuer = PublicKey::from_pem(answer.issuer.as_bytes())?;
     Identity::from_document(answer.identity)
@@ -46,4 +47,5 @@ pub fn obtain(request: &Request) -> Result<Identity, Failure> {
             let text = "the issued identity does not belong to this run";
             Failure::new(ErrorCode::Denied, text)
         })
+        .map(|identity| (identity, issuer))
 }

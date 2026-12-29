@@ -1,0 +1,19 @@
+[package]
+name = "qf-flow"
+description = "Checks and carries the connections between Cubes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+qf-capability.workspace = true
+qf-crypto.workspace = true
+qf-identity.workspace = true
+qf-types.workspace = true
+rustix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,6 +1,6 @@
 //! What an identity consists of and how it is checked.
 
-use qf_crypto::{PublicKey, Purpose, SigningKey, join};
+use qf_crypto::{PublicKey, Purpose, SigningKey, bytes, digest, join};
 use qf_types::{Digest, Failure, Generation, Id};
 use serde::{Deserialize, Serialize};
 
@@ -134,7 +134,15 @@ impl Identity {
         self.binding == *expected && self.is_from(issuer)
     }
 
-    pub(crate) fn is_from(&self, issuer: &PublicKey) -> bool {
+    /// Checksum of all facts and the key. It stands for exactly this run.
+    #[must_use]
+    pub fn digest(&self) -> Digest {
+        digest(&self.binding.bytes(&self.key))
+    }
+
+    /// Whether this issuer has confirmed it.
+    #[must_use]
+    pub fn is_from(&self, issuer: &PublicKey) -> bool {
         let bytes = self.binding.bytes(&self.key);
         issuer.verify(Purpose::Identity, &bytes, &self.signature)
     }
@@ -157,9 +165,8 @@ impl Identity {
     }
 }
 
-/// A request or an identity as stored or sent. The form for other servers is
-/// decided together with the protected connections in area 2.
-#[derive(Debug, Serialize, Deserialize)]
+/// A request or an identity as stored or sent.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Document {
     host: String,
@@ -169,7 +176,9 @@ pub struct Document {
     instance: String,
     generation: u64,
     image: String,
+    #[serde(with = "bytes")]
     key: Vec<u8>,
+    #[serde(with = "bytes")]
     signature: Vec<u8>,
 }
 

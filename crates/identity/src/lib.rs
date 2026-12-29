@@ -7,7 +7,7 @@
 //!
 //! An identity says who somebody is. It permits nothing.
 //!
-//! **Not covered yet:** expiry (needs trusted time), withdrawal (area 2). An
+//! **Not covered yet:** expiry (needs trusted time), withdrawal of a single identity. An
 //! identity is bound to one start of the server, so the memory of the issuer needs
 //! no protection against being reset to an older state.
 

@@ -1,5 +1,7 @@
 //! Identifiers.
 
+use serde::{Deserialize, Serialize};
+
 use crate::Malformed;
 
 /// A non-empty identifier that is unique within its namespace.
@@ -13,7 +15,8 @@ use crate::Malformed;
 /// assert!(Id::parse("web-1").is_ok());
 /// assert!(Id::parse("../etc").is_err());
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct Id(String);
 
 impl Id {
@@ -51,6 +54,20 @@ impl Id {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+impl TryFrom<String> for Id {
+    type Error = Malformed;
+
+    fn try_from(text: String) -> Result<Self, Malformed> {
+        Self::parse(&text)
+    }
+}
+
+impl From<Id> for String {
+    fn from(id: Id) -> Self {
+        id.0
     }
 }
 

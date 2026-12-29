@@ -1,5 +1,6 @@
 //! What is confirmed, and how it may change.
 
+use qf_capability::Connection;
 use qf_crypto::{Fingerprint, PublicKey};
 use qf_login::AccountRecord;
 use qf_types::{ErrorCode, Failure};
@@ -23,18 +24,24 @@ pub struct State {
     pub accounts: Vec<AccountRecord>,
     /// Public keys whose signatures count for images, as PEM.
     pub image_keys: Vec<String>,
+    /// Who may reach whom. Everything else is refused.
+    pub connections: Vec<Connection>,
 }
 
 /// A change of the state. Nothing else can be changed.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub enum Change {
-    /// Forgets all accounts and keys. This account is the only one from now on.
+    /// Forgets all accounts, keys and connections. This account is the only one from now on.
     StartOver(AccountRecord),
     /// Accepts images signed with this key, given as PEM.
     TrustKey(String),
     /// No longer accepts images signed with the key of this name.
     DistrustKey(String),
+    /// Permits a connection.
+    Allow(Connection),
+    /// No longer permits it.
+    Withdraw(Connection),
 }
 
 impl State {
@@ -56,6 +63,7 @@ impl State {
             Change::StartOver(account) => {
                 next.accounts = vec![account];
                 next.image_keys.clear();
+                next.connections.clear();
                 next.epoch += 1;
             }
             Change::TrustKey(pem) => {
@@ -73,6 +81,22 @@ impl State {
                     Failure::new(ErrorCode::Invalid, text)
                 })?;
                 next.image_keys.remove(position);
+            }
+            Change::Allow(connection) => {
+                if next.connections.contains(&connection) {
+                    let text = format!("{connection} is allowed already");
+                    return Err(Failure::new(ErrorCode::Conflict, text));
+                }
+                next.connections.push(connection);
+                next.connections.sort();
+            }
+            Change::Withdraw(connection) => {
+                let count = next.connections.len();
+                next.connections.retain(|other| *other != connection);
+                if next.connections.len() == count {
+                    let text = format!("{connection} is not allowed anyway");
+                    return Err(Failure::new(ErrorCode::Invalid, text));
+                }
             }
         }
         next.revision += 1;

@@ -6,7 +6,12 @@
 //!
 //! Every signature is bound to a [`Purpose`]. A signature made for one purpose
 //! is worthless for any other, even with the same key.
+//!
+//! A [`Channel`] is an encrypted connection between two endpoints that both prove
+//! their key.
 
+pub mod bytes;
+mod channel;
 mod key;
 mod locked;
 
@@ -14,6 +19,7 @@ use openssl::rand::rand_bytes;
 use openssl::sha::sha256;
 use qf_types::{Digest, ErrorCode, Failure, OrFail};
 
+pub use channel::{Channel, ChannelKey, Step};
 pub use key::{Fingerprint, PublicKey, SigningKey};
 
 /// Joins fields into one text to be signed or hashed. Every field is preceded
@@ -58,6 +64,10 @@ pub enum Purpose {
     IdentityRequest,
     /// The issuer confirms the identity of a run.
     Identity,
+    /// A run vouches for the key of its endpoint.
+    Endpoint,
+    /// The local authority permits one connection.
+    Grant,
     /// The local authority confirms which state is in force.
     Standing,
     /// A person proves who they are and vouches for the key of a session.
@@ -74,6 +84,8 @@ impl Purpose {
             Self::ImageApproval => "image-approval",
             Self::IdentityRequest => "identity-request",
             Self::Identity => "identity",
+            Self::Endpoint => "endpoint",
+            Self::Grant => "grant",
             Self::Standing => "standing",
             Self::SignIn => "sign-in",
             Self::Request => "request",
