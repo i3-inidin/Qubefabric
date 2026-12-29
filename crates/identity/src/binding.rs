@@ -4,28 +4,46 @@ use qf_crypto::{PublicKey, Purpose, SigningKey, join};
 use qf_types::{Digest, Failure, Generation, Id};
 use serde::{Deserialize, Serialize};
 
+/// Under whose authority an identity is issued.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Domain {
+    /// Random name of the server. It stays the same over restarts.
+    pub host: String,
+    /// Epoch of the local authority. It increases when the authority begins
+    /// anew or, later, hands its rights over to a group of servers.
+    pub epoch: u64,
+    /// Identifies the current start of the server.
+    pub boot: String,
+}
+
 /// The facts an identity is bound to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Binding {
-    /// Name of the Cube. It stays the same over all runs.
-    pub cube: Id,
-    /// Number of the run. It only ever increases.
+    /// Server, epoch and server start.
+    pub domain: Domain,
+    /// The service. It stays the same over all runs. On a single server it is
+    /// the name of the Cube.
+    pub service: Id,
+    /// Random name of this run. No other run on any server ever has it.
+    pub instance: String,
+    /// Number of the run within the service. It only ever increases.
     pub generation: Generation,
     /// The verified image.
     pub image: Digest,
-    /// Identifies the server start in which the run takes place.
-    pub boot: String,
 }
 
 impl Binding {
     /// The exact bytes to be signed.
     fn bytes(&self, key: &PublicKey) -> Vec<u8> {
         let generation = self.generation.get().to_be_bytes();
-        let fields: [&[u8]; 5] = [
-            self.cube.as_str().as_bytes(),
+        let fields: [&[u8]; 8] = [
+            self.domain.host.as_bytes(),
+            &self.domain.epoch.to_be_bytes(),
+            self.domain.boot.as_bytes(),
+            self.service.as_str().as_bytes(),
+            self.instance.as_bytes(),
             &generation,
             self.image.as_bytes(),
-            self.boot.as_bytes(),
             key.as_raw(),
         ];
         join(&fields)
@@ -144,10 +162,13 @@ impl Identity {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Document {
-    cube: String,
+    host: String,
+    epoch: u64,
+    boot: String,
+    service: String,
+    instance: String,
     generation: u64,
     image: String,
-    boot: String,
     key: Vec<u8>,
     signature: Vec<u8>,
 }
@@ -155,10 +176,13 @@ pub struct Document {
 impl Document {
     fn new(binding: &Binding, key: &PublicKey, signature: &[u8]) -> Self {
         Self {
-            cube: binding.cube.to_string(),
+            host: binding.domain.host.clone(),
+            epoch: binding.domain.epoch,
+            boot: binding.domain.boot.clone(),
+            service: binding.service.to_string(),
+            instance: binding.instance.clone(),
             generation: binding.generation.get(),
             image: binding.image.to_string(),
-            boot: binding.boot.clone(),
             key: key.as_raw().to_vec(),
             signature: signature.to_vec(),
         }
@@ -166,10 +190,15 @@ impl Document {
 
     fn parts(self) -> Option<(Binding, PublicKey, Vec<u8>)> {
         let binding = Binding {
-            cube: Id::parse(&self.cube).ok()?,
+            domain: Domain {
+                host: self.host,
+                epoch: self.epoch,
+                boot: self.boot,
+            },
+            service: Id::parse(&self.service).ok()?,
+            instance: self.instance,
             generation: Generation::new(self.generation),
             image: Digest::parse(&self.image).ok()?,
-            boot: self.boot,
         };
         Some((
             binding,

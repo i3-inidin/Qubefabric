@@ -15,6 +15,8 @@ pub const NONCE: &str = "nonce";
 /// What the helper says and what it was told to do.
 #[derive(Clone, Default)]
 pub struct Helper {
+    /// The state it names.
+    pub base: Arc<Mutex<u32>>,
     /// The effects it describes.
     pub facts: Arc<Mutex<String>>,
     /// Everything it was really told to do.
@@ -24,7 +26,8 @@ pub struct Helper {
 impl Executor for Helper {
     fn run(&self, words: &[&str], _input: &[u8]) -> Result<Outcome, Failure> {
         let text = if words[0] == "check" {
-            self.facts.lock().unwrap().clone()
+            let facts = self.facts.lock().unwrap();
+            format!("{}\n{facts}", self.base.lock().unwrap())
         } else {
             self.calls.lock().unwrap().push(words.join(" "));
             "it is done".to_owned()
@@ -58,6 +61,12 @@ impl Journal for Memory {
             .filter(|entry| entry.step == Step::Confirmed)
             .into_iter()
             .collect())
+    }
+
+    fn order(&self, name: &str) -> Result<Vec<Line>, Failure> {
+        let mut lines = self.read(0)?.lines;
+        lines.retain(|line| line.entry.order == name);
+        Ok(lines)
     }
 
     fn read(&self, _last: usize) -> Result<Reading, Failure> {

@@ -4,6 +4,7 @@ use std::fs::{self, DirBuilder, File, Permissions};
 use std::io;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use qf_quorum::{DEVICE, TpmCounter};
 use qf_service::DATA;
@@ -14,17 +15,26 @@ use crate::remove::{clean, forget_counter};
 use crate::start_over::{administrator, apply};
 use crate::{confirm, place, say, system};
 
+/// How long the services may take to answer for the first time.
+const PATIENCE: Duration = Duration::from_secs(10);
+
 /// Shows what would be installed, asks and installs it.
 pub fn install(name: &str, key: &Path, chip: bool) -> Result<(), Failure> {
     system::as_root()?;
     let account = administrator(name, key)?;
     let programs = check()?;
-    let chip = chip && Path::new(DEVICE).exists();
+    if chip && !Path::new(DEVICE).exists() {
+        let text = "this server has no usable security chip (TPM 2.0). Without one, nobody \
+                    notices when an older state is brought back. After restoring a backup, \
+                    everything must then be set up anew: qf-setup start-over\n\
+                    To install under this condition, add: --without-chip";
+        return Err(Failure::new(ErrorCode::MissingProof, text));
+    }
     let protection = if chip {
         "one counter in the security chip notices a reset to an older state"
     } else {
         "NONE, no security chip is used. After a restored backup, removed accounts\n\
-         \u{20}         and keys would be valid again"
+         \u{20}         and keys would be valid again. Run qf-setup start-over then"
     };
     confirm(&format!(
         "Install   Qubefabric prototype, not released for operation\n\
@@ -60,14 +70,26 @@ pub fn install(name: &str, key: &Path, chip: bool) -> Result<(), Failure> {
             }
         })
         .and_then(|()| start())
-        .and_then(|()| apply(&account, "install"));
+        .and_then(|()| apply(&account, "install"))
+        .and_then(|state| {
+            if state.protected == chip {
+                return Ok(());
+            }
+            let text = "the services cannot use the security chip, so the promised \
+                        protection is missing";
+            Err(Failure::new(ErrorCode::MissingProof, text))
+        });
     if let Err(failure) = done {
         // Leaves nothing half done. The first failure counts.
-        let rest = clean().err().map(|rest| format!("\nAlso: {rest}"));
-        let text = format!(
-            "{failure}\nEverything was removed again{}",
-            rest.unwrap_or_default()
-        );
+        let text = match clean(&[]) {
+            Ok(kept) if kept.is_empty() => format!("{failure}\nEverything was removed again"),
+            Ok(kept) => format!(
+                "{failure}\nEverything was removed again. Left in place, because it does not \
+                 belong to Qubefabric: {}",
+                kept.join(", ")
+            ),
+            Err(rest) => format!("{failure}\nIt could not be removed again: {rest}"),
+        };
         return Err(Failure::new(failure.code(), text));
     }
     say(&format!(
@@ -87,7 +109,7 @@ fn check() -> Result<Vec<PathBuf>, Failure> {
         );
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
-    if place::is_installed() || place::exists(DATA) {
+    if place::has_rest() {
         let text = "there is an installation or the rest of one already. To remove it: \
                     qf-setup remove";
         return Err(Failure::new(ErrorCode::Conflict, text));
@@ -145,11 +167,12 @@ fn start() -> Result<(), Failure> {
     system::systemctl(&["daemon-reload"])?;
     system::systemctl(&["enable", "--now", UNIT])?;
     // The first question waits until the service answers.
-    for _ in 0..100 {
-        if qf_quorum::read().is_ok() {
-            return Ok(());
+    let started = Instant::now();
+    loop {
+        match qf_quorum::read() {
+            Ok(_) => return Ok(()),
+            Err(failure) if started.elapsed() > PATIENCE => return Err(failure),
+            Err(_) => std::thread::sleep(Duration::from_millis(100)),
         }
-        std::thread::sleep(std::time::Duration::from_millis(100));
     }
-    qf_quorum::read().map(|_| ())
 }

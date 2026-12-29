@@ -28,6 +28,13 @@ pub trait Journal: Send + Sync {
     /// Fails if the files cannot be read. Damage is part of the answer instead.
     fn read(&self, last: usize) -> Result<Reading, Failure>;
 
+    /// All entries about the order of this name, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the files cannot be read.
+    fn order(&self, name: &str) -> Result<Vec<Line>, Failure>;
+
     /// Confirmed orders whose end was never recorded.
     ///
     /// # Errors
@@ -153,6 +160,12 @@ impl Journal for Audit {
         // One fault can have many consequences. The first ones tell enough.
         reading.damage.truncate(20);
         Ok(reading)
+    }
+
+    fn order(&self, name: &str) -> Result<Vec<Line>, Failure> {
+        let mut lines = self.everything()?.lines;
+        lines.retain(|line| line.entry.order == name);
+        Ok(lines)
     }
 
     fn unfinished(&self) -> Result<Vec<Entry>, Failure> {

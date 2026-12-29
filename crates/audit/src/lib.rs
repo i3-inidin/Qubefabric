@@ -10,12 +10,10 @@
 //! **Not covered yet:** retention, moving logs, a warning before the disk is
 //! full, and a separate log server (area 3 and later).
 
-mod date;
 mod entry;
 mod remote;
 mod store;
 
-pub use date::date;
 pub use entry::{Entry, Line, Step};
 pub use remote::{Question, Reply, Writer, answer};
 pub use store::{Audit, Journal, Reading};

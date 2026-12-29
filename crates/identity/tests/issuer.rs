@@ -5,7 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use qf_crypto::SigningKey;
-use qf_identity::{Binding, Identity, Issuer, Request};
+use qf_identity::{Binding, Domain, Identity, Issuer, Request};
 use qf_types::{Digest, ErrorCode, Failure, Generation, Id};
 
 struct Folder(PathBuf);
@@ -23,17 +23,29 @@ impl Drop for Folder {
     }
 }
 
-fn run(generation: u64) -> Binding {
-    Binding {
-        cube: Id::parse("web").unwrap(),
-        generation: Generation::new(generation),
-        image: Digest::from_sha256([7; 32]),
+fn domain() -> Domain {
+    Domain {
+        host: "this server".to_owned(),
+        epoch: 1,
         boot: "first boot".to_owned(),
     }
 }
 
+fn run(generation: u64) -> Binding {
+    Binding {
+        domain: domain(),
+        service: Id::parse("web").unwrap(),
+        instance: format!("run {generation}"),
+        generation: Generation::new(generation),
+        image: Digest::from_sha256([7; 32]),
+    }
+}
+
 fn ask(issuer: &Issuer, binding: Binding) -> Result<Identity, Failure> {
-    issuer.issue(Request::new(binding, &SigningKey::generate()?)?)
+    issuer.issue(
+        Request::new(binding, &SigningKey::generate()?)?,
+        &domain(),
+    )
 }
 
 #[test]
@@ -44,14 +56,20 @@ fn an_identity_fits_only_its_own_run() {
     assert!(identity.is_for(&run(1), issuer.public()));
     assert!(!identity.is_for(&run(2), issuer.public()));
     for change in [
-        |binding: &mut Binding| binding.cube = Id::parse("other").unwrap(),
+        |binding: &mut Binding| binding.service = Id::parse("other").unwrap(),
         |binding: &mut Binding| binding.image = Digest::from_sha256([8; 32]),
-        |binding: &mut Binding| binding.boot = "second boot".to_owned(),
+        |binding: &mut Binding| binding.instance = "another".to_owned(),
+        |binding: &mut Binding| binding.domain.host = "another".to_owned(),
+        |binding: &mut Binding| binding.domain.epoch = 2,
+        |binding: &mut Binding| binding.domain.boot = "second boot".to_owned(),
     ] {
         let mut other = run(1);
         change(&mut other);
         assert!(!identity.is_for(&other, issuer.public()));
     }
+    let mut earlier = run(2);
+    earlier.domain.epoch = 0;
+    assert_eq!(ask(&issuer, earlier).unwrap_err().code(), ErrorCode::Stale);
     let stranger = SigningKey::generate().unwrap().public().unwrap();
     assert!(!identity.is_for(&run(1), &stranger));
 }

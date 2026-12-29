@@ -38,6 +38,17 @@ boot() {
         -tpmdev emulator,id=chip,chardev=chip -device tpm-crb,tpmdev=chip
     reachable
 }
+restart() { # restarts the machine and proves that it really happened
+    before=$(vm cat /proc/sys/kernel/random/boot_id)
+    vm sudo systemctl reboot
+    for _ in $(seq 120); do
+        now=$(vm cat /proc/sys/kernel/random/boot_id) && [ -n "$before" ] &&
+            [ -n "$now" ] && [ "$now" != "$before" ] && return 0
+        sleep 0.5
+    done
+    echo "  FAIL  the machine did not restart"
+    failed=1
+}
 part() { # part <name>: runs one part of the test inside the machine
     vm "sudo sh test/inside.sh $1" || failed=1
 }
@@ -72,18 +83,11 @@ tar -C "$work" -cz test | vm 'tar -xz'
 part install
 part cube
 echo "== The server restarts, nobody signs in"
-before=$(vm cat /proc/sys/kernel/random/boot_id)
-vm sudo systemctl reboot
-for _ in $(seq 120); do
-    now=$(vm cat /proc/sys/kernel/random/boot_id) && [ "$now" != "$before" ] && break
-    sleep 0.5
-done
+restart
 part restarted
 part reset
 part remove
-vm sudo systemctl reboot
-sleep 3
-reachable || failed=1
+restart
 part removed
 [ "$failed" = 0 ] && echo "all server tests passed"
 exit "$failed"

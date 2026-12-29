@@ -4,10 +4,12 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use qf_crypto::{SigningKey, random_name};
 use qf_service::store;
 use qf_types::{ErrorCode, Failure, OrFail};
 use serde::{Deserialize, Serialize};
 
+use crate::standing::Standing;
 use crate::state::{Change, State};
 
 /// A number outside of the disk that can only go up.
@@ -36,10 +38,12 @@ pub struct Authority {
 }
 
 /// The file. `count` is what the counter must say.
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Stored {
     count: Option<u64>,
+    /// Secret key of this authority. It belongs to the name of the server.
+    key: String,
     state: State,
 }
 
@@ -64,6 +68,21 @@ impl Authority {
         self.confirm().map(|stored| &stored.state)
     }
 
+    /// Compares the file with the counter once more and signs the result.
+    ///
+    /// # Errors
+    ///
+    /// As with [`Authority::state`], or if nobody administers this server yet.
+    pub fn standing(&mut self) -> Result<Standing, Failure> {
+        self.confirmed = None;
+        let stored = self.confirm()?;
+        if stored.state.epoch == 0 {
+            // There is no key yet either. This names the reason.
+            return Standing::sign(&stored.state, &SigningKey::generate()?);
+        }
+        Standing::sign(&stored.state, &SigningKey::from_pem(stored.key.as_bytes())?)
+    }
+
     /// Changes the state. On return the change survives a power failure.
     ///
     /// # Errors
@@ -72,13 +91,19 @@ impl Authority {
     /// `UnknownOutcome` means that the state must be read again.
     pub fn change(&mut self, change: Change) -> Result<&State, Failure> {
         let starting_over = matches!(change, Change::StartOver(_));
-        let (previous, bound) = match self.confirm() {
-            Ok(stored) => (stored.state.clone(), stored.count.is_some()),
-            // The way out of a state that cannot be confirmed any more.
-            Err(_) if starting_over => (State::default(), false),
+        let (mut previous, bound) = match self.confirm() {
+            Ok(stored) => (stored.clone(), stored.count.is_some()),
+            // The way out of a state that cannot be confirmed any more. As it
+            // is unknown what was in force, this is a new server for others.
+            Err(_) if starting_over => (Stored::default(), false),
             Err(failure) => return Err(failure),
         };
-        let mut state = previous.after(change)?;
+        if previous.state.host.is_empty() {
+            let pem = String::from_utf8(SigningKey::generate()?.to_pem()?);
+            previous.key = pem.or_fail(ErrorCode::Invalid, "key")?;
+            previous.state.host = random_name()?;
+        }
+        let mut state = previous.state.after(change)?;
         let counter = self.counter.as_mut();
         let mut counter = counter.filter(|_| bound || starting_over);
         let count = match &mut counter {
@@ -89,7 +114,8 @@ impl Authority {
         // First the file, then the counter. If the power fails in between, the
         // file is exactly one ahead, and `confirm` completes the change.
         self.confirmed = None;
-        let stored = Stored { count, state };
+        let key = previous.key;
+        let stored = Stored { count, key, state };
         self.write(&stored)?;
         if let Some(counter) = self.counter.as_mut().filter(|_| count.is_some()) {
             let value = counter
@@ -142,7 +168,8 @@ impl Authority {
             protected: count.is_some(),
             ..State::default()
         };
-        Ok(Stored { count, state })
+        let key = String::new();
+        Ok(Stored { count, key, state })
     }
 
     fn write(&self, stored: &Stored) -> Result<(), Failure> {

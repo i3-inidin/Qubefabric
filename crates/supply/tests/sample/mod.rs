@@ -39,7 +39,20 @@ fn store(folder: &Path, data: &[u8]) -> Digest {
 pub fn sample(test: &str, architecture: &str) -> Sample {
     let folder = std::env::temp_dir().join(format!("qf-supply-{test}-{}", std::process::id()));
     fs::create_dir_all(folder.join("blobs/sha256")).unwrap();
-    let layer = store(&folder, b"layer content");
+    let mut archive = tar::Builder::new(Vec::new());
+    for (path, text) in [
+        ("etc/os-release", "ID=debian\nVERSION_ID=\"13\"\nPRETTY_NAME=\"Debian 13\"\n"),
+        ("var/lib/dpkg/status", "Package: bash\nVersion: 5.2-1\n"),
+        ("hello", "layer content"),
+    ] {
+        let mut header = tar::Header::new_ustar();
+        header.set_size(text.len() as u64);
+        header.set_mode(0o644);
+        header.set_cksum();
+        archive.append_data(&mut header, path, text.as_bytes()).unwrap();
+    }
+    let content = archive.into_inner().unwrap();
+    let layer = store(&folder, &content);
     let config = format!(
         r#"{{"os":"linux","architecture":"{architecture}",
             "config":{{"User":"101","Entrypoint":["/run"],"Cmd":["-x"],"Env":null,"StopSignal":"SIGQUIT"}},
@@ -49,8 +62,9 @@ pub fn sample(test: &str, architecture: &str) -> Sample {
     let manifest = format!(
         r#"{{"schemaVersion":2,
             "config":{{"mediaType":"application/vnd.oci.image.config.v1+json","digest":"{config_digest}","size":{}}},
-            "layers":[{{"mediaType":"application/vnd.oci.image.layer.v1.tar","digest":"{layer}","size":13}}]}}"#,
-        config.len()
+            "layers":[{{"mediaType":"application/vnd.oci.image.layer.v1.tar","digest":"{layer}","size":{}}}]}}"#,
+        config.len(),
+        content.len()
     );
     let image = store(&folder, manifest.as_bytes());
     let index = format!(

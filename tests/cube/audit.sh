@@ -45,5 +45,21 @@ check "the audit continues" recorded "entries, complete"
 check "the role is activated" qf role activate operation
 check "the Cube can be stopped" qf cube stop lasting
 
+echo "An answer that gets lost"
+check "starts" shell slow 'trap "echo asked; sleep 3; exit 0" TERM; while :; do sleep 1; done'
+sleep 1
+qf cube stop slow >"$work/lost" 2>&1 &
+stopping=$!
+eventually grep -q asked "$data/slow/output.log"
+pkill -KILL -x qf-api
+wait "$stopping"
+order=$(sed -n 's/^Order  *//p' "$work/lost")
+check "the order can be found later" grep -q "qf order $order" "$work/lost"
+check "a new session opens" login
+refuses "its result is not made up" 1 qf order "$order"
+check "but named as unclear" grep -q "UNCLEAR" "$work/answer"
+check "the program ended in order" eventually says slow "exit code 0"
+check "and was asked once" sh -c "[ \$(grep -c asked '$data/slow/output.log') = 1 ]"
+
 sed -i '3s/admin/other/' "$audit/00000001.jsonl"
 check "a changed audit is noticed" recorded "WARNING: the audit was damaged or changed"

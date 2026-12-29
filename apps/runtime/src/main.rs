@@ -16,7 +16,7 @@ use admission::Desk;
 use keys::trust;
 use qf_crypto::{Fingerprint, PublicKey};
 use qf_runtime::{
-    Cube, Manifest, Stopped, preview_start, preview_stop, start, status, stop, supervise,
+    Cube, Manifest, Stopped, preview_start, preview_stop, revision, start, status, stop, supervise,
 };
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
@@ -35,7 +35,9 @@ fn main() -> ExitCode {
         .collect();
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
     let result = match words.as_slice() {
-        ["check", order @ ..] => check(order).and_then(|text| say(&text)),
+        ["check", order @ ..] => base(order)
+            .and_then(|base| Ok((base, check(order)?)))
+            .and_then(|(base, text)| say(&format!("{base}\n{text}"))),
         order => run(order),
     };
     result.unwrap_or_else(|failure| {
@@ -43,6 +45,24 @@ fn main() -> ExitCode {
         let missing = failure.is_missing_function();
         ExitCode::from(if missing { NOT_AVAILABLE } else { FAILED })
     })
+}
+
+/// Names the state an order depends on, in one line. Read before anything else,
+/// so that a change in the meantime is noticed.
+fn base(words: &[&str]) -> Result<String, Failure> {
+    let server = || {
+        let state = qf_quorum::read()?;
+        Ok::<_, Failure>(format!(
+            "{}/{}/{}",
+            state.host, state.epoch, state.revision
+        ))
+    };
+    match words {
+        ["start", name, ..] => Ok(format!("{} {}", server()?, revision(&cube(name)?)?)),
+        ["stop" | "force-end", name] => revision(&cube(name)?),
+        ["trust"] | ["distrust", _] => server(),
+        _ => Err(unknown()),
+    }
 }
 
 /// Says what an order would do.

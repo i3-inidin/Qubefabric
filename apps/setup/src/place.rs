@@ -3,11 +3,16 @@
 use std::fs;
 use std::path::Path;
 
+use qf_service::{DATA, RUN, is_own};
+
 /// Folder with all programs.
 pub const PROGRAMS: &str = "/opt/qubefabric-prototype";
 /// First file of an installation and last one of a removal. As long as it
 /// exists, the folder belongs to Qubefabric.
 pub const MARK: &str = "/opt/qubefabric-prototype/installed-by-qf-setup";
+
+/// Resource groups of the Cubes.
+pub const GROUPS: &str = "/sys/fs/cgroup/qubefabric-prototype";
 
 /// Every program of the server.
 pub const NAMES: [&str; 9] = [
@@ -76,11 +81,23 @@ pub fn is_installed() -> bool {
     exists(MARK)
 }
 
+/// Whether there is anything that a removal has to care about.
+pub fn has_rest() -> bool {
+    is_installed() || is_own_unit() || [DATA, RUN].iter().any(|path| is_own(Path::new(path)))
+}
+
 /// Things that do not belong to Qubefabric but lie in its places.
 pub fn foreign() -> Vec<String> {
     let mut found = Vec::new();
-    if exists(PROGRAMS) && !is_installed() {
-        found.push(PROGRAMS.to_owned());
+    for place in [PROGRAMS, GROUPS] {
+        if exists(place) && !is_installed() {
+            found.push(place.to_owned());
+        }
+    }
+    for folder in [DATA, RUN] {
+        if exists(folder) && !is_own(Path::new(folder)) {
+            found.push(folder.to_owned());
+        }
     }
     for (link, target) in LINKS {
         if exists(link) && !is_own_link(link, target) {

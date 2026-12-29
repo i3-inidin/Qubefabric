@@ -16,6 +16,8 @@ refuses "without the service nothing happens" 1 login
 refuses "no service runs on its own" 1 "$bin/qf-api"
 # A small disk of its own, so that it can really be filled later.
 mkdir -p "$audit"
+refuses "a foreign folder is not used" 1 "$bin/qf-host"
+touch /var/lib/qubefabric-prototype/belongs-to-qubefabric
 mount -t tmpfs -o size=1m,mode=700 none "$audit"
 serve
 refuses "a second service is refused" 1 "$bin/qf-host"
@@ -48,6 +50,8 @@ check "an ordinary user reaches no internal service" denies runuser -u tester --
 check "qf-api cannot change the accounts" denies as_api python3 "$work/ask.py" local '{"change":{"distrustKey":"x"}}'
 check "qf-api can only ask for known errands" denies as_api \
     python3 "$work/ask.py" host '{"words":["supervise","web"],"input":""}'
+check "qf-issuer cannot read the accounts" denies setpriv --reuid "$(service_user qf-issuer)" \
+    --regid "$(service_user qf-issuer)" --clear-groups python3 "$work/ask.py" local '"read"'
 refuses "without a session nothing is shown" 1 qf cube status web
 wrong() { printf 'another passphrase\n' | person login admin --key "$key"; }
 refuses "a wrong passphrase is refused" 1 wrong

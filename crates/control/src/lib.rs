@@ -9,10 +9,12 @@
 //! 4. **Audit, then effect.** What cannot be recorded does not happen. Only
 //!    orders that make the server safer or quieter are exempt from that.
 //!
-//! A confirmed preview takes effect once. Asking again returns the first answer.
+//! A confirmed preview takes effect once. If its answer gets lost, a separate
+//! question tells what became of it.
 
 mod control;
 mod execution;
+mod lookup;
 mod orders;
 mod previews;
 mod views;

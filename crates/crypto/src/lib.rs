@@ -58,6 +58,8 @@ pub enum Purpose {
     IdentityRequest,
     /// The issuer confirms the identity of a run.
     Identity,
+    /// The local authority confirms which state is in force.
+    Standing,
     /// A person proves who they are and vouches for the key of a session.
     SignIn,
     /// A session asks the server for something.
@@ -72,6 +74,7 @@ impl Purpose {
             Self::ImageApproval => "image-approval",
             Self::IdentityRequest => "identity-request",
             Self::Identity => "identity",
+            Self::Standing => "standing",
             Self::SignIn => "sign-in",
             Self::Request => "request",
             Self::Confirmation => "confirmation",

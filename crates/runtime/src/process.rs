@@ -19,7 +19,7 @@ pub(crate) struct Process {
 }
 
 impl Process {
-    /// Finds the process. `None` means that it has ended.
+    /// Finds the process. `None` means that it has certainly ended.
     pub(crate) fn find(pid: i32, ticks: u64) -> Result<Option<Self>, Failure> {
         let Some(number) = Pid::from_raw(pid) else {
             return Ok(None);
@@ -31,10 +31,14 @@ impl Process {
         };
         // First the handle, then the comparison. The other way round, the
         // number could change its owner in between.
-        if start_ticks(pid) != Some(ticks) || handle.wait(Duration::ZERO)? {
-            return Ok(None);
+        match start_ticks(pid) {
+            Ok(found) if found != ticks => Ok(None),
+            _ if handle.wait(Duration::ZERO)? => Ok(None),
+            Ok(_) => Ok(Some(handle)),
+            // Something with this number lives. Without its start time nobody
+            // knows what it is, so it must not be taken for ended.
+            Err(failure) => Err(failure),
         }
-        Ok(Some(handle))
     }
 
     /// Sends a signal.
@@ -77,8 +81,15 @@ impl Process {
 }
 
 /// Start time of a process in kernel ticks since the server started.
-pub(crate) fn start_ticks(pid: i32) -> Option<u64> {
-    parse_ticks(&fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)
+pub(crate) fn start_ticks(pid: i32) -> Result<u64, Failure> {
+    let stat = fs::read_to_string(format!("/proc/{pid}/stat"));
+    stat.ok().and_then(|stat| parse_ticks(&stat)).ok_or_else(|| {
+        let text = format!(
+            "it is unclear whether process {pid} still belongs to this Cube, because its start \
+             time cannot be read. Nothing was changed"
+        );
+        Failure::new(ErrorCode::UnknownOutcome, text)
+    })
 }
 
 /// The start time is field 22. The name in field 2 may contain spaces and

@@ -4,7 +4,7 @@ use qf_service::{Service, call};
 use qf_types::{ErrorCode, Failure};
 use serde::{Deserialize, Serialize};
 
-use crate::entry::Entry;
+use crate::entry::{Entry, Line};
 use crate::store::{Audit, Journal, Reading};
 
 /// What the service `qf-audit` can be asked. Changing or deleting is not among
@@ -16,6 +16,8 @@ pub enum Question {
     Record(Entry),
     /// Checks everything and returns this many of the latest entries.
     Read(usize),
+    /// All entries about the order of this name.
+    Order(String),
     /// Orders whose end was never recorded.
     Unfinished,
 }
@@ -28,6 +30,8 @@ pub enum Reply {
     Recorded,
     /// What was found.
     Reading(Reading),
+    /// The entries about one order.
+    Order(Vec<Line>),
     /// The open orders.
     Unfinished(Vec<Entry>),
 }
@@ -41,6 +45,7 @@ pub fn answer(audit: &Audit, question: Question) -> Result<Reply, Failure> {
     match question {
         Question::Record(entry) => audit.record(entry).map(|()| Reply::Recorded),
         Question::Read(last) => audit.read(last).map(Reply::Reading),
+        Question::Order(name) => audit.order(&name).map(Reply::Order),
         Question::Unfinished => audit.unfinished().map(Reply::Unfinished),
     }
 }
@@ -60,6 +65,13 @@ impl Journal for Writer {
     fn read(&self, last: usize) -> Result<Reading, Failure> {
         match call(Service::Audit, &Question::Read(last))? {
             Reply::Reading(reading) => Ok(reading),
+            _ => Err(unexpected()),
+        }
+    }
+
+    fn order(&self, name: &str) -> Result<Vec<Line>, Failure> {
+        match call(Service::Audit, &Question::Order(name.to_owned()))? {
+            Reply::Order(lines) => Ok(lines),
             _ => Err(unexpected()),
         }
     }

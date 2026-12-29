@@ -1,7 +1,8 @@
 //! `qf-local`, the local authority of a single server.
 //!
 //! It confirms who may sign in and whose signatures count for images. Reading
-//! is open to `qf-api`, changing only to root.
+//! is open to `qf-api`, changing only to root. `qf-issuer` only gets the signed
+//! confirmation of which state is in force.
 
 use std::fs::File;
 use std::io::{Write, stdout};
@@ -9,7 +10,7 @@ use std::os::fd::AsFd;
 use std::process::ExitCode;
 use std::sync::{Mutex, PoisonError};
 
-use qf_quorum::{Authority, Counter, Question, TpmCounter};
+use qf_quorum::{Authority, Counter, Question, Reply, TpmCounter};
 use qf_service::{Service, answer, enter};
 use qf_types::{ErrorCode, Failure, OrFail};
 
@@ -21,16 +22,19 @@ fn main() -> ExitCode {
     });
     match started {
         Ok((listener, authority)) => {
-            let callers = [Service::Api, Service::Host];
+            let callers = [Service::Api, Service::Host, Service::Issuer];
             let authority = Mutex::new(authority);
             answer(&listener, Service::Local, &callers, move |caller, asked| {
                 let mut authority = authority.lock().unwrap_or_else(PoisonError::into_inner);
                 match asked {
-                    Question::Read => authority.state().cloned(),
-                    Question::Change(change) if caller == Service::Host => {
-                        authority.change(change).cloned()
+                    Question::Standing => authority.standing().map(Reply::Standing),
+                    Question::Read if caller != Service::Issuer => {
+                        authority.state().cloned().map(Reply::State)
                     }
-                    Question::Change(_) => {
+                    Question::Change(change) if caller == Service::Host => {
+                        authority.change(change).cloned().map(Reply::State)
+                    }
+                    Question::Read | Question::Change(_) => {
                         let text = "only root may change the state of this server";
                         Err(Failure::new(ErrorCode::Denied, text))
                     }

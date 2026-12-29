@@ -8,8 +8,8 @@ use qf_crypto::Purpose;
 use qf_protocol::{Order, Preview, Reply};
 use qf_types::{ErrorCode, Failure};
 
-use crate::control::{Caller, Control, State, lock};
-use crate::orders::{Checked, Executor, Outcome};
+use crate::control::{Caller, Control, State, UNRECORDED, lock};
+use crate::orders::{Checked, Described, Executor, Outcome};
 use crate::previews::Found;
 
 impl<E: Executor, J: Journal> Control<E, J> {
@@ -17,11 +17,12 @@ impl<E: Executor, J: Journal> Control<E, J> {
     pub(crate) fn preview(&self, caller: &Caller<'_>, order: Order) -> Result<Reply, Failure> {
         let checked = Checked::new(&order)?;
         let rule = checked.action.rule();
-        let text = checked.describe(&self.executor)?;
+        let Described { base, text } = checked.describe(&self.executor)?;
         let missing = !self.active(caller).contains(&rule.role);
         let preview = Preview {
             name: String::new(),
             text,
+            base,
             missing_role: missing.then(|| rule.role.name().to_owned()),
             needs_proof: rule.fresh_proof,
         };
@@ -69,7 +70,10 @@ impl<E: Executor, J: Journal> Control<E, J> {
         }
 
         let _busy = self.reserve(target)?;
-        if checked.describe(&self.executor)? != shown.text {
+        let Described { base, text } = checked.describe(&self.executor)?;
+        // The same effects are not enough: a right may have been withdrawn and
+        // granted again in between.
+        if (base, text) != (shown.base, shown.text.clone()) {
             let text = "the situation has changed since the preview, please look again";
             return Err(Failure::new(ErrorCode::Stale, text));
         }
@@ -91,7 +95,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
                 };
                 let result = self.journal.record(entry(step, &text));
                 if recorded.is_err() || result.is_err() {
-                    text.push_str("\nWARNING: this could not be recorded in the audit");
+                    text.push_str(UNRECORDED);
                 }
                 Reply::Result { code, text }
             }

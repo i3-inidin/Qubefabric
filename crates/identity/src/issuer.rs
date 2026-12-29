@@ -9,7 +9,7 @@ use qf_crypto::{PublicKey, SigningKey};
 use qf_service::store;
 use qf_types::{ErrorCode, Failure, Generation, Id, OrFail};
 
-use crate::binding::{Identity, Request};
+use crate::binding::{Domain, Identity, Request};
 
 /// Confirms identities on this server.
 pub struct Issuer {
@@ -56,7 +56,8 @@ impl Issuer {
         &self.public
     }
 
-    /// Confirms the identity of a new run.
+    /// Confirms the identity of a new run. `domain` is what the local authority
+    /// has just confirmed.
     ///
     /// Each run gets at most one identity: the generation must be higher than
     /// every one before. The new state is stored before the identity is given
@@ -64,15 +65,20 @@ impl Issuer {
     ///
     /// # Errors
     ///
-    /// `Denied` if the request is not genuine, `Conflict` if this or a later
+    /// `Denied` if the request is not genuine, `Stale` if it belongs to another
+    /// server, epoch or server start, `Conflict` if this or a later
     /// run already has an identity.
-    pub fn issue(&self, request: Request) -> Result<Identity, Failure> {
+    pub fn issue(&self, request: Request, domain: &Domain) -> Result<Identity, Failure> {
         if !request.is_genuine() {
             let text = "the request does not prove ownership of its key";
             return Err(Failure::new(ErrorCode::Denied, text));
         }
+        if request.binding.domain != *domain {
+            let text = "the request does not belong to the current epoch of this server";
+            return Err(Failure::new(ErrorCode::Stale, text));
+        }
         let _lock = lock(&self.folder)?;
-        let cube = request.binding.cube.clone();
+        let cube = request.binding.service.clone();
         let latest = self.latest(&cube)?;
         if latest.is_some_and(|latest| request.binding.generation <= latest) {
             let text = format!("this run of cube {cube} cannot get another identity");
@@ -98,7 +104,7 @@ impl Issuer {
         serde_json::from_slice(&data)
             .ok()
             .and_then(Identity::from_document)
-            .filter(|identity| identity.binding().cube == *cube && identity.is_from(&self.public))
+            .filter(|identity| identity.binding().service == *cube && identity.is_from(&self.public))
             .map(|identity| Some(identity.binding().generation))
             .ok_or_else(|| {
                 let text = format!("the issuer's memory of cube {cube} is damaged");

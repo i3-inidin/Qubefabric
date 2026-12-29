@@ -4,8 +4,9 @@ use std::fmt::Write;
 
 use qf_access::Role;
 use qf_approval::Activations;
-use qf_audit::{Line, Reading, Step, date};
+use qf_audit::{Line, Reading, Step};
 use qf_login::Session;
+use qf_types::date;
 
 /// The own account.
 pub fn account(session: &Session, held: &[Role], active: Option<&Activations>) -> String {
@@ -44,7 +45,8 @@ pub fn audit(reading: &Reading) -> String {
     text
 }
 
-fn entry(line: &Line) -> String {
+/// One entry of the audit.
+pub fn entry(line: &Line) -> String {
     let entry = &line.entry;
     let step = match entry.step {
         Step::Confirmed => "confirmed",

@@ -331,6 +331,7 @@ name = "qf-issuer-app"
 version = "0.0.1"
 dependencies = [
  "qf-identity",
+ "qf-quorum",
  "qf-service",
  "qf-types",
 ]
@@ -380,6 +381,8 @@ dependencies = [
 name = "qf-runtime"
 version = "0.0.1"
 dependencies = [
+ "qf-crypto",
+ "qf-service",
  "qf-supply",
  "qf-types",
  "rustix",
@@ -433,6 +436,7 @@ dependencies = [
  "qf-crypto",
  "qf-supply",
  "qf-types",
+ "serde_json",
 ]
 
 [[package]]
@@ -445,6 +449,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tar",
 ]
 
 [[package]]

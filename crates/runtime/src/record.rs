@@ -18,6 +18,8 @@ use crate::cube::{Cube, create_private};
 pub(crate) struct Record {
     /// Increases with every start and is never reset.
     pub(crate) generation: u64,
+    /// Random name that no other run on any server ever has.
+    pub(crate) instance: String,
     /// Identifies the server start in which this run took place.
     pub(crate) boot: String,
     pub(crate) image: String,
@@ -131,11 +133,4 @@ pub(crate) fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |time| time.as_secs())
-}
-
-/// Identifies the current start of the server.
-pub(crate) fn boot() -> Result<String, Failure> {
-    fs::read_to_string("/proc/sys/kernel/random/boot_id")
-        .map(|text| text.trim().to_owned())
-        .or_fail(ErrorCode::Unavailable, "cannot identify server start")
 }

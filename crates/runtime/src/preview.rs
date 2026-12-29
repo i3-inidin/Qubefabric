@@ -10,9 +10,28 @@ use qf_types::{ErrorCode, Failure};
 
 use crate::cube::Cube;
 use crate::manifest::Manifest;
-use crate::record::Record;
+use crate::record::{Phase, Record};
 use crate::start::check_server;
-use crate::status::{Observed, observe};
+use crate::status::{Observed, observe, unclear};
+
+/// Changes with every run of this Cube and with every step of it.
+///
+/// # Errors
+///
+/// Fails if the record is damaged.
+pub fn revision(cube: &Cube) -> Result<String, Failure> {
+    Ok(Record::load(cube)?.map_or_else(
+        || "never started".to_owned(),
+        |record| {
+            let phase = match record.phase {
+                Phase::Starting => "starting",
+                Phase::Running { .. } => "running",
+                Phase::Ended { .. } => "ended",
+            };
+            format!("{} {phase}", record.instance)
+        },
+    ))
+}
 
 /// Describes a start.
 ///
@@ -29,14 +48,14 @@ pub fn preview_start(
     let approval = trust.approve(images, &manifest.image)?;
     Image::open(images, &approval)?;
     let previous = Record::load(cube)?;
-    if let Some(record) = &previous
-        && !matches!(
-            observe(cube, record)?,
-            Observed::Recorded(_) | Observed::Gone
-        )
-    {
-        let text = format!("cube {} is already running", cube.name());
-        return Err(Failure::new(ErrorCode::Conflict, text));
+    match previous.as_ref().map(|record| observe(cube, record)) {
+        None | Some(Ok(Observed::Recorded(_) | Observed::Gone)) => {}
+        Some(Err(failure)) => return Err(failure),
+        Some(Ok(Observed::Remains)) => return Err(unclear(cube)),
+        Some(Ok(_)) => {
+            let text = format!("cube {} is already running", cube.name());
+            return Err(Failure::new(ErrorCode::Conflict, text));
+        }
     }
     let next = previous.map_or(1, |record| record.generation + 1);
     let program = manifest.command.as_ref().map_or_else(
@@ -47,12 +66,14 @@ pub fn preview_start(
         "Start     cube {} as {}\n\
          Image     {}\n\
          Signed by {}\n\
+         {}\n\
          Program   {program}\n\
          Limits    {} MiB memory, {} % of one processor core, {} processes",
         cube.name(),
         cube.instance(next),
         approval.digest(),
         approval.signer(),
+        approval.acceptance(),
         manifest.memory_mib,
         manifest.cpu_percent,
         manifest.processes,
@@ -87,11 +108,25 @@ pub fn preview_stop(cube: &Cube, force: bool) -> Result<String, Failure> {
             let text = format!("cube {name} is still starting");
             return Err(Failure::new(ErrorCode::Conflict, text));
         }
+        Observed::Remains if force => {
+            return Ok(format!(
+                "End       everything that is left of {}\n\
+                 Effect    its program cannot be identified and thus not be asked to finish,\n\
+                 \u{20}         unsaved work is lost",
+                cube.instance(record.generation)
+            ));
+        }
+        Observed::Remains => return Err(unclear(cube)),
         Observed::Alive { .. } | Observed::Ending | Observed::Gone => {}
     }
     let instance = cube.instance(record.generation);
     Ok(if force {
-        format!("End       {instance} at once\nEffect    unsaved work of its program is lost")
+        format!(
+            "End       {instance}\n\
+             Effect    its program is asked to finish and gets {} s for it\n\
+             \u{20}         If it needs longer, it is ended and its unsaved work is lost",
+            record.stop_timeout_seconds
+        )
     } else {
         format!(
             "Stop      {instance}\n\

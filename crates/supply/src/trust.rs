@@ -7,10 +7,14 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use qf_crypto::{Fingerprint, PublicKey, Purpose, SigningKey};
-use qf_types::{Digest, ErrorCode, Failure, OrFail};
+use qf_crypto::{Fingerprint, PublicKey, Purpose, digest as checksum};
+use qf_types::{Digest, ErrorCode, Failure};
 
-use crate::image::Image;
+use crate::acceptance::Acceptance;
+
+/// An ML-DSA-65 signature has 3309 bytes.
+const SIGNATURE_LIMIT: u64 = 8192;
+const DOCUMENT_LIMIT: u64 = 16 * 1024 * 1024;
 
 /// Proof that a trusted key has signed exactly this image. It can only be
 /// obtained from [`Trust::approve`], and no image opens without it.
@@ -18,9 +22,24 @@ use crate::image::Image;
 pub struct Approval {
     digest: Digest,
     signer: Fingerprint,
+    acceptance: Acceptance,
 }
 
 impl Approval {
+    pub(crate) const fn new(digest: Digest, signer: Fingerprint, acceptance: Acceptance) -> Self {
+        Self {
+            digest,
+            signer,
+            acceptance,
+        }
+    }
+
+    /// What was known when it was accepted.
+    #[must_use]
+    pub const fn acceptance(&self) -> &Acceptance {
+        &self.acceptance
+    }
+
     /// The approved image.
     #[must_use]
     pub const fn digest(&self) -> &Digest {
@@ -55,8 +74,8 @@ impl Trust {
     ///
     /// # Errors
     ///
-    /// `MissingProof` if there is none, `Denied` if one was damaged or made
-    /// for another image.
+    /// `MissingProof` if there is none or its component list is missing,
+    /// `Denied` if one was damaged or made for another image.
     pub fn approve(&self, images: &Path, digest: &Digest) -> Result<Approval, Failure> {
         if self.0.is_empty() {
             return Err(Failure::new(
@@ -67,14 +86,21 @@ impl Trust {
         let mut damaged = false;
         for key in &self.0 {
             let signer = key.fingerprint();
-            let Ok(signature) = read_signature(&signature_file(images, digest, &signer)) else {
+            let places = Places::new(images, digest, &signer);
+            let (Ok(signature), Ok(document)) = (
+                read_small(&places.signature, SIGNATURE_LIMIT),
+                read_small(&places.document, DOCUMENT_LIMIT),
+            ) else {
                 continue;
             };
-            if key.verify(Purpose::ImageApproval, digest.as_bytes(), &signature) {
-                return Ok(Approval {
-                    digest: *digest,
-                    signer,
-                });
+            if key.verify(Purpose::ImageApproval, &document, &signature) {
+                let acceptance = Acceptance::read(&document, digest)?;
+                let list = read_small(&places.components, DOCUMENT_LIMIT);
+                if !list.is_ok_and(|list| checksum(&list).to_string() == acceptance.components) {
+                    let text = "the component list of the image is missing or was changed";
+                    return Err(Failure::new(ErrorCode::MissingProof, text));
+                }
+                return Ok(Approval::new(*digest, signer, acceptance));
             }
             damaged = true;
         }
@@ -88,35 +114,31 @@ impl Trust {
     }
 }
 
-/// Checks the complete image and signs it. Returns what was signed.
-///
-/// # Errors
-///
-/// Fails if the image is damaged, incomplete or ambiguous. Nothing is signed
-/// that could not be started afterwards.
-pub fn sign(images: &Path, key: &SigningKey) -> Result<Approval, Failure> {
-    let what = "cannot store the signature";
-    let digest = Image::check(images)?;
-    let signature = key.sign(Purpose::ImageApproval, digest.as_bytes())?;
-    let signer = key.public()?.fingerprint();
-    let file = signature_file(images, &digest, &signer);
-    if let Some(folder) = file.parent() {
-        fs::create_dir_all(folder).or_fail(ErrorCode::Unavailable, what)?;
+/// Where the acceptance of an image is stored, next to the image.
+pub(crate) struct Places {
+    pub(crate) folder: PathBuf,
+    pub(crate) components: PathBuf,
+    pub(crate) document: PathBuf,
+    pub(crate) signature: PathBuf,
+}
+
+impl Places {
+    pub(crate) fn new(images: &Path, digest: &Digest, signer: &Fingerprint) -> Self {
+        let folder = images.join("qubefabric-signatures").join(digest.hex());
+        Self {
+            components: folder.join("components.cdx.json"),
+            document: folder.join(format!("{signer}.json")),
+            signature: folder.join(format!("{signer}.sig")),
+            folder,
+        }
     }
-    fs::write(file, signature).or_fail(ErrorCode::Unavailable, what)?;
-    Ok(Approval { digest, signer })
 }
 
-fn signature_file(images: &Path, digest: &Digest, signer: &Fingerprint) -> PathBuf {
-    let folder = images.join("qubefabric-signatures").join(digest.hex());
-    folder.join(format!("{signer}.sig"))
-}
-
-fn read_signature(path: &Path) -> io::Result<Vec<u8>> {
-    // An ML-DSA-65 signature has 3309 bytes. Nothing larger is read.
+fn read_small(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
+    // Only regular files: a pipe or device would block or never end.
     let data = path.symlink_metadata()?;
-    if !data.is_file() || data.len() > 8192 {
-        return Err(io::Error::other("this is no signature"));
+    if !data.is_file() || data.len() > limit {
+        return Err(io::Error::other("this file is not usable"));
     }
     fs::read(path)
 }

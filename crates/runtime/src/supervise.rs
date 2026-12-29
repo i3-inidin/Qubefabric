@@ -75,6 +75,7 @@ fn begin(
     // Without an identity there will not even be a process.
     record.identity = Some(admission.admit(&Run {
         cube: cube.name().clone(),
+        instance: record.instance.clone(),
         generation: Generation::new(record.generation),
         image: Digest::parse(&record.image).or_fail(ErrorCode::UnknownOutcome, "Cube state")?,
         boot: record.boot.clone(),
@@ -89,7 +90,7 @@ fn begin(
     let gone = || Failure::new(ErrorCode::Invalid, "the prepared process has ended");
     record.phase = Phase::Running {
         pid: number,
-        ticks: start_ticks(number).ok_or_else(gone)?,
+        ticks: start_ticks(number)?,
         started_at: now(),
     };
     // Recorded before the program runs: it can never run unknown to anyone.

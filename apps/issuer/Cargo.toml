@@ -12,6 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 qf-identity.workspace = true
+qf-quorum.workspace = true
 qf-service.workspace = true
 qf-types.workspace = true
 

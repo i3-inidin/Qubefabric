@@ -14,13 +14,23 @@ check "the public part is trusted" qf image trust "$work/operator.pub.pem"
 refuses "an unsigned image is refused" 1 start web web
 check "the reason is named" grep -q "not signed by a trusted key" "$work/answer"
 "$bin/qf" image key "$work/stranger.pem" >/dev/null
-"$bin/qf" image sign "$images/web" --key "$work/stranger.pem" >/dev/null
+accept web "$work/stranger.pem" --offline >/dev/null
 refuses "an image signed by a stranger is refused" 1 start web web
-check "an image is signed" "$bin/qf" image sign "$images/web" --key "$work/operator.pem"
-check "another image is signed" "$bin/qf" image sign "$images/box" --key "$work/operator.pem"
+refuses "without a decision nothing is signed" 1 sh -c \
+    "echo no | '$bin/qf' image sign '$images/web' --key '$work/operator.pem' --source test --offline"
+refuses "without a source nothing is signed" 2 "$bin/qf" image sign "$images/web" --key "$work/operator.pem"
+check "an image is signed" accept web "$work/operator.pem" ""
+check "its packages were counted" grep -qE "^Contains  Debian .*, [0-9]{2,} packages" "$work/check"
+check "its known weaknesses were looked up" grep -qE "^Weakness  [0-9]+ known on 20.*osv.dev" "$work/check"
+check "another image is signed" accept box "$work/operator.pem" --offline
+check "unknown content is named" grep -q "content unknown" "$work/check"
+check "a skipped look-up is named" grep -q "NOT CHECKED" "$work/check"
+refuses "a missing part of an order is named" 2 qf cube start web --images "$images/web"
+check "with an example" grep -q -- "missing: --manifest" "$work/answer"
 
 echo "A web server from a public image"
 check "starts" start web web
+check "the preview names the stated origin" grep -q "as stated by the operator" "$work/check"
 one=$(pid web)
 check "is reported as running" says web "State     running"
 check "answers inside its own network" \
@@ -60,6 +70,7 @@ refuses "is reported as still running, not as stopped" 4 qf cube stop stubborn
 check "the reason is named" grep -q "does not react" "$work/answer"
 check "was not harmed" says stubborn "State     running"
 check "ends when forced" qf cube stop stubborn --force
+check "a forced end still gave it its time" grep -q "is asked to finish and gets 5 s" "$work/check"
 check "is reported as killed" says stubborn "killed (signal 9)"
 check "leaves nothing behind" nothing_left stubborn
 
@@ -69,6 +80,11 @@ refuses "is still running when the time is up" 4 qf cube stop careful
 check "is told apart from one that does not react" grep -q "was asked to stop" "$work/answer"
 check "finishes its work and ends by itself" eventually says careful "exit code 0"
 check "leaves nothing behind" nothing_left careful
+
+check "starts again" shell careful 'trap "echo asked; sleep 2; exit 0" TERM; while :; do sleep 1; done'
+sleep 1
+check "a forced end asks first" qf cube stop careful --force
+check "the program could finish its work" says careful "exit code 0"
 
 echo "Asking twice"
 check "starts" shell twice 'trap "echo asked" TERM; while :; do sleep 1; done'
@@ -121,3 +137,29 @@ check "the Cube is still reported as running" says orphan "State     running"
 check "the missing supervisor is reported" says orphan "nobody watches"
 check "stopping still works" qf cube stop orphan
 check "leaves nothing behind" nothing_left orphan
+
+echo "A process that cannot be recognized"
+check "starts" shell hidden 'trap "exit 0" TERM; while :; do sleep 1; done'
+sleep 1
+pkill -KILL -f 'qf-runtime supervise hidden'
+blind() { # the helper sees everything except the start time of this process
+    unshare --mount sh -c 'mount -t tmpfs none "/proc/$1" && shift && "$@"' sh "$(pid hidden)" "$@"
+}
+for order in "status hidden" "stop hidden" "force-end hidden" "check start hidden $images/box"; do
+    # shellcheck disable=SC2086
+    refuses "\"${order%% /*}\" does not take it for ended" 1 blind "$bin/qf-runtime" $order <"$work/box.json"
+    check "the missing proof is named" grep -q "it is unclear whether process" "$work/answer"
+done
+check "it was not harmed" says hidden "State     running"
+check "stops again" qf cube stop hidden
+
+echo "Remains of a start that was interrupted"
+check "starts" shell remains 'trap "exit 0" TERM; while :; do sleep 1; done'
+pkill -KILL -f 'qf-runtime supervise remains'
+state=$data/remains/state.json
+jq '.phase = { name: "starting" }' "$state" >"$work/state" && cat "$work/state" >"$state"
+refuses "are not taken for ended" 1 qf cube status remains
+check "the way out is named" grep -q "qf cube stop remains --force" "$work/answer"
+refuses "nothing is started beside them" 1 shell remains 'exit 0'
+check "are ended when forced" qf cube stop remains --force
+check "leave nothing behind" nothing_left remains

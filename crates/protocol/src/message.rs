@@ -10,6 +10,8 @@ pub mod exit {
     pub const FAILED: u8 = 1;
     /// The function does not exist yet.
     pub const NOT_AVAILABLE: u8 = 3;
+    /// The order is still being carried out.
+    pub const RUNNING: u8 = 5;
 }
 
 /// First words of the server.
@@ -95,6 +97,11 @@ pub enum Command {
         /// How many.
         last: u32,
     },
+    /// Says what became of an order. Never carries it out.
+    Order {
+        /// Name of its preview.
+        order: String,
+    },
     /// Shows what an order would do. Changes nothing.
     Preview {
         /// The order.
@@ -161,6 +168,9 @@ pub struct Preview {
     pub name: String,
     /// The effects.
     pub text: String,
+    /// The state of the server this is based on. It changes with everything the
+    /// order depends on, even if the effects read the same afterwards.
+    pub base: String,
     /// The role that is needed but not active.
     pub missing_role: Option<String>,
     /// Whether the person must confirm with their personal key.
@@ -173,7 +183,12 @@ impl Preview {
     #[must_use]
     pub fn digest(&self, order: &Order) -> Digest {
         let order = serde_json::to_vec(order).unwrap_or_default();
-        let fields = [self.name.as_bytes(), &order, self.text.as_bytes()];
+        let fields = [
+            self.name.as_bytes(),
+            &order,
+            self.text.as_bytes(),
+            self.base.as_bytes(),
+        ];
         digest(&join(&fields))
     }
 }
@@ -244,12 +259,16 @@ mod tests {
         let preview = Preview {
             name: "n".to_owned(),
             text: "t".to_owned(),
+            base: "b".to_owned(),
             missing_role: None,
             needs_proof: false,
         };
         let mut other = preview.clone();
         other.text.push('!');
         assert_ne!(preview.digest(&order("a")), preview.digest(&order("b")));
+        assert_ne!(preview.digest(&order("a")), other.digest(&order("a")));
+        let mut other = preview.clone();
+        other.base.push('!');
         assert_ne!(preview.digest(&order("a")), other.digest(&order("a")));
     }
 }

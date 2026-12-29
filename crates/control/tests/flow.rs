@@ -74,7 +74,52 @@ fn a_changed_situation_needs_a_new_look() {
     assert!(!succeeded(&client.confirm(&preview, &stop(), None)));
     assert!(server.calls().is_empty());
     let preview = client.preview(&stop());
+    // A key was withdrawn and accepted again: it reads the same, but is not.
+    *server.helper.base.lock().unwrap() += 2;
+    assert!(!succeeded(&client.confirm(&preview, &stop(), None)));
+    assert!(server.calls().is_empty());
+    let preview = client.preview(&stop());
     assert!(succeeded(&client.confirm(&preview, &stop(), None)));
+}
+
+#[test]
+fn asking_what_became_of_an_order_never_carries_it_out() {
+    let server = Server::new(&ALL);
+    let client = server.sign_in(&server.person).unwrap();
+    client.activate("operation");
+    let preview = client.preview(&start());
+    let ask = |client: &support::Client<'_>, name: &str| {
+        client.ask(&Command::Order {
+            order: name.to_owned(),
+        })
+    };
+    assert!(!succeeded(&ask(&client, &preview.name)));
+    assert!(server.calls().is_empty());
+    let first = client.confirm(&preview, &start(), None);
+    assert_eq!(ask(&client, &preview.name), first);
+    assert_eq!(server.calls().len(), 1);
+    for unknown in ["", "unknown"] {
+        assert!(!succeeded(&ask(&client, unknown)));
+    }
+    // After a restart of the service only the audit still knows it.
+    let mut later = Server::new(&ALL);
+    later.audit = server.audit.clone();
+    let accounts = Box::new(later.accounts.clone());
+    later.control = Control::new(accounts, later.helper.clone(), later.audit.clone()).unwrap();
+    let client = later.sign_in(&later.person).unwrap();
+    let reply = ask(&client, &preview.name);
+    assert!(matches!(reply, Reply::Result { code: 0, text } if text.contains("start-cube")));
+    assert!(later.calls().is_empty());
+}
+
+#[test]
+fn signing_out_works_with_a_full_disk_and_names_the_gap() {
+    let server = Server::new(&ALL);
+    let client = server.sign_in(&server.person).unwrap();
+    *server.audit.full.lock().unwrap() = true;
+    let reply = client.ask(&Command::SignOut);
+    assert!(matches!(reply, Reply::Result { code: 0, text } if text.contains("WARNING")));
+    assert!(!succeeded(&client.ask(&Command::Account)));
 }
 
 #[test]

@@ -1,5 +1,7 @@
 //! The parts of the OCI image documents that are used here.
 
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 
 /// Points to a blob by checksum and size.
@@ -24,6 +26,8 @@ pub(crate) struct ManifestDocument {
     pub(crate) schema_version: u32,
     pub(crate) config: Descriptor,
     pub(crate) layers: Vec<Descriptor>,
+    #[serde(default)]
+    pub(crate) annotations: Option<BTreeMap<String, String>>,
 }
 
 /// The image configuration.
@@ -53,4 +57,5 @@ pub(crate) struct ProcessDocument {
     pub(crate) cmd: Option<Vec<String>>,
     pub(crate) working_dir: Option<String>,
     pub(crate) stop_signal: Option<String>,
+    pub(crate) labels: Option<BTreeMap<String, String>>,
 }

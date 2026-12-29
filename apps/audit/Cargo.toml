@@ -9,6 +9,8 @@ publish.workspace = true
 [[bin]]
 name = "qf-audit"
 path = "src/main.rs"
+# The library of the same name is the one worth reading about.
+doc = false
 
 [dependencies]
 qf-audit.workspace = true

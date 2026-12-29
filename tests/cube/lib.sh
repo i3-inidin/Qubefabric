@@ -66,12 +66,15 @@ only_loopback() { # only_loopback <pid>: no other network device exists
     [ "$(nsenter -t "$1" -n ip -o link | cut -d: -f2 | tr -d ' ')" = lo ]
 }
 identity() { qf cube status web | sed -n 's/^Identity  //p'; }
-no_stray_key() { # only the issuer stores a private key
+accept() { # accept <image> <key> [--offline]
+    echo yes | "$bin/qf" image sign "$images/$1" --key "$2" --source "docker.io, test image $1" $3
+}
+no_stray_key() { # only the issuer and the local authority store a private key
     # Libraries inside the image contain the words as well, but no key.
     grep -rl 'PRIVATE KEY' /var/lib/qubefabric-prototype /run/qubefabric-prototype |
         grep -v "^$data/web/bundle/root/" >"$work/keys"
     cat "$work/keys"
-    [ "$(cat "$work/keys")" = /var/lib/qubefabric-prototype/issuer/key.pem ] &&
+    [ "$(sort "$work/keys" | tr '\n' ' ')" = "/var/lib/qubefabric-prototype/issuer/key.pem /var/lib/qubefabric-prototype/local/state.json " ] &&
         ! grep -rlx -- '-----BEGIN PRIVATE KEY-----' "$data"
 }
 nothing_left() { # nothing_left <name>

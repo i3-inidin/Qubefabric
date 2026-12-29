@@ -1,5 +1,6 @@
 //! Finds and opens an image by its digest.
 
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -7,6 +8,7 @@ use std::path::{Path, PathBuf};
 use flate2::read::MultiGzDecoder;
 use qf_types::{Digest, ErrorCode, Failure, OrFail};
 
+use crate::acceptance::is_plain;
 use crate::checked::{Checked, LayerReader};
 use crate::document::{ConfigDocument, Descriptor, IndexDocument, ManifestDocument};
 use crate::trust::Approval;
@@ -15,6 +17,8 @@ use crate::trust::Approval;
 const DOCUMENT_LIMIT: u64 = 4 * 1024 * 1024;
 /// Largest accepted unpacked layer. Stops archives that expand without end.
 const LAYER_LIMIT: u64 = 8 * 1024 * 1024 * 1024;
+/// Beginning of the public names for statements about the origin of an image.
+const CLAIMS: &str = "org.opencontainers.image.";
 
 /// What the image suggests for its process. The Cube manifest has the last word.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -37,6 +41,7 @@ pub struct Image {
     digest: Digest,
     folder: PathBuf,
     defaults: Defaults,
+    claims: BTreeMap<String, String>,
     layers: Vec<Layer>,
 }
 
@@ -59,8 +64,8 @@ impl Image {
         Self::read(folder, approval.digest())
     }
 
-    /// Reads every byte of the only image in a folder, before it is signed.
-    pub(crate) fn check(folder: &Path) -> Result<Digest, Failure> {
+    /// Opens the only image in a folder, before it is signed.
+    pub(crate) fn only(folder: &Path) -> Result<Self, Failure> {
         let what = "image folder";
         let data = fs::read(folder.join("index.json")).or_fail(ErrorCode::Invalid, what)?;
         let index: IndexDocument =
@@ -68,11 +73,7 @@ impl Image {
         let [only] = index.manifests.as_slice() else {
             return Err(invalid("the image folder must contain exactly one image"));
         };
-        let digest = parse(only)?;
-        for layer in Self::read(folder, &digest)?.layers() {
-            layer?.finish().or_fail(ErrorCode::Denied, "image layer")?;
-        }
-        Ok(digest)
+        Self::read(folder, &parse(only)?)
     }
 
     fn read(folder: &Path, digest: &Digest) -> Result<Self, Failure> {
@@ -103,6 +104,11 @@ impl Image {
             .collect::<Result<_, _>>()?;
 
         let process = config.config.unwrap_or_default();
+        let mut claims = process.labels.unwrap_or_default();
+        claims.extend(manifest.annotations.unwrap_or_default());
+        claims.retain(|name, value| {
+            name.starts_with(CLAIMS) && is_plain(name) && is_plain(value)
+        });
         let mut command = process.entrypoint.unwrap_or_default();
         command.extend(process.cmd.unwrap_or_default());
         Ok(Self {
@@ -115,6 +121,7 @@ impl Image {
                 directory: process.working_dir.unwrap_or_default(),
                 stop_signal: process.stop_signal.filter(|name| !name.is_empty()),
             },
+            claims,
             layers,
         })
     }
@@ -123,6 +130,11 @@ impl Image {
     #[must_use]
     pub const fn digest(&self) -> &Digest {
         &self.digest
+    }
+
+    /// What the image says about its own origin.
+    pub(crate) const fn claims(&self) -> &BTreeMap<String, String> {
+        &self.claims
     }
 
     /// What the image suggests for its process.

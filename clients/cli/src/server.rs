@@ -93,7 +93,7 @@ pub fn change(order: Order) -> Result<u8, Failure> {
         Reply::Preview(preview) => preview,
         reply => return show(&reply),
     };
-    say(&preview.text)?;
+    say(&format!("{}\nOrder     {}", preview.text, preview.name))?;
     if let Some(role) = &preview.missing_role {
         warn(&format!(
             "\nNothing was changed. This needs a role that is not active:\n  \
@@ -113,15 +113,48 @@ pub fn change(order: Order) -> Result<u8, Failure> {
         None
     };
     let command = Command::Execute {
-        preview: preview.name,
+        preview: preview.name.clone(),
         order,
         digest: digest.to_string(),
         proof,
     };
-    // If the answer is lost, it can be asked for again. The server carries out
-    // a confirmed preview only once.
-    let reply = request(&saved, &command).or_else(|_| request(&saved, &command))?;
+    let reply = match request(&saved, &command) {
+        Ok(reply) => reply,
+        Err(failure) => {
+            warn(&format!("{failure}, asking what became of the order"));
+            find_out(&saved, &preview.name)?
+        }
+    };
     show(&reply)
+}
+
+/// Asks what became of an order whose answer was lost. The order itself is not
+/// sent again.
+fn find_out(saved: &Saved, order: &str) -> Result<Reply, Failure> {
+    let hint = format!("It can be asked for at any time: qf order {order}");
+    let question = Command::Order {
+        order: order.to_owned(),
+    };
+    let mut attempts = 10;
+    loop {
+        match request(saved, &question) {
+            Ok(Reply::Result {
+                code: exit::RUNNING,
+                ..
+            }) => {}
+            Ok(reply) => {
+                // The service may have ended this session.
+                warn(&hint);
+                return Ok(reply);
+            }
+            Err(failure) if attempts == 0 => {
+                let text = format!("{failure}\nIt is unclear what became of the order. {hint}");
+                return Err(Failure::new(ErrorCode::UnknownOutcome, text));
+            }
+            Err(_) => attempts -= 1,
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    }
 }
 
 fn request(saved: &Saved, command: &Command) -> Result<Reply, Failure> {

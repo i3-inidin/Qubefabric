@@ -5,12 +5,14 @@
 //! belong to the module that owns the rule.
 
 mod counter;
+mod date;
 mod digest;
 mod error;
 mod failure;
 mod id;
 
 pub use counter::{Generation, Revision};
+pub use date::date;
 pub use digest::Digest;
 pub use error::ErrorCode;
 pub use failure::{Failure, OrFail};

@@ -1,13 +1,20 @@
 //! Finds out what a Cube is really doing.
 
 use std::fs;
+use std::io::ErrorKind;
+use std::path::Path;
 
-use qf_types::{ErrorCode, Failure};
+use qf_service::boot;
+use qf_types::{ErrorCode, Failure, OrFail};
 
 use crate::cube::{Cube, Lock};
 use crate::process::Process;
-use crate::record::{End, Phase, Record, boot, now};
+use crate::record::{End, Phase, Record, now};
 use crate::spec;
+
+const GROUPS: &str = "/sys/fs/cgroup";
+/// The group vanished while it was being read.
+const NO_DEVICE: i32 = 19;
 
 /// The real state of a Cube.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +78,7 @@ pub fn status(cube: &Cube) -> Result<Report, Failure> {
             supervised,
         },
         Observed::Ending => State::Ending,
+        Observed::Remains => return Err(unclear(cube)),
         Observed::Gone if record.boot != boot()? => State::Ended(End::ServerRestarted),
         Observed::Gone => State::Ended(End::Unobserved),
         Observed::Recorded(end) => State::Ended(end),
@@ -97,7 +105,9 @@ pub(crate) enum Observed {
     },
     /// The process has ended, the supervisor is still cleaning up.
     Ending,
-    /// The process has ended and nobody recorded it.
+    /// The recorded process is not there, but something of the run still is.
+    Remains,
+    /// Certainly nothing is running any more, but nobody recorded the end.
     Gone,
     /// The end was observed and recorded.
     Recorded(End),
@@ -122,14 +132,54 @@ pub(crate) fn observe(cube: &Cube, record: &Record) -> Result<Observed, Failure>
                     supervised,
                 },
                 None if supervised => Observed::Ending,
-                None => Observed::Gone,
+                None => leftover(cube, record)?,
             })
         }
         _ if cube.is_locked(Lock::Start) || cube.is_locked(Lock::Supervisor) => {
             Ok(Observed::Starting)
         }
-        _ => Ok(Observed::Gone),
+        _ => leftover(cube, record),
     }
+}
+
+/// Asks the kernel whether the resource group of the run still has processes.
+/// That is certain even if nobody wrote down which ones they are.
+fn leftover(cube: &Cube, record: &Record) -> Result<Observed, Failure> {
+    Ok(if is_occupied(&cube.instance(record.generation))? {
+        Observed::Remains
+    } else {
+        Observed::Gone
+    })
+}
+
+pub(crate) fn is_occupied(instance: &str) -> Result<bool, Failure> {
+    let what = "it is unclear whether processes of this Cube are left";
+    let path = format!("{GROUPS}{}/cgroup.events", spec::cgroup(instance));
+    let text = match fs::read_to_string(path) {
+        // Without the first file there are no resource groups to look at.
+        Err(error)
+            if Path::new(GROUPS).join("cgroup.controllers").is_file()
+                && (error.kind() == ErrorKind::NotFound
+                    || error.raw_os_error() == Some(NO_DEVICE)) =>
+        {
+            return Ok(false);
+        }
+        text => text.or_fail(ErrorCode::UnknownOutcome, what)?,
+    };
+    match text.lines().find_map(|line| line.strip_prefix("populated ")) {
+        Some("0") => Ok(false),
+        Some("1") => Ok(true),
+        _ => Err(Failure::new(ErrorCode::UnknownOutcome, what)),
+    }
+}
+
+pub(crate) fn unclear(cube: &Cube) -> Failure {
+    let name = cube.name();
+    let text = format!(
+        "the state of cube {name} is unclear: its program was not found, but processes of this \
+         run still exist. To end them: qf cube stop {name} --force"
+    );
+    Failure::new(ErrorCode::UnknownOutcome, text)
 }
 
 fn started_at(record: &Record) -> Option<u64> {
@@ -140,7 +190,7 @@ fn started_at(record: &Record) -> Option<u64> {
 }
 
 fn memory(instance: &str) -> Option<u64> {
-    let path = format!("/sys/fs/cgroup{}/memory.current", spec::cgroup(instance));
+    let path = format!("{GROUPS}{}/memory.current", spec::cgroup(instance));
     let bytes: u64 = fs::read_to_string(path).ok()?.trim().parse().ok()?;
     Some(bytes.div_ceil(1024 * 1024))
 }

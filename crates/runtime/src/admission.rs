@@ -7,6 +7,8 @@ use qf_types::{Digest, Failure, Generation, Id};
 pub struct Run {
     /// Name of the Cube.
     pub cube: Id,
+    /// Name that no other run on any server ever has.
+    pub instance: String,
     /// Number of the run.
     pub generation: Generation,
     /// The verified image.

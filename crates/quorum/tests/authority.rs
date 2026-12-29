@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use qf_crypto::SigningKey;
 use qf_login::Account;
-use qf_quorum::{Authority, Change, Counter};
+use qf_quorum::{Authority, Change, Counter, Standing};
 use qf_types::{ErrorCode, Failure, Id};
 
 /// A chip whose value outlives the authority.
@@ -143,4 +143,51 @@ fn a_protected_state_is_not_used_without_its_chip() {
     // The other way round the state says honestly that it is not protected.
     without.change(start_over("admin")).unwrap();
     assert!(!server.authority().state().unwrap().protected);
+}
+
+#[test]
+fn every_beginning_is_a_new_epoch_and_a_lost_state_a_new_server() {
+    let server = Server::new("epoch");
+    let mut authority = server.authority();
+    assert_eq!(
+        authority.standing().unwrap_err().code(),
+        ErrorCode::Denied,
+        "without an administrator nothing is confirmed"
+    );
+    authority.change(start_over("admin")).unwrap();
+    let first = authority.standing().unwrap();
+    first.check().unwrap();
+    assert_eq!(first.epoch, 1);
+    authority.change(Change::TrustKey(key().1)).unwrap();
+    let second = authority.standing().unwrap();
+    assert_eq!((&second.host, second.epoch), (&first.host, 1));
+    assert!(second.revision > first.revision && second.state != first.state);
+    let backup = fs::read(server.file()).unwrap();
+    authority.change(start_over("admin")).unwrap();
+    let third = authority.standing().unwrap();
+    assert_eq!((&third.host, third.epoch), (&first.host, 2));
+    // Even a running service notices that its file was exchanged.
+    fs::write(server.file(), backup).unwrap();
+    assert_eq!(authority.standing().unwrap_err().code(), ErrorCode::Stale);
+    authority.change(start_over("admin")).unwrap();
+    let fourth = authority.standing().unwrap();
+    assert!(fourth.host != first.host && fourth.key != first.key);
+}
+
+#[test]
+fn a_changed_confirmation_is_worthless() {
+    let server = Server::new("standing");
+    let mut authority = server.authority();
+    authority.change(start_over("admin")).unwrap();
+    let genuine = authority.standing().unwrap();
+    for change in [
+        |standing: &mut Standing| standing.epoch += 1,
+        |standing: &mut Standing| standing.revision += 1,
+        |standing: &mut Standing| standing.until += 1000,
+        |standing: &mut Standing| standing.host.push('x'),
+    ] {
+        let mut changed = genuine.clone();
+        change(&mut changed);
+        assert_eq!(changed.check().unwrap_err().code(), ErrorCode::Denied);
+    }
 }

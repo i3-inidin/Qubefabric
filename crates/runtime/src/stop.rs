@@ -7,7 +7,7 @@ use qf_types::{ErrorCode, Failure, OrFail};
 use crate::cube::{Cube, create_private};
 use crate::process::Process;
 use crate::record::{End, Record};
-use crate::status::{Observed, observe};
+use crate::status::{Observed, is_occupied, observe, unclear};
 use crate::{bundle, runc};
 
 /// Time for cleaning up after the program has ended.
@@ -34,8 +34,9 @@ pub enum Stopped {
 
 /// Asks the program to stop with the signal its image names and waits.
 ///
-/// With `force` the program is ended at once and loses unsaved work. That is a
-/// decision of the administrator and never happens by itself.
+/// With `force` the program is ended when its time is up, and loses unsaved
+/// work. It is asked first all the same. Forcing is a decision of the
+/// administrator and never happens by itself.
 ///
 /// # Errors
 ///
@@ -57,16 +58,14 @@ pub fn stop(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
             supervised,
             ..
         } => {
-            let noticed = if force {
+            let noticed = ask(cube, &process, &record, force)?;
+            let mut ended = process.wait(Duration::ZERO)?;
+            if force && !ended {
                 // The first process of a Cube takes all others with it.
                 process.signal(KILL)?;
-                true
-            } else {
-                ask(cube, &process, &record)?
-            };
-            // A forced end needs a moment, but no patience.
-            let patience = if force { CLEANUP } else { Duration::ZERO };
-            if process.wait(patience)? {
+                ended = process.wait(CLEANUP)?;
+            }
+            if ended {
                 return finish(cube, record, supervised);
             }
             Ok(Stopped::StillRunning {
@@ -75,7 +74,8 @@ pub fn stop(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
             })
         }
         Observed::Ending => finish(cube, record, true),
-        Observed::Gone => finish(cube, record, false),
+        Observed::Remains if !force => Err(unclear(cube)),
+        Observed::Remains | Observed::Gone => finish(cube, record, false),
     }
 }
 
@@ -84,13 +84,18 @@ pub fn stop(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
 ///
 /// The signal is sent once, as soon as the program listens. Repeating it would
 /// be dangerous: some programs treat a second one as an order to break off.
-fn ask(cube: &Cube, process: &Process, record: &Record) -> Result<bool, Failure> {
+///
+/// Before a forced end, a stop command that already waited counts: the program
+/// only gets the rest of its time. A full disk does not prevent a forced end.
+fn ask(cube: &Cube, process: &Process, record: &Record, force: bool) -> Result<bool, Failure> {
     let timeout = Duration::from_secs(record.stop_timeout_seconds.into());
     let deadline = Instant::now() + timeout;
     let asked = cube.asked_file();
-    if asked.exists() {
+    if let Ok(note) = asked.metadata() {
         // An earlier stop command already asked. Only wait this time.
-        process.wait(timeout)?;
+        let since = note.modified().ok().and_then(|at| at.elapsed().ok());
+        let waited = since.filter(|_| force).unwrap_or_default();
+        process.wait(timeout.saturating_sub(waited))?;
         return Ok(true);
     }
     let mut before = false;
@@ -98,7 +103,10 @@ fn ask(cube: &Cube, process: &Process, record: &Record) -> Result<bool, Failure>
         // Twice in a row, so that a passing state does not count.
         let now = process.listens_to(record.stop_signal);
         if now && before {
-            create_private(&asked).or_fail(ErrorCode::Unavailable, "cannot note the stop")?;
+            let noted = create_private(&asked);
+            if !force {
+                noted.or_fail(ErrorCode::Unavailable, "cannot note the stop")?;
+            }
             process.signal(record.stop_signal)?;
             process.wait(deadline.saturating_duration_since(Instant::now()))?;
             return Ok(true);
@@ -114,7 +122,12 @@ fn ask(cube: &Cube, process: &Process, record: &Record) -> Result<bool, Failure>
 fn finish(cube: &Cube, mut record: Record, supervised: bool) -> Result<Stopped, Failure> {
     if !supervised {
         // Nobody else cleans up, so it is done here.
-        runc::delete(cube, &cube.instance(record.generation))?;
+        let instance = cube.instance(record.generation);
+        runc::delete(cube, &instance)?;
+        if is_occupied(&instance)? {
+            let text = format!("processes of {instance} cannot be ended");
+            return Err(Failure::new(ErrorCode::UnknownOutcome, text));
+        }
         bundle::remove(cube)?;
         record.finish(cube, End::Unobserved)?;
         return Ok(Stopped::Ended(End::Unobserved));

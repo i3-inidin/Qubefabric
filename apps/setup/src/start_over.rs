@@ -45,7 +45,12 @@ pub fn apply(account: &Account, action: &str) -> Result<State, Failure> {
         Step::Failed
     };
     let reason = result.as_ref().err().map(ToString::to_string);
-    let _ = Writer.record(entry(step, &reason.unwrap_or_default()));
+    if Writer
+        .record(entry(step, &reason.unwrap_or_default()))
+        .is_err()
+    {
+        say("WARNING: the result could not be recorded in the audit");
+    }
     result
 }
 
@@ -76,7 +81,10 @@ pub fn start_over(name: &str, key: &Path) -> Result<(), Failure> {
         account.name,
         account.key.fingerprint()
     ))?;
-    apply(&account, "start-over")?;
+    let state = apply(&account, "start-over")?;
     say(&format!("{name} is now the only administrator"));
+    if !state.protected {
+        say("WARNING: no security chip is used, nobody notices a reset to an older state");
+    }
     Ok(())
 }

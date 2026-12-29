@@ -5,6 +5,7 @@ use qf_service::{Service, call};
 use qf_types::{ErrorCode, Failure, Id};
 use serde::{Deserialize, Serialize};
 
+use crate::standing::Standing;
 use crate::state::{Change, State};
 
 /// What the service `qf-local` can be asked.
@@ -13,8 +14,20 @@ use crate::state::{Change, State};
 pub enum Question {
     /// The confirmed state.
     Read,
+    /// A fresh signed confirmation of it.
+    Standing,
     /// A change. Only root may ask for it.
     Change(Change),
+}
+
+/// The answer of the service `qf-local`.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub enum Reply {
+    /// The state, after the change if there was one.
+    State(State),
+    /// The signed confirmation.
+    Standing(Standing),
 }
 
 /// Reads the confirmed state.
@@ -23,7 +36,7 @@ pub enum Question {
 ///
 /// Fails if there is none, see [`crate::Authority::state`].
 pub fn read() -> Result<State, Failure> {
-    call(Service::Local, &Question::Read)
+    state(&Question::Read)
 }
 
 /// Changes the state and returns the new one.
@@ -32,7 +45,31 @@ pub fn read() -> Result<State, Failure> {
 ///
 /// See [`crate::Authority::change`].
 pub fn change(change: Change) -> Result<State, Failure> {
-    call(Service::Local, &Question::Change(change))
+    state(&Question::Change(change))
+}
+
+/// Obtains a fresh confirmation and checks it.
+///
+/// # Errors
+///
+/// See [`crate::Authority::standing`] and [`Standing::check`].
+pub fn standing() -> Result<Standing, Failure> {
+    match call(Service::Local, &Question::Standing)? {
+        Reply::Standing(standing) => standing.check().map(|()| standing),
+        Reply::State(_) => Err(unexpected()),
+    }
+}
+
+fn state(question: &Question) -> Result<State, Failure> {
+    match call(Service::Local, question)? {
+        Reply::State(state) => Ok(state),
+        Reply::Standing(_) => Err(unexpected()),
+    }
+}
+
+fn unexpected() -> Failure {
+    let text = "unexpected answer of the local authority";
+    Failure::new(ErrorCode::UnknownOutcome, text)
 }
 
 /// The confirmed accounts.

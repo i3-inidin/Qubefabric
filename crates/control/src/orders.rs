@@ -26,6 +26,15 @@ pub struct Outcome {
     pub text: String,
 }
 
+/// What an order would do, and the state of the server this is based on.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Described {
+    /// Changes with everything the order depends on.
+    pub base: String,
+    /// For people.
+    pub text: String,
+}
+
 /// An order with checked fields. Only this can reach the helper.
 pub struct Checked<'a> {
     /// What it is.
@@ -86,12 +95,21 @@ impl<'a> Checked<'a> {
     }
 
     /// Asks the helper what the order would do. Changes nothing.
-    pub fn describe(&self, executor: &impl Executor) -> Result<String, Failure> {
+    pub fn describe(&self, executor: &impl Executor) -> Result<Described, Failure> {
         let mut words = vec!["check"];
         words.extend(&self.words);
         let outcome = executor.run(&words, self.input)?;
         match outcome.code {
-            0 => Ok(outcome.text),
+            0 => {
+                // The helper names the state in its first line.
+                let (base, text) = outcome.text.split_once('\n').ok_or_else(|| {
+                    Failure::new(ErrorCode::UnknownOutcome, "the helper named no state")
+                })?;
+                Ok(Described {
+                    base: base.to_owned(),
+                    text: text.to_owned(),
+                })
+            }
             exit::NOT_AVAILABLE => {
                 let text = outcome.text.trim_end_matches(": not available yet");
                 Err(Failure::not_available_yet(text))

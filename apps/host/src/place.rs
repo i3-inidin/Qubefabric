@@ -6,13 +6,15 @@ use std::os::unix::fs::{DirBuilderExt, PermissionsExt, chown};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 
-use qf_service::{DATA, RUN, Service};
+use qf_service::{DATA, RUN, Service, claim};
 use qf_types::{ErrorCode, Failure, OrFail};
 
-/// Creates all folders. The returned lock makes sure that this service runs
+/// Creates all folders, but never uses a foreign one. The returned lock makes sure that this service runs
 /// only once.
 pub fn prepare() -> Result<File, Failure> {
     let what = "cannot prepare the folders";
+    claim(Path::new(RUN))?;
+    claim(Path::new(DATA))?;
     let folders = || -> io::Result<File> {
         folder(Path::new(RUN), 0o755, 0)?;
         // Others may pass through, but not look inside: the user of a Cube has

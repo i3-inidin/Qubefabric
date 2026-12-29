@@ -1,7 +1,8 @@
 //! Connects the runtime with the issuer of identities.
 
 use qf_crypto::SigningKey;
-use qf_identity::{Binding, Identity, Request, obtain};
+use qf_identity::{Binding, Domain, Identity, Request, obtain};
+use qf_quorum::standing;
 use qf_runtime::{Admission, Run};
 use qf_types::Failure;
 
@@ -18,11 +19,17 @@ pub struct Desk {
 
 impl Admission for Desk {
     fn admit(&mut self, run: &Run) -> Result<String, Failure> {
+        let standing = standing()?;
         let binding = Binding {
-            cube: run.cube.clone(),
+            domain: Domain {
+                host: standing.host,
+                epoch: standing.epoch,
+                boot: run.boot.clone(),
+            },
+            service: run.cube.clone(),
+            instance: run.instance.clone(),
             generation: run.generation,
             image: run.image,
-            boot: run.boot.clone(),
         };
         let key = SigningKey::generate()?;
         let identity = obtain(&Request::new(binding, &key)?)?;

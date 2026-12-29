@@ -19,10 +19,14 @@ struct Kept {
     progress: Progress,
 }
 
+/// How far an order has come.
 #[derive(Clone)]
-enum Progress {
+pub enum Progress {
+    /// Waiting for a decision.
     Open,
+    /// Being carried out.
     Running,
+    /// Carried out with this result.
     Finished(Reply),
 }
 
@@ -54,6 +58,8 @@ impl Previews {
             return Err(Failure::new(ErrorCode::Exhausted, text));
         }
         preview.name = random_name()?;
+        // Short enough to be copied, still impossible to guess.
+        preview.name.truncate(32);
         let kept = Kept {
             session: session.to_owned(),
             order,
@@ -84,6 +90,11 @@ impl Previews {
                 Err(Failure::new(ErrorCode::Conflict, text))
             }
         }
+    }
+
+    /// How far the order of this name has come, if it is still known.
+    pub fn progress(&self, name: &str) -> Option<Progress> {
+        self.0.get(name).map(|kept| kept.progress.clone())
     }
 
     /// Uses the preview up. Returns whether this was the first time.

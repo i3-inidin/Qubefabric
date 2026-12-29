@@ -9,6 +9,8 @@ publish.workspace = true
 [[bin]]
 name = "qf-runtime"
 path = "src/main.rs"
+# The library of the same name is the one worth reading about.
+doc = false
 
 [dependencies]
 qf-crypto.workspace = true

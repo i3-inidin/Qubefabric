@@ -9,6 +9,12 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct State {
+    /// Random name of this server. It stays the same until a state is lost or
+    /// can no longer be confirmed.
+    pub host: String,
+    /// Increases whenever the authority begins anew. Rights from an earlier
+    /// epoch do not count any more.
+    pub epoch: u64,
     /// Number of changes so far.
     pub revision: u64,
     /// Whether a reset to an older state would be noticed.
@@ -50,6 +56,7 @@ impl State {
             Change::StartOver(account) => {
                 next.accounts = vec![account];
                 next.image_keys.clear();
+                next.epoch += 1;
             }
             Change::TrustKey(pem) => {
                 let name = PublicKey::from_pem(pem.as_bytes())?.fingerprint();

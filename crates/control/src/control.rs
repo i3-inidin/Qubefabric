@@ -19,6 +19,8 @@ use crate::views;
 /// Failed sign-ins are recorded at most this often, with their number.
 /// Otherwise anybody could fill the disk with them.
 const REFUSAL_INTERVAL: Duration = Duration::from_secs(10);
+/// Added to an answer if the audit has a gap.
+pub(crate) const UNRECORDED: &str = "\nWARNING: this could not be recorded in the audit";
 
 /// The service behind all user interfaces.
 pub struct Control<E, J> {
@@ -186,10 +188,12 @@ impl<E: Executor, J: Journal> Control<E, J> {
                 state.roles.remove(caller.name);
                 drop(state);
                 // Ending access must always be possible, recorded or not.
-                let _ = self
-                    .journal
-                    .record(caller.event("sign-out", "", Step::Done, ""));
-                Ok(done("signed out, all roles have ended".to_owned()))
+                let entry = caller.event("sign-out", "", Step::Done, "");
+                let mut text = "signed out, all roles have ended".to_owned();
+                if self.journal.record(entry).is_err() {
+                    text.push_str(UNRECORDED);
+                }
+                Ok(done(text))
             }
             Command::Activate { role, minutes } => self.activate(caller, &role, minutes),
             Command::Status { cube } => self.look(&["status", name(&cube)?]),
@@ -199,6 +203,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
                 let last = usize::try_from(last.min(1000)).unwrap_or(1000);
                 Ok(done(views::audit(&self.journal.read(last)?)))
             }
+            Command::Order { order } => self.order(&order),
             Command::Preview { order } => self.preview(caller, order),
             Command::Execute {
                 preview,

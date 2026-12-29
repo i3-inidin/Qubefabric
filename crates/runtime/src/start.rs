@@ -4,6 +4,8 @@ use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use qf_crypto::random_name;
+use qf_service::boot;
 use qf_supply::{Approval, Image, Trust};
 use qf_types::{ErrorCode, Failure, Generation, OrFail};
 
@@ -11,9 +13,9 @@ use crate::bundle;
 use crate::cube::{Cube, Lock};
 use crate::manifest::Manifest;
 use crate::process::stop_signal;
-use crate::record::{End, Phase, Record, boot};
+use crate::record::{End, Phase, Record};
 use crate::runc;
-use crate::status::{Observed, observe};
+use crate::status::{Observed, observe, unclear};
 use crate::supervise::STARTED;
 use crate::unpack::USERS;
 
@@ -58,11 +60,18 @@ pub fn start(
         })
         .and_then(|()| launch(cube));
     if let Err(failure) = result {
-        // Leave nothing behind, then note why. The first failure counts.
-        let _ = runc::delete(cube, &instance);
-        let _ = bundle::remove(cube);
-        let _ = record.finish(cube, End::StartFailed(failure.to_string()));
-        return Err(failure);
+        // Leave nothing behind, then note why. Without a completed cleanup
+        // nothing is noted: the end would not be certain.
+        let noted = runc::delete(cube, &instance)
+            .and_then(|()| bundle::remove(cube))
+            .and_then(|()| record.finish(cube, End::StartFailed(failure.to_string())));
+        return Err(match noted {
+            Ok(()) => failure,
+            Err(rest) => {
+                let text = format!("{failure}\nCleaning up failed as well: {rest}");
+                Failure::new(ErrorCode::UnknownOutcome, text)
+            }
+        });
     }
     Ok(instance)
 }
@@ -84,6 +93,7 @@ fn clear(cube: &Cube, record: &Record) -> Result<(), Failure> {
     match observe(cube, record)? {
         Observed::Recorded(_) => Ok(()),
         Observed::Gone => runc::delete(cube, &cube.instance(record.generation)),
+        Observed::Remains => Err(unclear(cube)),
         Observed::Starting | Observed::Alive { .. } | Observed::Ending => Err(Failure::new(
             ErrorCode::Conflict,
             format!("cube {} is already running", cube.name()),
@@ -109,6 +119,7 @@ fn reserve(
         .ok_or_else(|| Failure::new(ErrorCode::Exhausted, "no more generations"))?;
     let record = Record {
         generation: generation.get(),
+        instance: random_name()?,
         boot: boot()?,
         image: approval.digest().to_string(),
         signer: approval.signer().to_string(),

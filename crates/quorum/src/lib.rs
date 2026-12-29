@@ -7,6 +7,9 @@
 //! older file back, a removed account or key would be valid again. The counter
 //! gives that away, and nothing is confirmed any more.
 //!
+//! For every start of a Cube, it signs a [`Standing`]: which state is in force on
+//! which server. The file is compared with the counter each time.
+//!
 //! **Limits:** without a chip there is no such protection, and the state says
 //! so. The chip of a virtual machine helps only if it is not reset together with
 //! the disk. Whoever is root can start over at any time.
@@ -15,10 +18,12 @@
 
 mod authority;
 mod remote;
+mod standing;
 mod state;
 mod tpm;
 
 pub use authority::{Authority, Counter};
-pub use remote::{Question, Registry, change, read};
+pub use remote::{Question, Registry, Reply, change, read, standing};
+pub use standing::Standing;
 pub use state::{Change, State};
 pub use tpm::{DEVICE, TpmCounter};

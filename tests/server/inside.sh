@@ -64,6 +64,7 @@ snapshot() {
         -type f -printf '%p %s %m %U %G %T@\n' -o -type l -printf '%p %l\n' \
         -o -printf '%p %m %U %G\n' | sort
     # Without the sessions of the test itself.
+    find /run/qubefabric* /sys/fs/cgroup/qubefabric* -printf '%p\n' 2>/dev/null
     systemctl list-unit-files --no-legend --no-pager | grep -v " transient " | sort
     dpkg-query -W
 }
@@ -97,12 +98,37 @@ install)
     check "it is named" names "apt install runc"
     mv /usr/sbin/runc.away /usr/sbin/runc
 
-    # Fails in the middle: the place for the first socket is taken.
-    mkdir -p /run/qubefabric-prototype/host.lock
+    foreign="/var/lib/qubefabric-prototype /run/qubefabric-prototype"
+    for folder in $foreign; do
+        mkdir "$folder"
+        echo "not ours" >"$folder/file"
+    done
+    refuses "foreign folders are in the way" setup yes install anna "$public"
+    refuses "removal does not take them for an installation" setup yes remove
+    for folder in $foreign; do
+        check "$folder is untouched" grep -qx "not ours" "$folder/file"
+        rm -r "$folder"
+    done
+
+    # Fails in the middle: this service ends at once.
+    mv qf-local /var/tmp/qf-local
+    printf '#!/bin/sh\nexit 1\n' >qf-local
+    chmod 755 qf-local
     refuses "a failed installation is reported" setup yes install anna "$public"
     check "it was removed again" names "Everything was removed again"
     snapshot >/tmp/now 2>/dev/null
     check "nothing is left of it" diff "$before" /tmp/now
+
+    # The preview promised a protection that the service does not get.
+    printf '#!/bin/sh\nexec /var/tmp/qf-local\n' >qf-local
+    refuses "a missing protection is no success" setup yes install anna "$public"
+    check "the reason is named" names "promised protection is missing"
+    check "it was removed again" names "Everything was removed again"
+    mv /var/tmp/qf-local qf-local
+    mv /dev/tpmrm0 /dev/away
+    refuses "without a security chip it needs a decision" setup yes install anna "$public"
+    check "the way is named" names "--without-chip"
+    mv /dev/away /dev/tpmrm0
 
     check "one command installs" setup yes install anna "$public"
     refuses "installing twice is refused" setup yes install anna "$public"
@@ -128,7 +154,8 @@ cube)
         qf cube start web --manifest "$PWD/web.json" --images "$PWD/images/web"
     check "the key is trusted" qf image trust "$home/images.pub.pem"
     chown -R admin images
-    check "the image is signed" qf image sign "$PWD/images/web" --key "$home/images.pem"
+    check "the image is signed" qf image sign "$PWD/images/web" --key "$home/images.pem" \
+        --source "docker.io, test image" --offline
     check "the Cube starts" qf cube start web --manifest "$PWD/web.json" --images "$PWD/images/web"
     check "it is running" says web "State     running"
     pid=$(jq -r .phase.pid /var/lib/qubefabric-prototype/cubes/web/state.json)
@@ -184,12 +211,16 @@ reset)
 remove)
     echo "== Removal"
     refuses "nothing happens without a confirmation" setup no remove
-    check "the preview names the running Cube" names "Cubes     web"
+    check "the preview names the running Cube" names "Cubes     web-"
     check "it is still running" says web "State     running"
+    # A foreign file next to the programs belongs to somebody else.
+    echo "not ours" >/opt/qubefabric-prototype/file
     check "one command removes everything" sh -c "echo yes | /usr/local/sbin/qf-setup remove"
     check "no process is left" sh -c "! pgrep qf- && ! pgrep nginx"
     check "no resource group is left" sh -c "! ls -d /sys/fs/cgroup/qubefabric*"
     check "nothing is left in the memory of the server" sh -c "! ls -d /run/qubefabric*"
+    check "a foreign file stays" grep -qx "not ours" /opt/qubefabric-prototype/file
+    rm -r /opt/qubefabric-prototype
     snapshot >/tmp/now 2>/dev/null
     check "the disk is as it was before" diff "$before" /tmp/now
     check "the place in the security chip is free" python3 chip.py

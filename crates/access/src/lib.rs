@@ -13,7 +13,7 @@ use qf_types::{ErrorCode, Failure};
 pub enum Role {
     /// Start Cubes and stop them in an orderly way.
     Operation,
-    /// End a Cube at once and lose its unsaved work.
+    /// End a Cube that does not stop in time, and lose its unsaved work.
     ForcedEnd,
     /// Decide whose signatures count for images.
     ImageTrust,
@@ -47,7 +47,7 @@ pub enum Action {
     StartCube,
     /// Ask a Cube to stop.
     StopCube,
-    /// End a Cube at once.
+    /// End a Cube that does not stop in time.
     ForceEnd,
     /// Accept images signed with a further key.
     TrustKey,

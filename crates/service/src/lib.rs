@@ -6,13 +6,17 @@
 //! the kernel vouches for the number, no password is involved.
 
 mod call;
+mod clock;
 mod disk;
+mod own;
 mod place;
 mod process;
 mod serve;
 
 pub use call::{Errand, Report, call};
+pub use clock::{boot, uptime};
 pub use disk::store;
+pub use own::{claim, discard, is_own};
 pub use place::{DATA, RUN, Service};
 pub use process::enter;
 pub use serve::{answer, serve};
