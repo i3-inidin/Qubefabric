@@ -55,8 +55,7 @@ impl Image {
     /// Fails if a document is missing, damaged, too large or not made for this
     /// kind of computer. The layers are checked while they are being read.
     pub fn open(folder: &Path, digest: &Digest) -> Result<Self, Failure> {
-        let manifest: ManifestDocument =
-            read_document(folder, digest, None, "image manifest")?;
+        let manifest: ManifestDocument = read_document(folder, digest, None, "image manifest")?;
         if manifest.schema_version != 2 {
             return Err(invalid("image manifest has an unknown version"));
         }

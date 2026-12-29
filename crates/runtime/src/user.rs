@@ -109,7 +109,11 @@ mod tests {
             ("7:8", 7, 8),
         ] {
             let expected = User { user, group };
-            assert_eq!(resolve_in(text, PASSWD, GROUPS).unwrap(), expected, "{text}");
+            assert_eq!(
+                resolve_in(text, PASSWD, GROUPS).unwrap(),
+                expected,
+                "{text}"
+            );
         }
     }
 

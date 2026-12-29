@@ -224,7 +224,10 @@ mod tests {
 
     #[test]
     fn plain_paths_are_kept_and_parent_paths_refused() {
-        assert_eq!(clean(Path::new("./etc/passwd")).unwrap(), Path::new("etc/passwd"));
+        assert_eq!(
+            clean(Path::new("./etc/passwd")).unwrap(),
+            Path::new("etc/passwd")
+        );
         assert_eq!(clean(Path::new("/etc")).unwrap(), Path::new("etc"));
         assert!(clean(Path::new("a/../../etc")).is_err());
     }

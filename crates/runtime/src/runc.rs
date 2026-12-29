@@ -62,7 +62,9 @@ fn program() -> Result<&'static str, Failure> {
 
 fn command(cube: &Cube) -> Result<Command, Failure> {
     let mut command = Command::new(program()?);
-    command.env_clear().env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin");
+    command
+        .env_clear()
+        .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin");
     command.stdin(Stdio::null());
     command.stdout(Stdio::null()).stderr(Stdio::null());
     command.args(["--root", ROOT, "--log-format", "json", "--log"]);

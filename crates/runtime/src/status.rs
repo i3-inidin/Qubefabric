@@ -58,7 +58,9 @@ pub fn status(cube: &Cube) -> Result<Report, Failure> {
     let instance = cube.instance(record.generation);
     let state = match observe(cube, &record)? {
         Observed::Starting => State::Starting,
-        Observed::Alive { pid, supervised, .. } => State::Running {
+        Observed::Alive {
+            pid, supervised, ..
+        } => State::Running {
             pid,
             seconds: started_at(&record).map_or(0, |start| now().saturating_sub(start)),
             memory_mib: memory(&instance),

@@ -169,7 +169,10 @@ mod tests {
             instance: "web-1",
             manifest: &manifest,
             defaults: &Defaults::default(),
-            user: User { user: 101, group: 101 },
+            user: User {
+                user: 101,
+                group: 101,
+            },
             first_user: 1_000_000,
         })
     }
@@ -179,12 +182,21 @@ mod tests {
         let spec = describe_with(Some(vec!["/run".to_owned()])).unwrap();
         assert_eq!(spec["root"]["readonly"], true);
         assert_eq!(spec["process"]["noNewPrivileges"], true);
-        for set in ["bounding", "effective", "inheritable", "permitted", "ambient"] {
+        for set in [
+            "bounding",
+            "effective",
+            "inheritable",
+            "permitted",
+            "ambient",
+        ] {
             assert_eq!(spec["process"]["capabilities"][set], json!([]), "{set}");
         }
         assert_eq!(spec["linux"]["namespaces"].as_array().unwrap().len(), 7);
         assert_eq!(spec["linux"]["uidMappings"][0]["hostID"], 1_000_000);
-        assert_eq!(spec["linux"]["resources"]["memory"]["swap"], 64 * 1024 * 1024);
+        assert_eq!(
+            spec["linux"]["resources"]["memory"]["swap"],
+            64 * 1024 * 1024
+        );
         assert_eq!(spec["linux"]["resources"]["cpu"]["quota"], 50_000);
     }
 

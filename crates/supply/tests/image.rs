@@ -52,7 +52,11 @@ fn sample(test: &str, architecture: &str) -> Sample {
 }
 
 fn native() -> &'static str {
-    if cfg!(target_arch = "aarch64") { "arm64" } else { "amd64" }
+    if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        "amd64"
+    }
 }
 
 #[test]

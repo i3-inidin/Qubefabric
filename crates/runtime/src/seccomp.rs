@@ -95,11 +95,31 @@ mod tests {
     #[test]
     fn dangerous_functions_are_not_on_the_list() {
         for name in [
-            "add_key", "bpf", "clone", "clone3", "finit_module", "init_module", "io_uring_setup",
-            "kexec_load", "keyctl", "mount", "open_by_handle_at", "perf_event_open", "pivot_root",
-            "process_vm_readv", "ptrace", "reboot", "setns", "socket", "unshare", "userfaultfd",
+            "add_key",
+            "bpf",
+            "clone",
+            "clone3",
+            "finit_module",
+            "init_module",
+            "io_uring_setup",
+            "kexec_load",
+            "keyctl",
+            "mount",
+            "open_by_handle_at",
+            "perf_event_open",
+            "pivot_root",
+            "process_vm_readv",
+            "ptrace",
+            "reboot",
+            "setns",
+            "socket",
+            "unshare",
+            "userfaultfd",
         ] {
-            assert!(!ALLOWED.split_whitespace().any(|entry| entry == name), "{name}");
+            assert!(
+                !ALLOWED.split_whitespace().any(|entry| entry == name),
+                "{name}"
+            );
         }
     }
 }

@@ -81,7 +81,11 @@ impl Cube {
         let what = "cannot list Cubes";
         for entry in fs::read_dir(BASE).or_fail(ErrorCode::Unavailable, what)? {
             let entry = entry.or_fail(ErrorCode::Unavailable, what)?;
-            if let Some(name) = entry.file_name().to_str().and_then(|name| Id::parse(name).ok()) {
+            if let Some(name) = entry
+                .file_name()
+                .to_str()
+                .and_then(|name| Id::parse(name).ok())
+            {
                 cubes.push(Self::new(name));
             }
         }

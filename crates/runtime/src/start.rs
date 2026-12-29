@@ -141,7 +141,10 @@ fn launch(cube: &Cube) -> Result<(), Failure> {
     }
     match answer.trim() {
         STARTED => Ok(()),
-        "" => Err(Failure::new(ErrorCode::UnknownOutcome, "the supervisor ended early")),
+        "" => Err(Failure::new(
+            ErrorCode::UnknownOutcome,
+            "the supervisor ended early",
+        )),
         reason => Err(Failure::new(ErrorCode::Invalid, reason)),
     }
 }

@@ -123,6 +123,10 @@ mod tests {
         assert_eq!(stop_signal(None).unwrap(), 15);
         assert_eq!(stop_signal(Some("SIGQUIT")).unwrap(), 3);
         assert_eq!(stop_signal(Some("INT")).unwrap(), 2);
-        assert!(stop_signal(Some("SIGRTMIN+3")).unwrap_err().is_missing_function());
+        assert!(
+            stop_signal(Some("SIGRTMIN+3"))
+                .unwrap_err()
+                .is_missing_function()
+        );
     }
 }

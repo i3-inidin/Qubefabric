@@ -38,10 +38,24 @@ pub fn decide(arguments: &[String]) -> Action {
             "qf {} (prototype, not released for operation)",
             env!("CARGO_PKG_VERSION")
         )),
-        ["cube", "start", name, "--manifest", manifest, "--images", images]
-        | ["cube", "start", name, "--images", images, "--manifest", manifest] => {
-            order(name, &["start", name, manifest, images])
-        }
+        [
+            "cube",
+            "start",
+            name,
+            "--manifest",
+            manifest,
+            "--images",
+            images,
+        ]
+        | [
+            "cube",
+            "start",
+            name,
+            "--images",
+            images,
+            "--manifest",
+            manifest,
+        ] => order(name, &["start", name, manifest, images]),
         ["cube", "status", name] => order(name, &["status", name]),
         ["cube", "stop", name] => order(name, &["stop", name]),
         ["cube", "stop", name, "--force"] => order(name, &["stop", name, "force"]),
