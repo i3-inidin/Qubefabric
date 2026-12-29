@@ -51,6 +51,12 @@ eventually() {
     done
     return 1
 }
+patiently() { eventually "$@" || eventually "$@" || eventually "$@" || eventually "$@" || eventually "$@" || eventually "$@"; }
+ask() { # asks the database, inside of its Cube
+    nsenter --target "$(jq -r .phase.pid /var/lib/qubefabric-prototype/cubes/db/state.json)" \
+        --all --setuid 70 --setgid 70 psql -U postgres -tAc "$1"
+}
+remembers() { [ "$(ask "select text from notes" 2>/dev/null)" = kept ]; }
 says() { qf cube status "$1" 2>&1 | grep -q -- "$2"; }
 server() { qf server | grep -q -- "$1"; }
 key() { printf '%s\n%s\n' "$passphrase" "$passphrase" | runuser -u admin -- ./qf account key "$home/anna.key"; }

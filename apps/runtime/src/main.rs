@@ -7,7 +7,9 @@
 mod admission;
 mod connections;
 mod keys;
+mod kms;
 mod server;
+mod volumes;
 
 use std::io::{Read, Write};
 use std::path::Path;
@@ -15,6 +17,7 @@ use std::process::ExitCode;
 
 use admission::Desk;
 use keys::trust;
+use kms::Vault;
 use qf_audit::{Entry, Journal, Step, Writer};
 use qf_capability::Connection;
 use qf_crypto::{Fingerprint, PublicKey};
@@ -61,6 +64,8 @@ fn base(words: &[&str]) -> Result<String, Failure> {
     match words {
         ["start", name, ..] => Ok(format!("{} {}", server()?, revision(&cube(name)?)?)),
         ["stop" | "force-end", name] => revision(&cube(name)?),
+        ["kms-set"] => kms::revision(),
+        ["volume-delete", cube, name] => volumes::revision(cube, name),
         ["trust"] | ["distrust", _] | ["allow" | "withdraw", ..] => server(),
         _ => Err(unknown()),
     }
@@ -72,11 +77,16 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["start", name, images] => {
             let manifest = Manifest::parse(&input()?)?;
             let cube = cube(name)?;
+            if !manifest.volumes.is_empty() {
+                kms::needed()?;
+            }
             let text = preview_start(&cube, &manifest, Path::new(images), &trust()?)?;
             Ok(format!("{text}\n{}", connections::about(cube.name())?))
         }
         ["stop", name] => preview_stop(&cube(name)?, false),
         ["force-end", name] => preview_stop(&cube(name)?, true),
+        ["kms-set"] => kms::preview(&kms::parse(&input()?)?),
+        ["volume-delete", cube, name] => volumes::preview_delete(cube, name),
         ["trust"] => keys::preview_trust(&PublicKey::from_pem(&input()?)?),
         ["distrust", key] => keys::preview_distrust(&Fingerprint::parse(key)?),
         ["allow", from, to, port] => {
@@ -93,7 +103,8 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
     match words {
         ["start", name, images] => {
             let manifest = Manifest::parse(&input()?)?;
-            let instance = start(&cube(name)?, &manifest, Path::new(images), &trust()?)?;
+            let images = Path::new(images);
+            let instance = start(&cube(name)?, &manifest, images, &trust()?, &Vault)?;
             say(&format!("cube {name} is running as {instance}"))
         }
         ["status", name] => {
@@ -111,7 +122,9 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         }
         ["watch"] => watch().map(|()| ExitCode::SUCCESS),
         ["resume", name] => {
-            let instance = resume(&cube(name)?, &trust()?, |instance| record(name, instance))?;
+            let instance = resume(&cube(name)?, &trust()?, &Vault, |instance| {
+                record(name, instance)
+            })?;
             say(&format!("cube {name} is running as {instance}"))
         }
         ["shutdown"] => {
@@ -143,6 +156,11 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         }
         ["connections"] => say(&connections::list()?),
         ["connection-log", name] => say(&connections::log(&cube(name)?)?),
+        ["kms-set"] => say(&kms::set(&kms::parse(&input()?)?)?),
+        ["kms"] => say(&kms::status()?),
+        ["kms-certificate"] => say(&kms::certificate()?),
+        ["volumes"] => say(&volumes::list()?),
+        ["volume-delete", cube, name] => say(&volumes::remove(cube, name)?),
         ["server"] => say(&server::describe()?),
         _ => Err(unknown()),
     }

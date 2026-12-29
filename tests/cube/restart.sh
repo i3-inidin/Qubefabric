@@ -10,6 +10,9 @@ run_of() { [ "$(jq -r .generation "$data/$1/state.json")" -ge "$2" ] && says "$1
 said() { qf cube log "$1" 2>&1 | grep -q -- "$2"; }
 
 echo "A program that crashes"
+login >/dev/null
+qf role activate operation >/dev/null
+qf role activate image-trust >/dev/null
 check "starts" lasting steady 'trap "exit 0" TERM; echo "hello $$"; while :; do sleep 1; done'
 check "the preview says that it is started again" grep -q "^Again     after its program has ended" "$work/check"
 

@@ -284,6 +284,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "qf-chip"
+version = "0.0.1"
+dependencies = [
+ "qf-types",
+]
+
+[[package]]
 name = "qf-cli"
 version = "0.0.1"
 dependencies = [
@@ -399,6 +406,7 @@ dependencies = [
 name = "qf-local-app"
 version = "0.0.1"
 dependencies = [
+ "qf-chip",
  "qf-quorum",
  "qf-service",
  "qf-types",
@@ -429,6 +437,7 @@ name = "qf-quorum"
 version = "0.0.1"
 dependencies = [
  "qf-capability",
+ "qf-chip",
  "qf-crypto",
  "qf-login",
  "qf-service",
@@ -448,6 +457,7 @@ dependencies = [
  "qf-service",
  "qf-supply",
  "qf-types",
+ "qf-volume",
  "rustix",
  "serde",
  "serde_json",
@@ -460,13 +470,18 @@ version = "0.0.1"
 dependencies = [
  "qf-audit",
  "qf-capability",
+ "qf-chip",
  "qf-crypto",
  "qf-identity",
+ "qf-kms",
  "qf-quorum",
  "qf-runtime",
  "qf-service",
  "qf-supply",
  "qf-types",
+ "qf-volume",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -485,6 +500,7 @@ version = "0.0.1"
 dependencies = [
  "qf-access",
  "qf-audit",
+ "qf-chip",
  "qf-crypto",
  "qf-login",
  "qf-quorum",
@@ -522,6 +538,19 @@ name = "qf-types"
 version = "0.0.1"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "qf-volume"
+version = "0.0.1"
+dependencies = [
+ "openssl",
+ "qf-kms",
+ "qf-service",
+ "qf-types",
+ "rustix",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

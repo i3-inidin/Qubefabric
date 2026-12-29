@@ -6,6 +6,7 @@ use std::os::unix::fs::{DirBuilderExt, PermissionsExt, chown};
 
 use qf_supply::Image;
 use qf_types::{ErrorCode, Failure, OrFail};
+use qf_volume::Opened;
 
 use crate::cube::Cube;
 use crate::manifest::Manifest;
@@ -19,6 +20,7 @@ pub(crate) fn build(
     instance: &str,
     image: &Image,
     manifest: &Manifest,
+    volumes: &[Opened],
     first_user: u32,
 ) -> Result<u32, Failure> {
     remove(cube)?;
@@ -44,10 +46,14 @@ pub(crate) fn build(
         manifest.user.as_ref().unwrap_or(&image.defaults().user),
         &root,
     )?;
+    for volume in volumes {
+        volume.hand_over(first_user + user.user, first_user + user.group)?;
+    }
     let plan = Plan {
         name: cube.name(),
         instance,
         manifest,
+        volumes,
         defaults: image.defaults(),
         user,
         first_user,

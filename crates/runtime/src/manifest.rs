@@ -1,6 +1,7 @@
 //! The Cube manifest: what a Cube consists of and what it may use.
 
-use qf_types::{Digest, ErrorCode, Failure, OrFail};
+use qf_types::{Digest, ErrorCode, Failure, Id, OrFail};
+use qf_volume::Spec;
 use serde::Deserialize;
 
 /// A checked Cube manifest.
@@ -21,6 +22,8 @@ pub struct Manifest {
     pub processes: u32,
     /// Folders the Cube may write to. Their content is lost when it ends.
     pub writable: Vec<Writable>,
+    /// Folders whose content is kept, encrypted.
+    pub volumes: Vec<Spec>,
     /// How long an orderly stop may take before it is reported as pending.
     pub stop_timeout_seconds: u32,
     /// Whether the Cube is started again by itself after its program has ended
@@ -60,7 +63,7 @@ struct Document {
     #[serde(default)]
     capabilities: Vec<String>,
     #[serde(default)]
-    volumes: Vec<serde_json::Value>,
+    volumes: Vec<Spec>,
     stop_timeout_seconds: u32,
     #[serde(default = "yes")]
     restart: bool,
@@ -92,9 +95,6 @@ impl Manifest {
             }
             _ => return Err(invalid("label must be one of L0 to L4")),
         }
-        if !document.volumes.is_empty() {
-            return Err(Failure::not_available_yet("volumes"));
-        }
         if !document.capabilities.is_empty() {
             return Err(Failure::not_available_yet("additional capabilities"));
         }
@@ -106,7 +106,19 @@ impl Manifest {
         within("processes", document.processes.into(), 1, 32_768)?;
         let seconds = document.stop_timeout_seconds;
         within("stopTimeoutSeconds", seconds.into(), 1, 3_600)?;
-        check_writable(&document.writable, document.memory_mib)?;
+        check_paths(&document)?;
+        for folder in &document.writable {
+            // The content lives in memory and counts towards the Cube's limit.
+            within("writable sizeMib", folder.size_mib, 1, document.memory_mib)?;
+        }
+        for (index, volume) in document.volumes.iter().enumerate() {
+            Id::parse(&volume.name).or_fail(ErrorCode::Invalid, "volume name")?;
+            if document.volumes[..index].iter().any(|other| other.name == volume.name) {
+                return Err(invalid("a volume is listed twice"));
+            }
+            // The encryption needs 16 MiB for itself.
+            within("volume sizeMib", volume.size_mib, 64, 16 * 1024 * 1024)?;
+        }
         Ok(Self {
             image: Digest::parse(&document.image).or_fail(ErrorCode::Invalid, "image")?,
             command: document.command,
@@ -115,6 +127,7 @@ impl Manifest {
             cpu_percent: document.cpu_percent,
             processes: document.processes,
             writable: document.writable,
+            volumes: document.volumes,
             stop_timeout_seconds: seconds,
             restart: document.restart,
             source: data.to_vec(),
@@ -122,25 +135,33 @@ impl Manifest {
     }
 }
 
-fn check_writable(folders: &[Writable], memory_mib: u64) -> Result<(), Failure> {
-    for (index, folder) in folders.iter().enumerate() {
-        let path = folder.path.as_str();
+fn check_paths(document: &Document) -> Result<(), Failure> {
+    let writable = document.writable.iter().map(|folder| folder.path.as_str());
+    let volumes = document.volumes.iter().map(|volume| volume.path.as_str());
+    let paths: Vec<&str> = writable.chain(volumes).collect();
+    for (index, path) in paths.iter().enumerate() {
         let clean = path.len() > 1
             && path
                 .strip_prefix('/')
                 .is_some_and(|rest| rest.split('/').all(|part| !matches!(part, "" | "." | "..")));
         if !clean {
-            return Err(invalid("writable paths must be absolute and without .."));
+            return Err(invalid("paths of folders must be absolute and without .."));
         }
         let first = path.split('/').nth(1).unwrap_or_default();
         if matches!(first, "proc" | "sys" | "dev") {
-            return Err(invalid("writable paths must not cover /proc, /sys or /dev"));
+            return Err(invalid("folders must not cover /proc, /sys or /dev"));
         }
-        if folders[..index].iter().any(|other| other.path == path) {
-            return Err(invalid("a writable path is listed twice"));
+        // One of them would hide the other one.
+        let covers = |one: &str, other: &str| {
+            let rest = other.strip_prefix(one);
+            rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        };
+        if paths[..index]
+            .iter()
+            .any(|other| covers(path, other) || covers(other, path))
+        {
+            return Err(invalid("a folder lies inside another one or is listed twice"));
         }
-        // The content lives in memory and counts towards the Cube's limit.
-        within("writable sizeMib", folder.size_mib, 1, memory_mib)?;
     }
     Ok(())
 }
@@ -192,11 +213,25 @@ mod tests {
     fn missing_functions_are_named_and_not_ignored() {
         for (name, value) in [
             ("label", serde_json::json!("L3")),
-            ("volumes", serde_json::json!(["data"])),
             ("capabilities", serde_json::json!(["CAP_NET_ADMIN"])),
         ] {
             let failure = Manifest::parse(&document(&[(name, value)])).unwrap_err();
             assert!(failure.is_missing_function(), "{name}: {failure}");
+        }
+    }
+
+    fn volumes(name: &str, path: &str, size: u64) -> serde_json::Value {
+        serde_json::json!([{ "name": name, "path": path, "sizeMib": size }])
+    }
+
+    #[test]
+    fn folders_never_cover_each_other() {
+        let writable = |path: &str| serde_json::json!([{ "path": path, "sizeMib": 8 }]);
+        let volume = volumes("data", "/var/lib/data", 64);
+        let both = |path| document(&[("volumes", volume.clone()), ("writable", writable(path))]);
+        assert!(Manifest::parse(&both("/var/lib/data-2")).is_ok());
+        for path in ["/var/lib/data", "/var/lib/data/tmp", "/var"] {
+            assert!(Manifest::parse(&both(path)).is_err(), "{path}");
         }
     }
 
@@ -215,6 +250,10 @@ mod tests {
             ("writable", writable("/tmp/../etc")),
             ("writable", writable("/proc/sys")),
             ("writable", writable("tmp")),
+            ("volumes", volumes("data", "/data", 63)),
+            ("volumes", volumes("../data", "/data", 64)),
+            ("volumes", volumes("data", "/sys/data", 64)),
+            ("volumes", serde_json::json!(["data"])),
             ("command", serde_json::json!([])),
         ] {
             let failure = Manifest::parse(&document(&[(name, value.clone())])).unwrap_err();

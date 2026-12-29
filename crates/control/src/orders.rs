@@ -1,5 +1,6 @@
 //! Translates orders for the helper with root rights.
 
+use std::borrow::Cow;
 use std::path::Path;
 
 use qf_access::Action;
@@ -7,6 +8,7 @@ use qf_capability::Connection;
 use qf_crypto::Fingerprint;
 use qf_protocol::{Order, exit};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
+use serde_json::json;
 
 /// The helper that really does the work.
 pub trait Executor: Send + Sync {
@@ -43,7 +45,7 @@ pub struct Checked<'a> {
     /// What it is about. Two orders for the same target never overlap.
     pub target: String,
     words: Vec<&'a str>,
-    input: &'a [u8],
+    input: Cow<'a, [u8]>,
 }
 
 impl<'a> Checked<'a> {
@@ -83,12 +85,30 @@ impl<'a> Checked<'a> {
             Order::Withdraw { from, to, port } => {
                 return Self::connection(Action::Withdraw, ["withdraw", from, to, port]);
             }
+            Order::SetKms {
+                address,
+                authority,
+                key,
+            } => {
+                let fields = json!({ "address": address, "authority": authority, "key": key });
+                return Ok(Self {
+                    action: Action::SetKms,
+                    target: "connection to the KMS".to_owned(),
+                    words: vec!["kms-set"],
+                    input: fields.to_string().into_bytes().into(),
+                });
+            }
+            Order::DeleteVolume { cube, volume } => {
+                // The same target as for a start: both never happen together.
+                let words = vec!["volume-delete", name(cube)?, name(volume)?];
+                (Action::DeleteVolume, cube, words, &[][..])
+            }
         };
         Ok(Self {
             action,
             target: format!("cube {target}"),
             words,
-            input,
+            input: input.into(),
         })
     }
 
@@ -97,7 +117,7 @@ impl<'a> Checked<'a> {
             action,
             target: "image keys".to_owned(),
             words,
-            input,
+            input: input.into(),
         }
     }
 
@@ -108,7 +128,7 @@ impl<'a> Checked<'a> {
             action,
             target: format!("connection {rule}"),
             words: words.to_vec(),
-            input: &[],
+            input: Cow::default(),
         })
     }
 
@@ -116,7 +136,7 @@ impl<'a> Checked<'a> {
     pub fn describe(&self, executor: &impl Executor) -> Result<Described, Failure> {
         let mut words = vec!["check"];
         words.extend(&self.words);
-        let outcome = executor.run(&words, self.input)?;
+        let outcome = executor.run(&words, &self.input)?;
         match outcome.code {
             0 => {
                 // The helper names the state in its first line.
@@ -138,12 +158,12 @@ impl<'a> Checked<'a> {
 
     /// Carries the order out.
     pub fn run(&self, executor: &impl Executor) -> Result<Outcome, Failure> {
-        executor.run(&self.words, self.input)
+        executor.run(&self.words, &self.input)
     }
 }
 
-/// Checks the name of a Cube.
+/// Checks the name of a Cube or volume.
 pub fn name(text: &str) -> Result<&str, Failure> {
-    Id::parse(text).or_fail(ErrorCode::Invalid, "invalid Cube name")?;
+    Id::parse(text).or_fail(ErrorCode::Invalid, "invalid name")?;
     Ok(text)
 }

@@ -6,7 +6,8 @@ use std::os::unix::fs::{DirBuilderExt, PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use qf_quorum::{DEVICE, TpmCounter};
+use qf_chip::{Chip, DEVICE};
+use qf_quorum::TpmCounter;
 use qf_service::DATA;
 use qf_types::{ErrorCode, Failure, OrFail};
 
@@ -166,7 +167,7 @@ fn create(path: &str, text: &str) -> io::Result<()> {
 }
 
 fn create_counter() -> Result<(), Failure> {
-    let counter = TpmCounter::device().and_then(TpmCounter::create);
+    let counter = Chip::device().and_then(TpmCounter::create);
     counter.map(|_| ()).map_err(|failure| {
         let text = format!("{failure}\nTo install without this protection, add: --without-chip");
         Failure::new(failure.code(), text)

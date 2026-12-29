@@ -14,6 +14,7 @@ qf-protocol.workspace = true
 qf-service.workspace = true
 qf-supply.workspace = true
 qf-types.workspace = true
+qf-volume.workspace = true
 rustix.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -1,0 +1,230 @@
+//! Creates, opens and closes the encrypted file of a volume.
+
+use std::fs::{self, DirBuilder, File, Permissions};
+use std::io;
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt, chown};
+use std::path::{Path, PathBuf};
+use std::thread::sleep;
+use std::time::Duration;
+
+use openssl::rand::rand_bytes;
+use qf_types::{ErrorCode, Failure, Id, OrFail};
+use rustix::fs::{FallocateFlags, fallocate};
+
+use crate::store::{Keys, Note, Spec, Volume, create_folder, folder, mounts, purpose};
+use crate::tools::{Tool, run};
+
+/// Two keys of 256 bits each, as AES-256-XTS needs them.
+const KEY_BYTES: usize = 64;
+const MIB: u64 = 1024 * 1024;
+/// The part of the file system that the Cube gets to see. Next to it lies
+/// `lost+found`, which some databases do not tolerate in their folder.
+const CONTENT: &str = "content";
+
+/// An open volume.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Opened {
+    /// Folder on the server with the content.
+    pub source: PathBuf,
+    /// Where the Cube finds it.
+    pub path: String,
+}
+
+impl Opened {
+    /// Gives a new, empty volume to the user of the program. Later on, the Cube
+    /// decides about its files itself.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the disk does.
+    pub fn hand_over(&self, user: u32, group: u32) -> Result<(), Failure> {
+        let what = "cannot hand over the volume";
+        let data = self.source.symlink_metadata();
+        if data.or_fail(ErrorCode::Unavailable, what)?.uid() != 0 {
+            return Ok(());
+        }
+        fs::set_permissions(&self.source, Permissions::from_mode(0o750))
+            .and_then(|()| chown(&self.source, Some(user), Some(group)))
+            .or_fail(ErrorCode::Unavailable, what)
+    }
+}
+
+/// Opens all volumes of a Cube. Missing ones are created. Either all of them are
+/// open on return or none.
+///
+/// # Errors
+///
+/// Fails if the KMS does not cooperate, or if the disk is full.
+pub fn open_all(cube: &Id, specs: &[Spec], keys: &dyn Keys) -> Result<Vec<Opened>, Failure> {
+    let result = specs.iter().map(|spec| open(cube, spec, keys)).collect();
+    if result.is_err() {
+        close_all(cube)?;
+    }
+    result
+}
+
+fn open(cube: &Id, spec: &Spec, keys: &dyn Keys) -> Result<Opened, Failure> {
+    let name = Id::parse(&spec.name).or_fail(ErrorCode::Invalid, "volume name")?;
+    let volume = match Volume::find(cube, &name)? {
+        Some(volume) if volume.size_mib() != spec.size_mib => {
+            return Err(Failure::not_available_yet(&format!(
+                "changing the size of volume {name} from {} to {} MiB",
+                volume.size_mib(),
+                spec.size_mib
+            )));
+        }
+        Some(volume) => {
+            let key = keys.open(volume.key(), &volume.purpose())?;
+            unlock(&volume, &key)?;
+            volume
+        }
+        None => create(cube, &name, spec.size_mib, keys)?,
+    };
+    mount(&volume).map(|source| Opened {
+        source,
+        path: spec.path.clone(),
+    })
+}
+
+/// Creates a volume. Its note is written last: without one, whatever is there
+/// is the rest of an earlier attempt and holds no data of anybody.
+fn create(cube: &Id, name: &Id, size_mib: u64, keys: &dyn Keys) -> Result<Volume, Failure> {
+    let what = "cannot create the volume";
+    let mut key = [0; KEY_BYTES];
+    let mut id = [0; 16];
+    rand_bytes(&mut key)
+        .and_then(|()| rand_bytes(&mut id))
+        .or_fail(ErrorCode::Unavailable, "no random numbers")?;
+    let id: String = id.iter().map(|byte| format!("{byte:02x}")).collect();
+    // First of all: without the KMS, not even a file is created.
+    let wrapped = keys.wrap(&key, &purpose(cube, name, &id))?;
+    let volume = Volume {
+        cube: cube.clone(),
+        name: name.clone(),
+        note: Note {
+            id,
+            size_mib,
+            key: wrapped,
+        },
+    };
+
+    let place = folder(cube, name);
+    if place.exists() {
+        fs::remove_dir_all(&place).or_fail(ErrorCode::Unavailable, what)?;
+    }
+    create_folder(cube, name)?;
+    let file = File::options()
+        .create_new(true)
+        .write(true)
+        .mode(0o600)
+        .open(volume.file())
+        .or_fail(ErrorCode::Unavailable, what)?;
+    // Takes the whole space now. A database must not find out later that the
+    // disk was promised to several of them.
+    fallocate(&file, FallocateFlags::empty(), 0, size_mib * MIB).or_fail(
+        ErrorCode::Exhausted,
+        &format!("there is no room for a volume of {size_mib} MiB"),
+    )?;
+    let path = volume.file();
+    let mut format = Tool::Cryptsetup.command()?;
+    format.args(["luksFormat", "--batch-mode", "--type", "luks2"]);
+    format.args(["--cipher", "aes-xts-plain64", "--key-size", "512"]);
+    // The key is random already. Making guesses slow would only cost time.
+    format.args(["--pbkdf", "pbkdf2", "--pbkdf-force-iterations", "1000"]);
+    run(format.args(["--key-file", "-"]).arg(&path), &key)?;
+    unlock(&volume, &key)?;
+    let mut filesystem = Tool::Filesystem.command()?;
+    filesystem.args(["-q", "-m", "0", "-E", "nodiscard"]);
+    let done = run(filesystem.arg(volume.device()), &[]).and_then(|()| volume.save());
+    if done.is_err() {
+        close(&volume)?;
+    }
+    done.map(|()| volume)
+}
+
+fn unlock(volume: &Volume, key: &[u8]) -> Result<(), Failure> {
+    // Left over from a run whose end nobody saw. It is certainly over.
+    close(volume)?;
+    let mut open = Tool::Cryptsetup.command()?;
+    open.args(["open", "--type", "luks2", "--key-file", "-"]);
+    open.arg(volume.file()).arg(volume.mapping());
+    run(&mut open, key)
+}
+
+fn mount(volume: &Volume) -> Result<PathBuf, Failure> {
+    let what = "cannot open the volume";
+    let point = volume.mount_point();
+    let content = point.join(CONTENT);
+    let folder = |path: &Path| DirBuilder::new().recursive(true).mode(0o711).create(path);
+    folder(&mounts())
+        .and_then(|()| folder(&point))
+        .or_fail(ErrorCode::Unavailable, what)?;
+    let mut mount = Tool::Mount.command()?;
+    // Programs come from the signed image only, never from data.
+    mount.args(["-t", "ext4", "-o", "nosuid,nodev,noexec"]);
+    let mounted = run(mount.arg(volume.device()).arg(&point), &[]).and_then(|()| {
+        if content.is_dir() {
+            return Ok(());
+        }
+        folder(&content).or_fail(ErrorCode::Unavailable, what)
+    });
+    if mounted.is_err() {
+        close(volume)?;
+    }
+    mounted.map(|()| content)
+}
+
+/// Closes all volumes of a Cube whose run is certainly over.
+///
+/// # Errors
+///
+/// `UnknownOutcome` if one of them is still open afterwards.
+pub fn close_all(cube: &Id) -> Result<(), Failure> {
+    Volume::of(cube)?.iter().try_for_each(close)
+}
+
+/// Closes a volume. Succeeds if it is not open.
+///
+/// # Errors
+///
+/// `UnknownOutcome` if it is still open afterwards.
+pub fn close(volume: &Volume) -> Result<(), Failure> {
+    let point = volume.mount_point();
+    let mut last = Ok(());
+    // The kernel needs a moment to let go of a file system.
+    for _ in 0..50 {
+        if is_mounted(&point)? {
+            last = run(Tool::Unmount.command()?.arg(&point), &[]);
+        } else if volume.is_open() {
+            let mut close = Tool::Cryptsetup.command()?;
+            last = run(close.arg("close").arg(volume.mapping()), &[]);
+        } else {
+            return match fs::remove_dir(&point) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                    Err(error).or_fail(ErrorCode::Unavailable, "cannot close the volume")
+                }
+                _ => Ok(()),
+            };
+        }
+        if last.is_err() {
+            sleep(Duration::from_millis(100));
+        }
+    }
+    let reason = last.err().map(|failure| failure.to_string());
+    let text = format!(
+        "volume {} is still open: {}",
+        volume.name,
+        reason.unwrap_or_default()
+    );
+    Err(Failure::new(ErrorCode::UnknownOutcome, text))
+}
+
+fn is_mounted(point: &Path) -> Result<bool, Failure> {
+    let what = "cannot read the open file systems";
+    let list = fs::read_to_string("/proc/self/mountinfo").or_fail(ErrorCode::Unavailable, what)?;
+    let point = point.to_string_lossy();
+    // The fifth field is the place. Ours never contains special characters.
+    Ok(list
+        .lines()
+        .any(|line| line.split(' ').nth(4) == Some(&*point)))
+}

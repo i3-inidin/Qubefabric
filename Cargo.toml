@@ -13,6 +13,7 @@ qf-access = { path = "crates/access" }
 qf-approval = { path = "crates/approval" }
 qf-audit = { path = "crates/audit" }
 qf-capability = { path = "crates/capability" }
+qf-chip = { path = "crates/chip" }
 qf-control = { path = "crates/control" }
 qf-crypto = { path = "crates/crypto" }
 qf-flow = { path = "crates/flow" }
@@ -24,12 +25,13 @@ qf-quorum = { path = "crates/quorum" }
 qf-runtime = { path = "crates/runtime" }
 qf-service = { path = "crates/service" }
 qf-supply = { path = "crates/supply" }
+qf-volume = { path = "crates/volume" }
 qf-types = { path = "crates/types" }
 
 # Reasons and licenses: docs/dependencies.md
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 openssl = "0.10.83"
-rustix = { version = "1", features = ["event", "net", "process", "termios", "thread"] }
+rustix = { version = "1", features = ["event", "fs", "net", "process", "termios", "thread"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"

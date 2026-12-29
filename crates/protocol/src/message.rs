@@ -104,6 +104,12 @@ pub enum Command {
         /// Name of the Cube.
         cube: String,
     },
+    /// Shows how the connection to the KMS is doing.
+    Kms,
+    /// Shows the certificate of this server for the KMS.
+    KmsCertificate,
+    /// Lists all volumes.
+    Volumes,
     /// Shows how the server itself is doing.
     Server,
     /// Shows the latest entries of the audit.
@@ -189,6 +195,22 @@ pub enum Order {
         to: String,
         /// The TCP port at which it listens.
         port: String,
+    },
+    /// Connects the server to a key management service.
+    SetKms {
+        /// Its address.
+        address: String,
+        /// Certificates that vouch for it, in PEM form.
+        authority: String,
+        /// Name of the key there.
+        key: String,
+    },
+    /// Deletes a volume with its data.
+    DeleteVolume {
+        /// The Cube it belongs to.
+        cube: String,
+        /// Its name.
+        volume: String,
     },
 }
 

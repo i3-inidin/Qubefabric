@@ -206,6 +206,9 @@ impl<E: Executor, J: Journal> Control<E, J> {
             Command::TrustedKeys => self.look(&["trusted"]),
             Command::Connections => self.look(&["connections"]),
             Command::ConnectionLog { cube } => self.look(&["connection-log", name(&cube)?]),
+            Command::Kms => self.look(&["kms"]),
+            Command::KmsCertificate => self.look(&["kms-certificate"]),
+            Command::Volumes => self.look(&["volumes"]),
             Command::Server => self.look(&["server"]),
             Command::Audit { last } => {
                 let last = usize::try_from(last.min(1000)).unwrap_or(1000);

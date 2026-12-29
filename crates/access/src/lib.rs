@@ -19,15 +19,21 @@ pub enum Role {
     ImageTrust,
     /// Decide which Cubes may reach each other.
     Connections,
+    /// Connect the server to a key management service.
+    Keys,
+    /// Delete the data of a Cube for good.
+    DataDeletion,
 }
 
 impl Role {
     /// All roles.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 6] = [
         Self::Operation,
         Self::ForcedEnd,
         Self::ImageTrust,
         Self::Connections,
+        Self::Keys,
+        Self::DataDeletion,
     ];
 
     /// The name used in commands and files.
@@ -38,6 +44,8 @@ impl Role {
             Self::ForcedEnd => "forced-end",
             Self::ImageTrust => "image-trust",
             Self::Connections => "connections",
+            Self::Keys => "keys",
+            Self::DataDeletion => "data-deletion",
         }
     }
 
@@ -65,6 +73,10 @@ pub enum Action {
     Allow,
     /// No longer permit it.
     Withdraw,
+    /// Connect the server to a KMS.
+    SetKms,
+    /// Delete a volume with its data.
+    DeleteVolume,
 }
 
 /// What an action needs.
@@ -91,6 +103,8 @@ impl Action {
             Self::DistrustKey => (Role::ImageTrust, false, true),
             Self::Allow => (Role::Connections, true, false),
             Self::Withdraw => (Role::Connections, false, true),
+            Self::SetKms => (Role::Keys, true, false),
+            Self::DeleteVolume => (Role::DataDeletion, true, false),
         };
         Rule {
             role,
@@ -110,6 +124,8 @@ impl Action {
             Self::DistrustKey => "distrust-key",
             Self::Allow => "allow-connection",
             Self::Withdraw => "withdraw-connection",
+            Self::SetKms => "set-kms",
+            Self::DeleteVolume => "delete-volume",
         }
     }
 }
@@ -146,6 +162,8 @@ mod tests {
             Action::DistrustKey,
             Action::Allow,
             Action::Withdraw,
+            Action::SetKms,
+            Action::DeleteVolume,
         ] {
             let role = action.rule().role;
             let others: Vec<Role> = Role::ALL.into_iter().filter(|&r| r != role).collect();

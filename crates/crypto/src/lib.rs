@@ -14,6 +14,7 @@ pub mod bytes;
 mod channel;
 mod key;
 mod locked;
+pub mod secret;
 
 use openssl::rand::rand_bytes;
 use openssl::sha::sha256;
@@ -49,6 +50,17 @@ pub fn random_name() -> Result<String, Failure> {
     let mut bytes = [0; 32];
     rand_bytes(&mut bytes).or_fail(ErrorCode::Unavailable, "no random numbers")?;
     Ok(hex(&bytes))
+}
+
+/// A random key.
+///
+/// # Errors
+///
+/// Fails if the system has no random numbers.
+pub fn random_key() -> Result<[u8; 32], Failure> {
+    let mut key = [0; 32];
+    rand_bytes(&mut key).or_fail(ErrorCode::Unavailable, "no random numbers")?;
+    Ok(key)
 }
 
 pub(crate) fn hex(bytes: &[u8]) -> String {

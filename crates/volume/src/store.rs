@@ -1,0 +1,242 @@
+//! What the server remembers about a volume, and where.
+
+use std::fs::{self, DirBuilder};
+use std::io::ErrorKind;
+use std::os::unix::fs::DirBuilderExt;
+use std::path::{Path, PathBuf};
+
+use qf_kms::Wrapped;
+use qf_service::{DATA, RUN, store};
+use qf_types::{ErrorCode, Failure, Id, OrFail};
+use serde::{Deserialize, Serialize};
+
+const WHAT: &str = "cannot read the volumes";
+
+/// Lets the KMS wrap and open keys. `purpose` says what for, and the same words
+/// are needed for both.
+pub trait Keys {
+    /// Wraps a key with the KMS in use at the moment.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is none, or if it does not answer or refuses.
+    fn wrap(&self, key: &[u8], purpose: &str) -> Result<Wrapped, Failure>;
+
+    /// Opens a key with the KMS that has wrapped it.
+    ///
+    /// # Errors
+    ///
+    /// Fails if it does not answer or refuses.
+    fn open(&self, wrapped: &Wrapped, purpose: &str) -> Result<Vec<u8>, Failure>;
+}
+
+/// What a Cube manifest says about a volume.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Spec {
+    /// Name of the volume within its Cube.
+    pub name: String,
+    /// Where the Cube finds it.
+    pub path: String,
+    /// Size in MiB.
+    pub size_mib: u64,
+}
+
+/// A volume that exists.
+#[derive(Debug, Clone)]
+pub struct Volume {
+    /// The Cube it belongs to.
+    pub cube: Id,
+    /// Its name within the Cube.
+    pub name: Id,
+    /// What was noted about it.
+    pub(crate) note: Note,
+}
+
+/// The file next to the encrypted data.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct Note {
+    /// Random name that no other volume ever has.
+    pub(crate) id: String,
+    pub(crate) size_mib: u64,
+    pub(crate) key: Wrapped,
+}
+
+impl Volume {
+    /// Finds a volume. `None` if it was never created completely.
+    ///
+    /// # Errors
+    ///
+    /// Fails if what is there cannot be understood. It is never replaced then.
+    pub fn find(cube: &Id, name: &Id) -> Result<Option<Self>, Failure> {
+        let file = folder(cube, name).join(NOTE);
+        let data = match fs::read(file) {
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+            data => data.or_fail(ErrorCode::Unavailable, WHAT)?,
+        };
+        let what = format!("the note about volume {name} of cube {cube} is damaged");
+        let note = serde_json::from_slice(&data).or_fail(ErrorCode::UnknownOutcome, &what)?;
+        Ok(Some(Self {
+            cube: cube.clone(),
+            name: name.clone(),
+            note,
+        }))
+    }
+
+    /// All volumes of one Cube.
+    ///
+    /// # Errors
+    ///
+    /// Fails if one of them cannot be read.
+    pub fn of(cube: &Id) -> Result<Vec<Self>, Failure> {
+        let mut volumes = Vec::new();
+        for name in names(&base().join(cube.as_str()))? {
+            volumes.extend(Self::find(cube, &name)?);
+        }
+        Ok(volumes)
+    }
+
+    /// All volumes of this server.
+    ///
+    /// # Errors
+    ///
+    /// Fails if one of them cannot be read.
+    pub fn all() -> Result<Vec<Self>, Failure> {
+        let mut volumes = Vec::new();
+        for cube in names(&base())? {
+            volumes.extend(Self::of(&cube)?);
+        }
+        Ok(volumes)
+    }
+
+    /// Random name that no other volume ever has.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        &self.note.id
+    }
+
+    /// Size in MiB.
+    #[must_use]
+    pub const fn size_mib(&self) -> u64 {
+        self.note.size_mib
+    }
+
+    /// The KMS that can open it, and the name of the key there.
+    #[must_use]
+    pub const fn key(&self) -> &Wrapped {
+        &self.note.key
+    }
+
+    /// Whether it is open at the moment.
+    #[must_use]
+    pub fn is_open(&self) -> bool {
+        self.device().exists()
+    }
+
+    pub(crate) fn save(&self) -> Result<(), Failure> {
+        let data = serde_json::to_vec_pretty(&self.note);
+        let data = data.or_fail(ErrorCode::Invalid, "volume")?;
+        store(&folder(&self.cube, &self.name).join(NOTE), &data)
+            .or_fail(ErrorCode::Unavailable, "cannot note the volume")
+    }
+
+    /// Binds the wrapped key to this volume. Exchanging the notes of two volumes
+    /// does not help anybody.
+    pub(crate) fn purpose(&self) -> String {
+        purpose(&self.cube, &self.name, &self.note.id)
+    }
+
+    /// The encrypted file.
+    pub(crate) fn file(&self) -> PathBuf {
+        folder(&self.cube, &self.name).join("data.luks")
+    }
+
+    /// Name of the opened device in the kernel.
+    pub(crate) fn mapping(&self) -> String {
+        format!("qubefabric-prototype-{}", self.note.id)
+    }
+
+    pub(crate) fn device(&self) -> PathBuf {
+        Path::new("/dev/mapper").join(self.mapping())
+    }
+
+    /// Where the file system appears on the server.
+    pub(crate) fn mount_point(&self) -> PathBuf {
+        mounts().join(&self.note.id)
+    }
+}
+
+pub(crate) fn purpose(cube: &Id, name: &Id, id: &str) -> String {
+    format!("qubefabric volume {cube} {name} {id}")
+}
+
+const NOTE: &str = "volume.json";
+
+fn base() -> PathBuf {
+    Path::new(DATA).join("volumes")
+}
+
+pub(crate) fn mounts() -> PathBuf {
+    Path::new(RUN).join("volumes")
+}
+
+pub(crate) fn folder(cube: &Id, name: &Id) -> PathBuf {
+    base().join(cube.as_str()).join(name.as_str())
+}
+
+pub(crate) fn create_folder(cube: &Id, name: &Id) -> Result<(), Failure> {
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(folder(cube, name))
+        .or_fail(ErrorCode::Unavailable, "cannot create the volume")
+}
+
+fn names(folder: &Path) -> Result<Vec<Id>, Failure> {
+    let entries = match fs::read_dir(folder) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        entries => entries.or_fail(ErrorCode::Unavailable, WHAT)?,
+    };
+    let mut names = Vec::new();
+    for entry in entries {
+        let name = entry.or_fail(ErrorCode::Unavailable, WHAT)?.file_name();
+        names.extend(name.to_str().and_then(|name| Id::parse(name).ok()));
+    }
+    names.sort_by(|one, other| one.as_str().cmp(other.as_str()));
+    Ok(names)
+}
+
+/// Deletes a volume with its data for good. The key goes first: without it the
+/// rest is worthless, even if it could be recovered from the disk.
+///
+/// # Errors
+///
+/// `Conflict` if it is open.
+pub fn delete(volume: &Volume) -> Result<(), Failure> {
+    if volume.is_open() {
+        let text = format!("volume {} is in use", volume.name);
+        return Err(Failure::new(ErrorCode::Conflict, text));
+    }
+    let place = folder(&volume.cube, &volume.name);
+    let what = "cannot delete the volume";
+    fs::remove_file(place.join(NOTE)).or_fail(ErrorCode::Unavailable, what)?;
+    fs::remove_dir_all(&place).or_fail(ErrorCode::Unavailable, what)?;
+    // Only goes away with the last volume of the Cube.
+    let _ = fs::remove_dir(base().join(volume.cube.as_str()));
+    Ok(())
+}
+
+/// Lets the KMS in use at the moment wrap the key of a volume anew. The data
+/// stays as it is, and the Cube may be running.
+///
+/// # Errors
+///
+/// Fails if one of the two KMS does not cooperate. The volume then still belongs
+/// to the earlier one.
+pub fn rewrap(mut volume: Volume, keys: &dyn Keys) -> Result<(), Failure> {
+    let purpose = volume.purpose();
+    let key = keys.open(volume.key(), &purpose)?;
+    volume.note.key = keys.wrap(&key, &purpose)?;
+    volume.save()
+}

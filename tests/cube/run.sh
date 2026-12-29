@@ -2,7 +2,7 @@
 # Runs real containers as Cubes and checks what happens on the server.
 #
 # Usage: run.sh <folder with the built programs> <folder with test images> [<part>]
-# A part is one of: cubes, connections. Without it, all of them run in a row.
+# A part is one of: cubes, connections, volumes. Without it, all of them run in a row.
 # Needs root rights and changes the computer. Only for throwaway machines.
 set -u
 if [ "${QF_THROWAWAY_MACHINE:-}" != yes ]; then
@@ -34,13 +34,18 @@ install -d -m 700 -o tester "$work/session"
 . "$here/lib.sh"
 . "$here/permission.sh"
 . "$here/trust.sh"
-if [ "$part" != connections ]; then
+if [ "$part" = cubes ] || [ "$part" = all ]; then
     . "$here/cubes.sh"
     . "$here/changes.sh"
     . "$here/audit.sh"
     . "$here/restart.sh"
 fi
-[ "$part" = cubes ] || . "$here/connections.sh"
+if [ "$part" = connections ] || [ "$part" = all ]; then
+    . "$here/connections.sh"
+fi
+if [ "$part" = volumes ] || [ "$part" = all ]; then
+    . "$here/volumes.sh"
+fi
 
 check "no process of a Cube is left on the server" sh -c \
     "! pgrep -f '[q]f-runtime supervise' && [ -z \"\$(runc --root /run/qubefabric-prototype/runc list -q)\" ]"

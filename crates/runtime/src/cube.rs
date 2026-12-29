@@ -59,6 +59,12 @@ impl Cube {
         self.folder.join("wanted.json")
     }
 
+    /// Whether it is supposed to run, even if it does not at the moment.
+    #[must_use]
+    pub fn is_wanted(&self) -> bool {
+        self.wanted_file().exists()
+    }
+
     /// Configuration and file system of the current run.
     pub(crate) fn bundle(&self) -> PathBuf {
         self.folder.join("bundle")

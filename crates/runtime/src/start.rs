@@ -8,6 +8,7 @@ use qf_crypto::random_name;
 use qf_service::{CUBE_LIMIT, CUBE_USERS, FIRST_CUBE_USER, boot};
 use qf_supply::{Approval, Image, Trust};
 use qf_types::{ErrorCode, Failure, Generation, OrFail};
+use qf_volume::{Keys, close_all, open_all};
 
 use crate::bundle;
 use crate::cleanup::clean_up;
@@ -37,6 +38,7 @@ pub fn start(
     manifest: &Manifest,
     images: &Path,
     trust: &Trust,
+    keys: &dyn Keys,
 ) -> Result<String, Failure> {
     check_server()?;
     let approval = trust.approve(images, &manifest.image)?;
@@ -45,7 +47,7 @@ pub fn start(
     let _lock = cube.lock(Lock::Start)?;
     let previous = previous(cube)?;
     wanted::remember(cube, manifest)?;
-    let result = run(cube, manifest, trust, previous.as_ref(), |_| Ok(()));
+    let result = run(cube, manifest, trust, keys, previous.as_ref(), |_| Ok(()));
     if result.is_err() {
         // The person knows. Trying again is up to them.
         wanted::forget(cube)?;
@@ -62,6 +64,7 @@ pub fn start(
 pub fn resume(
     cube: &Cube,
     trust: &Trust,
+    keys: &dyn Keys,
     about_to_run: impl FnOnce(&str) -> Result<(), Failure>,
 ) -> Result<String, Failure> {
     check_server()?;
@@ -72,7 +75,7 @@ pub fn resume(
     }
     let manifest = wanted::manifest(cube)?;
     let previous = previous(cube)?;
-    run(cube, &manifest, trust, previous.as_ref(), about_to_run)
+    run(cube, &manifest, trust, keys, previous.as_ref(), about_to_run)
 }
 
 /// The latest run. It is certain that it is over, and nothing of it is left.
@@ -88,6 +91,7 @@ fn run(
     cube: &Cube,
     manifest: &Manifest,
     trust: &Trust,
+    keys: &dyn Keys,
     previous: Option<&Record>,
     about_to_run: impl FnOnce(&str) -> Result<(), Failure>,
 ) -> Result<String, Failure> {
@@ -95,10 +99,19 @@ fn run(
     let approval = trust.approve(stock, &manifest.image)?;
     let image = Image::open(stock, &approval)?;
     let signal = stop_signal(image.defaults().stop_signal.as_deref())?;
-    let mut record = reserve(cube, previous, manifest, &approval, signal)?;
+    // Before anything is noted: waiting for the KMS is not a failed run.
+    let volumes = open_all(cube.name(), &manifest.volumes, keys)?;
+    let mut record = match reserve(cube, previous, manifest, &approval, signal) {
+        Ok(record) => record,
+        Err(failure) => {
+            close_all(cube.name())?;
+            return Err(failure);
+        }
+    };
     let instance = cube.instance(record.generation);
 
-    let result = bundle::build(cube, &instance, &image, manifest, record.first_user)
+    let first_user = record.first_user;
+    let result = bundle::build(cube, &instance, &image, manifest, &volumes, first_user)
         .and_then(|user| {
             record.user = Some(user);
             record.save(cube)
@@ -142,7 +155,8 @@ fn clear(cube: &Cube, record: &Record) -> Result<(), Failure> {
         Observed::Gone => {
             let instance = cube.instance(record.generation);
             runc::delete(cube, &instance)?;
-            EndpointGroup::of(&instance).end()
+            EndpointGroup::of(&instance).end()?;
+            close_all(cube.name())
         }
         Observed::Remains => Err(unclear(cube)),
         Observed::Starting | Observed::Alive { .. } | Observed::Ending => Err(Failure::new(

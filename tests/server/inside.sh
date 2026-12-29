@@ -112,6 +112,9 @@ cube)
     check "a connection is allowed" qf connection allow --from web --to late --port 8080
     check "its preview says that the other Cube does not exist yet" names "no Cube late has ever been started"
 
+    qf kms certificate >"$home/server.pem"
+    check "the access to the KMS is bound to the chip" grep -q sealed /var/lib/qubefabric-prototype/kms/server.json
+
     echo "== The services fail"
     pkill -KILL -x qf-audit
     check "a service that ends is started again" eventually all_services
@@ -124,11 +127,41 @@ cube)
     qf audit >/tmp/output 2>&1
     check "the audit has no gap" names "entries, complete"
     ;;
+database)
+    echo "== A database with a volume"
+    qf role activate keys >/dev/null
+    qf role activate operation >/dev/null
+    check "the server is connected to a KMS" qf kms set --address https://10.0.2.2:8200 \
+        --certificate "$home/ca.pem" --key server
+    check "the preview says that the access is bound to the chip" names "bound to the security chip"
+    check "the image is signed" qf image sign "$PWD/images/postgres" --key "$home/images.pem" \
+        --source "docker.io, test image" --offline
+    digest=$(jq -r '.manifests[0].digest' images/postgres/index.json)
+    jq -n --arg image "$digest" '{ version: 1, label: "L1", image: $image, user: "postgres",
+        command: ["/bin/sh", "-c", "POSTGRES_PASSWORD=test exec docker-entrypoint.sh postgres"],
+        memoryMib: 256, cpuPercent: 100, processes: 64, stopTimeoutSeconds: 30,
+        writable: [{ path: "/tmp", sizeMib: 32 }, { path: "/var/run/postgresql", sizeMib: 1 }],
+        volumes: [{ name: "data", path: "/var/lib/postgresql", sizeMib: 512 }] }' >db.json
+    chmod a+r db.json
+    check "it starts" qf cube start db --manifest "$PWD/db.json" --images "$PWD/images/postgres"
+    check "it is ready" patiently ask "select 1"
+    check "it remembers something" ask "create table notes (text text); insert into notes values ('kept')"
+    ;;
+continued)
+    check "once the KMS is ready, the database starts by itself" patiently remembers
+    check "it is a new run" says db "Instance  db-2"
+    qf cube log db >/tmp/output 2>&1
+    check "it had finished its work before the restart" names "database system is shut down"
+    check "a role is activated" qf role activate operation
+    check "it stops" qf cube stop db
+    check "its volume is closed" sh -c "! ls /dev/mapper/qubefabric* 2>/dev/null"
+    ;;
 restarted)
     check "all services are running" eventually all_services
     check "the administrator signs in" login
     check "the Cube runs again, without anybody ordering it" eventually says web "State     running"
     check "it is a new run" says web "Instance  web-2"
+    check "the database waits for the KMS" eventually says db "Waiting   .*sealed or not ready"
     qf cube log web >/tmp/output 2>&1
     check "its earlier output is still there" names "^--- web-1, "
     check "its program had finished in order" names "exiting"

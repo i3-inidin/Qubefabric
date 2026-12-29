@@ -26,4 +26,4 @@ pub use authority::{Authority, Counter, relies_on_counter};
 pub use remote::{Question, Registry, Reply, change, read, sheet, standing};
 pub use standing::Standing;
 pub use state::{Change, State};
-pub use tpm::{DEVICE, TpmCounter};
+pub use tpm::TpmCounter;

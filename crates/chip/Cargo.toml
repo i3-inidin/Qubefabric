@@ -1,0 +1,13 @@
+[package]
+name = "qf-chip"
+description = "Talks to the security chip (TPM 2.0) of the server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+qf-types.workspace = true
+
+[lints]
+workspace = true

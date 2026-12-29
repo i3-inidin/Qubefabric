@@ -73,6 +73,12 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
         },
         Draft::Distrust { key } => Order::DistrustKey { key },
         Draft::Allow([from, to, port]) => Order::Allow { from, to, port },
+        Draft::SetKms([address, authority, key]) => Order::SetKms {
+            address,
+            authority: read(&authority, "certificate of the KMS")?,
+            key,
+        },
+        Draft::DeleteVolume { cube, volume } => Order::DeleteVolume { cube, volume },
         Draft::Withdraw([from, to, port]) => Order::Withdraw { from, to, port },
     })
 }

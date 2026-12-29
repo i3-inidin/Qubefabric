@@ -11,6 +11,7 @@ name = "qf-local"
 path = "src/main.rs"
 
 [dependencies]
+qf-chip.workspace = true
 qf-quorum.workspace = true
 qf-service.workspace = true
 qf-types.workspace = true

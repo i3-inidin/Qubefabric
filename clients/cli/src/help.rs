@@ -22,6 +22,9 @@ Look, always possible:
   qf connection list              show which Cubes may reach each other
   qf connection log <name>        show which connections of a Cube were opened,
                                   ended and refused
+  qf kms status                   show whether the key management service answers
+  qf kms certificate              show the certificate the KMS has to accept
+  qf volume list                  list the volumes of all Cubes
   qf order <name>                 show what became of an order
   qf audit [--last <number>]      show who did what, 20 entries without a number
 
@@ -41,6 +44,11 @@ Change, after a preview and your confirmation:
   qf connection withdraw --from <name> --to <name> --port <number>
                                   no longer allow it and cut off what is open,
                                   role connections
+  qf kms set --address <https://...> --certificate <file> --key <name>
+                                  connect the server to a KMS on another
+                                  computer, role keys
+  qf volume delete <cube> <name>  delete a volume with its data for good,
+                                  role data-deletion
 
 Without a server:
   qf image key <file>             create a key for signing images

@@ -19,7 +19,7 @@ use crate::cube::{Cube, Lock};
 use crate::record::{End, Record};
 use crate::status::{Observed, observe, unclear};
 use crate::stop::{Stopped, halt};
-use crate::wanted::{is_wanted, note};
+use crate::wanted::note;
 
 /// How often to look.
 const INTERVAL: Duration = Duration::from_secs(1);
@@ -62,7 +62,7 @@ pub fn watch() -> Result<(), Failure> {
 }
 
 fn look(cube: &Cube, now: u64, all: &mut HashMap<Id, Attempts>) {
-    if !is_wanted(cube) {
+    if !cube.is_wanted() {
         all.remove(cube.name());
         return;
     }

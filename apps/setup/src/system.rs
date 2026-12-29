@@ -7,7 +7,7 @@ use std::process::{Command, Stdio};
 use qf_types::{ErrorCode, Failure, OrFail};
 
 /// Programs from packages of the system, and their possible places.
-const PACKAGES: [([&str; 2], &str); 3] = [
+const PACKAGES: [([&str; 2], &str); 5] = [
     (
         ["/usr/sbin/runc", "/usr/bin/runc"],
         "the package runc (apt install runc)",
@@ -19,6 +19,14 @@ const PACKAGES: [([&str; 2], &str); 3] = [
     (
         ["/usr/sbin/nft", "/usr/bin/nft"],
         "the package nftables (apt install nftables)",
+    ),
+    (
+        ["/usr/sbin/cryptsetup", "/sbin/cryptsetup"],
+        "the package cryptsetup-bin (apt install cryptsetup-bin)",
+    ),
+    (
+        ["/usr/sbin/mkfs.ext4", "/sbin/mkfs.ext4"],
+        "the package e2fsprogs (apt install e2fsprogs)",
     ),
 ];
 

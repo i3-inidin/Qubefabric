@@ -2,11 +2,12 @@
 //!
 //! The program gets its own user numbers, processes, network, host name and
 //! file system. It has no special rights, cannot gain any and can only write
-//! to the folders named in the manifest. Nothing here depends on wishes of the
+//! to the folders and volumes named in the manifest. Nothing here depends on wishes of the
 //! image: it only supplies the program, user, folder and environment.
 
 use qf_supply::Defaults;
 use qf_types::{ErrorCode, Failure, Id};
+use qf_volume::Opened;
 use serde_json::{Value, json};
 
 use crate::manifest::Manifest;
@@ -41,6 +42,7 @@ pub(crate) struct Plan<'a> {
     pub(crate) name: &'a Id,
     pub(crate) instance: &'a str,
     pub(crate) manifest: &'a Manifest,
+    pub(crate) volumes: &'a [Opened],
     pub(crate) defaults: &'a Defaults,
     pub(crate) user: User,
     pub(crate) first_user: u32,
@@ -86,7 +88,7 @@ pub(crate) fn describe(plan: &Plan<'_>) -> Result<Value, Failure> {
                 { "type": "RLIMIT_NOFILE", "soft": 1024, "hard": 65536 }
             ]
         },
-        "mounts": mounts(plan.manifest),
+        "mounts": mounts(plan.manifest, plan.volumes),
         "linux": {
             "namespaces": [
                 { "type": "user" }, { "type": "pid" }, { "type": "network" }, { "type": "ipc" },
@@ -114,7 +116,7 @@ pub(crate) fn cgroup(instance: &str) -> String {
     format!("/qubefabric-prototype/{instance}")
 }
 
-fn mounts(manifest: &Manifest) -> Vec<Value> {
+fn mounts(manifest: &Manifest, volumes: &[Opened]) -> Vec<Value> {
     let memory = |target: &str, options: &[&str], size: String| {
         let mut options: Vec<String> = options.iter().map(|&text| text.to_owned()).collect();
         options.push(size);
@@ -143,6 +145,12 @@ fn mounts(manifest: &Manifest) -> Vec<Value> {
             .iter()
             .map(|folder| memory(&folder.path, &closed, format!("size={}m", folder.size_mib))),
     );
+    mounts.extend(volumes.iter().map(|volume| {
+        json!({
+            "destination": volume.path, "type": "bind", "source": volume.source,
+            "options": ["bind", "rw", "nosuid", "nodev", "noexec"]
+        })
+    }));
     mounts
 }
 
@@ -165,6 +173,7 @@ mod tests {
             }],
             stop_timeout_seconds: 10,
             restart: true,
+            volumes: Vec::new(),
             source: Vec::new(),
         };
         describe(&Plan {

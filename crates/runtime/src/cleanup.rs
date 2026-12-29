@@ -2,6 +2,8 @@
 
 use qf_types::{ErrorCode, Failure};
 
+use qf_volume::close_all;
+
 use crate::cube::Cube;
 use crate::group::{EndpointGroup, is_occupied};
 use crate::refresh::remove_places;
@@ -18,5 +20,6 @@ pub(crate) fn clean_up(cube: &Cube, instance: &str) -> Result<(), Failure> {
     }
     EndpointGroup::of(instance).end()?;
     remove_places(cube.name())?;
+    close_all(cube.name())?;
     bundle::remove(cube)
 }

@@ -15,9 +15,10 @@
 //! A Cube that is supposed to run is started again when its program has ended and
 //! when the server was restarted, see [`watch()`].
 //!
-//! The network of a Cube is empty except for its endpoint, see [`refresh()`].
+//! Folders of a Cube are lost when it ends, except for its volumes, see
+//! `qf-volume`.
 //!
-//! **Not covered yet:** volumes (area 3).
+//! The network of a Cube is empty except for its endpoint, see [`refresh()`].
 
 mod admission;
 mod bundle;

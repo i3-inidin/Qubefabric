@@ -4,7 +4,8 @@ use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::Path;
 
-use qf_quorum::{DEVICE, TpmCounter, relies_on_counter};
+use qf_chip::{Chip, DEVICE};
+use qf_quorum::{TpmCounter, relies_on_counter};
 use qf_runtime::{Cube, State, Stopped, status, stop};
 use qf_service::{DATA, RUN, Service, discard, is_own};
 use qf_types::{ErrorCode, Failure, OrFail};
@@ -44,7 +45,7 @@ pub fn remove() -> Result<(), Failure> {
         "Remove    Qubefabric with all its programs, services and links\n\
          Cubes     {cubes}\n\
          Data      {DATA} is deleted for good, with all accounts,\n\
-         \u{20}         trusted keys, output of Cubes and the audit. To keep the audit,\n\
+         \u{20}         trusted keys, all volumes, output of Cubes and the audit. To keep the audit,\n\
          \u{20}         copy {DATA}/audit first\n\
          Unchanged packages, users and settings of this server, your images and keys"
     ))?;
@@ -182,7 +183,7 @@ fn forget_counter() -> Option<String> {
             format!("The security chip cannot be reached, so the counter in it stays. {harmless}")
         });
     }
-    let result = match TpmCounter::device().and_then(TpmCounter::open) {
+    let result = match Chip::device().and_then(TpmCounter::open) {
         Ok(Some(counter)) => counter.remove(),
         // A foreign entry stays where it is.
         Ok(None) => Ok(()),

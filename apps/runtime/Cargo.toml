@@ -15,13 +15,18 @@ doc = false
 [dependencies]
 qf-audit.workspace = true
 qf-capability.workspace = true
+qf-chip.workspace = true
 qf-crypto.workspace = true
 qf-identity.workspace = true
+qf-kms.workspace = true
 qf-quorum.workspace = true
 qf-runtime.workspace = true
 qf-service.workspace = true
 qf-supply.workspace = true
 qf-types.workspace = true
+qf-volume.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

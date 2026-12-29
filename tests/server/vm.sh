@@ -12,7 +12,9 @@ work=$(mktemp -d)
 image=https://cloud.debian.org/images/cloud/trixie/20261217-2695/debian-13-generic-amd64-20261217-2695.qcow2
 sum=9f1a8c1fbca490070086a4c815400a9e6da6815aabe14cc855f295177feb51b4d24eb88beeafcd8979231f7b0571b03cea264aa4a1c4eb8e18fcbcf8fb953c96
 failed=0
-trap 'kill $(cat "$work"/*.pid 2>/dev/null) 2>/dev/null; rm -rf "$work"' EXIT
+kms=$work/kms
+. "$here/../kms/bao.sh"
+trap 'docker rm -f kms >/dev/null 2>&1; kill $(cat "$work"/*.pid 2>/dev/null) 2>/dev/null; rm -rf "$work"' EXIT
 
 vm() { # vm <command>: runs it as an ordinary user who may use sudo
     ssh -q -i "$work/key" -p 2222 -o StrictHostKeyChecking=no -o ConnectTimeout=3 \
@@ -55,6 +57,7 @@ part() { # part <name>: runs one part of the test inside the machine
 
 curl -fsSL -o "$work/disk.qcow2" "$image"
 echo "$sum  $work/disk.qcow2" | sha512sum --check --quiet || exit 1
+qemu-img resize -q "$work/disk.qcow2" 8G
 ssh-keygen -q -t ed25519 -N '' -f "$work/key"
 cat >"$work/user" <<EOF
 #cloud-config
@@ -63,12 +66,14 @@ users:
     shell: /bin/bash
     sudo: ALL=(ALL) NOPASSWD:ALL
     ssh_authorized_keys: ["$(cat "$work/key.pub")"]
-packages: [runc, jq, nftables]
+packages: [runc, jq, nftables, cryptsetup-bin]
 EOF
 printf 'instance-id: test\nlocal-hostname: server\n' >"$work/meta"
 cloud-localds "$work/seed.img" "$work/user" "$work/meta"
 mkdir "$work/chip"
+kms_start &
 boot || exit 1
+wait
 vm 'cloud-init status --wait' >/dev/null
 
 mkdir "$work/test"
@@ -83,9 +88,17 @@ tar -C "$work" -cz test | vm 'tar -xz'
 part chip
 part install
 part cube
-echo "== The server restarts, nobody signs in"
+kms_key server
+vm sudo cat server.pem >"$work/server.pem"
+kms_accept "$work/server.pem" server
+vm tee ca.pem <"$kms/ca.pem" >/dev/null
+part database
+echo "== The server restarts, nobody signs in, and the KMS is not ready"
+kms_seal
 restart
 part restarted
+kms_unseal
+part continued
 part reset
 part remove
 restart

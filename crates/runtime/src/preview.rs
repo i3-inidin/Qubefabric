@@ -6,14 +6,14 @@
 use std::path::Path;
 
 use qf_supply::{Image, Trust};
-use qf_types::{ErrorCode, Failure};
+use qf_types::{ErrorCode, Failure, Id, OrFail};
+use qf_volume::Volume;
 
 use crate::cube::Cube;
 use crate::manifest::Manifest;
 use crate::record::{Phase, Record};
 use crate::start::check_server;
 use crate::status::{Observed, observe, unclear};
-use crate::wanted;
 
 /// Changes with every run of this Cube and with every step of it.
 ///
@@ -95,6 +95,18 @@ pub fn preview_start(
         );
         text = format!("{text}\nWritable  {line}");
     }
+    for volume in &manifest.volumes {
+        let name = Id::parse(&volume.name).or_fail(ErrorCode::Invalid, "volume name")?;
+        let known = if Volume::find(cube.name(), &name)?.is_some() {
+            "keeps its data from before"
+        } else {
+            "new and empty"
+        };
+        text = format!(
+            "{text}\nVolume    {name} at {:?}, {} MiB, encrypted, {known}",
+            volume.path, volume.size_mib
+        );
+    }
     Ok(text)
 }
 
@@ -110,7 +122,7 @@ pub fn preview_stop(cube: &Cube, force: bool) -> Result<String, Failure> {
         Failure::new(ErrorCode::Invalid, text)
     })?;
     let observed = observe(cube, &record)?;
-    if matches!(observed, Observed::Recorded(_) | Observed::Gone) && wanted::is_wanted(cube) {
+    if matches!(observed, Observed::Recorded(_) | Observed::Gone) && cube.is_wanted() {
         return Ok(format!(
             "Stop      cube {name}, which is not running at the moment\n\
              Effect    it is not started again by itself any more"

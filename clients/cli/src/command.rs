@@ -12,6 +12,9 @@ const SIGN_EXAMPLE: &str =
 const ALLOW_EXAMPLE: &str = "qf connection allow --from app --to db --port 5432";
 const WITHDRAW_EXAMPLE: &str = "qf connection withdraw --from app --to db --port 5432";
 
+const KMS_EXAMPLE: &str =
+    "qf kms set --address https://kms.example.org:8200 --certificate kms.pem --key server-1";
+
 /// What `qf` does for a command.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Action {
@@ -74,6 +77,15 @@ pub enum Draft {
     Allow([String; 3]),
     /// No longer allow that.
     Withdraw([String; 3]),
+    /// Connect the server to a KMS: address, file with its certificate, key.
+    SetKms([String; 3]),
+    /// Delete a volume.
+    DeleteVolume {
+        /// The Cube it belongs to.
+        cube: String,
+        /// Its name.
+        volume: String,
+    },
 }
 
 /// Decides what to do for the arguments after the program name.
@@ -103,6 +115,19 @@ pub fn decide(arguments: &[String]) -> Action {
         ["cube", rest @ ..] => cube(rest),
         ["image", rest @ ..] => image(rest),
         ["connection", rest @ ..] => connection(rest),
+        ["kms", "status"] => Action::Ask(Command::Kms),
+        ["kms", "certificate"] => Action::Ask(Command::KmsCertificate),
+        ["kms", "set", rest @ ..] => {
+            match options(rest, ["--address", "--certificate", "--key"], KMS_EXAMPLE) {
+                Ok(values) => Action::Change(Draft::SetKms(values)),
+                Err(text) => Action::Refuse(text),
+            }
+        }
+        ["volume", "list"] => Action::Ask(Command::Volumes),
+        ["volume", "delete", cube, volume] => Action::Change(Draft::DeleteVolume {
+            cube: (*cube).to_owned(),
+            volume: (*volume).to_owned(),
+        }),
         _ => unknown(),
     }
 }
@@ -284,6 +309,9 @@ mod tests {
             "image trusted",
             "connection list",
             "connection log db",
+            "kms status",
+            "kms certificate",
+            "volume list",
         ] {
             assert!(matches!(run(line), Action::Ask(_)), "{line}");
         }
@@ -298,6 +326,8 @@ mod tests {
             "cube stop web --force",
             "image trust k.pub.pem",
             "image distrust abc",
+            "kms set --address https://k --certificate k.pem --key one",
+            "volume delete db data",
             "connection allow --from app --to db --port 5432",
             "connection withdraw --port 5432 --from app --to db",
         ] {
@@ -353,6 +383,8 @@ mod tests {
             "connection allow app db 5432",
             "connection allow --from app --to db",
             "login admin",
+            "kms set --address https://k",
+            "volume delete db",
             "role activate operation --minutes soon",
             "nonsense",
         ] {

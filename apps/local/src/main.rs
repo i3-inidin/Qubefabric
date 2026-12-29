@@ -11,6 +11,7 @@ use std::os::fd::AsFd;
 use std::process::ExitCode;
 use std::sync::{Mutex, PoisonError};
 
+use qf_chip::Chip;
 use qf_quorum::{Authority, Counter, Question, Reply, TpmCounter};
 use qf_service::{Service, answer, enter};
 use qf_types::{ErrorCode, Failure, OrFail};
@@ -61,7 +62,7 @@ fn counter() -> Result<Option<Box<dyn Counter>>, Failure> {
     }
     let chip = stdout().as_fd().try_clone_to_owned();
     let chip = File::from(chip.or_fail(ErrorCode::Unavailable, "security chip")?);
-    match TpmCounter::open(chip) {
+    match TpmCounter::open(Chip(chip)) {
         Ok(counter) => Ok(counter.map(|counter| Box::new(counter) as Box<dyn Counter>)),
         // Something foreign is in its place, so the counter does not exist. If
         // the state needs one, everybody who asks gets to know that.

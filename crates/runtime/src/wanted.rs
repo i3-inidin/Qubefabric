@@ -37,10 +37,6 @@ pub(crate) fn forget(cube: &Cube) -> Result<(), Failure> {
     }
 }
 
-pub(crate) fn is_wanted(cube: &Cube) -> bool {
-    cube.wanted_file().exists()
-}
-
 /// How the Cube is supposed to run. A damaged file is an error and not the same
 /// as "it shall not run".
 pub(crate) fn manifest(cube: &Cube) -> Result<Manifest, Failure> {
@@ -70,7 +66,7 @@ pub(crate) fn note(cube: &Cube, reason: Option<&str>) {
 
 pub(crate) fn reason(cube: &Cube) -> Option<String> {
     let reason = fs::read_to_string(note_file(cube)).ok()?;
-    is_wanted(cube).then_some(reason)
+    cube.is_wanted().then_some(reason)
 }
 
 fn note_file(cube: &Cube) -> PathBuf {
