@@ -71,10 +71,26 @@ fn only_a_complete_proof_for_this_very_content_counts() {
     assert!(!passkey.verify(Purpose::SignIn, b"order", &proof));
 
     for (what, client, data) in [
-        ("another page", client("webauthn.get", "http://localhost:81"), data.clone()),
-        ("a registration", client("webauthn.create", ORIGIN), data.clone()),
-        ("another place", good.clone(), Device::data("example.org", 0b101)),
-        ("nobody recognized", good.clone(), Device::data("localhost", 0b001)),
+        (
+            "another page",
+            client("webauthn.get", "http://localhost:81"),
+            data.clone(),
+        ),
+        (
+            "a registration",
+            client("webauthn.create", ORIGIN),
+            data.clone(),
+        ),
+        (
+            "another place",
+            good.clone(),
+            Device::data("example.org", 0b101),
+        ),
+        (
+            "nobody recognized",
+            good.clone(),
+            Device::data("localhost", 0b001),
+        ),
         ("cut off", good.clone(), data[..30].to_vec()),
     ] {
         assert!(!verify(&device.prove(client, data)), "{what}");

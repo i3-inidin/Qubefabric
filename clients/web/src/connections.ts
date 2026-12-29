@@ -42,6 +42,7 @@ export function connectionsPage(overview: Overview, refresh: () => void): Node[]
   ]);
   const from = chooser("From", names);
   const to = chooser("To", names);
+  to.input.selectedIndex = Math.min(1, names.length - 1);
   const port = field("Port", { type: "number", min: 1, max: 65535, required: true });
   const form = element("form", { class: "fields" }, from.whole, to.whole, port.whole);
   const allow = button("Allow", async () => {

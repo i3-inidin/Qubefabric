@@ -314,6 +314,15 @@ button:disabled {
   margin: 1.5rem 0 0;
 }
 
+main > button,
+section > label {
+  margin-bottom: 1.25rem;
+}
+
+section > div + p {
+  margin-top: 2rem;
+}
+
 main > .buttons,
 .left {
   justify-content: flex-start;
@@ -417,6 +426,16 @@ dialog::backdrop {
 }
 
 @media (max-width: 40rem) {
+  nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  header {
+    justify-content: space-between;
+    padding: 0.9rem 0.5rem;
+  }
+
   main {
     padding: 1.5rem 1rem 3rem;
   }

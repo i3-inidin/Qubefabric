@@ -52,7 +52,8 @@ qf server
 | `/sys/fs/cgroup/qubefabric-prototype` | Limits of the running Cubes, gone after a restart |
 | One counter in the security chip | See below |
 
-No package, user or setting is changed, and no network port is opened.
+No package, user or setting is changed. Port 7480 is used for the
+[web interface](web.md), but only programs on the server itself reach it.
 
 ## The services
 
@@ -67,6 +68,7 @@ systemd starts `qf-host` together with the server, without anybody signing in.
 | `qf-issuer` | Gives every run of a Cube its identity | its own key, and the question which state is in force |
 | `qf-local` | Confirms accounts, trusted keys and permitted connections | its own file and the counter |
 | `qf-keys` | Talks to the [key management service](volumes.md) | none, and it stores nothing |
+| `qf-web` | Hands out the [web interface](web.md) and passes messages on to `qf-api` | none, and it stores nothing |
 
 In addition, every running Cube has a `qf-endpoint` for its
 [connections](connections.md).

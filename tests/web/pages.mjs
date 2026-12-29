@@ -1,0 +1,126 @@
+// A person uses the web interface. Called by tests/cube/web.sh with the address
+// of an invitation, the folder of an image and a folder for pictures.
+import { join } from "node:path";
+import { Page } from "./browser.mjs";
+
+const [invitation, images, pictures] = process.argv.slice(2);
+const page = await Page.start();
+let failed = 0;
+
+async function step(name, work) {
+  try {
+    await work();
+    console.log(`  ok    ${name}`);
+  } catch (error) {
+    failed += 1;
+    console.log(`  FAIL  ${name}\n        ${error.message}`);
+    const seen = await page.run(() => document.body.innerText).catch(() => "nothing");
+    console.log(seen.replace(/^/gm, "        | "));
+    await page.picture(join(pictures, `failed-${failed}.png`)).catch(() => {});
+  }
+}
+const visit = (place) => page.run((hash) => void (location.hash = hash), place);
+const confirm = async (button, answer) => {
+  await page.press(button);
+  await page.sees(answer, 60_000);
+  await page.press("Done");
+};
+
+await step("an invitation names the account", async () => {
+  await page.go(invitation);
+  await page.sees("admin");
+  await page.sees("laptop");
+});
+await step("a passkey is created", async () => {
+  await page.press("Create passkey");
+  await page.sees("Sign in with the passkey of this device.");
+});
+await step("the invitation cannot be used twice", async () => {
+  await page.go("about:blank");
+  await page.go(invitation);
+  await page.sees("not valid any more");
+  await page.press("To the sign-in page");
+});
+await step("the passkey signs in", async () => {
+  await page.press("Sign in");
+  await page.sees("New Cube");
+});
+await step("the session survives a reload", async () => {
+  await page.call("Page.reload");
+  await page.sees("New Cube");
+});
+await step("a Cube is described", async () => {
+  await visit("create");
+  await page.fill("Name", "page");
+  await page.fill("Image folder on the server", images);
+  await page.fill("Command", JSON.stringify(["/bin/sh", "-c", 'echo "hello page"; exec sleep 1000']));
+  await page.press("Look at the image");
+  await page.sees("Origin");
+  await page.press("Look at what will happen");
+  await page.sees("This needs the role operation");
+});
+await step("a role is activated on the way", async () => {
+  await page.press("Activate operation for 60 minutes");
+  await page.sees("cube page as page-1");
+});
+await step("the Cube starts", () => confirm("Confirm", "cube page is running as page-1"));
+await step("its page shows state and output", async () => {
+  await page.sees("running");
+  await page.sees("hello page");
+  await page.picture(join(pictures, "cube.png"));
+});
+await step("a connection is allowed", async () => {
+  await visit("connections");
+  await page.fill("From", "page");
+  await page.fill("To", "other");
+  await page.fill("Port", "80");
+  await page.press("Allow");
+  await page.press("Activate connections for 60 minutes");
+  await confirm("Confirm", "allowed");
+  await page.sees("→ other");
+});
+await step("it is withdrawn", async () => {
+  await page.press("Withdraw");
+  await confirm("Confirm", "no longer allowed");
+  await page.sees("No connection is allowed.");
+});
+await step("a forced end is confirmed with the passkey", async () => {
+  await visit("cube/page");
+  await page.press("End by force");
+  await page.press("Activate forced-end for 60 minutes");
+  await confirm("Confirm with passkey", "has ended");
+  await page.sees("ended");
+});
+await step("the audit shows all of it", async () => {
+  await visit("audit");
+  await page.sees("entries, complete.");
+  await page.sees("force-end");
+  await page.picture(join(pictures, "audit.png"));
+});
+for (const [place, words] of [["storage", "Trusted image keys"], ["account", "laptop"]]) {
+  await step(`the page ${place} opens`, async () => {
+    await visit(place);
+    await page.sees(words);
+  });
+}
+await step("signing out ends the session", async () => {
+  await page.press("Sign out");
+  await page.sees("Sign in with the passkey of this device.");
+  await page.call("Page.reload");
+  await page.sees("Sign in with the passkey of this device.");
+});
+await step("the passkey opens another one", async () => {
+  await page.press("Sign in");
+  await page.sees("New Cube");
+});
+console.log("signed in again");
+await step("a removed passkey ends the session at once", async () => {
+  await page.sees("Your session has ended.", 60_000);
+  await page.press("Sign in");
+  await page.sees("sign-in refused");
+});
+await step("the browser reported no problem", async () => {
+  if (page.problems.length > 0) throw new Error(page.problems.join("\n"));
+});
+page.stop();
+process.exitCode = failed ? 1 : 0;

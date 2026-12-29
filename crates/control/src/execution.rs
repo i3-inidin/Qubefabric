@@ -54,7 +54,9 @@ impl<E: Executor, J: Journal> Control<E, J> {
         let expected = shown.digest(order);
         let proven = proof.is_some_and(|proof| {
             let (account, purpose) = (&caller.account, Purpose::Confirmation);
-            account.verify(purpose, expected.as_bytes(), proof).is_some()
+            account
+                .verify(purpose, expected.as_bytes(), proof)
+                .is_some()
         });
         let permitted = if expected.to_string() == digest {
             authorize(action, &self.active(caller), proven)

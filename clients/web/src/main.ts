@@ -22,6 +22,7 @@ const PAGES: [string, string][] = [
 const INTERVAL = 5000;
 
 let shown = 0;
+let earlier = "";
 
 function place(): string[] {
   return decodeURIComponent(location.hash.slice(1)).split("/");
@@ -93,6 +94,8 @@ async function show(): Promise<void> {
     // Somebody may have gone on to another page in the meantime.
     if (mine !== shown) return;
     frame(page, overview.me.account, content(page, detail, overview));
+    if (earlier !== location.hash) scrollTo(0, 0);
+    earlier = location.hash;
     if (page === "") setTimeout(() => void again(mine), INTERVAL);
   } catch (error) {
     if (mine !== shown) return;

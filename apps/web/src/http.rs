@@ -187,7 +187,10 @@ mod tests {
     fn a_request_is_read_completely() {
         let request = parse("POST /api/open HTTP/1.1\r\nHost: a\r\nContent-Length: 2\r\n\r\nhi");
         let request = request.unwrap();
-        assert_eq!((request.method.as_str(), &request.body[..]), ("POST", &b"hi"[..]));
+        assert_eq!(
+            (request.method.as_str(), &request.body[..]),
+            ("POST", &b"hi"[..])
+        );
         assert_eq!(request.header("host"), Some("a"));
     }
 

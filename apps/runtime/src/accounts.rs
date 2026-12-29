@@ -75,7 +75,12 @@ pub fn preview_remove(name: &str) -> Result<String, Failure> {
     let state = read()?;
     let account = find(&state, name)?;
     let administers = |one: &&AccountRecord| one.roles.iter().any(|role| role == ADMINISTERING);
-    if state.accounts.iter().filter(administers).all(|one| one.name() == name) {
+    if state
+        .accounts
+        .iter()
+        .filter(administers)
+        .all(|one| one.name() == name)
+    {
         let text = format!("nobody else holds the role {ADMINISTERING}, so {name} has to stay");
         return Err(Failure::new(ErrorCode::Conflict, text));
     }

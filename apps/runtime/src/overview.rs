@@ -96,7 +96,10 @@ fn volume(volume: &Volume) -> Value {
 
 fn keys(confirmed: &Confirmed) -> Result<Vec<String>, Failure> {
     let keys = confirmed.keys()?;
-    Ok(keys.iter().map(|key| key.fingerprint().to_string()).collect())
+    Ok(keys
+        .iter()
+        .map(|key| key.fingerprint().to_string())
+        .collect())
 }
 
 fn accounts(confirmed: &Confirmed) -> Vec<Value> {

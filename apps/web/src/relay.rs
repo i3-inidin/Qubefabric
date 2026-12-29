@@ -51,7 +51,8 @@ impl Relay {
             let text = "the connection was closed, please try again";
             Failure::new(ErrorCode::Unavailable, text)
         })?;
-        let message: Value = serde_json::from_slice(message).or_fail(ErrorCode::Invalid, "message")?;
+        let message: Value =
+            serde_json::from_slice(message).or_fail(ErrorCode::Invalid, "message")?;
         send(&stream, &message)?;
         // Stopping a Cube takes as long as its manifest allows.
         let reply: Value = receive(&stream, None)?;

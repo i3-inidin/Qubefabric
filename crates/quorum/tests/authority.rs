@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use qf_capability::Connection;
 use qf_crypto::SigningKey;
-use qf_login::Account;
+use qf_login::{ADMINISTERING, Account, AccountRecord};
 use qf_quorum::{Authority, Change, Counter, Standing};
 use qf_types::{ErrorCode, Failure, Id};
 
@@ -66,14 +66,47 @@ impl Drop for Server {
 fn start_over(name: &str) -> Change {
     let key = SigningKey::generate().unwrap().public().unwrap();
     let name = Id::parse(name).unwrap();
-    let roles = Vec::new();
-    Change::StartOver(Account { name, key, roles }.to_record().unwrap())
+    Change::StartOver(record(Account {
+        name,
+        key,
+        roles: vec![ADMINISTERING.to_owned()],
+        passkeys: Vec::new(),
+    }))
+}
+
+fn record(account: Account) -> AccountRecord {
+    account.to_record().unwrap()
 }
 
 fn key() -> (String, String) {
     let key = SigningKey::generate().unwrap().public().unwrap();
     let pem = String::from_utf8(key.to_pem().unwrap()).unwrap();
     (key.fingerprint().to_string(), pem)
+}
+
+#[test]
+fn somebody_can_always_decide_about_accounts() {
+    let server = Server::new("accounts");
+    let mut authority = server.authority();
+    authority.change(start_over("admin")).unwrap();
+    let other = |roles: Vec<String>| {
+        Change::AddAccount(record(Account {
+            name: Id::parse("kim").unwrap(),
+            key: SigningKey::generate().unwrap().public().unwrap(),
+            roles,
+            passkeys: Vec::new(),
+        }))
+    };
+    let remove = |name: &str| Change::RemoveAccount(name.to_owned());
+    authority.change(other(Vec::new())).unwrap();
+    assert!(authority.change(other(Vec::new())).is_err());
+    assert!(authority.change(remove("admin")).is_err());
+    authority.change(remove("kim")).unwrap();
+    assert!(authority.change(remove("kim")).is_err());
+    authority
+        .change(other(vec![ADMINISTERING.to_owned()]))
+        .unwrap();
+    assert_eq!(authority.change(remove("admin")).unwrap().accounts.len(), 1);
 }
 
 #[test]

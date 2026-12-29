@@ -16,6 +16,9 @@ The first administrator is local and needs no external service. They have a
 personal key in a file, protected by a passphrase. The server only knows the
 public part and never sees the passphrase.
 
+With it, they can add passkeys for the [web interface](web.md) and let further people
+in. Both are optional.
+
 A session lasts eight hours at most. It has a key of its own that stays on the
 computer where the person signed in. Every request is signed with it.
 
@@ -33,8 +36,10 @@ An account *holds* roles. Holding one changes nothing until it is activated, for
 | `keys` | Connect the server to a key management service | yes |
 | `data-deletion` | Delete a volume with its data for good | yes |
 | `logs` | Move the logs to another disk | yes |
+| `accounts` | Decide who may sign in, and with which passkeys | yes, for letting somebody in |
 
-*Fresh proof* means that the passphrase is asked for again, for this very order.
+*Fresh proof* means that the passphrase or the passkey is asked for again, for this
+very order.
 
 An order that was confirmed while the role was active remains valid.
 
@@ -92,6 +97,6 @@ Old sessions of a replaced key end at once.
 | Missing | Planned with |
 |---|---|
 | How long entries are kept | after the prototype |
-| Further accounts, replacing a single key, passkeys and hardware keys, the web interface | area 4 |
+| Replacing a single personal key without starting over | not assigned to an area yet |
 | External identity services | not assigned to an area yet |
 | A separate log server | several servers |

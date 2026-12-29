@@ -55,7 +55,9 @@ impl BrowserKey {
 }
 
 fn plain(signature: &[u8]) -> Option<Vec<u8>> {
-    let (r, s) = signature.split_at_checked(32).filter(|(_, s)| s.len() == 32)?;
+    let (r, s) = signature
+        .split_at_checked(32)
+        .filter(|(_, s)| s.len() == 32)?;
     let number = |bytes| BigNum::from_slice(bytes).ok();
     let signature = EcdsaSig::from_private_components(number(r)?, number(s)?).ok()?;
     signature.to_der().ok()

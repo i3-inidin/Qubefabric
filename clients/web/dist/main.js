@@ -19,6 +19,7 @@ const PAGES = [
 /** The first page looks again by itself after so many milliseconds. */
 const INTERVAL = 5000;
 let shown = 0;
+let earlier = "";
 function place() {
     return decodeURIComponent(location.hash.slice(1)).split("/");
 }
@@ -69,6 +70,9 @@ async function show() {
         if (mine !== shown)
             return;
         frame(page, overview.me.account, content(page, detail, overview));
+        if (earlier !== location.hash)
+            scrollTo(0, 0);
+        earlier = location.hash;
         if (page === "")
             setTimeout(() => void again(mine), INTERVAL);
     }

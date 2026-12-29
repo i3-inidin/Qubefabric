@@ -108,7 +108,8 @@ impl State {
             Change::RemoveAccount(name) => {
                 next.account(&name)?;
                 next.accounts.retain(|one| one.name() != name);
-                let administers = |one: &AccountRecord| one.roles.iter().any(|r| r == ADMINISTERING);
+                let administers =
+                    |one: &AccountRecord| one.roles.iter().any(|r| r == ADMINISTERING);
                 if !next.accounts.iter().any(administers) {
                     let text = format!("nobody else holds the role {ADMINISTERING}");
                     return Err(Failure::new(ErrorCode::Conflict, text));

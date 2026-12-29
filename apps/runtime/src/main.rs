@@ -73,7 +73,10 @@ fn base(words: &[&str]) -> Result<String, Failure> {
         ["log-move", _] => logs::revision(),
         ["volume-delete", cube, name] => volumes::revision(cube, name),
         ["trust"] | ["distrust", _] | ["allow" | "withdraw", ..] => server(),
-        ["account-add" | "account-remove" | "passkey-invite" | "passkey-remove", ..] => server(),
+        [
+            "account-add" | "account-remove" | "passkey-invite" | "passkey-remove",
+            ..,
+        ] => server(),
         _ => Err(unknown()),
     }
 }
