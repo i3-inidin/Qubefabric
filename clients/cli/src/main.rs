@@ -77,6 +77,14 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
             to: full_path(&to, "new folder")?,
         },
         Draft::DeleteVolume { cube, volume } => Order::DeleteVolume { cube, volume },
+        Draft::InvitePasskey(name) => Order::InvitePasskey { name },
+        Draft::RemovePasskey(name) => Order::RemovePasskey { name },
+        Draft::AddAccount([account, key, roles]) => Order::AddAccount {
+            account,
+            key: read(&key, "public key")?,
+            roles: roles.split(',').map(|role| role.trim().to_owned()).collect(),
+        },
+        Draft::RemoveAccount(account) => Order::RemoveAccount { account },
         Draft::Withdraw([from, to, port]) => Order::Withdraw { from, to, port },
     })
 }

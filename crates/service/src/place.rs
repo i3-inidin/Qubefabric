@@ -70,16 +70,19 @@ pub enum Service {
     Local,
     /// Talks to the key management service.
     Keys,
+    /// Shows the web interface and passes on what browsers send.
+    Web,
 }
 
 impl Service {
     /// The services that `qf-host` starts.
-    pub const STARTED: [Self; 5] = [
+    pub const STARTED: [Self; 6] = [
         Self::Audit,
         Self::Issuer,
         Self::Local,
         Self::Keys,
         Self::Api,
+        Self::Web,
     ];
 
     /// Name of the program.
@@ -92,6 +95,7 @@ impl Service {
             Self::Issuer => "qf-issuer",
             Self::Local => "qf-local",
             Self::Keys => "qf-keys",
+            Self::Web => "qf-web",
         }
     }
 
@@ -106,6 +110,7 @@ impl Service {
             Self::Issuer => FIRST_USER + 3,
             Self::Local => FIRST_USER + 4,
             Self::Keys => FIRST_USER + 5,
+            Self::Web => FIRST_USER + 6,
         }
     }
 
@@ -119,7 +124,7 @@ impl Service {
     #[must_use]
     pub fn data(self) -> Option<PathBuf> {
         match self {
-            Self::Host | Self::Api | Self::Keys => None,
+            Self::Host | Self::Api | Self::Keys | Self::Web => None,
             Self::Audit | Self::Issuer | Self::Local => Some(Path::new(DATA).join(self.short())),
         }
     }

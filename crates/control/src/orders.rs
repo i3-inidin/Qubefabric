@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::path::Path;
 
-use qf_access::Action;
+use qf_access::{Action, Role};
 use qf_capability::Connection;
 use qf_crypto::Fingerprint;
 use qf_protocol::{Order, exit};
@@ -49,8 +49,8 @@ pub struct Checked<'a> {
 }
 
 impl<'a> Checked<'a> {
-    /// Checks the fields of an order.
-    pub fn new(order: &'a Order) -> Result<Self, Failure> {
+    /// Checks the fields of an order that the account `me` gives.
+    pub fn new(order: &'a Order, me: &'a str) -> Result<Self, Failure> {
         let (action, target, words, input) = match order {
             Order::StartCube {
                 cube,
@@ -98,6 +98,38 @@ impl<'a> Checked<'a> {
                     input: fields.to_string().into_bytes().into(),
                 });
             }
+            Order::InvitePasskey { name: passkey } => {
+                let words = vec!["passkey-invite", me, name(passkey)?];
+                return Ok(Self::account(Action::InvitePasskey, me, words, Vec::new()));
+            }
+            Order::RemovePasskey { name: passkey } => {
+                let words = vec!["passkey-remove", me, name(passkey)?];
+                return Ok(Self::account(Action::RemovePasskey, me, words, Vec::new()));
+            }
+            Order::AddAccount {
+                account,
+                key,
+                roles,
+            } => {
+                let known = |role: &String| Role::parse(role).is_some();
+                if let Some(role) = roles.iter().find(|&role| !known(role)) {
+                    let text = format!("there is no role {role:?}");
+                    return Err(Failure::new(ErrorCode::Invalid, text));
+                }
+                let fields = json!({ "key": key, "roles": roles }).to_string();
+                let words = vec!["account-add", name(account)?];
+                let input = fields.into_bytes();
+                return Ok(Self::account(Action::AddAccount, account, words, input));
+            }
+            Order::RemoveAccount { account } => {
+                let words = vec!["account-remove", name(account)?];
+                return Ok(Self::account(
+                    Action::RemoveAccount,
+                    account,
+                    words,
+                    Vec::new(),
+                ));
+            }
             Order::MoveLogs { to } => {
                 return Ok(Self {
                     action: Action::MoveLogs,
@@ -124,6 +156,15 @@ impl<'a> Checked<'a> {
         Self {
             action,
             target: "image keys".to_owned(),
+            words,
+            input: input.into(),
+        }
+    }
+
+    fn account(action: Action, name: &str, words: Vec<&'a str>, input: Vec<u8>) -> Self {
+        Self {
+            action,
+            target: format!("account {name}"),
             words,
             input: input.into(),
         }

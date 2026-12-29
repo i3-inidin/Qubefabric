@@ -1,0 +1,135 @@
+//! Accounts and passkeys, as the local authority keeps them.
+
+use qf_access::Role;
+use qf_crypto::PublicKey;
+use qf_login::{ADMINISTERING, Account, AccountRecord, Passkey};
+use qf_quorum::{Change, State, change, read};
+use qf_types::{ErrorCode, Failure, Id, OrFail};
+use serde::Deserialize;
+
+/// The rest of an order to add an account.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Wanted {
+    key: String,
+    roles: Vec<String>,
+}
+
+fn wanted(name: &str, input: &[u8]) -> Result<Account, Failure> {
+    let wanted: Wanted = serde_json::from_slice(input).or_fail(ErrorCode::Invalid, "account")?;
+    if let Some(role) = wanted.roles.iter().find(|role| Role::parse(role).is_none()) {
+        let text = format!("there is no role {role:?}");
+        return Err(Failure::new(ErrorCode::Invalid, text));
+    }
+    Ok(Account {
+        name: Id::parse(name).or_fail(ErrorCode::Invalid, "account")?,
+        key: PublicKey::from_pem(wanted.key.as_bytes())?,
+        roles: wanted.roles,
+        passkeys: Vec::new(),
+    })
+}
+
+fn find(state: &State, name: &str) -> Result<AccountRecord, Failure> {
+    let mut accounts = state.accounts.iter();
+    let found = accounts.find(|account| account.name() == name).cloned();
+    found.ok_or_else(|| {
+        let text = format!("there is no account {name}");
+        Failure::new(ErrorCode::Invalid, text)
+    })
+}
+
+fn passkey(account: &AccountRecord, name: &str) -> Option<Passkey> {
+    let mut passkeys = account.passkeys.iter();
+    passkeys.find(|passkey| passkey.name == name).cloned()
+}
+
+/// Says what adding an account means.
+pub fn preview_add(name: &str, input: &[u8]) -> Result<String, Failure> {
+    let account = wanted(name, input)?;
+    if find(&read()?, name).is_ok() {
+        let text = format!("there is an account {name} already");
+        return Err(Failure::new(ErrorCode::Conflict, text));
+    }
+    let key = account.key.fingerprint();
+    let roles = if account.roles.is_empty() {
+        "none, this person can only look".to_owned()
+    } else {
+        account.roles.join(", ")
+    };
+    Ok(format!(
+        "Add       account {name}\n\
+         Key       {key}\n\
+         Roles     {roles}\n\
+         Effect    whoever has this key can sign in, see everything and activate these roles"
+    ))
+}
+
+/// Adds an account.
+pub fn add(name: &str, input: &[u8]) -> Result<String, Failure> {
+    change(Change::AddAccount(wanted(name, input)?.to_record()?))?;
+    Ok(format!("{name} can sign in from now on"))
+}
+
+/// Says what removing an account means.
+pub fn preview_remove(name: &str) -> Result<String, Failure> {
+    let state = read()?;
+    let account = find(&state, name)?;
+    let administers = |one: &&AccountRecord| one.roles.iter().any(|role| role == ADMINISTERING);
+    if state.accounts.iter().filter(administers).all(|one| one.name() == name) {
+        let text = format!("nobody else holds the role {ADMINISTERING}, so {name} has to stay");
+        return Err(Failure::new(ErrorCode::Conflict, text));
+    }
+    Ok(format!(
+        "Remove    account {name} with {} passkeys\n\
+         Effect    sessions and rights of {name} end at once, running Cubes continue\n\
+         Remaining {} other accounts",
+        account.passkeys.len(),
+        state.accounts.len() - 1
+    ))
+}
+
+/// Removes an account.
+pub fn remove(name: &str) -> Result<String, Failure> {
+    change(Change::RemoveAccount(name.to_owned()))?;
+    Ok(format!("{name} can no longer sign in"))
+}
+
+/// Says what an invitation means.
+pub fn preview_invite(account: &str, name: &str) -> Result<String, Failure> {
+    if passkey(&find(&read()?, account)?, name).is_some() {
+        let text = format!("there is a passkey {name} already");
+        return Err(Failure::new(ErrorCode::Conflict, text));
+    }
+    Ok(format!(
+        "Add       passkey {name} to account {account}\n\
+         Effect    you get an address that is valid once and for a few minutes. Whoever\n\
+         \u{20}         opens it can add a passkey, so do not pass it on\n\
+         Limit     passkeys do not withstand quantum computers yet. Your personal key does"
+    ))
+}
+
+/// Keeps a passkey that was created for an invitation.
+pub fn add_passkey(account: &str, input: &[u8]) -> Result<String, Failure> {
+    let passkey: Passkey = serde_json::from_slice(input).or_fail(ErrorCode::Invalid, "passkey")?;
+    let text = format!("passkey {} was added to account {account}", passkey.name);
+    change(Change::AddPasskey(account.to_owned(), passkey))?;
+    Ok(text)
+}
+
+/// Says what removing a passkey means.
+pub fn preview_remove_passkey(account: &str, name: &str) -> Result<String, Failure> {
+    if passkey(&find(&read()?, account)?, name).is_none() {
+        let text = format!("{account} has no passkey {name}");
+        return Err(Failure::new(ErrorCode::Invalid, text));
+    }
+    Ok(format!(
+        "Remove    passkey {name} from account {account}\n\
+         Effect    it is not accepted any more, and sessions opened with it end at once"
+    ))
+}
+
+/// Removes a passkey.
+pub fn remove_passkey(account: &str, name: &str) -> Result<String, Failure> {
+    change(Change::RemovePasskey(account.to_owned(), name.to_owned()))?;
+    Ok(format!("passkey {name} is not accepted any more"))
+}

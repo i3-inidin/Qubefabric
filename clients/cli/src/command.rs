@@ -12,6 +12,8 @@ const SIGN_EXAMPLE: &str =
 const ALLOW_EXAMPLE: &str = "qf connection allow --from app --to db --port 5432";
 const WITHDRAW_EXAMPLE: &str = "qf connection withdraw --from app --to db --port 5432";
 
+const ACCOUNT_EXAMPLE: &str = "qf account add kim --key kim.pub.pem --roles operation,logs";
+
 const KMS_EXAMPLE: &str =
     "qf kms set --address https://kms.example.org:8200 --certificate kms.pem --key server-1";
 
@@ -86,6 +88,14 @@ pub enum Draft {
         /// Its name.
         volume: String,
     },
+    /// Add a passkey of this name.
+    InvitePasskey(String),
+    /// Remove it.
+    RemovePasskey(String),
+    /// Let a person sign in: account, file with the public key, roles.
+    AddAccount([String; 3]),
+    /// No longer let them.
+    RemoveAccount(String),
     /// Move the logs.
     MoveLogs {
         /// Folder on another disk.
@@ -103,6 +113,17 @@ pub fn decide(arguments: &[String]) -> Action {
             env!("CARGO_PKG_VERSION")
         )),
         ["account", "key", file] => Action::CreateKey((*file).to_owned()),
+        ["account", "add", name, rest @ ..] => {
+            match options(rest, ["--key", "--roles"], ACCOUNT_EXAMPLE) {
+                Ok([key, roles]) => {
+                    Action::Change(Draft::AddAccount([(*name).to_owned(), key, roles]))
+                }
+                Err(text) => Action::Refuse(text),
+            }
+        }
+        ["account", "remove", name] => Action::Change(Draft::RemoveAccount((*name).to_owned())),
+        ["passkey", "add", name] => Action::Change(Draft::InvitePasskey((*name).to_owned())),
+        ["passkey", "remove", name] => Action::Change(Draft::RemovePasskey((*name).to_owned())),
         ["login", account, "--key", key] => Action::SignIn {
             account: (*account).to_owned(),
             key: (*key).to_owned(),
@@ -337,6 +358,10 @@ mod tests {
             "kms set --address https://k --certificate k.pem --key one",
             "volume delete db data",
             "log move --to /srv/logs",
+            "passkey add laptop",
+            "passkey remove laptop",
+            "account add kim --key k.pub.pem --roles operation",
+            "account remove kim",
             "connection allow --from app --to db --port 5432",
             "connection withdraw --port 5432 --from app --to db",
         ] {

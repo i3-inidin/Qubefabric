@@ -1,8 +1,15 @@
 //! The people who may sign in.
 
-use qf_crypto::PublicKey;
+use qf_crypto::{PublicKey, Purpose};
+use qf_protocol::Proof;
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 use serde::{Deserialize, Serialize};
+
+use crate::passkey::Passkey;
+use crate::sessions::Factor;
+
+/// The role that decides about accounts. Somebody must always hold it.
+pub const ADMINISTERING: &str = "accounts";
 
 /// A person who may sign in.
 #[derive(Debug, Clone)]
@@ -13,6 +20,8 @@ pub struct Account {
     pub key: PublicKey,
     /// Names of the roles this person holds and may activate.
     pub roles: Vec<String>,
+    /// Further ways to prove who they are.
+    pub passkeys: Vec<Passkey>,
 }
 
 /// An account as stored and sent. It contains no secret.
@@ -21,7 +30,10 @@ pub struct Account {
 pub struct AccountRecord {
     name: String,
     public_key: String,
-    roles: Vec<String>,
+    /// Names of the roles.
+    pub roles: Vec<String>,
+    /// The passkeys.
+    pub passkeys: Vec<Passkey>,
 }
 
 /// Knows all accounts of this server.
@@ -33,6 +45,13 @@ pub trait Accounts: Send + Sync {
     ///
     /// `Denied` if there is no such account.
     fn find(&self, name: &Id) -> Result<Account, Failure>;
+
+    /// Finds the account a passkey belongs to.
+    ///
+    /// # Errors
+    ///
+    /// `Denied` if there is none.
+    fn owner(&self, passkey: &[u8]) -> Result<Account, Failure>;
 }
 
 impl Account {
@@ -47,6 +66,7 @@ impl Account {
             name: self.name.to_string(),
             public_key: public_key.or_fail(ErrorCode::Invalid, "public key")?,
             roles: self.roles.clone(),
+            passkeys: self.passkeys.clone(),
         })
     }
 
@@ -60,7 +80,33 @@ impl Account {
             name: Id::parse(&record.name).or_fail(ErrorCode::Invalid, "account name")?,
             key: PublicKey::from_pem(record.public_key.as_bytes())?,
             roles: record.roles.clone(),
+            passkeys: record.passkeys.clone(),
         })
+    }
+
+    /// Checks a proof for exactly this content and says what it was made with.
+    #[must_use]
+    pub fn verify(&self, purpose: Purpose, content: &[u8], proof: &Proof) -> Option<Factor> {
+        match proof {
+            Proof::Key(signature) => self
+                .key
+                .verify(purpose, content, signature)
+                .then(|| Factor::Key(self.key.fingerprint())),
+            Proof::Passkey(proof) => self
+                .passkeys
+                .iter()
+                .any(|passkey| passkey.verify(purpose, content, proof))
+                .then(|| Factor::Passkey(proof.id.clone())),
+        }
+    }
+
+    /// Whether what a session was opened with still belongs to this account.
+    #[must_use]
+    pub fn has(&self, factor: &Factor) -> bool {
+        match factor {
+            Factor::Key(name) => self.key.fingerprint() == *name,
+            Factor::Passkey(id) => self.passkeys.iter().any(|passkey| passkey.id == *id),
+        }
     }
 }
 

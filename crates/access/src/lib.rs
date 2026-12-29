@@ -25,11 +25,13 @@ pub enum Role {
     DataDeletion,
     /// Decide where the logs lie.
     Logs,
+    /// Decide who may sign in, and how.
+    Accounts,
 }
 
 impl Role {
     /// All roles.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Operation,
         Self::ForcedEnd,
         Self::ImageTrust,
@@ -37,6 +39,7 @@ impl Role {
         Self::Keys,
         Self::DataDeletion,
         Self::Logs,
+        Self::Accounts,
     ];
 
     /// The name used in commands and files.
@@ -50,6 +53,7 @@ impl Role {
             Self::Keys => "keys",
             Self::DataDeletion => "data-deletion",
             Self::Logs => "logs",
+            Self::Accounts => "accounts",
         }
     }
 
@@ -83,6 +87,14 @@ pub enum Action {
     DeleteVolume,
     /// Move the logs to another disk.
     MoveLogs,
+    /// Add a passkey to the own account.
+    InvitePasskey,
+    /// Remove one from it.
+    RemovePasskey,
+    /// Let a further person sign in.
+    AddAccount,
+    /// No longer let them.
+    RemoveAccount,
 }
 
 /// What an action needs.
@@ -113,6 +125,8 @@ impl Action {
             Self::DeleteVolume => (Role::DataDeletion, true, false),
             // Solves the very problem that nothing can be recorded.
             Self::MoveLogs => (Role::Logs, true, true),
+            Self::InvitePasskey | Self::AddAccount => (Role::Accounts, true, false),
+            Self::RemovePasskey | Self::RemoveAccount => (Role::Accounts, false, true),
         };
         Rule {
             role,
@@ -135,6 +149,10 @@ impl Action {
             Self::SetKms => "set-kms",
             Self::DeleteVolume => "delete-volume",
             Self::MoveLogs => "move-logs",
+            Self::InvitePasskey => "invite-passkey",
+            Self::RemovePasskey => "remove-passkey",
+            Self::AddAccount => "add-account",
+            Self::RemoveAccount => "remove-account",
         }
     }
 }
@@ -174,6 +192,10 @@ mod tests {
             Action::SetKms,
             Action::DeleteVolume,
             Action::MoveLogs,
+            Action::InvitePasskey,
+            Action::RemovePasskey,
+            Action::AddAccount,
+            Action::RemoveAccount,
         ] {
             let role = action.rule().role;
             let others: Vec<Role> = Role::ALL.into_iter().filter(|&r| r != role).collect();

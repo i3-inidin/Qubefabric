@@ -68,6 +68,15 @@ impl Image {
 
     /// Opens the only image in a folder, before it is signed.
     pub(crate) fn only(folder: &Path) -> Result<Self, Failure> {
+        Self::read(folder, &Self::digest_in(folder)?)
+    }
+
+    /// The digest of the only image in a folder. Nothing is checked yet.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is none or more than one.
+    pub fn digest_in(folder: &Path) -> Result<Digest, Failure> {
         let what = "image folder";
         let data = read_small(&folder.join("index.json"), DOCUMENT_LIMIT);
         let data = data.or_fail(ErrorCode::Invalid, what)?;
@@ -76,7 +85,7 @@ impl Image {
         let [only] = index.manifests.as_slice() else {
             return Err(invalid("the image folder must contain exactly one image"));
         };
-        Self::read(folder, &parse(only)?)
+        parse(only)
     }
 
     fn read(folder: &Path, digest: &Digest) -> Result<Self, Failure> {

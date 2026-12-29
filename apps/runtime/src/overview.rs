@@ -1,0 +1,118 @@
+//! The whole server at a glance, as data for the web interface.
+//!
+//! It never waits for anything outside of this server. Whether the KMS can be
+//! reached is therefore a question of its own.
+
+use qf_quorum::{State as Confirmed, read};
+use qf_runtime::{Cube, Report, Room, State, halted, status};
+use qf_types::{Failure, now};
+use qf_volume::Volume;
+use serde_json::{Value, json};
+
+use crate::{kms, logs};
+
+/// Describes everything.
+pub fn describe() -> Result<String, Failure> {
+    let confirmed = read()?;
+    let cubes: Vec<Value> = Cube::all()?.iter().map(cube).collect();
+    let volumes: Vec<Value> = Volume::all()?.iter().map(volume).collect();
+    let connections: Vec<Value> = confirmed
+        .connections
+        .iter()
+        .map(|rule| {
+            json!({ "from": rule.from.as_str(), "to": rule.to.as_str(), "port": rule.port.get() })
+        })
+        .collect();
+    let data = json!({
+        "protected": confirmed.protected,
+        "revision": confirmed.revision,
+        "halted": halted(),
+        "cubes": cubes,
+        "volumes": volumes,
+        "connections": connections,
+        "keys": keys(&confirmed)?,
+        "accounts": accounts(&confirmed),
+        "kms": kms::connection()?,
+        "logs": room(),
+    });
+    Ok(data.to_string())
+}
+
+fn cube(cube: &Cube) -> Value {
+    let report = status(cube);
+    let mut data = match &report {
+        Ok(report) => running(report),
+        // An unclear state is shown as such, never as "ended".
+        Err(failure) => json!({ "state": "unclear", "detail": failure.to_string() }),
+    };
+    data["name"] = cube.name().as_str().into();
+    data["wanted"] = cube.is_wanted().into();
+    data
+}
+
+fn running(report: &Report) -> Value {
+    let mut data = json!({
+        "instance": report.instance,
+        "image": report.image,
+        "signer": report.signer,
+        "identity": report.identity,
+        "memoryLimitMib": report.memory_limit_mib,
+        "waiting": report.waiting,
+    });
+    match &report.state {
+        State::Starting => data["state"] = "starting".into(),
+        State::Ending => data["state"] = "ending".into(),
+        State::Ended(end) => {
+            let waits = report.waiting.is_some();
+            data["state"] = if waits { "waiting" } else { "ended" }.into();
+            data["detail"] = end.to_string().into();
+        }
+        State::Running {
+            seconds,
+            memory_mib,
+            supervised,
+            ..
+        } => {
+            data["state"] = "running".into();
+            data["seconds"] = (*seconds).into();
+            data["memoryMib"] = (*memory_mib).into();
+            data["supervised"] = (*supervised).into();
+        }
+    }
+    data
+}
+
+fn volume(volume: &Volume) -> Value {
+    let key = volume.key();
+    json!({
+        "cube": volume.cube.as_str(),
+        "name": volume.name.as_str(),
+        "sizeMib": volume.size_mib(),
+        "inUse": volume.is_open(),
+        "key": key.kms.key,
+        "kms": key.kms.address,
+    })
+}
+
+fn keys(confirmed: &Confirmed) -> Result<Vec<String>, Failure> {
+    let keys = confirmed.keys()?;
+    Ok(keys.iter().map(|key| key.fingerprint().to_string()).collect())
+}
+
+fn accounts(confirmed: &Confirmed) -> Vec<Value> {
+    let accounts = confirmed.accounts.iter();
+    accounts
+        .map(|account| json!({ "name": account.name(), "roles": account.roles }))
+        .collect()
+}
+
+fn room() -> Value {
+    match Room::of(&logs::Disk, now()) {
+        Ok(room) => json!({
+            "folder": room.folder.display().to_string(),
+            "level": room.level().name(),
+            "detail": room.describe(),
+        }),
+        Err(failure) => json!({ "folder": "", "level": "full", "detail": failure.to_string() }),
+    }
+}

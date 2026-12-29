@@ -1,0 +1,145 @@
+// Decides which page is shown.
+
+import { accountPage } from "./account.js";
+import { auditPage } from "./audit.js";
+import { connectionsPage } from "./connections.js";
+import { createPage } from "./create.js";
+import { cubePage } from "./cube.js";
+import { forget, invitationPage, restore, signInPage } from "./enter.js";
+import { overviewPage } from "./overview.js";
+import { button, element, informWith, notice, tell } from "./page.js";
+import { data, type Overview, SignedOut, text } from "./server.js";
+import { storagePage } from "./storage.js";
+
+const PAGES: [string, string][] = [
+  ["", "Cubes"],
+  ["connections", "Connections"],
+  ["storage", "Storage and keys"],
+  ["audit", "Audit"],
+  ["account", "Account"],
+];
+/** The first page looks again by itself after so many milliseconds. */
+const INTERVAL = 5000;
+
+let shown = 0;
+
+function place(): string[] {
+  return decodeURIComponent(location.hash.slice(1)).split("/");
+}
+
+function enter(reason = ""): void {
+  shown += 1;
+  document.body.replaceChildren(signInPage(() => void show(), reason));
+}
+
+async function leave(): Promise<void> {
+  await text({ ask: "signOut" }).catch(() => undefined);
+  await forget();
+  enter();
+}
+
+function frame(page: string, account: string, content: Node[]): void {
+  const here = page === "cube" || page === "create" ? "" : page;
+  const links = PAGES.map(([target, label]) =>
+    element(
+      "a",
+      { href: `#${target}`, ...(target === here ? { "aria-current": "page" } : {}) },
+      label,
+    ),
+  );
+  document.body.replaceChildren(
+    element(
+      "header",
+      {},
+      element("a", { href: "#", class: "brand" }, element("img", { src: "/icon.svg", alt: "" }), "Qubefabric"),
+      element("nav", { "aria-label": "Pages" }, ...links),
+      element("span", { class: "quiet" }, account),
+    ),
+    element("main", {}, ...content),
+    element("footer", { class: "quiet" }, "Prototype, not released for operation."),
+  );
+}
+
+function content(page: string, detail: string, overview: Overview): Node[] {
+  const refresh = () => void show();
+  switch (page) {
+    case "":
+      return overviewPage(overview);
+    case "cube":
+      return cubePage(detail, overview, refresh);
+    case "create":
+      return createPage(detail, (cube) => {
+        location.hash = `cube/${cube}`;
+      });
+    case "connections":
+      return connectionsPage(overview, refresh);
+    case "storage":
+      return storagePage(overview, refresh);
+    case "audit":
+      return auditPage();
+    case "account":
+      return accountPage(overview, refresh, leave);
+    default:
+      return [notice("warn", "There is no such page.")];
+  }
+}
+
+async function show(): Promise<void> {
+  shown += 1;
+  const mine = shown;
+  const [page = "", detail = ""] = place();
+  try {
+    const overview = await data<Overview>({ ask: "overview" });
+    // Somebody may have gone on to another page in the meantime.
+    if (mine !== shown) return;
+    frame(page, overview.me.account, content(page, detail, overview));
+    if (page === "") setTimeout(() => void again(mine), INTERVAL);
+  } catch (error) {
+    if (mine !== shown) return;
+    if (error instanceof SignedOut) return tell(error);
+    const words = error instanceof Error ? error.message : String(error);
+    frame(page, "", [notice("bad", words), button("Try again", () => show())]);
+  }
+}
+
+async function again(mine: number): Promise<void> {
+  if (mine !== shown) return;
+  if (document.hidden || document.querySelector("dialog")) {
+    setTimeout(() => void again(mine), INTERVAL);
+    return;
+  }
+  await show();
+}
+
+informWith((error) => {
+  if (error instanceof SignedOut) {
+    void forget();
+    enter("Your session has ended.");
+    return;
+  }
+  const words = error instanceof Error ? error.message : String(error);
+  const message = notice("bad toast", element("pre", {}, words));
+  message.append(button("Close", () => message.remove(), "plain"));
+  document.querySelector(".toast")?.remove();
+  document.body.append(message);
+});
+
+async function start(): Promise<void> {
+  const code = location.hash.match(/^#invite=([0-9a-z]+)$/i)?.[1];
+  if (code) {
+    // The code does not stay in the address or in the history.
+    history.replaceState(null, "", "/");
+    shown += 1;
+    document.body.replaceChildren(await invitationPage(code, () => enter()));
+  } else if (await restore()) {
+    await show();
+  } else {
+    enter();
+  }
+}
+
+addEventListener("hashchange", () => {
+  if (location.hash.startsWith("#invite=")) start().catch(tell);
+  else if (document.querySelector("header")) void show();
+});
+start().catch(tell);

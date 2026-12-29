@@ -4,6 +4,8 @@ use qf_crypto::{digest, join};
 use qf_types::{Digest, Failure};
 use serde::{Deserialize, Serialize};
 
+use crate::proof::{Assertion, Proof, Registration};
+
 /// Exit codes shared by all programs.
 pub mod exit {
     /// The order failed or was refused.
@@ -31,6 +33,30 @@ pub struct Greeting {
     deny_unknown_fields
 )]
 pub enum Message {
+    /// Asks for a random number for signing in with a passkey. Until the person
+    /// has touched their device, a connection would long be closed.
+    Begin,
+    /// Opens a session with a passkey. It names its account itself.
+    SignInWithPasskey {
+        /// The random number.
+        challenge: String,
+        /// Public key of the new session, as browsers export it.
+        session_key: Vec<u8>,
+        /// Made over [`passkey_content`].
+        proof: Assertion,
+    },
+    /// Asks what an invitation is for.
+    Invitation {
+        /// Its secret code.
+        code: String,
+    },
+    /// Uses an invitation to add a passkey.
+    Enroll {
+        /// Its secret code.
+        code: String,
+        /// What the device has created for this code.
+        made: Registration,
+    },
     /// Opens a session.
     SignIn {
         /// Name of the account.
@@ -55,6 +81,12 @@ pub enum Message {
 #[must_use]
 pub fn sign_in_content(nonce: &str, account: &str, session_key: &[u8]) -> Vec<u8> {
     join(&[nonce.as_bytes(), account.as_bytes(), session_key])
+}
+
+/// The content signed with a passkey when signing in.
+#[must_use]
+pub fn passkey_content(challenge: &str, session_key: &[u8]) -> Vec<u8> {
+    join(&[challenge.as_bytes(), session_key])
 }
 
 /// The content signed with the key of the session.
@@ -112,6 +144,18 @@ pub enum Command {
     Volumes,
     /// Shows how the server itself is doing.
     Server,
+    /// Everything a user interface shows at a glance, as data.
+    Overview,
+    /// What an image folder contains, as data.
+    Image {
+        /// Absolute path on the server.
+        folder: String,
+    },
+    /// The latest entries of the audit, as data.
+    Entries {
+        /// How many.
+        last: u32,
+    },
     /// Shows the latest entries of the audit.
     Audit {
         /// How many.
@@ -135,8 +179,8 @@ pub enum Command {
         order: Order,
         /// What was shown, see [`Preview::digest`].
         digest: String,
-        /// Made with the personal key over the digest, if the order needs it.
-        proof: Option<Vec<u8>>,
+        /// Made over the digest, if the order needs it.
+        proof: Option<Proof>,
     },
 }
 
@@ -217,6 +261,30 @@ pub enum Order {
         /// Full path of an existing folder there.
         to: String,
     },
+    /// Lets the own account add a passkey in a browser.
+    InvitePasskey {
+        /// Name for it.
+        name: String,
+    },
+    /// Removes a passkey from the own account.
+    RemovePasskey {
+        /// Its name.
+        name: String,
+    },
+    /// Lets a further person sign in.
+    AddAccount {
+        /// Name of the account.
+        account: String,
+        /// Public part of their personal key, in PEM form.
+        key: String,
+        /// Names of the roles they may activate.
+        roles: Vec<String>,
+    },
+    /// Removes an account. Its sessions end at once.
+    RemoveAccount {
+        /// Name of the account.
+        account: String,
+    },
 }
 
 /// What an order would do, in words for the person who decides.
@@ -268,8 +336,25 @@ pub enum Reply {
         /// When it ends.
         minutes: u64,
     },
+    /// The random number asked for.
+    Challenge {
+        /// Valid for one attempt within a few minutes.
+        challenge: String,
+    },
+    /// What an invitation is for.
+    Invited {
+        /// Name of the account.
+        account: String,
+        /// Name for the passkey.
+        name: String,
+    },
     /// The effects of an order.
     Preview(Preview),
+    /// Something for a user interface to arrange.
+    Data {
+        /// Its fields are described where it is made.
+        data: serde_json::Value,
+    },
     /// Anything else. The code is the exit code for the user, 0 means success.
     Result {
         /// Exit code.

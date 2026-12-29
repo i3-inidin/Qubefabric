@@ -78,7 +78,7 @@ vm 'cloud-init status --wait' >/dev/null
 
 mkdir "$work/test"
 cp "$here/inside.sh" "$here/lib.sh" "$here/chip.sh" "$here/chip.py" "$work/test"
-for name in qf qf-api qf-audit qf-endpoint qf-host qf-issuer qf-keys qf-local qf-runtime qf-setup qf-sign-image; do
+for name in qf qf-api qf-audit qf-endpoint qf-host qf-issuer qf-keys qf-local qf-runtime qf-setup qf-sign-image qf-web; do
     cp "$programs/$name" "$work/test"
 done
 strip "$work"/test/qf*

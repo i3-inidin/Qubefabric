@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use qf_crypto::{Purpose, SigningKey};
 use qf_protocol::{
-    Command, Greeting, Message, Order, Reply, SOCKET, exit, receive, request_content, send,
+    Command, Greeting, Message, Order, Proof, Reply, SOCKET, exit, receive, request_content, send,
     sign_in_content,
 };
 use qf_types::{ErrorCode, Failure, OrFail};
@@ -108,7 +108,8 @@ pub fn change(order: Order) -> Result<u8, Failure> {
     let digest = preview.digest(&order);
     let proof = if preview.needs_proof {
         let key = saved.unlock()?;
-        Some(key.sign(Purpose::Confirmation, digest.as_bytes())?)
+        let signature = key.sign(Purpose::Confirmation, digest.as_bytes())?;
+        Some(Proof::Key(signature))
     } else {
         None
     };
@@ -187,7 +188,7 @@ fn show(reply: &Reply) -> Result<u8, Failure> {
             warn(text);
             Ok(*code)
         }
-        Reply::SignedIn { .. } | Reply::Preview(_) => {
+        _ => {
             let text = "the server gave an unexpected answer";
             Err(Failure::new(ErrorCode::UnknownOutcome, text))
         }

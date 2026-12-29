@@ -50,6 +50,12 @@ Change, after a preview and your confirmation:
   qf volume delete <cube> <name>  delete a volume with its data for good,
                                   role data-deletion
   qf log move --to <folder>       move the logs to another disk, role logs
+  qf passkey add <name>           add a passkey for the web interface to your
+                                  account, role accounts
+  qf passkey remove <name>        no longer accept it, role accounts
+  qf account add <name> --key <public key> --roles <role,role>
+                                  let a further person sign in, role accounts
+  qf account remove <name>        no longer let them, role accounts
 
 Without a server:
   qf image key <file>             create a key for signing images

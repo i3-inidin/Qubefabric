@@ -4,11 +4,15 @@
 //! themselves with a personal key that only opens with a passphrase. The server
 //! knows the public part and never sees the passphrase.
 //!
-//! **Not covered yet:** passkeys and hardware keys (area 4), further accounts and
-//! external identity services.
+//! With it, they can add passkeys for the web interface, see [`Passkey`]. Hardware
+//! keys count as passkeys as well.
+//!
+//! **Not covered yet:** external identity services.
 
 mod accounts;
+mod passkey;
 mod sessions;
 
-pub use accounts::{Account, AccountRecord, Accounts};
-pub use sessions::{LONGEST_MINUTES, Session, Sessions};
+pub use accounts::{ADMINISTERING, Account, AccountRecord, Accounts};
+pub use passkey::Passkey;
+pub use sessions::{Factor, LONGEST_MINUTES, Session, SessionKey, Sessions};

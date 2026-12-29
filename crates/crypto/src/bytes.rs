@@ -6,6 +6,13 @@ use openssl::base64::{decode_block, encode_block};
 use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serializer};
 
+/// The form used in web addresses and by passkeys, without padding.
+#[must_use]
+pub fn web_text(bytes: &[u8]) -> String {
+    let text = encode_block(bytes).replace('+', "-").replace('/', "_");
+    text.trim_end_matches('=').to_owned()
+}
+
 /// Writes bytes as text.
 ///
 /// # Errors

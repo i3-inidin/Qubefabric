@@ -1,0 +1,59 @@
+// The first page: how the server and all Cubes are doing.
+import { duration, size } from "./format.js";
+import { badge, element, notice, section, table } from "./page.js";
+const TONES = {
+    running: "good",
+    starting: "busy",
+    ending: "busy",
+    waiting: "warn",
+    unclear: "bad",
+    ended: "",
+};
+/** The state of a Cube in one word. */
+export function state(cube) {
+    return badge(cube.state, TONES[cube.state]);
+}
+/** What else is to say about it, in one line. */
+export function detail(cube) {
+    if (cube.state === "running") {
+        const parts = [`for ${duration(cube.seconds ?? 0)}`];
+        if (cube.memoryMib != null) {
+            parts.push(`${size(cube.memoryMib)} of ${size(cube.memoryLimitMib ?? 0)} memory`);
+        }
+        return parts.join(", ");
+    }
+    return cube.waiting ?? cube.detail ?? "";
+}
+/** Warnings that concern the whole server. */
+export function warnings({ server }) {
+    const all = [];
+    if (server.halted) {
+        const text = "No Cube runs until this is solved. Then they start by themselves.";
+        all.push(notice("bad", element("strong", {}, `Halted: ${server.halted}.`), ` ${text}`));
+    }
+    const { level, detail: room } = server.logs;
+    if (level !== "fine") {
+        const tone = level === "early" ? "warn" : "bad";
+        const link = element("a", { href: "#storage" }, "Move the logs to another disk");
+        all.push(notice(tone, `The disk with the logs fills up: ${room}. `, link, "."));
+    }
+    if (!server.protected) {
+        const text = "No security chip is used. After a restored backup, removed accounts and keys are valid again.";
+        all.push(notice("warn", text));
+    }
+    return all;
+}
+/** The page. */
+export function overviewPage(overview) {
+    const { cubes } = overview.server;
+    const sorted = [...cubes].sort((one, other) => one.name.localeCompare(other.name));
+    const rows = sorted.map((cube) => [
+        element("a", { href: `#cube/${cube.name}`, class: "name" }, cube.name),
+        state(cube),
+        detail(cube),
+    ]);
+    return [
+        ...warnings(overview),
+        section("Cubes", element("a", { href: "#create", class: "button" }, "New Cube"), table(["Name", "State", ""], rows, "No Cube has been started here yet.")),
+    ];
+}

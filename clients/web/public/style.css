@@ -1,0 +1,442 @@
+/* Airy and calm. Colors come in pairs for light and dark surroundings. */
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#f7f8f6, #14181a);
+  --card: light-dark(#ffffff, #1c2224);
+  --ink: light-dark(#1d2526, #e6ebe9);
+  --quiet: light-dark(#5a6665, #9aa7a4);
+  --line: light-dark(#dde3e0, #313a3b);
+  --accent: light-dark(#24604f, #7cc4ac);
+  --on-accent: light-dark(#ffffff, #10201b);
+  --good: light-dark(#1f6b45, #83d0a2);
+  --good-ground: light-dark(#e4f3ea, #1c3527);
+  --warn: light-dark(#7a4d00, #edc37a);
+  --warn-ground: light-dark(#fdf1dc, #382b14);
+  --bad: light-dark(#a02a24, #f3a19a);
+  --bad-ground: light-dark(#fbe8e6, #3d201e);
+  --busy: light-dark(#2a558f, #9fc2ee);
+  --busy-ground: light-dark(#e6eefa, #1d2c40);
+  font: 1rem/1.6 system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+}
+
+main {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 4rem;
+}
+
+footer {
+  padding: 2rem 1.5rem;
+  text-align: center;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 2rem;
+  padding: 0.9rem 1.5rem;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1;
+  gap: 0.25rem;
+}
+
+nav a,
+.brand {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+nav a {
+  padding: 0.35rem 0.8rem;
+  border-radius: 0.5rem;
+}
+
+nav a:hover {
+  background: var(--ground);
+}
+
+nav a[aria-current] {
+  background: var(--good-ground);
+  color: var(--good);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 650;
+}
+
+.brand img {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+h1 {
+  margin: 0 0 1rem;
+  font-size: 1.9rem;
+  line-height: 1.25;
+}
+
+h2 {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+}
+
+p {
+  margin: 0 0 1rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+section {
+  margin: 2rem 0;
+  padding: 1.75rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+}
+
+section > a.button,
+section > button {
+  margin-bottom: 1.25rem;
+}
+
+.quiet,
+.hint {
+  color: var(--quiet);
+}
+
+.hint {
+  font-size: 0.875rem;
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.title h1 {
+  margin: 0;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: minmax(6rem, max-content) 1fr;
+  gap: 0.6rem 1.75rem;
+  margin: 0 0 1.25rem;
+}
+
+dt {
+  color: var(--quiet);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+pre,
+code {
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+}
+
+pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.output {
+  max-height: 26rem;
+  padding: 1rem;
+  overflow: auto;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+
+.wide {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  margin-bottom: 1rem;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.8rem 1rem 0.8rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+th {
+  color: var(--quiet);
+  font-weight: 500;
+}
+
+td:last-child:has(button) {
+  padding-right: 0;
+  text-align: right;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.7rem;
+  border-radius: 1rem;
+  background: var(--ground);
+  color: var(--quiet);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.notice {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.25rem;
+  border-radius: 0.7rem;
+  background: var(--card);
+  color: var(--quiet);
+}
+
+.good {
+  background: var(--good-ground);
+  color: var(--good);
+}
+
+.warn {
+  background: var(--warn-ground);
+  color: var(--warn);
+}
+
+.bad {
+  background: var(--bad-ground);
+  color: var(--bad);
+}
+
+.busy {
+  background: var(--busy-ground);
+  color: var(--busy);
+}
+
+.notice a {
+  color: inherit;
+}
+
+.toast {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  max-width: 32rem;
+  margin: 0;
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 25%);
+}
+
+.toast button {
+  margin-top: 0.75rem;
+}
+
+button,
+.button {
+  display: inline-block;
+  padding: 0.5rem 1.1rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.55rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button.plain,
+button.danger {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+button.danger {
+  color: var(--bad);
+}
+
+button.large {
+  padding: 0.75rem 1.6rem;
+  font-size: 1.05rem;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+:focus-visible {
+  outline: 3px solid var(--busy);
+  outline-offset: 2px;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin: 1.5rem 0 0;
+}
+
+main > .buttons,
+.left {
+  justify-content: flex-start;
+  margin: 1rem 0;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.4rem 0;
+}
+
+input:not([type="checkbox"]),
+select,
+textarea {
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--quiet);
+  border-radius: 0.5rem;
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+}
+
+input[type="checkbox"] {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--accent);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1.25rem;
+  align-items: start;
+  margin-bottom: 1.25rem;
+}
+
+.fields > button {
+  justify-self: start;
+  align-self: end;
+}
+
+.all {
+  grid-column: 1 / -1;
+}
+
+.row {
+  display: flex;
+  align-items: end;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.row .fields {
+  flex: 1;
+  margin: 0;
+}
+
+details {
+  margin-top: 1.25rem;
+}
+
+summary {
+  margin-bottom: 1rem;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+dialog {
+  width: min(44rem, calc(100vw - 2rem));
+  padding: 2rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--ink);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.enter {
+  max-width: 34rem;
+  padding-top: 12vh;
+  text-align: center;
+}
+
+.enter pre {
+  padding: 1rem;
+  background: var(--card);
+  border-radius: 0.6rem;
+  text-align: left;
+}
+
+@media (max-width: 40rem) {
+  main {
+    padding: 1.5rem 1rem 3rem;
+  }
+
+  section,
+  dialog {
+    padding: 1.25rem;
+  }
+
+  dl {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+  }
+
+  dd {
+    margin-bottom: 0.8rem;
+  }
+
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

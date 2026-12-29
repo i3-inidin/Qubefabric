@@ -4,11 +4,14 @@
 //! after a person has signed in and confirmed. It does not check that again:
 //! whoever can start it with root rights already controls the server.
 
+mod accounts;
 mod admission;
 mod connections;
+mod image;
 mod keys;
 mod kms;
 mod logs;
+mod overview;
 mod server;
 mod volumes;
 
@@ -70,6 +73,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
         ["log-move", _] => logs::revision(),
         ["volume-delete", cube, name] => volumes::revision(cube, name),
         ["trust"] | ["distrust", _] | ["allow" | "withdraw", ..] => server(),
+        ["account-add" | "account-remove" | "passkey-invite" | "passkey-remove", ..] => server(),
         _ => Err(unknown()),
     }
 }
@@ -99,6 +103,10 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["withdraw", from, to, port] => {
             connections::preview_withdraw(&Connection::parse(from, to, port)?)
         }
+        ["account-add", name] => accounts::preview_add(name, &input()?),
+        ["account-remove", name] => accounts::preview_remove(name),
+        ["passkey-invite", account, name] => accounts::preview_invite(account, name),
+        ["passkey-remove", account, name] => accounts::preview_remove_passkey(account, name),
         _ => Err(unknown()),
     }
 }
@@ -167,6 +175,12 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["volumes"] => say(&volumes::list()?),
         ["volume-delete", cube, name] => say(&volumes::remove(cube, name)?),
         ["server"] => say(&server::describe()?),
+        ["overview"] => say(&overview::describe()?),
+        ["image", folder] => say(&image::describe(folder)?),
+        ["account-add", name] => say(&accounts::add(name, &input()?)?),
+        ["account-remove", name] => say(&accounts::remove(name)?),
+        ["passkey-add", account] => say(&accounts::add_passkey(account, &input()?)?),
+        ["passkey-remove", account, name] => say(&accounts::remove_passkey(account, name)?),
         _ => Err(unknown()),
     }
 }

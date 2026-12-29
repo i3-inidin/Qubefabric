@@ -6,7 +6,9 @@ use qf_audit::{Entry, Journal, Line, Reading, Step};
 use qf_control::{Control, Executor, Outcome};
 use qf_crypto::{Purpose, SigningKey};
 use qf_login::{Account, Accounts};
-use qf_protocol::{Command, Message, Order, Preview, Reply, request_content, sign_in_content};
+use qf_protocol::{
+    Command, Message, Order, Preview, Proof, Reply, request_content, sign_in_content,
+};
 use qf_types::{ErrorCode, Failure, Id};
 
 /// The greeting of the only connection in these tests.
@@ -97,6 +99,13 @@ impl Accounts for Admin {
             .then_some(account)
             .ok_or_else(missing)
     }
+
+    fn owner(&self, passkey: &[u8]) -> Result<Account, Failure> {
+        let account = self.0.lock().unwrap().clone()?;
+        let missing = || Failure::new(ErrorCode::Denied, "there is no such passkey");
+        let known = account.passkeys.iter().any(|one| one.id == passkey);
+        known.then_some(account).ok_or_else(missing)
+    }
 }
 
 /// The server under test.
@@ -121,6 +130,7 @@ impl Server {
             name: Id::parse("admin").unwrap(),
             key: person.public().unwrap(),
             roles: roles.iter().map(|&role| role.to_owned()).collect(),
+            passkeys: Vec::new(),
         };
         let accounts = Admin(Arc::new(Mutex::new(Ok(account))));
         let (helper, audit) = (Helper::default(), Memory::default());
@@ -209,7 +219,7 @@ impl Client<'_> {
             preview: preview.name.clone(),
             order: order.clone(),
             digest: digest.to_string(),
-            proof: person.map(sign),
+            proof: person.map(sign).map(Proof::Key),
         })
     }
 }

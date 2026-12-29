@@ -10,6 +10,7 @@
 //! A [`Channel`] is an encrypted connection between two endpoints that both prove
 //! their key.
 
+mod browser;
 pub mod bytes;
 mod channel;
 mod key;
@@ -20,6 +21,7 @@ use openssl::rand::rand_bytes;
 use openssl::sha::sha256;
 use qf_types::{Digest, ErrorCode, Failure, OrFail};
 
+pub use browser::BrowserKey;
 pub use channel::{Channel, ChannelKey, Step};
 pub use key::{Fingerprint, PublicKey, SigningKey};
 
@@ -39,6 +41,12 @@ pub fn join(fields: &[&[u8]]) -> Vec<u8> {
 #[must_use]
 pub fn digest(data: &[u8]) -> Digest {
     Digest::from_sha256(sha256(data))
+}
+
+/// The same as plain bytes.
+#[must_use]
+pub fn digest_bytes(data: &[u8]) -> [u8; 32] {
+    sha256(data)
 }
 
 /// A random name nobody can guess, as 64 hex digits.
@@ -88,6 +96,8 @@ pub enum Purpose {
     Request,
     /// A person confirms exactly one critical order.
     Confirmation,
+    /// A device creates a passkey for an account.
+    Enrollment,
 }
 
 impl Purpose {
@@ -102,11 +112,19 @@ impl Purpose {
             Self::SignIn => "sign-in",
             Self::Request => "request",
             Self::Confirmation => "confirmation",
+            Self::Enrollment => "enrollment",
         }
     }
 
+    /// A passkey signs this checksum instead of the content.
+    #[must_use]
+    pub fn challenge(self, content: &[u8]) -> [u8; 32] {
+        sha256(&self.message(content))
+    }
+
     /// The bytes that are really signed: format, purpose and content.
-    fn message(self, content: &[u8]) -> Vec<u8> {
+    #[must_use]
+    pub fn message(self, content: &[u8]) -> Vec<u8> {
         let mut message = b"qubefabric-prototype-1\0".to_vec();
         message.extend_from_slice(self.name().as_bytes());
         message.push(0);

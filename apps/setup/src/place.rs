@@ -15,7 +15,7 @@ pub const MARK: &str = "/opt/qubefabric-prototype/installed-by-qf-setup";
 pub const GROUPS: &str = "/sys/fs/cgroup/qubefabric-prototype";
 
 /// Every program of the server.
-pub const NAMES: [&str; 11] = [
+pub const NAMES: [&str; 12] = [
     "qf",
     "qf-api",
     "qf-audit",
@@ -27,6 +27,7 @@ pub const NAMES: [&str; 11] = [
     "qf-runtime",
     "qf-setup",
     "qf-sign-image",
+    "qf-web",
 ];
 
 /// Links that make programs available without their folder.

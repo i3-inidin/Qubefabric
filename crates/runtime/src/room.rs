@@ -56,6 +56,19 @@ pub enum Level {
     Full,
 }
 
+impl Level {
+    /// Short name for programs.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Fine => "fine",
+            Self::Early => "early",
+            Self::Urgent => "urgent",
+            Self::Full => "full",
+        }
+    }
+}
+
 /// The room on the disk with the logs.
 #[derive(Debug, Clone)]
 pub struct Room {

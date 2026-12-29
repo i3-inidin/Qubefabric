@@ -24,6 +24,7 @@ pub fn administrator(name: &str, key: &Path) -> Result<Account, Failure> {
             .iter()
             .map(|role| role.name().to_owned())
             .collect(),
+        passkeys: Vec::new(),
     })
 }
 

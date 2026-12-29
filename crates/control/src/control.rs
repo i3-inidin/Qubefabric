@@ -2,23 +2,19 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
 
 use qf_access::Role;
 use qf_approval::Activations;
 use qf_audit::{Entry, Journal, Step};
-use qf_crypto::PublicKey;
-use qf_login::{Account, Accounts, LONGEST_MINUTES, Session, Sessions};
-use qf_protocol::{Command, Message, Reply, request_content, sign_in_content};
-use qf_types::{ErrorCode, Failure, Id, OrFail};
+use qf_login::{Account, Accounts, Session, Sessions};
+use qf_protocol::{Command, Message, Reply, request_content};
+use qf_types::{ErrorCode, Failure, OrFail};
 
+use crate::enter::Entrance;
 use crate::orders::{Executor, Outcome, name};
 use crate::previews::Previews;
 use crate::views;
 
-/// Failed sign-ins are recorded at most this often, with their number.
-/// Otherwise anybody could fill the disk with them.
-const REFUSAL_INTERVAL: Duration = Duration::from_secs(10);
 /// Most lines of the output of a Cube in one answer.
 const MOST_LINES: u32 = 5000;
 /// Added to an answer if the audit has a gap.
@@ -26,7 +22,7 @@ pub(crate) const UNRECORDED: &str = "\nWARNING: this could not be recorded in th
 
 /// The service behind all user interfaces.
 pub struct Control<E, J> {
-    accounts: Box<dyn Accounts>,
+    pub(crate) accounts: Box<dyn Accounts>,
     pub(crate) executor: E,
     pub(crate) journal: J,
     pub(crate) state: Mutex<State>,
@@ -34,22 +30,21 @@ pub struct Control<E, J> {
 
 #[derive(Default)]
 pub(crate) struct State {
-    sessions: Sessions,
-    roles: HashMap<String, Activations>,
+    pub(crate) sessions: Sessions,
+    pub(crate) roles: HashMap<String, Activations>,
+    pub(crate) entrance: Entrance,
     pub(crate) previews: Previews,
     /// Targets of orders that are being carried out.
     pub(crate) busy: HashSet<String>,
-    refusals: u64,
-    refusal_recorded: Option<Instant>,
 }
 
 /// The person behind a request.
 pub(crate) struct Caller<'a> {
     /// Name of the session.
     pub(crate) name: &'a str,
-    session: Session,
+    pub(crate) session: Session,
     pub(crate) account: Account,
-    held: Vec<Role>,
+    pub(crate) held: Vec<Role>,
 }
 
 impl<E: Executor, J: Journal> Control<E, J> {
@@ -80,6 +75,14 @@ impl<E: Executor, J: Journal> Control<E, J> {
     /// Answers one message. `nonce` is what this connection was greeted with.
     pub fn answer(&self, nonce: &str, message: &Message) -> Reply {
         let reply = match message {
+            Message::Begin => self.begin(),
+            Message::SignInWithPasskey {
+                challenge,
+                session_key,
+                proof,
+            } => self.sign_in_with_passkey(challenge, session_key, proof),
+            Message::Invitation { code } => self.invited(code),
+            Message::Enroll { code, made } => self.enroll(code, made),
             Message::SignIn {
                 account,
                 session_key,
@@ -96,61 +99,6 @@ impl<E: Executor, J: Journal> Control<E, J> {
         reply.unwrap_or_else(|failure| Reply::from(&failure))
     }
 
-    fn sign_in(
-        &self,
-        nonce: &str,
-        account: &str,
-        key: &[u8],
-        signature: &[u8],
-    ) -> Result<Reply, Failure> {
-        let content = sign_in_content(nonce, account, key);
-        let found = Id::parse(account)
-            .or_fail(ErrorCode::Denied, "account")
-            .and_then(|name| self.accounts.find(&name));
-        if let Err(failure) = &found
-            && failure.code() != ErrorCode::Denied
-        {
-            // A fault of the server. It says nothing about any account.
-            return Err(failure.clone());
-        }
-        let opened = found.and_then(|account| {
-            let key = PublicKey::from_raw(key)?;
-            self.state()
-                .sessions
-                .open(&account, key, &content, signature)
-        });
-        let Ok(session) = opened else {
-            self.count_refusal();
-            // Does not say why: that would reveal which accounts exist.
-            return Err(Failure::new(ErrorCode::Denied, "sign-in refused"));
-        };
-        if let Err(failure) = self
-            .journal
-            .record(event(account, "sign-in", "", Step::Done, ""))
-        {
-            self.state().sessions.close(&session);
-            return Err(failure);
-        }
-        let minutes = LONGEST_MINUTES;
-        Ok(Reply::SignedIn { session, minutes })
-    }
-
-    fn count_refusal(&self) {
-        let mut state = self.state();
-        state.refusals += 1;
-        let recently = |at: Instant| at.elapsed() < REFUSAL_INTERVAL;
-        if state.refusal_recorded.is_some_and(recently) {
-            return;
-        }
-        state.refusal_recorded = Some(Instant::now());
-        let count = std::mem::take(&mut state.refusals);
-        drop(state);
-        let detail = format!("{count} since the last such entry");
-        let entry = event("unknown", "sign-in", "", Step::Refused, &detail);
-        // Nobody was let in, so a missing entry opens nothing.
-        let _ = self.journal.record(entry);
-    }
-
     /// Finds out who is asking. Everything is read anew for every request.
     fn caller<'a>(
         &self,
@@ -162,9 +110,9 @@ impl<E: Executor, J: Journal> Control<E, J> {
         let content = request_content(nonce, name, body);
         let session = self.state().sessions.verify(name, &content, signature)?;
         let account = self.accounts.find(&session.account)?;
-        if account.key.fingerprint() != session.personal_key {
+        if !account.has(&session.factor) {
             self.state().sessions.close(name);
-            let text = "the key of this account was replaced, please sign in again";
+            let text = "the key or passkey of this session was removed, please sign in again";
             return Err(Failure::new(ErrorCode::Denied, text));
         }
         let held = account.roles.iter().filter_map(|role| Role::parse(role));
@@ -182,7 +130,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
             Command::Account => {
                 let state = self.state();
                 let active = state.roles.get(caller.name);
-                Ok(done(views::account(&caller.session, &caller.held, active)))
+                Ok(done(views::account(caller, active)))
             }
             Command::SignOut => {
                 let mut state = self.state();
@@ -210,6 +158,12 @@ impl<E: Executor, J: Journal> Control<E, J> {
             Command::KmsCertificate => self.look(&["kms-certificate"]),
             Command::Volumes => self.look(&["volumes"]),
             Command::Server => self.look(&["server"]),
+            Command::Overview => self.overview(caller),
+            Command::Image { folder } => {
+                let data = self.data(&["image", &folder])?;
+                Ok(Reply::Data { data })
+            }
+            Command::Entries { last } => self.entries(last),
             Command::Audit { last } => {
                 let last = usize::try_from(last.min(1000)).unwrap_or(1000);
                 Ok(done(views::audit(&self.journal.read(last)?)))
@@ -221,7 +175,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
                 order,
                 digest,
                 proof,
-            } => self.execute(caller, &preview, &order, &digest, proof.as_deref()),
+            } => self.execute(caller, &preview, &order, &digest, proof.as_ref()),
         }
     }
 
@@ -273,7 +227,7 @@ fn done(text: String) -> Reply {
     Reply::Result { code: 0, text }
 }
 
-fn event(actor: &str, action: &str, target: &str, step: Step, detail: &str) -> Entry {
+pub(crate) fn event(actor: &str, action: &str, target: &str, step: Step, detail: &str) -> Entry {
     Entry {
         actor: actor.to_owned(),
         action: action.to_owned(),

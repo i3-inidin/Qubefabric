@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use qf_access::authorize;
 use qf_audit::{Entry, Journal, Step};
 use qf_crypto::Purpose;
-use qf_protocol::{Order, Preview, Reply};
+use qf_protocol::{Order, Preview, Proof, Reply};
 use qf_types::{ErrorCode, Failure};
 
 use crate::control::{Caller, Control, State, UNRECORDED, lock};
@@ -15,7 +15,7 @@ use crate::previews::Found;
 impl<E: Executor, J: Journal> Control<E, J> {
     /// Shows what an order would do.
     pub(crate) fn preview(&self, caller: &Caller<'_>, order: Order) -> Result<Reply, Failure> {
-        let checked = Checked::new(&order)?;
+        let checked = Checked::new(&order, caller.account.name.as_str())?;
         let rule = checked.action.rule();
         let Described { base, text } = checked.describe(&self.executor)?;
         let missing = !self.active(caller).contains(&rule.role);
@@ -37,14 +37,14 @@ impl<E: Executor, J: Journal> Control<E, J> {
         preview: &str,
         order: &Order,
         digest: &str,
-        proof: Option<&[u8]>,
+        proof: Option<&Proof>,
     ) -> Result<Reply, Failure> {
         let found = self.state().previews.find(preview, caller.name, order)?;
         let shown = match found {
             Found::Open(shown) => shown,
             Found::Finished(reply) => return Ok(reply),
         };
-        let checked = Checked::new(order)?;
+        let checked = Checked::new(order, caller.account.name.as_str())?;
         let (action, target) = (checked.action, checked.target.as_str());
         let entry = |step, detail: &str| Entry {
             order: preview.to_owned(),
@@ -53,8 +53,8 @@ impl<E: Executor, J: Journal> Control<E, J> {
 
         let expected = shown.digest(order);
         let proven = proof.is_some_and(|proof| {
-            let key = &caller.account.key;
-            key.verify(Purpose::Confirmation, expected.as_bytes(), proof)
+            let (account, purpose) = (&caller.account, Purpose::Confirmation);
+            account.verify(purpose, expected.as_bytes(), proof).is_some()
         });
         let permitted = if expected.to_string() == digest {
             authorize(action, &self.active(caller), proven)
@@ -91,13 +91,21 @@ impl<E: Executor, J: Journal> Control<E, J> {
         let reply = match recorded {
             Err(failure) if !action.rule().protective => Reply::from(&failure),
             recorded => {
-                let outcome = checked.run(&self.executor);
+                let mut hidden = false;
+                let outcome = if let Order::InvitePasskey { name } = order {
+                    // Its answer contains a secret.
+                    hidden = true;
+                    self.invite(caller, name)
+                } else {
+                    checked.run(&self.executor)
+                };
                 let (step, code, mut text) = match outcome {
                     Ok(Outcome { code: 0, text }) => (Step::Done, 0, text),
                     Ok(Outcome { code, text }) => (Step::Failed, code, text),
                     Err(failure) => (Step::Unclear, 1, failure.to_string()),
                 };
-                let result = self.journal.record(entry(step, &text));
+                let detail = if hidden { "" } else { text.as_str() };
+                let result = self.journal.record(entry(step, detail));
                 if recorded.is_err() || result.is_err() {
                     text.push_str(UNRECORDED);
                 }

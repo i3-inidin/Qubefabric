@@ -1,0 +1,43 @@
+//! The pages. They are part of this program, so nobody can exchange them alone.
+
+use crate::http::Response;
+
+const SCRIPT: &str = "text/javascript; charset=utf-8";
+
+/// Includes files from `clients/web`.
+macro_rules! files {
+    ($($path:literal, $kind:expr, $file:literal;)*) => {
+        &[$(($path, $kind, include_bytes!(concat!("../../../clients/web/", $file)))),*]
+    };
+}
+
+/// Address, kind and content.
+const FILES: &[(&str, &str, &[u8])] = files! {
+    "/", "text/html; charset=utf-8", "public/index.html";
+    "/style.css", "text/css; charset=utf-8", "public/style.css";
+    "/icon.svg", "image/svg+xml", "public/icon.svg";
+    "/account.js", SCRIPT, "dist/account.js";
+    "/audit.js", SCRIPT, "dist/audit.js";
+    "/connections.js", SCRIPT, "dist/connections.js";
+    "/create.js", SCRIPT, "dist/create.js";
+    "/cube.js", SCRIPT, "dist/cube.js";
+    "/enter.js", SCRIPT, "dist/enter.js";
+    "/format.js", SCRIPT, "dist/format.js";
+    "/main.js", SCRIPT, "dist/main.js";
+    "/orders.js", SCRIPT, "dist/orders.js";
+    "/overview.js", SCRIPT, "dist/overview.js";
+    "/page.js", SCRIPT, "dist/page.js";
+    "/passkey.js", SCRIPT, "dist/passkey.js";
+    "/server.js", SCRIPT, "dist/server.js";
+    "/storage.js", SCRIPT, "dist/storage.js";
+};
+
+/// Finds a file by its address.
+pub fn find(path: &str) -> Option<Response> {
+    let (_, kind, body) = FILES.iter().find(|(known, ..)| *known == path)?;
+    Some(Response {
+        status: 200,
+        kind,
+        body: body.to_vec(),
+    })
+}

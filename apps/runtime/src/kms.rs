@@ -12,6 +12,7 @@ use qf_service::{DATA, store};
 use qf_types::{ErrorCode, Failure, OrFail};
 use qf_volume::{Keys, Volume, rewrap};
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 const ACCESS: &str = "cannot read the access to the KMS";
 
@@ -203,6 +204,12 @@ pub fn set(kms: &Kms) -> Result<String, Failure> {
         left.join("\n")
     );
     Err(Failure::new(ErrorCode::Unavailable, text))
+}
+
+/// The connection as data, without trying it.
+pub fn connection() -> Result<Option<Value>, Failure> {
+    let kms = current()?;
+    Ok(kms.map(|kms| json!({ "address": kms.address, "key": kms.key })))
 }
 
 /// Says how the connection is doing at this moment.

@@ -2,7 +2,7 @@
 
 use qf_capability::Connection;
 use qf_crypto::{Fingerprint, PublicKey};
-use qf_login::AccountRecord;
+use qf_login::{ADMINISTERING, AccountRecord, Passkey};
 use qf_types::{ErrorCode, Failure};
 use serde::{Deserialize, Serialize};
 
@@ -42,6 +42,14 @@ pub enum Change {
     Allow(Connection),
     /// No longer permits it.
     Withdraw(Connection),
+    /// Lets a further person sign in.
+    AddAccount(AccountRecord),
+    /// No longer lets this account sign in.
+    RemoveAccount(String),
+    /// Adds a passkey to the account of this name.
+    AddPasskey(String, Passkey),
+    /// Removes the passkey of the second name from the account of the first.
+    RemovePasskey(String, String),
 }
 
 impl State {
@@ -90,6 +98,44 @@ impl State {
                 next.connections.push(connection);
                 next.connections.sort();
             }
+            Change::AddAccount(account) => {
+                if self.accounts.iter().any(|one| one.name() == account.name()) {
+                    let text = format!("there is an account {} already", account.name());
+                    return Err(Failure::new(ErrorCode::Conflict, text));
+                }
+                next.accounts.push(account);
+            }
+            Change::RemoveAccount(name) => {
+                next.account(&name)?;
+                next.accounts.retain(|one| one.name() != name);
+                let administers = |one: &AccountRecord| one.roles.iter().any(|r| r == ADMINISTERING);
+                if !next.accounts.iter().any(administers) {
+                    let text = format!("nobody else holds the role {ADMINISTERING}");
+                    return Err(Failure::new(ErrorCode::Conflict, text));
+                }
+            }
+            Change::AddPasskey(name, passkey) => {
+                let known = |one: &AccountRecord| one.passkeys.iter().any(|p| p.id == passkey.id);
+                if self.accounts.iter().any(known) {
+                    let text = "this passkey belongs to an account already";
+                    return Err(Failure::new(ErrorCode::Conflict, text));
+                }
+                let account = next.account(&name)?;
+                if account.passkeys.iter().any(|one| one.name == passkey.name) {
+                    let text = format!("there is a passkey {} already", passkey.name);
+                    return Err(Failure::new(ErrorCode::Conflict, text));
+                }
+                account.passkeys.push(passkey);
+            }
+            Change::RemovePasskey(name, passkey) => {
+                let account = next.account(&name)?;
+                let count = account.passkeys.len();
+                account.passkeys.retain(|one| one.name != passkey);
+                if account.passkeys.len() == count {
+                    let text = format!("{name} has no passkey {passkey}");
+                    return Err(Failure::new(ErrorCode::Invalid, text));
+                }
+            }
             Change::Withdraw(connection) => {
                 let count = next.connections.len();
                 next.connections.retain(|other| *other != connection);
@@ -101,6 +147,14 @@ impl State {
         }
         next.revision += 1;
         Ok(next)
+    }
+
+    fn account(&mut self, name: &str) -> Result<&mut AccountRecord, Failure> {
+        let mut accounts = self.accounts.iter_mut();
+        accounts.find(|one| one.name() == name).ok_or_else(|| {
+            let text = format!("there is no account {name}");
+            Failure::new(ErrorCode::Invalid, text)
+        })
     }
 
     fn position(&self, name: &Fingerprint) -> Result<Option<usize>, Failure> {

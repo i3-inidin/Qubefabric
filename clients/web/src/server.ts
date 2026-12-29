@@ -1,0 +1,154 @@
+// Talks to the server. Every request is signed here, in the browser, with a key
+// that cannot be read, not even by this page.
+
+import { bytes, forPurpose, join, list } from "./format.js";
+
+/** Any answer of the server. */
+export type Reply =
+  | { kind: "signedIn"; session: string; minutes: number }
+  | { kind: "challenge"; challenge: string }
+  | { kind: "invited"; account: string; name: string }
+  | ({ kind: "preview" } & Preview)
+  | { kind: "data"; data: unknown }
+  | { kind: "result"; code: number; text: string };
+
+/** What an order would do. */
+export interface Preview {
+  name: string;
+  text: string;
+  base: string;
+  missingRole: string | null;
+  needsProof: boolean;
+}
+
+/** An order or question. The fields must be in the order of the protocol. */
+export type Command = { ask: string; [field: string]: unknown };
+
+/** An open session. */
+export interface Session {
+  name: string;
+  key: CryptoKey;
+}
+
+/** The order is still being carried out. */
+export const RUNNING = 5;
+
+/** The server has refused or could not do something. */
+export class Refused extends Error {}
+/** The session has ended. */
+export class SignedOut extends Error {}
+
+async function post(path: string, body: unknown): Promise<unknown> {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).catch(() => {
+    throw new Error("The server cannot be reached.");
+  });
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(answer.failed ?? `The server answered with status ${response.status}.`);
+  }
+  return answer;
+}
+
+/** Sends one message. It may depend on the random number of the connection. */
+export async function send(
+  message: (nonce: string) => object | Promise<object>,
+): Promise<Reply> {
+  const opened = (await post("/api/open", {})) as { channel: string; nonce: string };
+  const content = await message(opened.nonce);
+  return (await post(`/api/send/${opened.channel}`, content)) as Reply;
+}
+
+let current: Session | undefined;
+
+/** Uses this session from now on. */
+export function use(session: Session | undefined): void {
+  current = session;
+}
+
+/** Asks for something within the session. */
+export async function request(command: Command): Promise<Reply> {
+  const session = current;
+  if (!session) throw new SignedOut("Please sign in.");
+  const body = JSON.stringify(command);
+  const reply = await send(async (nonce) => {
+    const content = join(bytes(nonce), bytes(session.name), bytes(body));
+    const signature = await crypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" },
+      session.key,
+      forPurpose("request", content),
+    );
+    return { kind: "request", session: session.name, body, signature: list(signature) };
+  });
+  if (reply.kind === "result" && reply.code !== 0 && reply.text.includes("please sign in")) {
+    throw new SignedOut(reply.text);
+  }
+  return reply;
+}
+
+/** Asks for a text. */
+export async function text(command: Command): Promise<string> {
+  const reply = await request(command);
+  if (reply.kind !== "result") throw new Error("The server gave an unexpected answer.");
+  if (reply.code !== 0) throw new Refused(reply.text);
+  return reply.text;
+}
+
+/** Asks for data. */
+export async function data<T>(command: Command): Promise<T> {
+  const reply = await request(command);
+  if (reply.kind === "data") return reply.data as T;
+  throw new Refused(reply.kind === "result" ? reply.text : "The server gave an unexpected answer.");
+}
+
+/** Everything at a glance. */
+export interface Overview {
+  me: {
+    account: string;
+    minutesLeft: number;
+    roles: { name: string; minutesLeft: number | null }[];
+    passkeys: { name: string; synced: boolean; inUse: boolean }[];
+  };
+  server: {
+    protected: boolean;
+    revision: number;
+    halted: string | null;
+    cubes: Cube[];
+    volumes: Volume[];
+    connections: { from: string; to: string; port: number }[];
+    keys: string[];
+    accounts: { name: string; roles: string[] }[];
+    kms: { address: string; key: string } | null;
+    logs: { folder: string; level: "fine" | "early" | "urgent" | "full"; detail: string };
+  };
+}
+
+/** One Cube. What is unknown is missing. */
+export interface Cube {
+  name: string;
+  state: "starting" | "running" | "ending" | "ended" | "waiting" | "unclear";
+  wanted: boolean;
+  detail?: string;
+  waiting?: string | null;
+  instance?: string;
+  image?: string;
+  signer?: string;
+  identity?: string | null;
+  memoryLimitMib?: number;
+  memoryMib?: number | null;
+  seconds?: number;
+  supervised?: boolean;
+}
+
+/** One volume. */
+export interface Volume {
+  cube: string;
+  name: string;
+  sizeMib: number;
+  inUse: boolean;
+  key: string;
+  kms: string;
+}

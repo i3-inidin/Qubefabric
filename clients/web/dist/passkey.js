@@ -1,0 +1,59 @@
+// Passkeys: the device of a person proves that it is them.
+import { bytes, checksum, forPurpose, list } from "./format.js";
+/** The name for which passkeys are valid. */
+const PLACE = "localhost";
+async function challenge(purpose, content) {
+    return checksum(forPurpose(purpose, content));
+}
+function cancelled(error) {
+    const known = error instanceof DOMException && error.name === "NotAllowedError";
+    throw known ? new Error("The passkey was not used. Nothing has happened.") : error;
+}
+/** Creates a passkey for an invitation. */
+export async function create(code, account, name) {
+    const user = await checksum(bytes(`${account}/${name}`));
+    const made = await navigator.credentials
+        .create({
+        publicKey: {
+            challenge: await challenge("enrollment", bytes(code)),
+            rp: { id: PLACE, name: "Qubefabric" },
+            user: { id: user, name: account, displayName: `${account} (${name})` },
+            // P-256, and RSA for older security chips.
+            pubKeyCredParams: [
+                { type: "public-key", alg: -7 },
+                { type: "public-key", alg: -257 },
+            ],
+            authenticatorSelection: { residentKey: "required", userVerification: "required" },
+        },
+    })
+        .catch(cancelled);
+    const response = made.response;
+    const key = response.getPublicKey();
+    if (!key)
+        throw new Error("This kind of passkey is not supported.");
+    return {
+        id: list(made.rawId),
+        key: list(key),
+        authenticatorData: list(response.getAuthenticatorData()),
+        clientData: list(response.clientDataJSON),
+    };
+}
+/** Proves exactly this content. */
+export async function prove(purpose, content) {
+    const found = await navigator.credentials
+        .get({
+        publicKey: {
+            challenge: await challenge(purpose, content),
+            rpId: PLACE,
+            userVerification: "required",
+        },
+    })
+        .catch(cancelled);
+    const response = found.response;
+    return {
+        id: list(found.rawId),
+        authenticatorData: list(response.authenticatorData),
+        clientData: list(response.clientDataJSON),
+        signature: list(response.signature),
+    };
+}

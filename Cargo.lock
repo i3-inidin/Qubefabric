@@ -417,9 +417,12 @@ dependencies = [
 name = "qf-login"
 version = "0.0.1"
 dependencies = [
+ "openssl",
  "qf-crypto",
+ "qf-protocol",
  "qf-types",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -468,12 +471,14 @@ dependencies = [
 name = "qf-runtime-app"
 version = "0.0.1"
 dependencies = [
+ "qf-access",
  "qf-audit",
  "qf-capability",
  "qf-chip",
  "qf-crypto",
  "qf-identity",
  "qf-kms",
+ "qf-login",
  "qf-quorum",
  "qf-runtime",
  "qf-service",
@@ -550,6 +555,17 @@ dependencies = [
  "qf-types",
  "rustix",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "qf-web"
+version = "0.0.1"
+dependencies = [
+ "qf-crypto",
+ "qf-protocol",
+ "qf-service",
+ "qf-types",
  "serde_json",
 ]
 

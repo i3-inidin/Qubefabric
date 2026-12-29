@@ -2,28 +2,41 @@
 
 use std::fmt::Write;
 
-use qf_access::Role;
 use qf_approval::Activations;
 use qf_audit::{Line, Reading, Step};
-use qf_login::Session;
 use qf_types::date;
 
+use crate::control::Caller;
+
 /// The own account.
-pub fn account(session: &Session, held: &[Role], active: Option<&Activations>) -> String {
+pub fn account(caller: &Caller<'_>, active: Option<&Activations>) -> String {
+    let (account, session) = (&caller.account, &caller.session);
     let mut text = format!(
-        "Account   {}\nKey       {}\nSession   ends in {} min at the latest",
-        session.account,
-        session.personal_key,
+        "Account   {}\nKey       {}",
+        account.name,
+        account.key.fingerprint()
+    );
+    for passkey in &account.passkeys {
+        let place = if passkey.synced {
+            "copied to other devices by its provider"
+        } else {
+            "on one device only"
+        };
+        let _ = write!(text, "\nPasskey   {:<12} {place}", passkey.name);
+    }
+    let _ = write!(
+        text,
+        "\nSession   ends in {} min at the latest",
         session.minutes_left()
     );
-    for role in held {
+    for role in &caller.held {
         let state = active
             .and_then(|active| active.minutes_left(*role))
             .map_or_else(
                 || format!("not active, see: qf role activate {}", role.name()),
                 |minutes| format!("active for {minutes} min"),
             );
-        let _ = write!(text, "\nRole      {:<12} {state}", role.name());
+        let _ = write!(text, "\nRole      {:<13} {state}", role.name());
     }
     text
 }
