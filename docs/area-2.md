@@ -7,12 +7,12 @@ Cube stays out. Withdrawing the permission also ends the running connection.
 
 | Step | What works afterwards | State |
 |---|---|---|
-| 2.1 Rules | An administrator allows one Cube to reach another one on one port, and withdraws that again. Both with preview, role and audit. | in progress |
-| 2.2 Endpoint | Every run has its own endpoint. The application uses the plain name of the other Cube and needs no change. | in progress |
-| 2.3 Protection | Both endpoints prove themselves and check the permission independently before any data flows. | in progress |
-| 2.4 Withdrawal | A withdrawn, expired or unconfirmed permission ends running connections. | in progress |
-| 2.5 Proof | An application, PostgreSQL and an excluded third Cube on a real server. | open |
-| 2.6 Isolation trial | The same three Cubes with a kernel in user space. | open |
+| 2.1 Rules | An administrator allows one Cube to reach another one on one port, and withdraws that again. Both with preview, role and audit. | built |
+| 2.2 Endpoint | Every run has its own endpoint. The application uses the plain name of the other Cube and needs no change. | built |
+| 2.3 Protection | Both endpoints prove themselves and check the permission independently before any data flows. | built |
+| 2.4 Withdrawal | A withdrawn, expired or unconfirmed permission ends running connections. | built |
+| 2.5 Proof | An application, PostgreSQL and an excluded third Cube on a real server. | built |
+| 2.6 Isolation trial | The same three Cubes with a kernel in user space. | tried |
 
 This is not a release. Use it on machines without real data only.
 
@@ -44,6 +44,25 @@ sequenceDiagram
 | Between endpoints | A local socket. On several servers a network connection takes its place. | The channel on top stays the same. |
 | Keys | The key of the run stays with its supervisor. The endpoint gets a key of its own that the run vouches for, for five minutes at a time. | A captured endpoint does not have the identity of the run. |
 | How long a permission lasts | Five minutes, renewed every minute. | If the authority cannot be asked any more, connections end instead of continuing unchecked. |
+
+## Isolation trial
+
+The three Cubes also ran with gVisor (`runsc`, release 20261229.0) in place of `runc`:
+each with a kernel of its own in user space, without access to the kernel of the
+server. The test is `tests/isolation`, and its workflow runs when it changes.
+
+| Question | Result |
+|---|---|
+| Do PostgreSQL and its client run without changes? | Yes |
+| Do name, connection, refusal and withdrawal work? | Yes, with the same endpoint |
+| Do the Cubes stop in order, and is nothing left? | Yes |
+
+For this, gVisor uses the network of the Cube that the endpoint has prepared
+(`--network=host` from its point of view). Its own network stack would not reach the
+endpoint.
+
+`runc` stays the default for now. Which one a protection label requires is decided
+together with the labels L2 to L4. Until then only L1 is accepted.
 
 ## Boundaries
 
