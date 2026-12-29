@@ -1,6 +1,6 @@
 //! Finds and opens an image by its digest.
 
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -8,7 +8,8 @@ use flate2::read::MultiGzDecoder;
 use qf_types::{Digest, ErrorCode, Failure, OrFail};
 
 use crate::checked::{Checked, LayerReader};
-use crate::document::{ConfigDocument, Descriptor, ManifestDocument};
+use crate::document::{ConfigDocument, Descriptor, IndexDocument, ManifestDocument};
+use crate::trust::Approval;
 
 /// Largest accepted JSON document of an image.
 const DOCUMENT_LIMIT: u64 = 4 * 1024 * 1024;
@@ -48,13 +49,33 @@ struct Layer {
 }
 
 impl Image {
-    /// Opens the image with this digest from a folder in OCI image layout.
+    /// Opens the approved image from a folder in OCI image layout.
     ///
     /// # Errors
     ///
     /// Fails if a document is missing, damaged, too large or not made for this
     /// kind of computer. The layers are checked while they are being read.
-    pub fn open(folder: &Path, digest: &Digest) -> Result<Self, Failure> {
+    pub fn open(folder: &Path, approval: &Approval) -> Result<Self, Failure> {
+        Self::read(folder, approval.digest())
+    }
+
+    /// Reads every byte of the only image in a folder, before it is signed.
+    pub(crate) fn check(folder: &Path) -> Result<Digest, Failure> {
+        let what = "image folder";
+        let data = fs::read(folder.join("index.json")).or_fail(ErrorCode::Invalid, what)?;
+        let index: IndexDocument =
+            serde_json::from_slice(&data).or_fail(ErrorCode::Invalid, what)?;
+        let [only] = index.manifests.as_slice() else {
+            return Err(invalid("the image folder must contain exactly one image"));
+        };
+        let digest = parse(only)?;
+        for layer in Self::read(folder, &digest)?.layers() {
+            layer?.finish().or_fail(ErrorCode::Denied, "image layer")?;
+        }
+        Ok(digest)
+    }
+
+    fn read(folder: &Path, digest: &Digest) -> Result<Self, Failure> {
         let manifest: ManifestDocument = read_document(folder, digest, None, "image manifest")?;
         if manifest.schema_version != 2 {
             return Err(invalid("image manifest has an unknown version"));

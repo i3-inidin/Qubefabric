@@ -21,6 +21,10 @@ pub(crate) struct Record {
     /// Identifies the server start in which this run took place.
     pub(crate) boot: String,
     pub(crate) image: String,
+    /// The key that signed the image.
+    pub(crate) signer: String,
+    /// Short name of this run's identity. Known shortly before the program runs.
+    pub(crate) identity: Option<String>,
     /// First user number reserved for this Cube.
     pub(crate) first_user: u32,
     /// The program's user as a number of the server. Known once unpacked.

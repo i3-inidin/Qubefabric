@@ -11,6 +11,12 @@ pub(crate) struct Descriptor {
     pub(crate) size: u64,
 }
 
+/// The table of contents of an image folder.
+#[derive(Debug, Deserialize)]
+pub(crate) struct IndexDocument {
+    pub(crate) manifests: Vec<Descriptor>,
+}
+
 /// The image manifest.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

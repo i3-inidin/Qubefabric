@@ -38,6 +38,10 @@ pub struct Report {
     pub instance: String,
     /// Digest of the image.
     pub image: String,
+    /// The key that signed the image.
+    pub signer: String,
+    /// Short name of the identity of this run.
+    pub identity: Option<String>,
     /// Memory limit in MiB.
     pub memory_limit_mib: u64,
     /// What the Cube is doing.
@@ -73,6 +77,8 @@ pub fn status(cube: &Cube) -> Result<Report, Failure> {
     Ok(Report {
         instance,
         image: record.image,
+        signer: record.signer,
+        identity: record.identity,
         memory_limit_mib: record.memory_mib,
         state,
     })
@@ -148,7 +154,11 @@ impl std::fmt::Display for Report {
         };
         writeln!(f, "State     {state}")?;
         writeln!(f, "Instance  {}", self.instance)?;
-        write!(f, "Image     {}", self.image)?;
+        writeln!(f, "Image     {}", self.image)?;
+        write!(f, "Signed by {}", self.signer)?;
+        if let Some(identity) = &self.identity {
+            write!(f, "\nIdentity  {identity}")?;
+        }
         if let State::Running {
             pid,
             seconds,

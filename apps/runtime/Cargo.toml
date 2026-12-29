@@ -11,7 +11,10 @@ name = "qf-runtime"
 path = "src/main.rs"
 
 [dependencies]
+qf-crypto.workspace = true
+qf-identity.workspace = true
 qf-runtime.workspace = true
+qf-supply.workspace = true
 qf-types.workspace = true
 
 [lints]

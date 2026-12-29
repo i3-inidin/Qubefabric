@@ -1,16 +1,19 @@
 //! Starts exactly one bound instance of a Cube, observes and stops it.
 //!
-//! Three rules shape this module:
+//! Four rules shape this module:
 //!
 //! - **No start without a manifest.** It says what the Cube may use.
+//! - **No start without approval and identity.** The image must be signed by a
+//!   trusted key, and every run gets an identity of its own.
 //! - **The real state counts.** Every answer about a Cube is derived from the
 //!   process itself, not only from what was written down earlier.
 //! - **A timeout is not an end.** Stopping only succeeds once the end of this
 //!   very process has been proven through its handle.
 //!
-//! **Not covered yet:** identity, signatures, permissions and audit (steps 1.3
-//! and 1.4), network (area 2) and volumes (area 3).
+//! **Not covered yet:** permissions and audit (step 1.4), network (area 2) and
+//! volumes (area 3).
 
+mod admission;
 mod bundle;
 mod cube;
 mod log;
@@ -27,6 +30,7 @@ mod supervise;
 mod unpack;
 mod user;
 
+pub use admission::{Admission, Run};
 pub use cube::Cube;
 pub use manifest::Manifest;
 pub use start::start;

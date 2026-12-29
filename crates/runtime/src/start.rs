@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use qf_supply::Image;
+use qf_supply::{Approval, Image, Trust};
 use qf_types::{ErrorCode, Failure, Generation, OrFail};
 
 use crate::bundle;
@@ -23,15 +23,22 @@ const FIRST_USER: u32 = 0x7000_0000;
 const CUBE_LIMIT: u32 = 4096;
 
 /// Starts the Cube with an image from the given folder and returns the name of
-/// the new run. On return the program is running.
+/// the new run. On return the program is running. The image must be signed by a
+/// key from `trust`.
 ///
 /// # Errors
 ///
 /// Fails without a trace of a running program if anything is wrong with the
 /// server, the image or the manifest, or if the Cube is already running.
-pub fn start(cube: &Cube, manifest: &Manifest, images: &Path) -> Result<String, Failure> {
+pub fn start(
+    cube: &Cube,
+    manifest: &Manifest,
+    images: &Path,
+    trust: &Trust,
+) -> Result<String, Failure> {
     check_server()?;
-    let image = Image::open(images, &manifest.image)?;
+    let approval = trust.approve(images, &manifest.image)?;
+    let image = Image::open(images, &approval)?;
     let signal = stop_signal(image.defaults().stop_signal.as_deref())?;
 
     cube.create_folder()?;
@@ -40,7 +47,7 @@ pub fn start(cube: &Cube, manifest: &Manifest, images: &Path) -> Result<String, 
     if let Some(record) = &previous {
         clear(cube, record)?;
     }
-    let mut record = reserve(cube, previous.as_ref(), manifest, signal)?;
+    let mut record = reserve(cube, previous.as_ref(), manifest, &approval, signal)?;
     let instance = cube.instance(record.generation);
 
     let result = bundle::build(cube, &instance, &image, manifest, record.first_user)
@@ -88,6 +95,7 @@ fn reserve(
     cube: &Cube,
     previous: Option<&Record>,
     manifest: &Manifest,
+    approval: &Approval,
     stop_signal: i32,
 ) -> Result<Record, Failure> {
     let _lock = Cube::lock_allocation()?;
@@ -101,7 +109,9 @@ fn reserve(
     let record = Record {
         generation: generation.get(),
         boot: boot()?,
-        image: manifest.image.to_string(),
+        image: approval.digest().to_string(),
+        signer: approval.signer().to_string(),
+        identity: None,
         first_user,
         user: None,
         memory_mib: manifest.memory_mib,

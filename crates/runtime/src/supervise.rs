@@ -7,9 +7,10 @@ use std::io::{PipeReader, Write, pipe};
 use std::os::unix::fs::fchown;
 use std::thread;
 
-use qf_types::{ErrorCode, Failure, OrFail};
+use qf_types::{Digest, ErrorCode, Failure, Generation, OrFail};
 use rustix::process::{Pid, WaitOptions, getpid, set_child_subreaper, setsid, waitpid};
 
+use crate::admission::{Admission, Run};
 use crate::cube::{Cube, Lock};
 use crate::process::start_ticks;
 use crate::record::{End, Phase, Record, now};
@@ -25,14 +26,18 @@ pub(crate) const STARTED: &str = "started";
 ///
 /// Fails if the end could not be cleaned up or recorded. The Cube is then not
 /// reported as ended by [`crate::status()`] until that has been made up for.
-pub fn supervise(cube: &Cube, mut answer: impl Write) -> Result<(), Failure> {
+pub fn supervise(
+    cube: &Cube,
+    admission: &mut impl Admission,
+    mut answer: impl Write,
+) -> Result<(), Failure> {
     let _lock = cube.lock(Lock::Supervisor)?;
     let mut record = Record::load(cube)?
         .filter(|record| matches!(record.phase, Phase::Starting))
         .ok_or_else(|| Failure::new(ErrorCode::Conflict, "no start is prepared"))?;
     let instance = cube.instance(record.generation);
 
-    let (pid, output) = match begin(cube, &mut record, &instance) {
+    let (pid, output) = match begin(cube, admission, &mut record, &instance) {
         Ok(running) => running,
         Err(failure) => {
             // The start command cleans up and records the reason.
@@ -56,11 +61,24 @@ pub fn supervise(cube: &Cube, mut answer: impl Write) -> Result<(), Failure> {
     record.finish(cube, end)
 }
 
-fn begin(cube: &Cube, record: &mut Record, instance: &str) -> Result<(Pid, PipeReader), Failure> {
+fn begin(
+    cube: &Cube,
+    admission: &mut impl Admission,
+    record: &mut Record,
+    instance: &str,
+) -> Result<(Pid, PipeReader), Failure> {
     // Independent of the terminal, and parent of the program that runc leaves
     // behind. Only a parent learns how a process ended.
     setsid().or_fail(ErrorCode::Unavailable, "cannot leave the terminal")?;
     set_child_subreaper(Some(getpid())).or_fail(ErrorCode::Unavailable, "cannot supervise")?;
+
+    // Without an identity there will not even be a process.
+    record.identity = Some(admission.admit(&Run {
+        cube: cube.name().clone(),
+        generation: Generation::new(record.generation),
+        image: Digest::parse(&record.image).or_fail(ErrorCode::UnknownOutcome, "Cube state")?,
+        boot: record.boot.clone(),
+    })?);
 
     let (reader, writer) = pipe().or_fail(ErrorCode::Unavailable, "cannot connect output")?;
     // Many programs open their output a second time by name, for example nginx

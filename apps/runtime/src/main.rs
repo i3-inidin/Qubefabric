@@ -4,12 +4,20 @@
 //! be used directly. **Development only:** permission checks and audit follow
 //! in step 1.4. Until then it must not be installed on a server.
 
+mod admission;
+
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use admission::Desk;
+use qf_crypto::{Fingerprint, PublicKey};
 use qf_runtime::{Cube, Manifest, Stopped, start, status, stop, supervise};
+use qf_supply::Trust;
 use qf_types::{ErrorCode, Failure, Id, OrFail};
+
+/// Keys whose images this server accepts.
+const IMAGE_KEYS: &str = "/etc/qubefabric-prototype/image-keys";
 
 /// Exit codes shared with `qf`.
 const FAILED: u8 = 1;
@@ -39,14 +47,36 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
     match words {
         ["start", name, manifest, images] => {
             let data = std::fs::read(manifest).or_fail(ErrorCode::Invalid, "Cube manifest")?;
-            let instance = start(&cube(name)?, &Manifest::parse(&data)?, Path::new(images))?;
+            let manifest = Manifest::parse(&data)?;
+            let instance = start(&cube(name)?, &manifest, Path::new(images), &trust())?;
             say(&format!("cube {name} is running as {instance}"))
         }
         ["status", name] => say(&status(&cube(name)?)?.to_string()),
         ["stop", name] => stopped(name, false),
         ["stop", name, "force"] => stopped(name, true),
         ["supervise", name] => {
-            supervise(&cube(name)?, std::io::stdout()).map(|()| ExitCode::SUCCESS)
+            let mut desk = Desk::default();
+            supervise(&cube(name)?, &mut desk, std::io::stdout()).map(|()| ExitCode::SUCCESS)
+        }
+        ["trust", file] => {
+            let pem = std::fs::read(file).or_fail(ErrorCode::Invalid, "public key")?;
+            let name = trust().add(&PublicKey::from_pem(&pem)?)?;
+            say(&format!("images signed by {name} are now accepted"))
+        }
+        ["distrust", key] => {
+            trust().remove(&Fingerprint::parse(key)?)?;
+            say(&format!(
+                "images signed by {key} are no longer accepted, running Cubes continue"
+            ))
+        }
+        ["trusted"] => {
+            let keys = trust().keys()?;
+            let names: Vec<String> = keys.iter().map(|key| key.fingerprint().to_string()).collect();
+            say(if names.is_empty() {
+                "no key is trusted, no image can be started".to_owned()
+            } else {
+                names.join("\n")
+            }.as_str())
         }
         _ => Err(Failure::new(ErrorCode::Invalid, "please use qf")),
     }
@@ -69,6 +99,10 @@ fn stopped(name: &str, force: bool) -> Result<ExitCode, Failure> {
             Ok(ExitCode::from(STILL_RUNNING))
         }
     }
+}
+
+fn trust() -> Trust {
+    Trust::new(PathBuf::from(IMAGE_KEYS))
 }
 
 fn cube(name: &str) -> Result<Cube, Failure> {

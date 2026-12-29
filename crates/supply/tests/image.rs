@@ -1,68 +1,38 @@
-//! Opens small images built by the test itself and then damages them.
+//! Signs small images, opens them and then damages them in many ways.
 #![allow(clippy::unwrap_used)] // Helpers in this file are used by tests only.
 
-use std::fs;
+mod sample;
+
+use std::fs::{self, Permissions};
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::os::unix::fs::PermissionsExt;
 
-use qf_supply::Image;
-use qf_types::{Digest, ErrorCode};
-use sha2::{Digest as _, Sha256};
+use qf_crypto::SigningKey;
+use qf_supply::{Image, Trust, sign};
+use qf_types::ErrorCode;
+use sample::{Sample, native, sample};
 
-struct Sample {
-    folder: PathBuf,
-    image: Digest,
-    layer: Digest,
+/// A signed image and a server that trusts the signer.
+fn signed(test: &str) -> (Sample, Trust) {
+    let sample = sample(test, native());
+    let key = SigningKey::generate().unwrap();
+    let approval = sign(&sample.folder, &key).unwrap();
+    assert_eq!(*approval.digest(), sample.image);
+    let trust = Trust::new(sample.folder.join("keys"));
+    trust.add(&key.public().unwrap()).unwrap();
+    (sample, trust)
 }
 
-impl Drop for Sample {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.folder);
-    }
-}
-
-fn store(folder: &Path, data: &[u8]) -> Digest {
-    let digest = Digest::from_sha256(Sha256::digest(data).into());
-    fs::write(folder.join("blobs/sha256").join(digest.hex()), data).unwrap();
-    digest
-}
-
-fn sample(test: &str, architecture: &str) -> Sample {
-    let folder = std::env::temp_dir().join(format!("qf-supply-{test}-{}", std::process::id()));
-    fs::create_dir_all(folder.join("blobs/sha256")).unwrap();
-    let layer = store(&folder, b"layer content");
-    let config = format!(
-        r#"{{"os":"linux","architecture":"{architecture}",
-            "config":{{"User":"101","Entrypoint":["/run"],"Cmd":["-x"],"Env":null,"StopSignal":"SIGQUIT"}},
-            "rootfs":{{"type":"layers","diff_ids":["{layer}"]}}}}"#
-    );
-    let config_digest = store(&folder, config.as_bytes());
-    let manifest = format!(
-        r#"{{"schemaVersion":2,
-            "config":{{"mediaType":"application/vnd.oci.image.config.v1+json","digest":"{config_digest}","size":{}}},
-            "layers":[{{"mediaType":"application/vnd.oci.image.layer.v1.tar","digest":"{layer}","size":13}}]}}"#,
-        config.len()
-    );
-    let image = store(&folder, manifest.as_bytes());
-    Sample {
-        folder,
-        image,
-        layer,
-    }
-}
-
-fn native() -> &'static str {
-    if cfg!(target_arch = "aarch64") {
-        "arm64"
-    } else {
-        "amd64"
-    }
+fn refused(sample: &Sample, trust: &Trust) -> ErrorCode {
+    let result = trust.approve(&sample.folder, &sample.image);
+    result.unwrap_err().code()
 }
 
 #[test]
-fn an_intact_image_opens_and_names_its_defaults() {
-    let sample = sample("intact", native());
-    let image = Image::open(&sample.folder, &sample.image).unwrap();
+fn a_signed_image_opens_and_names_its_defaults() {
+    let (sample, trust) = signed("intact");
+    let approval = trust.approve(&sample.folder, &sample.image).unwrap();
+    let image = Image::open(&sample.folder, &approval).unwrap();
     assert_eq!(image.defaults().command, ["/run", "-x"]);
     assert_eq!(image.defaults().stop_signal.as_deref(), Some("SIGQUIT"));
     let mut content = String::new();
@@ -72,31 +42,65 @@ fn an_intact_image_opens_and_names_its_defaults() {
 }
 
 #[test]
-fn a_changed_document_is_denied() {
-    let sample = sample("document", native());
-    let path = sample.folder.join("blobs/sha256").join(sample.image.hex());
+fn unsigned_and_strangely_signed_images_are_refused() {
+    let sample = sample("unsigned", native());
+    let trust = Trust::new(sample.folder.join("keys"));
+    assert_eq!(refused(&sample, &trust), ErrorCode::MissingProof); // no key at all
+    let ours = SigningKey::generate().unwrap().public().unwrap();
+    trust.add(&ours).unwrap();
+    assert_eq!(refused(&sample, &trust), ErrorCode::MissingProof); // no signature
+    let stranger = SigningKey::generate().unwrap();
+    sign(&sample.folder, &stranger).unwrap();
+    assert_eq!(refused(&sample, &trust), ErrorCode::MissingProof); // not trusted
+    let theirs = stranger.public().unwrap().fingerprint();
+    let folder = sample.folder.join("qubefabric-signatures").join(sample.image.hex());
+    let copy = folder.join(format!("{}.sig", ours.fingerprint()));
+    fs::rename(folder.join(format!("{theirs}.sig")), copy).unwrap();
+    assert_eq!(refused(&sample, &trust), ErrorCode::Denied); // passed off as ours
+}
+
+#[test]
+fn a_removed_key_no_longer_counts() {
+    let (sample, trust) = signed("removed");
+    let name = trust.keys().unwrap()[0].fingerprint();
+    trust.remove(&name).unwrap();
+    assert_eq!(refused(&sample, &trust), ErrorCode::MissingProof);
+    assert!(trust.remove(&name).is_err());
+}
+
+#[test]
+fn a_list_of_keys_that_others_can_change_is_not_used() {
+    let (sample, trust) = signed("writable");
+    let keys = sample.folder.join("keys");
+    fs::set_permissions(&keys, Permissions::from_mode(0o777)).unwrap();
+    assert_eq!(refused(&sample, &trust), ErrorCode::Denied);
+}
+
+#[test]
+fn a_changed_document_is_denied_despite_the_signature() {
+    let (sample, trust) = signed("document");
+    let approval = trust.approve(&sample.folder, &sample.image).unwrap();
+    let path = sample.blob(&sample.image);
     let changed = fs::read_to_string(&path).unwrap().replace(":13", ":14");
     fs::write(&path, changed).unwrap();
-    let failure = Image::open(&sample.folder, &sample.image).unwrap_err();
+    let failure = Image::open(&sample.folder, &approval).unwrap_err();
     assert_eq!(failure.code(), ErrorCode::Denied);
 }
 
 #[test]
-fn a_changed_layer_fails_at_the_latest_when_finishing() {
-    let sample = sample("layer", native());
-    let image = Image::open(&sample.folder, &sample.image).unwrap();
+fn a_changed_layer_is_noticed_while_reading_and_never_signed() {
+    let (sample, trust) = signed("layer");
+    let approval = trust.approve(&sample.folder, &sample.image).unwrap();
+    let image = Image::open(&sample.folder, &approval).unwrap();
     // Exchanged after opening: the check while reading still notices it.
-    let path = sample.folder.join("blobs/sha256").join(sample.layer.hex());
-    fs::write(path, b"layer cOntent").unwrap();
+    fs::write(sample.blob(&sample.layer), b"layer cOntent").unwrap();
     assert!(image.layers().next().unwrap().unwrap().finish().is_err());
+    assert!(sign(&sample.folder, &SigningKey::generate().unwrap()).is_err());
 }
 
 #[test]
-fn a_missing_image_and_a_foreign_processor_are_refused() {
+fn an_image_for_another_processor_is_not_signed() {
     let sample = sample("foreign", "s390x");
-    let failure = Image::open(&sample.folder, &sample.image).unwrap_err();
+    let failure = sign(&sample.folder, &SigningKey::generate().unwrap()).unwrap_err();
     assert_eq!(failure.code(), ErrorCode::Invalid);
-    let unknown = Digest::from_sha256([0; 32]);
-    let failure = Image::open(&sample.folder, &unknown).unwrap_err();
-    assert_eq!(failure.code(), ErrorCode::MissingProof);
 }
