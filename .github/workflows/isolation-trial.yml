@@ -14,7 +14,7 @@ permissions:
 jobs:
   trial:
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,4 +33,5 @@ jobs:
       - name: Build
         run: rustup toolchain install && cargo build --workspace --locked
       - name: Run three Cubes with it
+        timeout-minutes: 3
         run: sudo env QF_THROWAWAY_MACHINE=yes sh tests/isolation/trial.sh target/debug images

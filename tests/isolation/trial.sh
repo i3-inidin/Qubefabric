@@ -11,8 +11,12 @@ fi
 here=$(cd "$(dirname "$0")" && pwd)
 data=/var/lib/qubefabric-prototype/cubes
 work=$(mktemp -d)
-bin=$1
 images=$2
+# The services have users of their own and must reach the programs.
+chmod 755 "$work"
+mkdir "$work/bin"
+cp "$1"/qf "$1"/qf-* "$work/bin"
+bin=$work/bin
 password="only for tests"
 failed=0
 
@@ -38,14 +42,14 @@ check() { # check <text> <command...>
     fi
 }
 eventually() {
-    for _ in $(seq 200); do
+    for _ in $(seq 100); do
         "$@" && return 0
         sleep 0.1
     done
     return 1
 }
 # Without a person: this is about isolation, not about permission.
-helper() { "$bin/qf-runtime" "$@"; }
+helper() { timeout 25 "$bin/qf-runtime" "$@"; }
 start() { # start <name> <image> <script> [<memory>]
     digest=$(jq -r '.manifests[0].digest' "$images/$2/index.json")
     jq -n --arg image "$digest" --arg script "$3" --argjson memory "${4:-512}" '{
@@ -56,7 +60,7 @@ start() { # start <name> <image> <script> [<memory>]
     }' | helper start "$1" "$images/$2"
 }
 last() { # last <name> <text>: the Cube says this now
-    tail -n 1 "$data/$1/output.log" 2>/dev/null | grep -q -- "$2"
+    tail -n 1 "$data/$1/output.log" | grep -q -- "$2"
 }
 said() { grep -q -- "$2" "$data/$1/output.log"; }
 
@@ -67,7 +71,10 @@ printf 'a passphrase for tests\na passphrase for tests\n' | "$bin/qf" account ke
 echo yes | "$bin/qf-setup" start-over admin "$work/admin.pub.pem" >/dev/null
 "$bin/qf" image key "$work/images.pem" >/dev/null
 echo yes | "$bin/qf" image sign "$images/postgres" --key "$work/images.pem" --source test --offline >/dev/null
-helper trust <"$work/images.pub.pem"
+if ! helper trust <"$work/images.pub.pem"; then
+    cat "$work/host.log"
+    exit 1
+fi
 
 echo "Three Cubes, each with a kernel of its own"
 ask="PGPASSWORD='$password' PGCONNECT_TIMEOUT=2 psql -h db -U postgres"
