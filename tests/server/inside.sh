@@ -108,6 +108,10 @@ cube)
     systemctl daemon-reload
     check "the limit survives a change of other services" limit
 
+    check "a role for connections is activated" qf role activate connections
+    check "a connection is allowed" qf connection allow --from web --to late --port 8080
+    check "its preview says that the other Cube does not exist yet" names "no Cube late has ever been started"
+
     echo "== The services fail"
     pkill -KILL -x qf-audit
     check "a service that ends is started again" eventually all_services
@@ -126,6 +130,8 @@ restarted)
     check "the Cube ended with the server" says web "the server was restarted"
     qf image trusted >/tmp/output 2>&1
     check "the trusted key is still known" missing "no key is trusted"
+    qf connection list >/tmp/output 2>&1
+    check "the permitted connection as well" names "web -> late:8080"
     check "a role is activated" qf role activate operation
     check "the Cube starts again" qf cube start web --manifest "$PWD/web.json" --images "$PWD/images/web"
     check "it is a new run" says web "Instance  web-2"
@@ -174,6 +180,10 @@ reset)
     check "the administrator signs in" login
     qf image trusted >/tmp/output 2>&1
     check "the old key does not come back" names "no key is trusted"
+    qf connection list >/tmp/output 2>&1
+    check "nor does the old permission" names "no connection is allowed"
+    qf connection log web >/tmp/output 2>&1
+    check "the running Cube has lost its rights" lost_rights
     check "the reset is still noticed" server "a counter in the security chip"
     rm /root/backup.json
     ;;

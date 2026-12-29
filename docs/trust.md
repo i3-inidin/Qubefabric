@@ -69,20 +69,20 @@ Before it signs, the issuer asks the local authority which state is in force.
 
 - Each run gets at most one identity. The number of the run only increases.
 - The private key stays in the memory of the program that watches the Cube. It
-  is not stored in a file, and the program inside the Cube cannot reach it.
+  is not stored in a file, and neither the program inside the Cube nor its endpoint can
+  reach it.
 - After a restart, nothing of the old identity fits any more.
 
 `qf cube status` shows the short name of the identity and of the signing key.
 
 An identity permits nothing by itself. What people may do is explained in
-[permission](permission.md). Protected connections, which will use the identity,
-follow in area 2.
+[permission](permission.md). How two runs prove themselves to each other is explained
+in [connections](connections.md).
 
 ## Not covered yet
 
 | Missing | Planned with |
 |---|---|
-| Expiry of an identity, which needs trusted time | area 2 |
-| Withdrawing an identity while its Cube runs | area 2 |
+| Withdrawing a single identity while its Cube runs. Today the Cube is stopped or its connections are withdrawn | area 6 |
 | Looking for new weaknesses of images in use | area 6 |
 | Proof of origin by the maker of an image, more than one database for weaknesses | area 6 |

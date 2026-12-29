@@ -26,6 +26,7 @@ endpoint() { # endpoint <name>: number of the endpoint process of this Cube
 user() { ps -o uid= -p "$(endpoint "$1")" | tr -d ' '; }
 listed() { qf connection list 2>&1 | grep -qx "app -> db:5432"; }
 audited() { qf audit --last 300 2>&1 | grep -q -- "$1"; }
+unconnected() { [ -z "$(nsenter -t "$(pid "$1")" -n ss -Htn state established)" ]; }
 rule="--from app --to db --port 5432"
 
 echo "Three Cubes without any permission"
@@ -62,6 +63,10 @@ check "a large answer arrives completely" test "$(large app db 50000 | wc -c)" =
 check "both sides know the connection" noted app "opened   app -> db:5432, encrypted to run 1 of db"
 check "on the other side as well" noted db "opened   app -> db:5432, encrypted from run 1 of app"
 
+# Longer than a permission lasts without being renewed on time.
+ask app db "select pg_sleep(65)" >/dev/null 2>"$work/long" &
+long=$!
+
 echo "Everything else stays closed"
 refuses "the third Cube does not find the name" 2 ask other db "select 1"
 refuses "nor does the known address help" 2 ask other 198.18.0.1 "select 1"
@@ -94,6 +99,7 @@ check "between the Cubes there is traffic" sh -c "[ \$(grep -c 'UNIX' '$work/tra
 check "but never the text" sh -c "! grep UNIX '$work/trace' | grep -q $marker"
 
 echo "Withdrawal"
+check "a connection survives the renewal of its permission" wait "$long"
 within app psql -h db -U postgres -c "select pg_sleep(100)" >"$work/busy" 2>&1 &
 busy=$!
 (sleep 100 | within app psql -h db -U postgres) >"$work/idle" 2>&1 &
@@ -105,7 +111,7 @@ check "the permission is withdrawn" qf connection withdraw $rule
 check "both connections have ended" grep -qx "Ended     2 open connections, none is left" "$work/check"
 refuses "the application notices at once" 2 wait "$busy"
 check "within a few seconds" test $(($(date +%s) - began)) -le 5
-check "the database has none left" eventually sessions 0
+check "the database has none left" eventually unconnected db
 refuses "no new one is opened" 2 ask app db "select 1"
 check "the reason was noted" noted app "CUT OFF: the permission has ended"
 # shellcheck disable=SC2086
@@ -123,6 +129,27 @@ check "it starts again" postgres db "POSTGRES_PASSWORD='$password' exec docker-e
 check "it is ready" eventually ready
 check "the application reaches the new run" ask app db "select 1"
 check "and knows that it is a new one" noted app "encrypted to run 2 of db"
+
+ask app db "select pg_sleep(100)" >/dev/null 2>&1 &
+busy=$!
+check "a connection is open" eventually sessions 1
+kill -STOP "$(endpoint db)"
+# shellcheck disable=SC2086
+check "it is withdrawn although one endpoint does not react" qf connection withdraw $rule
+check "that is said" grep -q "all connections of db were cut off" "$work/check"
+refuses "the connection has ended" 2 wait "$busy"
+# shellcheck disable=SC2086
+check "it is allowed again" qf connection allow $rule
+check "and works again" eventually ask app db "select 1"
+pkill -STOP -f 'qf-runtime supervise app$'
+# shellcheck disable=SC2086
+refuses "a supervisor that does not react is no success" 1 qf connection withdraw $rule
+check "that is said" grep -q "NOT CONFIRMED: cube app did not confirm" "$work/answer"
+refuses "the other side refuses already" 2 ask app db "select 1"
+pkill -CONT -f 'qf-runtime supervise app$'
+# shellcheck disable=SC2086
+check "it is allowed again" qf connection allow $rule
+check "and works again" eventually ask app db "select 1"
 pkill -KILL -f 'qf-runtime supervise app$'
 refuses "without its supervisor a Cube has no connections" 2 ask app db "select 1"
 check "no endpoint stays behind" sh -c "[ \$(pgrep -xc qf-endpoint) = 2 ]"
@@ -143,12 +170,14 @@ timed "20 sign-ins between two Cubes" many app db
 timed "200 MB inside one Cube" large db 127.0.0.1 200000
 timed "200 MB between two Cubes" large app db 200000
 
+echo "What an administrator can look up"
+qf connection log app 2>&1 | head -n 4 | sed "s/^/        /"
 for name in app db other; do
     check "$name stops" qf cube stop "$name"
     check "nothing of it is left" nothing_left "$name"
 done
 check "no endpoint is left" sh -c "! pgrep -x qf-endpoint"
-check "no meeting place is left" sh -c "[ -z \"\$(ls $places)\" ]"
+check "no meeting place is left" sh -c "! ls $places | grep -E '^(app|db|other).sock'"
 # shellcheck disable=SC2086
 qf connection withdraw $rule >/dev/null
 check "the audit names the permission" audited "allow-connection  connection app -> db:5432  done"

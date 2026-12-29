@@ -3,6 +3,7 @@
 use qf_types::{ErrorCode, Failure};
 
 use crate::cube::Cube;
+use crate::refresh::remove_places;
 use crate::status::is_occupied;
 use crate::{bundle, runc};
 
@@ -15,5 +16,6 @@ pub(crate) fn clean_up(cube: &Cube, instance: &str) -> Result<(), Failure> {
         let text = format!("processes of {instance} cannot be ended");
         return Err(Failure::new(ErrorCode::UnknownOutcome, text));
     }
+    remove_places(cube.name())?;
     bundle::remove(cube)
 }

@@ -42,9 +42,14 @@ pub(crate) fn prepare() -> Result<(), Failure> {
     // On this device, the whole range then belongs to the Cube. Addresses
     // outside of it remain unreachable.
     let range = format!("{OWN_ADDRESS}/15");
-    let mut ip = Command::new(find(IP, "iproute2")?);
-    ip.args(["address", "add", &range, "dev", "lo"]);
-    run(ip, "")?;
+    for words in [
+        &["link", "set", "dev", "lo", "up"][..],
+        &["address", "add", &range, "dev", "lo"],
+    ] {
+        let mut ip = Command::new(find(IP, "iproute2")?);
+        ip.args(words);
+        run(ip, "")?;
+    }
     let mut nft = Command::new(find(NFT, "nftables")?);
     nft.args(["-f", "-"]);
     run(nft, &rules())

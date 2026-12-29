@@ -9,6 +9,7 @@ removes it again. Both show first what they would do and wait for your `yes`.
 |---|---|
 | Debian 13 with systemd | The only system this is tested on |
 | The package `runc` | Creates the isolated processes |
+| The packages `iproute2` and `nftables` | Lead the connections of a Cube to its endpoint |
 | Rust, `gcc`, `libssl-dev`, `pkg-config` | Only for building. There are no finished packages yet |
 | A security chip (TPM 2.0) | Notices when the server is reset to an older state. Without one you have to say so, see below |
 
@@ -45,7 +46,7 @@ qf server
 | `/opt/qubefabric-prototype` | The programs |
 | `/usr/local/bin/qf`, `/usr/local/sbin/qf-setup` | Links to two of them |
 | `/etc/systemd/system/qubefabric-prototype.service` | The only entry in systemd |
-| `/var/lib/qubefabric-prototype` | Accounts, trusted keys, audit and Cubes |
+| `/var/lib/qubefabric-prototype` | Accounts, trusted keys, permitted connections, audit and Cubes |
 | `/run/qubefabric-prototype` | Connections between the services, gone after a restart |
 | `/sys/fs/cgroup/qubefabric-prototype` | Limits of the running Cubes, gone after a restart |
 | One counter in the security chip | See below |
@@ -63,12 +64,16 @@ systemd starts `qf-host` together with the server, without anybody signing in.
 | `qf-api` | Talks to administrators and checks their orders | none of its own |
 | `qf-audit` | Writes the audit | its own files only |
 | `qf-issuer` | Gives every run of a Cube its identity | its own key, and the question which state is in force |
-| `qf-local` | Confirms accounts and trusted keys | its own file and the counter |
+| `qf-local` | Confirms accounts, trusted keys and permitted connections | its own file and the counter |
+
+In addition, every running Cube has a `qf-endpoint` for its
+[connections](connections.md).
 
 All except `qf-host` have a user number of their own that nobody can sign in
 with. Each one only answers those it is meant for.
 
-Running Cubes do not depend on the services. They continue if all of them fail.
+Running Cubes do not depend on the services. They continue if all of them fail. Only
+their connections end after five minutes if nobody can confirm them any more.
 
 **Limit:** `qf-host` believes what `qf-api` tells it. Whoever takes over `qf-api`
 cannot change accounts or the audit, but can start and stop Cubes and accept
@@ -79,7 +84,7 @@ image keys.
 You remove a trusted key because it was stolen. Later somebody restores a backup.
 Without protection, the stolen key would be valid again.
 
-Therefore every change of accounts and trusted keys also raises a counter in the
+Therefore every change of accounts, trusted keys and permitted connections also raises a counter in the
 security chip, which can never go down. If the file does not match the counter,
 nobody can sign in any more, and the reason is shown. The same happens if the chip
 or its counter is gone. Running Cubes continue.
@@ -92,7 +97,7 @@ that exists nevertheless is left alone. Nobody notices a reset then. **After res
 
 **Limits:**
 
-- Only accounts and trusted keys are covered, not the audit and not Cubes.
+- Only accounts, trusted keys and permitted connections are covered, not the audit and not Cubes.
 - The chip of a virtual machine only helps if it is not reset together with the
   disk.
 - Whoever is root can start over at any time.
@@ -107,7 +112,7 @@ valid for five minutes, counted from the start of the server and not by the cloc
 |---|---|
 | Server | a state was lost or could no longer be confirmed |
 | Epoch | the authority starts over |
-| Revision | an account or a trusted key changes |
+| Revision | an account, a trusted key or a permitted connection changes |
 
 ## Remove
 

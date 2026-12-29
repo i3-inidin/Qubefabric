@@ -40,7 +40,10 @@ pub(crate) fn build(
         "cannot write the names of other Cubes",
     )?;
 
-    let user = user::resolve(manifest.user.as_ref().unwrap_or(&image.defaults().user), &root)?;
+    let user = user::resolve(
+        manifest.user.as_ref().unwrap_or(&image.defaults().user),
+        &root,
+    )?;
     let plan = Plan {
         name: cube.name(),
         instance,

@@ -7,14 +7,14 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use qf_protocol::receive;
-use qf_service::supervisors;
+use qf_service::{meeting_place, supervisors};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 use serde::{Deserialize, Serialize};
 
 use crate::cube::Cube;
 
 /// Longer than a supervisor needs, even if it has to end the endpoint.
-const PATIENCE: Duration = Duration::from_secs(30);
+const PATIENCE: Duration = Duration::from_secs(12);
 
 /// How the new permissions took effect.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,6 +61,20 @@ pub(crate) fn open(name: &Id) -> Result<UnixListener, Failure> {
     UnixListener::bind(&path).or_fail(ErrorCode::Unavailable, "cannot supervise")
 }
 
-pub(crate) fn path(name: &Id) -> PathBuf {
+/// Removes the places where the run could be reached. Not every supervisor
+/// lives long enough to do that itself.
+pub(crate) fn remove_places(name: &Id) -> Result<(), Failure> {
+    for path in [path(name), meeting_place(name)] {
+        match fs::remove_file(path) {
+            Err(error) if error.kind() != ErrorKind::NotFound => {
+                return Err(error).or_fail(ErrorCode::Unavailable, "cannot remove a socket");
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn path(name: &Id) -> PathBuf {
     supervisors().join(format!("{name}.sock"))
 }

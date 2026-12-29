@@ -5,17 +5,15 @@
 //! permissions.
 
 use std::collections::VecDeque;
-use std::fs;
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use qf_crypto::PublicKey;
 use qf_flow::link::{Event, Order};
 use qf_protocol::send;
-use qf_service::meeting_place;
-use qf_types::{ErrorCode, Failure, Id, OrFail, date, printable};
+use qf_types::{ErrorCode, Failure, OrFail, date, printable};
 
 use crate::admission::Papers;
 use crate::cube::Cube;
@@ -32,6 +30,9 @@ const RETRY: Duration = Duration::from_secs(2);
 /// How long the endpoint may take for an answer.
 const PATIENCE: Duration = Duration::from_secs(5);
 
+/// More messages have to wait. An endpoint that talks a lot only slows itself down.
+const QUEUE: usize = 256;
+
 /// Everything the keeper waits for.
 pub(crate) enum News {
     /// The endpoint of this number says something.
@@ -46,12 +47,11 @@ pub(crate) enum News {
 
 /// The thread that keeps the endpoint.
 pub(crate) struct Keeper {
-    news: Sender<News>,
+    news: SyncSender<News>,
     thread: JoinHandle<()>,
 }
 
 struct Work {
-    name: Id,
     papers: Box<dyn Papers>,
     first_user: u32,
     place: UnixListener,
@@ -60,7 +60,7 @@ struct Work {
     /// Number of the latest endpoint.
     number: u32,
     news: Receiver<News>,
-    sender: Sender<News>,
+    sender: SyncSender<News>,
     /// What arrived while waiting for something else.
     waiting: VecDeque<News>,
     /// The latest one that was written down.
@@ -81,12 +81,11 @@ impl Keeper {
         papers: Box<dyn Papers>,
     ) -> Result<Self, Failure> {
         let what = "cannot connect the Cube";
-        let (sender, news) = channel();
+        let (sender, news) = sync_channel(QUEUE);
         // Open before the first permissions are fetched: a change from then on
         // finds somebody to tell.
         let requests = refresh::open(cube.name())?;
         let mut work = Work {
-            name: cube.name().clone(),
             papers,
             first_user,
             place: open_place(cube.name())?,
@@ -110,7 +109,7 @@ impl Keeper {
                 }
             }
         });
-        let (ready, result) = channel();
+        let (ready, result) = sync_channel(1);
         // This thread stays in the network of the Cube, and the endpoint lives
         // no longer than the thread.
         let thread = std::thread::spawn(move || {
@@ -312,7 +311,7 @@ impl Work {
         let _ = self.log.write(line.as_bytes());
     }
 
-    fn close(mut self) {
+    fn close(&mut self) {
         if let Some((endpoint, _)) = self.endpoint.take() {
             endpoint.finish();
             // What the endpoint said last.
@@ -325,8 +324,6 @@ impl Work {
                 }
             }
         }
-        let _ = fs::remove_file(meeting_place(&self.name));
-        let _ = fs::remove_file(refresh::path(&self.name));
     }
 }
 

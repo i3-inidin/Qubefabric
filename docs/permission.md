@@ -29,6 +29,7 @@ An account *holds* roles. Holding one changes nothing until it is activated, for
 | `operation` | Start a Cube, ask it to stop | no |
 | `forced-end` | End a Cube that does not stop in time, unsaved work is lost | yes |
 | `image-trust` | Decide whose signatures count for images | yes, for a new key |
+| `connections` | Decide which Cubes may reach each other | yes, for a new permission |
 
 *Fresh proof* means that the passphrase is asked for again, for this very order.
 

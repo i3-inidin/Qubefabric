@@ -6,7 +6,7 @@ use std::os::unix::fs::{PermissionsExt, chown};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::SyncSender;
 use std::time::{Duration, Instant};
 
 use qf_flow::link::{Ear, Event, Order, say};
@@ -46,7 +46,7 @@ impl Endpoint {
         place: &UnixListener,
         first_user: u32,
         number: u32,
-        news: Sender<News>,
+        news: SyncSender<News>,
     ) -> Result<Self, Failure> {
         let program = std::env::current_exe().or_fail(ErrorCode::Unavailable, WHAT)?;
         let (link, theirs) = UnixStream::pair().or_fail(ErrorCode::Unavailable, WHAT)?;

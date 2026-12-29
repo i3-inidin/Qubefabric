@@ -219,8 +219,8 @@ fn data_flows_in_both_directions_and_each_ends_on_its_own() {
 
 #[test]
 fn withdrawal_ends_a_waiting_connection_on_either_side() {
-    let server = Server::new("withdrawal");
     for side in ["caller", "called", "expired"] {
+        let server = Server::new(side);
         let database = TcpListener::bind("127.0.0.1:0").unwrap();
         let wanted = rule("app", "db", database.local_addr().unwrap().port());
         let rules = [wanted.clone()];
@@ -305,7 +305,7 @@ fn whoever_has_no_permission_stays_out() {
 fn an_impostor_cannot_answer_for_the_database() {
     let server = Server::new("impostor");
     let wanted = rule("app", "db", 5432);
-    let app = server.endpoint("app", &[wanted.clone()]);
+    let app = server.endpoint("app", std::slice::from_ref(&wanted));
     let other = server.endpoint("other", &[]);
     let (here, there) = UnixStream::pair().unwrap();
     let mut channel = other.key.answer(there).unwrap();

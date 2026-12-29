@@ -7,7 +7,7 @@ virtual machine is fine. The first two steps are explained in
 ## 1. Build and install
 
 ```sh
-sudo apt install runc skopeo jq curl gcc git libssl-dev pkg-config
+sudo apt install runc nftables skopeo jq curl gcc git libssl-dev pkg-config
 cargo build --workspace --release
 target/release/qf account key admin.key
 sudo target/release/qf-setup install admin admin.pub.pem
@@ -92,6 +92,8 @@ sudo nsenter -t <process> -n curl http://127.0.0.1:8080/
 ```
 
 Its output is in `/var/lib/qubefabric-prototype/cubes/web/output.log`.
+
+To let two Cubes talk to each other, continue with [connections](connections.md).
 
 ## Run all tests
 
