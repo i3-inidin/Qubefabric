@@ -52,3 +52,8 @@ sequenceDiagram
 - A rule names services, not runs. It stays valid over restarts.
 - No way to the internet and none from outside. That is area 5.
 - The database keeps its data in memory. Volumes are area 3.
+- The keys of a single connection are not renewed. It must not carry more than about
+  380 GB.
+
+How it is used and what happens on failure is described in
+[connections](connections.md).

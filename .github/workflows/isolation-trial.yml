@@ -1,0 +1,36 @@
+# Tries Cubes with a kernel of their own in user space (gVisor). Only tells what
+# works, nothing depends on it yet.
+name: isolation trial
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["area-*"]
+    paths: ["tests/isolation/**", ".github/workflows/isolation-trial.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install gVisor in a fixed version
+        run: |
+          base=https://storage.googleapis.com/gvisor/releases/pool/20261229.0/binary-amd64
+          curl -fsSL -o /tmp/runsc.deb "$base/runsc.deb"
+          echo "8055d070336022be770d6a24916b0528c381ca7a1210f7bfb23912384e274ae5  /tmp/runsc.deb" | sha256sum --check
+          sudo dpkg --unpack /tmp/runsc.deb
+          command -v runsc && runsc --version
+      - name: Fetch test images and tools
+        run: |
+          mkdir images && sh tests/cube/images.sh images
+          sudo apt-get install -y -qq --no-install-recommends nftables >/dev/null
+      - name: Build
+        run: rustup toolchain install && cargo build --workspace --locked
+      - name: Run three Cubes with it
+        run: sudo env QF_THROWAWAY_MACHINE=yes sh tests/isolation/trial.sh target/debug images

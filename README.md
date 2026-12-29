@@ -23,7 +23,7 @@ six areas. Each one ends with something you can try out.
 | Area | What you can do afterwards | State |
 |---|---|---|
 | **1 · A Cube runs** | Install Qubefabric, start a verified container image, look at its state, stop it | 🟢 Finished |
-| **2 · Protected connection** | Let an application use a database over an encrypted connection, while a third Cube is kept out | ⚪ Planned |
+| **2 · Protected connection** | Let an application use a database over an encrypted connection, while a third Cube is kept out | 🟡 In review |
 | **3 · Lasting operation** | Keep data on encrypted volumes, and find everything running again after a restart | ⚪ Planned |
 | **4 · Web interface** | Sign in, create Cubes, allow connections, read logs in the browser | ⚪ Planned |
 | **5 · Reachable from outside** | Publish a website, allow or block access to the internet | ⚪ Planned |
@@ -113,8 +113,8 @@ This is the complete picture. The right column shows when a function arrives.
 
 | Function | What it means | When |
 |---|---|---|
-| Encrypted connections | Between all Cubes, even on the same server | Area 2 |
-| Rules between services | By service, direction and port, not by network address | Area 2 |
+| Encrypted connections | Between all Cubes, even on the same server | 🟡 Area 2 |
+| Rules between services | By service, direction and port, not by network address | 🟡 Area 2 |
 | Entrance and exit | Publish a service. Outgoing internet access is off until you allow it | Area 5 |
 | Several locations | Servers of different providers without a shared private network | Several servers |
 
@@ -193,7 +193,7 @@ reserved for replaceable parts of the platform itself, such as the entrance.
 |---|---|
 | Own code | Rust, the web interface in TypeScript |
 | Signatures | ML-DSA-65, made to withstand quantum computers |
-| Connections | TLS 1.3 with ML-KEM and ML-DSA, first candidate for area 2 |
+| Connections | TLS 1.3 with X25519MLKEM768, ML-DSA-65 and AES-256-GCM |
 | Containers | OCI images, started with `runc` |
 | Server | Debian 13 for the prototype, Ubuntu 24.04 is planned as well |
 
