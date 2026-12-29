@@ -7,6 +7,7 @@ use crate::cube::{Cube, Lock};
 use crate::group::{is_occupied, memory};
 use crate::process::Process;
 use crate::record::{End, Phase, Record, now};
+use crate::wanted;
 
 /// The real state of a Cube.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +46,8 @@ pub struct Report {
     pub memory_limit_mib: u64,
     /// What the Cube is doing.
     pub state: State,
+    /// Why it is not running although it is supposed to.
+    pub waiting: Option<String>,
 }
 
 /// Looks at a Cube.
@@ -82,6 +85,7 @@ pub fn status(cube: &Cube) -> Result<Report, Failure> {
         identity: record.identity,
         memory_limit_mib: record.memory_mib,
         state,
+        waiting: wanted::reason(cube),
     })
 }
 
@@ -169,6 +173,9 @@ impl std::fmt::Display for Report {
             State::Ended(end) => format!("ended, {end}"),
         };
         writeln!(f, "State     {state}")?;
+        if let Some(reason) = &self.waiting {
+            writeln!(f, "Waiting   {}", reason.replace('\n', "\n          "))?;
+        }
         writeln!(f, "Instance  {}", self.instance)?;
         writeln!(f, "Image     {}", self.image)?;
         write!(f, "Signed by {}", self.signer)?;

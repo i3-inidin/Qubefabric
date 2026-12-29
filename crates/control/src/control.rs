@@ -19,6 +19,8 @@ use crate::views;
 /// Failed sign-ins are recorded at most this often, with their number.
 /// Otherwise anybody could fill the disk with them.
 const REFUSAL_INTERVAL: Duration = Duration::from_secs(10);
+/// Most lines of the output of a Cube in one answer.
+const MOST_LINES: u32 = 5000;
 /// Added to an answer if the audit has a gap.
 pub(crate) const UNRECORDED: &str = "\nWARNING: this could not be recorded in the audit";
 
@@ -197,6 +199,10 @@ impl<E: Executor, J: Journal> Control<E, J> {
             }
             Command::Activate { role, minutes } => self.activate(caller, &role, minutes),
             Command::Status { cube } => self.look(&["status", name(&cube)?]),
+            Command::Output { cube, last } => {
+                let last = last.min(MOST_LINES).to_string();
+                self.look(&["output", name(&cube)?, &last])
+            }
             Command::TrustedKeys => self.look(&["trusted"]),
             Command::Connections => self.look(&["connections"]),
             Command::ConnectionLog { cube } => self.look(&["connection-log", name(&cube)?]),

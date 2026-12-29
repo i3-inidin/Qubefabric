@@ -127,6 +127,8 @@ fn cube(words: &[&str]) -> Action {
             let cube = (*name).to_owned();
             (name, Action::Ask(Command::Status { cube }))
         }
+        ["log", name] => (name, log(name, "100")),
+        ["log", name, "--last", count] => (name, log(name, count)),
         ["stop", name] => {
             let cube = (*name).to_owned();
             (name, Action::Change(Draft::Stop { cube }))
@@ -141,6 +143,16 @@ fn cube(words: &[&str]) -> Action {
         Ok(_) => action,
         Err(reason) => Action::Refuse(format!("invalid Cube name: {reason}")),
     }
+}
+
+fn log(cube: &str, count: &str) -> Action {
+    count.parse().map_or_else(
+        |_| Action::Refuse("the count must be a number".to_owned()),
+        |last| {
+            let cube = cube.to_owned();
+            Action::Ask(Command::Output { cube, last })
+        },
+    )
 }
 
 fn image(words: &[&str]) -> Action {
@@ -267,6 +279,8 @@ mod tests {
             "order abc",
             "audit --last 5",
             "cube status web",
+            "cube log web",
+            "cube log web --last 5",
             "image trusted",
             "connection list",
             "connection log db",

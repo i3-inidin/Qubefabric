@@ -70,7 +70,9 @@ fn replace(path: &Path, data: &[u8]) -> io::Result<()> {
         Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
         _ => {}
     }
-    File::create_new(path)?.write_all(data)
+    let mut file = File::create_new(path)?;
+    file.write_all(data)?;
+    file.sync_all()
 }
 
 /// Reads a small regular file. A pipe or device would block or never end.

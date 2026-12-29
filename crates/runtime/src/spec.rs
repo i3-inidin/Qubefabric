@@ -164,6 +164,8 @@ mod tests {
                 size_mib: 8,
             }],
             stop_timeout_seconds: 10,
+            restart: true,
+            source: Vec::new(),
         };
         describe(&Plan {
             name: &Id::parse("web").unwrap(),

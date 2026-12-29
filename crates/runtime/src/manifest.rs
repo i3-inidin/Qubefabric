@@ -23,6 +23,11 @@ pub struct Manifest {
     pub writable: Vec<Writable>,
     /// How long an orderly stop may take before it is reported as pending.
     pub stop_timeout_seconds: u32,
+    /// Whether the Cube is started again by itself after its program has ended
+    /// and after a restart of the server.
+    pub restart: bool,
+    /// The manifest as written.
+    pub source: Vec<u8>,
 }
 
 /// A temporary writable folder.
@@ -57,6 +62,12 @@ struct Document {
     #[serde(default)]
     volumes: Vec<serde_json::Value>,
     stop_timeout_seconds: u32,
+    #[serde(default = "yes")]
+    restart: bool,
+}
+
+const fn yes() -> bool {
+    true
 }
 
 impl Manifest {
@@ -105,6 +116,8 @@ impl Manifest {
             processes: document.processes,
             writable: document.writable,
             stop_timeout_seconds: seconds,
+            restart: document.restart,
+            source: data.to_vec(),
         })
     }
 }
@@ -169,6 +182,10 @@ mod tests {
         let manifest = Manifest::parse(&document(&[("writable", writable)])).unwrap();
         assert_eq!(manifest.memory_mib, 64);
         assert_eq!(manifest.writable[0].path, "/tmp");
+        assert!(manifest.restart);
+        let once = Manifest::parse(&document(&[("restart", false.into())])).unwrap();
+        assert!(!once.restart);
+        assert_eq!(Manifest::parse(&once.source).unwrap(), once);
     }
 
     #[test]

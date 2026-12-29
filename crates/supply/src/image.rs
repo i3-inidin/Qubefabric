@@ -15,7 +15,7 @@ use crate::places::read_small;
 use crate::trust::Approval;
 
 /// Largest accepted JSON document of an image.
-const DOCUMENT_LIMIT: u64 = 4 * 1024 * 1024;
+pub(crate) const DOCUMENT_LIMIT: u64 = 4 * 1024 * 1024;
 /// Largest accepted unpacked layer. Stops archives that expand without end.
 const LAYER_LIMIT: u64 = 8 * 1024 * 1024 * 1024;
 /// Beginning of the public names for statements about the origin of an image.
@@ -40,6 +40,7 @@ pub struct Defaults {
 #[derive(Debug)]
 pub struct Image {
     digest: Digest,
+    config: Digest,
     folder: PathBuf,
     defaults: Defaults,
     claims: BTreeMap<String, String>,
@@ -113,6 +114,7 @@ impl Image {
         command.extend(process.cmd.unwrap_or_default());
         Ok(Self {
             digest: *digest,
+            config: config_digest,
             folder: folder.to_owned(),
             defaults: Defaults {
                 user: process.user.unwrap_or_default(),
@@ -130,6 +132,19 @@ impl Image {
     #[must_use]
     pub const fn digest(&self) -> &Digest {
         &self.digest
+    }
+
+    pub(crate) fn folder(&self) -> &Path {
+        &self.folder
+    }
+
+    /// Everything the image consists of. Only layers have a known size here.
+    pub(crate) fn parts(&self) -> impl Iterator<Item = (&Digest, Option<u64>)> {
+        let documents = [(&self.digest, None), (&self.config, None)];
+        let layers = self.layers.iter();
+        documents
+            .into_iter()
+            .chain(layers.map(|layer| (&layer.packed, Some(layer.size))))
     }
 
     /// What the image says about its own origin.
@@ -198,7 +213,7 @@ fn read_document<T: serde::de::DeserializeOwned>(
     serde_json::from_slice(&data).or_fail(ErrorCode::Invalid, what)
 }
 
-fn open_blob(folder: &Path, digest: &Digest) -> Result<File, Failure> {
+pub(crate) fn open_blob(folder: &Path, digest: &Digest) -> Result<File, Failure> {
     let path = folder.join("blobs/sha256").join(digest.hex());
     // Only regular files: a pipe or device would block or never end.
     let regular = path.symlink_metadata().is_ok_and(|data| data.is_file());

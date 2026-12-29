@@ -8,8 +8,9 @@
 //!
 //! With `--without-chip` it leaves the security chip alone.
 //!
-//! **Not covered yet:** starting Cubes again after a restart of the server
-//! (area 3), and replacing itself with a newer version (area 6).
+//! It also keeps one helper running that starts Cubes again.
+//!
+//! **Not covered yet:** replacing itself with a newer version (area 6).
 
 mod helper;
 mod place;
@@ -43,6 +44,7 @@ fn run() -> Result<ExitCode, Failure> {
     for service in Service::STARTED {
         start::keep_running(service, place::listen(service)?, chip)?;
     }
+    start::keep_watching()?;
     answer(&own, Service::Host, &[Service::Api], |_, errand| {
         helper::run(&errand)
     })

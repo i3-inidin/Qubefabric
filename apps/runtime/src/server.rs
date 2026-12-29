@@ -1,8 +1,10 @@
 //! Describes the server itself.
 
+use std::process::{Command, Stdio};
+
 use qf_quorum::read;
 use qf_runtime::{Cube, State, status};
-use qf_types::Failure;
+use qf_types::{ErrorCode, Failure, OrFail};
 
 /// What an administrator should know about this server.
 pub fn describe() -> Result<String, Failure> {
@@ -18,7 +20,10 @@ pub fn describe() -> Result<String, Failure> {
         format!("State     revision {}", state.revision),
     ];
     for cube in Cube::all()? {
-        let text = match status(&cube).map(|report| report.state) {
+        let report = status(&cube);
+        let waits = matches!(&report, Ok(report) if report.waiting.is_some());
+        let text = match report.map(|report| report.state) {
+            Ok(State::Ended(_)) if waits => "waiting to be started again".to_owned(),
             Ok(State::Starting) => "starting".to_owned(),
             Ok(State::Running { .. }) => "running".to_owned(),
             Ok(State::Ending) => "ending".to_owned(),
@@ -28,4 +33,13 @@ pub fn describe() -> Result<String, Failure> {
         lines.push(format!("Cube      {:<12} {text}", cube.name().as_str()));
     }
     Ok(lines.join("\n"))
+}
+
+/// Whether the whole server is shutting down or restarting.
+pub fn is_shutting_down() -> Result<bool, Failure> {
+    let mut command = Command::new("/usr/bin/systemctl");
+    command.arg("is-system-running").env_clear();
+    let output = command.stdin(Stdio::null()).output();
+    let output = output.or_fail(ErrorCode::Unavailable, "cannot ask the system")?;
+    Ok(output.stdout.trim_ascii() == b"stopping")
 }

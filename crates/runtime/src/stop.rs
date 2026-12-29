@@ -9,6 +9,7 @@ use crate::cube::{Cube, create_private};
 use crate::process::Process;
 use crate::record::{End, Record};
 use crate::status::{Observed, observe, unclear};
+use crate::wanted;
 
 /// Time for cleaning up after the program has ended.
 const CLEANUP: Duration = Duration::from_secs(20);
@@ -32,7 +33,8 @@ pub enum Stopped {
     },
 }
 
-/// Asks the program to stop with the signal its image names and waits.
+/// Asks the program to stop and waits. The Cube is not started again by itself
+/// from then on, even if it is still running when this returns.
 ///
 /// With `force` the program is ended when its time is up, and loses unsaved
 /// work. It is asked first all the same. Forcing is a decision of the
@@ -43,6 +45,12 @@ pub enum Stopped {
 /// Fails if the Cube was never started, is just starting, or if its end cannot
 /// be proven.
 pub fn stop(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
+    wanted::forget(cube)?;
+    halt(cube, force)
+}
+
+/// Stops without changing what is supposed to run.
+pub(crate) fn halt(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
     let record = Record::load(cube)?.ok_or_else(|| {
         let text = format!("cube {} has never been started", cube.name());
         Failure::new(ErrorCode::Invalid, text)

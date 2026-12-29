@@ -1,11 +1,15 @@
 //! Keeps the latest output and connections of a Cube without ever filling the
 //! disk.
 
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
-use crate::cube::create_private;
+use qf_types::date;
+
+use crate::cube::{create_private, older};
+use crate::record::now;
 
 /// Size of one file. At most two exist: the current and the previous one.
 const FILE_LIMIT: u64 = 1024 * 1024;
@@ -24,6 +28,19 @@ impl Log {
         Self::limited(path, FILE_LIMIT)
     }
 
+    /// Continues the file: what a program said before it crashed is needed most
+    /// after it was started again.
+    fn resume(path: &Path) -> io::Result<Self> {
+        let mut options = OpenOptions::new();
+        let file = options.create(true).append(true).mode(0o600).open(path)?;
+        Ok(Self {
+            path: path.to_owned(),
+            size: file.metadata()?.len(),
+            file,
+            limit: FILE_LIMIT,
+        })
+    }
+
     fn limited(path: &Path, limit: u64) -> io::Result<Self> {
         Ok(Self {
             path: path.to_owned(),
@@ -37,7 +54,7 @@ impl Log {
     pub(crate) fn write(&mut self, data: &[u8]) -> io::Result<()> {
         let count = data.len() as u64;
         if self.size + count > self.limit {
-            fs::rename(&self.path, self.path.with_extension("previous.log"))?;
+            fs::rename(&self.path, older(&self.path))?;
             self.file = create_private(&self.path)?;
             self.size = 0;
         }
@@ -47,9 +64,11 @@ impl Log {
     }
 }
 
-/// Copies the output into the file until the writing side is closed.
-pub(crate) fn keep(reader: impl Read, path: &Path) -> io::Result<()> {
-    copy(reader, Log::open(path)?)
+/// Copies the output of a run into the file until the writing side is closed.
+pub(crate) fn keep(reader: impl Read, path: &Path, instance: &str) -> io::Result<()> {
+    let mut log = Log::resume(path)?;
+    log.write(format!("--- {instance}, {} UTC ---\n", date(now())).as_bytes())?;
+    copy(reader, log)
 }
 
 fn copy(mut reader: impl Read, mut log: Log) -> io::Result<()> {
@@ -72,7 +91,7 @@ mod tests {
     #[test]
     fn output_is_kept_but_limited() {
         let path = std::env::temp_dir().join(format!("qf-log-{}.log", std::process::id()));
-        let previous = path.with_extension("previous.log");
+        let previous = older(&path);
         copy(&[b'x'; 50_000][..], Log::limited(&path, 10_000).unwrap()).unwrap();
         let size = |path: &Path| fs::metadata(path).unwrap().len();
         let mode = fs::metadata(&path).unwrap().permissions().mode();

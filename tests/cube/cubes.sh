@@ -127,6 +127,8 @@ cp -r "$images/box" "$work/damaged"
 layer=$(jq -r '.layers[0].digest | sub("sha256:"; "")' \
     "$work/damaged/blobs/sha256/$(digest box | cut -d: -f2)")
 printf 'X' | dd of="$work/damaged/blobs/sha256/$layer" bs=1 seek=5000 conv=notrunc 2>/dev/null
+# The undamaged part from the starts before would be used otherwise.
+rm "/var/lib/qubefabric-prototype/images/blobs/sha256/$layer"
 manifest box '["/bin/true"]'
 refuses "a changed image is refused despite its signature" 1 \
     qf cube start changed --manifest "$work/box.json" --images "$work/damaged"

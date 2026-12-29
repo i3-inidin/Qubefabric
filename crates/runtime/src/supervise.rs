@@ -49,7 +49,8 @@ pub fn supervise(
         }
     };
     let file = cube.log_file();
-    let writer = thread::spawn(move || log::keep(output, &file));
+    let name = instance.clone();
+    let writer = thread::spawn(move || log::keep(output, &file, &name));
     // The start command may have been interrupted. The Cube runs regardless.
     let _ = writeln!(answer, "{STARTED}");
     let _ = answer.flush();

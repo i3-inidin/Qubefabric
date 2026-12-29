@@ -45,7 +45,7 @@ manifest() { # manifest <image> <command as JSON or null>
     jq -n --arg image "$(digest "$1")" --argjson command "$2" '{
         version: 1, label: "L1", image: $image, command: $command,
         memoryMib: 64, cpuPercent: 100, processes: 64,
-        writable: [{ path: "/tmp", sizeMib: 32 }], stopTimeoutSeconds: 5
+        writable: [{ path: "/tmp", sizeMib: 32 }], stopTimeoutSeconds: 5, restart: false
     }' >"$work/$1.json"
 }
 start() { qf cube start "$1" --manifest "$work/$2.json" --images "$images/$2"; }

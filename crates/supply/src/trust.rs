@@ -13,7 +13,7 @@ use crate::places::{Places, read_small};
 
 /// An ML-DSA-65 signature has 3309 bytes.
 const SIGNATURE_LIMIT: u64 = 8192;
-const DOCUMENT_LIMIT: u64 = 16 * 1024 * 1024;
+pub(crate) const DOCUMENT_LIMIT: u64 = 16 * 1024 * 1024;
 
 /// Proof that a trusted key has signed exactly this image. It can only be
 /// obtained from [`Trust::approve`], and no image opens without it.

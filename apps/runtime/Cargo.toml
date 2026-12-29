@@ -13,6 +13,7 @@ path = "src/main.rs"
 doc = false
 
 [dependencies]
+qf-audit.workspace = true
 qf-capability.workspace = true
 qf-crypto.workspace = true
 qf-identity.workspace = true

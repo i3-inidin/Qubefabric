@@ -127,14 +127,18 @@ cube)
 restarted)
     check "all services are running" eventually all_services
     check "the administrator signs in" login
-    check "the Cube ended with the server" says web "the server was restarted"
+    check "the Cube runs again, without anybody ordering it" eventually says web "State     running"
+    check "it is a new run" says web "Instance  web-2"
+    qf cube log web >/tmp/output 2>&1
+    check "its earlier output is still there" names "^--- web-1, "
+    check "its program had finished in order" names "exiting"
+    qf audit >/tmp/output 2>&1
+    check "the audit names the start" names "server  start-again  cube web  done  as web-2"
     qf image trusted >/tmp/output 2>&1
     check "the trusted key is still known" missing "no key is trusted"
     qf connection list >/tmp/output 2>&1
     check "the permitted connection as well" names "web -> late:8080"
     check "a role is activated" qf role activate operation
-    check "the Cube starts again" qf cube start web --manifest "$PWD/web.json" --images "$PWD/images/web"
-    check "it is a new run" says web "Instance  web-2"
 
     echo "== Another Cube starts while a removal waits for its confirmation"
     mkfifo /var/tmp/answer
@@ -157,7 +161,9 @@ restarted)
     check "the new Cube stops" qf cube stop late
 
     echo "== A Cube ends while nobody watches it"
-    check "it starts" qf cube start lost --manifest "$PWD/web.json" --images "$PWD/images/web"
+    jq ".restart = false" web.json >once.json
+    chmod a+r once.json
+    check "it starts" qf cube start lost --manifest "$PWD/once.json" --images "$PWD/images/web"
     pkill -KILL -f 'qf-runtime supervise lost'
     kill -KILL "$(jq -r .phase.pid /var/lib/qubefabric-prototype/cubes/lost/state.json)"
     check "its end is not made up" eventually says lost "the reason was not observed"

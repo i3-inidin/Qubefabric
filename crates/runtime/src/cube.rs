@@ -17,6 +17,9 @@ pub struct Cube {
     folder: PathBuf,
 }
 
+/// Copies of all images that were ever started here.
+pub(crate) const STOCK: &str = "/var/lib/qubefabric-prototype/images";
+
 /// The two jobs that exclude each other or prove that somebody is at work.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Lock {
@@ -50,6 +53,12 @@ impl Cube {
         self.folder.join("state.json")
     }
 
+    /// The manifest of a Cube that is supposed to run. It exists as long as
+    /// that is so.
+    pub(crate) fn wanted_file(&self) -> PathBuf {
+        self.folder.join("wanted.json")
+    }
+
     /// Configuration and file system of the current run.
     pub(crate) fn bundle(&self) -> PathBuf {
         self.folder.join("bundle")
@@ -58,6 +67,11 @@ impl Cube {
     /// What the program wrote to its output.
     pub(crate) fn log_file(&self) -> PathBuf {
         self.folder.join("output.log")
+    }
+
+    /// The part of the output before that.
+    pub(crate) fn older_log_file(&self) -> PathBuf {
+        older(&self.log_file())
     }
 
     /// Which connections were opened, ended and refused in the latest run.
@@ -152,6 +166,11 @@ impl Cube {
             Lock::Supervisor => "supervisor.lock",
         })
     }
+}
+
+/// Where the content of a log goes when the file gets too large.
+pub(crate) fn older(log: &Path) -> PathBuf {
+    log.with_extension("previous.log")
 }
 
 /// Creates or empties a file that only root may read. Output and state of a

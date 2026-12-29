@@ -15,6 +15,9 @@ Sign in:
 Look, always possible:
   qf server                       show the server and its protection
   qf cube status <name>           show what the Cube is really doing
+  qf cube log <name> [--last <number>]
+                                  show what the Cube has written, 100 lines
+                                  without a number
   qf image trusted                list the accepted image keys
   qf connection list              show which Cubes may reach each other
   qf connection log <name>        show which connections of a Cube were opened,

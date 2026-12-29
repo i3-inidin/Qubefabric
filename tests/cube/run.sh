@@ -38,6 +38,7 @@ if [ "$part" != connections ]; then
     . "$here/cubes.sh"
     . "$here/changes.sh"
     . "$here/audit.sh"
+    . "$here/restart.sh"
 fi
 [ "$part" = cubes ] || . "$here/connections.sh"
 

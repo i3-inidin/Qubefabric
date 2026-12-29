@@ -51,14 +51,18 @@ const UNIT_FOLDERS: [&str; 4] = [
 
 /// First line of the unit file. It tells the own one from any other.
 const UNIT_MARK: &str = "# Installed by qf-setup of Qubefabric. Remove it with: qf-setup remove";
-/// `KillMode=process`: Cubes continue when the service ends.
+/// `KillMode=process`: Cubes continue when the service ends. `ExecStop` only acts
+/// when the whole server shuts down. Every Cube then gets the time its manifest
+/// names, which is an hour at most.
 const UNIT_TEXT: &str = "\
 [Unit]
 Description=Qubefabric prototype
-After=local-fs.target
+After=local-fs.target network.target
 
 [Service]
 ExecStart=/opt/qubefabric-prototype/qf-host
+ExecStop=/opt/qubefabric-prototype/qf-runtime shutdown
+TimeoutStopSec=3700
 KillMode=process
 Restart=always
 RestartSec=1

@@ -11,18 +11,22 @@ use qf_types::{ErrorCode, Failure, Generation, OrFail};
 
 use crate::bundle;
 use crate::cleanup::clean_up;
-use crate::cube::{Cube, Lock};
+use crate::cube::{Cube, Lock, STOCK};
 use crate::group::{self, EndpointGroup};
 use crate::manifest::Manifest;
 use crate::process::stop_signal;
 use crate::record::{End, Phase, Record};
 use crate::status::{Observed, observe, unclear};
 use crate::supervise::STARTED;
-use crate::{network, runc};
+use crate::watch::is_closing;
+use crate::{network, runc, wanted};
 
 /// Starts the Cube with an image from the given folder and returns the name of
 /// the new run. On return the program is running. The image must be signed by a
 /// key from `trust`.
+///
+/// The server keeps a copy of the image and remembers that the Cube is supposed
+/// to run, unless the manifest says otherwise.
 ///
 /// # Errors
 ///
@@ -36,16 +40,62 @@ pub fn start(
 ) -> Result<String, Failure> {
     check_server()?;
     let approval = trust.approve(images, &manifest.image)?;
-    let image = Image::open(images, &approval)?;
-    let signal = stop_signal(image.defaults().stop_signal.as_deref())?;
-
+    Image::open(images, &approval)?.keep(Path::new(STOCK), &approval)?;
     cube.create_folder()?;
     let _lock = cube.lock(Lock::Start)?;
+    let previous = previous(cube)?;
+    wanted::remember(cube, manifest)?;
+    let result = run(cube, manifest, trust, previous.as_ref(), |_| Ok(()));
+    if result.is_err() {
+        // The person knows. Trying again is up to them.
+        wanted::forget(cube)?;
+    }
+    result
+}
+
+/// Starts a Cube again that is supposed to run. `about_to_run` learns the name
+/// of the new run and can prevent the start.
+///
+/// # Errors
+///
+/// Fails like [`start`], or if the Cube is not supposed to run.
+pub fn resume(
+    cube: &Cube,
+    trust: &Trust,
+    about_to_run: impl FnOnce(&str) -> Result<(), Failure>,
+) -> Result<String, Failure> {
+    check_server()?;
+    let _lock = cube.lock(Lock::Start)?;
+    if is_closing() {
+        let text = "the server is shutting down";
+        return Err(Failure::new(ErrorCode::Conflict, text));
+    }
+    let manifest = wanted::manifest(cube)?;
+    let previous = previous(cube)?;
+    run(cube, &manifest, trust, previous.as_ref(), about_to_run)
+}
+
+/// The latest run. It is certain that it is over, and nothing of it is left.
+fn previous(cube: &Cube) -> Result<Option<Record>, Failure> {
     let previous = Record::load(cube)?;
     if let Some(record) = &previous {
         clear(cube, record)?;
     }
-    let mut record = reserve(cube, previous.as_ref(), manifest, &approval, signal)?;
+    Ok(previous)
+}
+
+fn run(
+    cube: &Cube,
+    manifest: &Manifest,
+    trust: &Trust,
+    previous: Option<&Record>,
+    about_to_run: impl FnOnce(&str) -> Result<(), Failure>,
+) -> Result<String, Failure> {
+    let stock = Path::new(STOCK);
+    let approval = trust.approve(stock, &manifest.image)?;
+    let image = Image::open(stock, &approval)?;
+    let signal = stop_signal(image.defaults().stop_signal.as_deref())?;
+    let mut record = reserve(cube, previous, manifest, &approval, signal)?;
     let instance = cube.instance(record.generation);
 
     let result = bundle::build(cube, &instance, &image, manifest, record.first_user)
@@ -53,6 +103,7 @@ pub fn start(
             record.user = Some(user);
             record.save(cube)
         })
+        .and_then(|()| about_to_run(&instance))
         .and_then(|()| launch(cube));
     if let Err(failure) = result {
         // Leave nothing behind, then note why. Without a completed cleanup

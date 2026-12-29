@@ -13,6 +13,7 @@ use crate::manifest::Manifest;
 use crate::record::{Phase, Record};
 use crate::start::check_server;
 use crate::status::{Observed, observe, unclear};
+use crate::wanted;
 
 /// Changes with every run of this Cube and with every step of it.
 ///
@@ -78,6 +79,12 @@ pub fn preview_start(
         manifest.cpu_percent,
         manifest.processes,
     );
+    let again = if manifest.restart {
+        "after its program has ended, and after a restart of the server"
+    } else {
+        "never by itself"
+    };
+    text = format!("{text}\nAgain     {again}");
     if let Some(user) = &manifest.user {
         text = format!("{text}\nUser      {user:?}");
     }
@@ -102,7 +109,14 @@ pub fn preview_stop(cube: &Cube, force: bool) -> Result<String, Failure> {
         let text = format!("cube {name} has never been started");
         Failure::new(ErrorCode::Invalid, text)
     })?;
-    match observe(cube, &record)? {
+    let observed = observe(cube, &record)?;
+    if matches!(observed, Observed::Recorded(_) | Observed::Gone) && wanted::is_wanted(cube) {
+        return Ok(format!(
+            "Stop      cube {name}, which is not running at the moment\n\
+             Effect    it is not started again by itself any more"
+        ));
+    }
+    match observed {
         Observed::Recorded(end) => {
             let text = format!("cube {name} has already ended, {end}");
             return Err(Failure::new(ErrorCode::Conflict, text));

@@ -88,6 +88,13 @@ pub enum Command {
         /// Name of the Cube.
         cube: String,
     },
+    /// Shows what a Cube has written to its output.
+    Output {
+        /// Name of the Cube.
+        cube: String,
+        /// How many lines.
+        last: u32,
+    },
     /// Lists the keys whose images are accepted.
     TrustedKeys,
     /// Lists who may reach whom.

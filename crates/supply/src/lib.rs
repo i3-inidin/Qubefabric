@@ -22,6 +22,7 @@ mod document;
 mod image;
 mod inspect;
 mod places;
+mod stock;
 mod trust;
 
 pub use acceptance::{Acceptance, Weakness, Weaknesses};

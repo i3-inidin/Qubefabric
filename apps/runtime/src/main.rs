@@ -15,10 +15,12 @@ use std::process::ExitCode;
 
 use admission::Desk;
 use keys::trust;
+use qf_audit::{Entry, Journal, Step, Writer};
 use qf_capability::Connection;
 use qf_crypto::{Fingerprint, PublicKey};
 use qf_runtime::{
-    Cube, Manifest, Stopped, preview_start, preview_stop, revision, start, status, stop, supervise,
+    Cube, Manifest, Stopped, output, preview_start, preview_stop, resume, revision, shut_down, start,
+    status, stop, supervise, watch,
 };
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
@@ -101,6 +103,22 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         }
         ["stop", name] => stopped(name, false),
         ["force-end", name] => stopped(name, true),
+        ["output", name, last] => {
+            let last = last.parse().or_fail(ErrorCode::Invalid, "number of lines")?;
+            say(&output(&cube(name)?, last)?)
+        }
+        ["watch"] => watch().map(|()| ExitCode::SUCCESS),
+        ["resume", name] => {
+            let instance = resume(&cube(name)?, &trust()?, |instance| record(name, instance))?;
+            say(&format!("cube {name} is running as {instance}"))
+        }
+        ["shutdown"] => {
+            // Restarting the services alone does not concern the Cubes.
+            if !server::is_shutting_down()? {
+                return Ok(ExitCode::SUCCESS);
+            }
+            say(&shut_down()?.join("\n"))
+        }
         ["supervise", name] => {
             supervise(&cube(name)?, &Desk, std::io::stdout()).map(|()| ExitCode::SUCCESS)
         }
@@ -145,6 +163,18 @@ fn stopped(name: &str, force: bool) -> Result<ExitCode, Failure> {
             Ok(ExitCode::from(STILL_RUNNING))
         }
     }
+}
+
+/// Nobody has ordered this start, but it must be possible to find out about it.
+fn record(name: &str, instance: &str) -> Result<(), Failure> {
+    Writer.record(Entry {
+        actor: "server".to_owned(),
+        action: "start-again".to_owned(),
+        target: format!("cube {name}"),
+        order: String::new(),
+        step: Step::Done,
+        detail: format!("as {instance}"),
+    })
 }
 
 /// Reads a manifest or key. It comes with the order and not as a file name, so

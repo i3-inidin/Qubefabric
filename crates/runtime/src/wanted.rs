@@ -1,0 +1,105 @@
+//! What is supposed to run, independent of what is running.
+//!
+//! This survives a restart of the server. Why a Cube is not running yet does
+//! not: it is found out anew.
+
+use std::fs;
+use std::io::{ErrorKind, Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+
+use qf_service::{RUN, store};
+use qf_types::{ErrorCode, Failure, OrFail};
+
+use crate::cube::Cube;
+use crate::manifest::Manifest;
+
+/// Most of a log file that is read for display.
+const SHOWN: u64 = 256 * 1024;
+
+/// Remembers that the Cube is supposed to run like this.
+pub(crate) fn remember(cube: &Cube, manifest: &Manifest) -> Result<(), Failure> {
+    if !manifest.restart {
+        return forget(cube);
+    }
+    let what = "cannot remember that the Cube is supposed to run";
+    store(&cube.wanted_file(), &manifest.source).or_fail(ErrorCode::Unavailable, what)
+}
+
+/// The Cube is not supposed to run any more. Works on a full disk as well.
+pub(crate) fn forget(cube: &Cube) -> Result<(), Failure> {
+    note(cube, None);
+    match fs::remove_file(cube.wanted_file()) {
+        Err(error) if error.kind() != ErrorKind::NotFound => {
+            Err(error).or_fail(ErrorCode::Unavailable, "cannot note that the Cube is to stop")
+        }
+        _ => Ok(()),
+    }
+}
+
+pub(crate) fn is_wanted(cube: &Cube) -> bool {
+    cube.wanted_file().exists()
+}
+
+/// How the Cube is supposed to run. A damaged file is an error and not the same
+/// as "it shall not run".
+pub(crate) fn manifest(cube: &Cube) -> Result<Manifest, Failure> {
+    let text = format!("cube {} is not supposed to run", cube.name());
+    match fs::read(cube.wanted_file()) {
+        Ok(data) => Manifest::parse(&data),
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            Err(Failure::new(ErrorCode::Conflict, text))
+        }
+        Err(error) => Err(error).or_fail(ErrorCode::Unavailable, "cannot read the Cube manifest"),
+    }
+}
+
+/// Notes why a Cube is not running although it is supposed to, or that this is
+/// over. Only for display, so a failure changes nothing.
+pub(crate) fn note(cube: &Cube, reason: Option<&str>) {
+    let file = note_file(cube);
+    let Some(reason) = reason else {
+        let _ = fs::remove_file(file);
+        return;
+    };
+    if let Some(folder) = file.parent() {
+        let _ = fs::create_dir_all(folder);
+    }
+    let _ = fs::write(file, reason);
+}
+
+pub(crate) fn reason(cube: &Cube) -> Option<String> {
+    let reason = fs::read_to_string(note_file(cube)).ok()?;
+    is_wanted(cube).then_some(reason)
+}
+
+fn note_file(cube: &Cube) -> PathBuf {
+    Path::new(RUN).join("waiting").join(cube.name().as_str())
+}
+
+/// The latest lines of what the Cube has written to its output, over all runs.
+///
+/// # Errors
+///
+/// Fails if the files cannot be read.
+pub fn output(cube: &Cube, last: usize) -> Result<String, Failure> {
+    let mut data = Vec::new();
+    for path in [cube.older_log_file(), cube.log_file()] {
+        let part = end_of(&path);
+        data.extend(part.or_fail(ErrorCode::Unavailable, "cannot read the output")?);
+    }
+    let text = String::from_utf8_lossy(&data);
+    let lines: Vec<&str> = text.lines().collect();
+    Ok(lines[lines.len().saturating_sub(last)..].join("\n"))
+}
+
+fn end_of(path: &Path) -> std::io::Result<Vec<u8>> {
+    let mut file = match fs::File::open(path) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        file => file?,
+    };
+    let start = file.metadata()?.len().saturating_sub(SHOWN);
+    file.seek(SeekFrom::Start(start))?;
+    let mut data = Vec::new();
+    file.take(SHOWN).read_to_end(&mut data)?;
+    Ok(data)
+}

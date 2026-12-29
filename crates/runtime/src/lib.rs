@@ -12,6 +12,9 @@
 //!
 //! Who may give an order is not decided here, but in front of it.
 //!
+//! A Cube that is supposed to run is started again when its program has ended and
+//! when the server was restarted, see [`watch()`].
+//!
 //! The network of a Cube is empty except for its endpoint, see [`refresh()`].
 //!
 //! **Not covered yet:** volumes (area 3).
@@ -39,13 +42,17 @@ mod stop;
 mod supervise;
 mod unpack;
 mod user;
+mod wanted;
+mod watch;
 
 pub use admission::{Admission, Papers, Run};
 pub use cube::Cube;
 pub use manifest::Manifest;
 pub use preview::{preview_start, preview_stop, revision};
 pub use refresh::{Refreshed, refresh};
-pub use start::start;
+pub use start::{resume, start};
 pub use status::{Report, State, status};
 pub use stop::{Stopped, stop};
 pub use supervise::supervise;
+pub use wanted::output;
+pub use watch::{shut_down, watch};
