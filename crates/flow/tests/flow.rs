@@ -140,7 +140,12 @@ fn open(from: &Endpoint, connection: &Connection, socket: UnixStream) -> Opened 
 fn accept(to: &Endpoint, socket: UnixStream, port: u16) -> Result<End, Refusal> {
     let guest = receive(socket, &to.key, &to.book, NOW)?;
     let from = SocketAddrV4::new(Ipv4Addr::new(127, 0, 0, 2), 0);
-    let app = dial(from, SocketAddrV4::new(Ipv4Addr::LOCALHOST, port), guest.stop()).unwrap();
+    let app = dial(
+        from,
+        SocketAddrV4::new(Ipv4Addr::LOCALHOST, port),
+        guest.stop(),
+    )
+    .unwrap();
     Ok(thread::spawn(move || {
         let (channel, ticket, stop) = guest.welcome().unwrap();
         let result = carry(app, channel, &stop);
@@ -150,11 +155,7 @@ fn accept(to: &Endpoint, socket: UnixStream, port: u16) -> Result<End, Refusal> 
 }
 
 /// Lets two endpoints meet.
-fn meet(
-    from: &Endpoint,
-    to: &Endpoint,
-    connection: &Connection,
-) -> (Opened, Result<End, Refusal>) {
+fn meet(from: &Endpoint, to: &Endpoint, connection: &Connection) -> (Opened, Result<End, Refusal>) {
     let (here, there) = UnixStream::pair().unwrap();
     thread::scope(|scope| {
         let accepted = scope.spawn(|| accept(to, there, connection.port.get()));
@@ -169,7 +170,10 @@ fn data_flows_in_both_directions_and_each_ends_on_its_own() {
     let database = TcpListener::bind("127.0.0.1:0").unwrap();
     let wanted = rule("app", "db", database.local_addr().unwrap().port());
     let rules = [wanted.clone()];
-    let (app, db) = (server.endpoint("app", &rules), server.endpoint("db", &rules));
+    let (app, db) = (
+        server.endpoint("app", &rules),
+        server.endpoint("db", &rules),
+    );
     let answering = thread::spawn(move || {
         let (mut stream, caller) = database.accept().unwrap();
         let mut question = Vec::new();
@@ -212,7 +216,10 @@ fn withdrawal_ends_a_waiting_connection_on_either_side() {
         let database = TcpListener::bind("127.0.0.1:0").unwrap();
         let wanted = rule("app", "db", database.local_addr().unwrap().port());
         let rules = [wanted.clone()];
-        let (app, db) = (server.endpoint("app", &rules), server.endpoint("db", &rules));
+        let (app, db) = (
+            server.endpoint("app", &rules),
+            server.endpoint("db", &rules),
+        );
         let (opened, accepted) = meet(&app, &db, &wanted);
         let (mut stream, here) = opened.unwrap();
         let mut served = database.accept().unwrap().0;
@@ -249,7 +256,10 @@ fn whoever_has_no_permission_stays_out() {
     let server = Server::new("stranger");
     let wanted = rule("app", "db", 5432);
     let rules = [wanted.clone()];
-    let (app, db) = (server.endpoint("app", &rules), server.endpoint("db", &rules));
+    let (app, db) = (
+        server.endpoint("app", &rules),
+        server.endpoint("db", &rules),
+    );
     let other = server.endpoint("other", &rules);
     let reason = |result: Result<End, Refusal>| result.map(|_| ()).unwrap_err().reason.code();
 

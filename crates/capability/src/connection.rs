@@ -3,7 +3,7 @@
 use std::fmt;
 use std::num::NonZeroU16;
 
-use qf_types::{Failure, Id, ErrorCode, OrFail};
+use qf_types::{ErrorCode, Failure, Id, OrFail};
 use serde::{Deserialize, Serialize};
 
 /// One service may open connections to another one on one TCP port. Answers on
@@ -32,9 +32,10 @@ impl Connection {
         let connection = Self {
             from: Id::parse(from).or_fail(ErrorCode::Invalid, "invalid Cube name")?,
             to: Id::parse(to).or_fail(ErrorCode::Invalid, "invalid Cube name")?,
-            port: port
-                .parse()
-                .or_fail(ErrorCode::Invalid, "the port must be a number from 1 to 65535")?,
+            port: port.parse().or_fail(
+                ErrorCode::Invalid,
+                "the port must be a number from 1 to 65535",
+            )?,
         };
         if connection.from == connection.to {
             let text = "a Cube needs no permission to reach itself";
@@ -66,7 +67,10 @@ mod tests {
             ("app", "*", "5432"),
             ("", "db", "5432"),
         ] {
-            assert!(Connection::parse(from, to, port).is_err(), "{from} {to} {port}");
+            assert!(
+                Connection::parse(from, to, port).is_err(),
+                "{from} {to} {port}"
+            );
         }
     }
 }

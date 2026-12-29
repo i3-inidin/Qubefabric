@@ -273,6 +273,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "qf-capability"
+version = "0.0.1"
+dependencies = [
+ "qf-crypto",
+ "qf-identity",
+ "qf-types",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "qf-cli"
 version = "0.0.1"
 dependencies = [
@@ -304,6 +315,20 @@ version = "0.0.1"
 dependencies = [
  "openssl",
  "qf-types",
+ "serde",
+]
+
+[[package]]
+name = "qf-flow"
+version = "0.0.1"
+dependencies = [
+ "qf-capability",
+ "qf-crypto",
+ "qf-identity",
+ "qf-types",
+ "rustix",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -369,6 +394,7 @@ dependencies = [
 name = "qf-quorum"
 version = "0.0.1"
 dependencies = [
+ "qf-capability",
  "qf-crypto",
  "qf-login",
  "qf-service",
@@ -455,6 +481,9 @@ dependencies = [
 [[package]]
 name = "qf-types"
 version = "0.0.1"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "quote"

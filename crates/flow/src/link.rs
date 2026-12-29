@@ -74,7 +74,10 @@ impl Ear {
         let read = limited.read_until(b'\n', &mut line);
         read.or_fail(ErrorCode::Unavailable, WHAT)?;
         if line.is_empty() {
-            return Err(Failure::new(ErrorCode::Unavailable, format!("{WHAT} ended")));
+            return Err(Failure::new(
+                ErrorCode::Unavailable,
+                format!("{WHAT} ended"),
+            ));
         }
         serde_json::from_slice(&line).or_fail(ErrorCode::Invalid, WHAT)
     }

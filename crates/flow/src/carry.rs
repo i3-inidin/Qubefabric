@@ -73,7 +73,11 @@ impl Lane {
 /// The result is `Denied` if the permission ended, and another failure if one
 /// side broke off. The connection to the application is then reset, so that it
 /// cannot mistake the abort for a regular end.
-pub fn carry(mut app: TcpStream, mut channel: Channel, stop: &Stop) -> (Amount, Result<(), Failure>) {
+pub fn carry(
+    mut app: TcpStream,
+    mut channel: Channel,
+    stop: &Stop,
+) -> (Amount, Result<(), Failure>) {
     let mut amount = Amount::default();
     let result = app
         .set_nonblocking(true)
@@ -213,10 +217,7 @@ fn done(step: Step, wanted: &mut PollFlags) -> Result<Option<usize>, Failure> {
 }
 
 fn passing(error: &std::io::Error) -> bool {
-    matches!(
-        error.kind(),
-        ErrorKind::WouldBlock | ErrorKind::Interrupted
-    )
+    matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted)
 }
 
 /// Connects to the own application. It sees `from` as the address of the caller.

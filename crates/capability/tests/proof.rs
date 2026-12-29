@@ -111,7 +111,11 @@ fn a_grant_from_a_stranger_or_with_a_changed_time_is_refused() {
     assert_ne!(text, longer);
     let longer: Grant = serde_json::from_str(&longer).unwrap();
     let authority = server.authority.public().unwrap();
-    assert!(longer.check(&wanted, &app.identity, &authority, NOW).is_err());
+    assert!(
+        longer
+            .check(&wanted, &app.identity, &authority, NOW)
+            .is_err()
+    );
 }
 
 #[test]

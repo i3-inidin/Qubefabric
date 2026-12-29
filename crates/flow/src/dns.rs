@@ -51,7 +51,12 @@ pub fn answer(question: &[u8], find: impl Fn(&str) -> Option<Ipv4Addr>) -> Optio
     // Answer, authoritative, "recursion wanted" as asked, recursion available.
     reply.push(0x84 | (header[2] & 0x01));
     reply.push(0x80 | code);
-    for count in [u16::from(!body.is_empty()), u16::from(address.is_some()), 0, 0] {
+    for count in [
+        u16::from(!body.is_empty()),
+        u16::from(address.is_some()),
+        0,
+        0,
+    ] {
         reply.extend(count.to_be_bytes());
     }
     reply.extend(body);
@@ -85,7 +90,10 @@ fn read(question: &[u8]) -> Option<(String, u16, u16, usize)> {
             name.push('.');
         }
         // Names are compared without regard to case.
-        name.extend(part.iter().map(|&byte| char::from(byte.to_ascii_lowercase())));
+        name.extend(
+            part.iter()
+                .map(|&byte| char::from(byte.to_ascii_lowercase())),
+        );
         place += length;
     }
     let [a, b, c, d] = *question.get(place..)?.first_chunk()?;

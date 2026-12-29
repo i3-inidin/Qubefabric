@@ -276,10 +276,7 @@ mod tests {
             ChannelKey::generate().unwrap(),
         );
         let (mut here, there) = meet(&one, &two);
-        there
-            .socket()
-            .shutdown(std::net::Shutdown::Both)
-            .unwrap();
+        there.socket().shutdown(std::net::Shutdown::Both).unwrap();
         assert!(here.read(&mut [0; 10]).is_err());
     }
 
@@ -290,8 +287,7 @@ mod tests {
         context.set_verify(SslVerifyMode::NONE);
         let (here, there) = UnixStream::pair().unwrap();
         here.set_nonblocking(true).unwrap();
-        let mut stranger =
-            SslStream::new(Ssl::new(&context.build()).unwrap(), here).unwrap();
+        let mut stranger = SslStream::new(Ssl::new(&context.build()).unwrap(), here).unwrap();
         let mut channel = key.answer(there).unwrap();
         let mut refused = false;
         for _ in 0..10 {
