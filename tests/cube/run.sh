@@ -22,7 +22,10 @@ fail() { echo "  FAIL  $1"; failed=1; }
 check() { # check <text> <command...>
     text=$1
     shift
-    if "$@" >"$work/check" 2>&1; then pass "$text"; else fail "$text"; sed 's/^/        /' "$work/check"; fi
+    if "$@" >"$work/check" 2>&1; then pass "$text"; else
+        fail "$text"
+        tail -n 5 "$work/check" | sed 's/^/        /'
+    fi
 }
 refuses() { # refuses <text> <expected exit code> <command...>
     text=$1
@@ -76,6 +79,10 @@ check "belongs to a user number of its own" sh -c "[ \$(stat -c %u /proc/$one) -
 check "has no special rights" grep -qx 'CapBnd:	0000000000000000' "/proc/$one/status"
 check "cannot gain rights" grep -qx 'NoNewPrivs:	1' "/proc/$one/status"
 check "has a filter for kernel functions" grep -qx 'Seccomp:	2' "/proc/$one/status"
+if [ "$failed" != 0 ]; then
+    qf cube status web
+    tail -n 30 "$data/web/output.log"
+fi
 refuses "cannot be started twice" 1 start web web
 check "stops in order" qf cube stop web
 check "ended by itself" says web "exit code 0"
@@ -139,7 +146,7 @@ check "stopping still works" qf cube stop orphan
 check "leaves nothing behind" nothing_left orphan
 
 check "no process of a Cube is left on the server" sh -c \
-    "! pgrep -f 'qf-runtime supervise' && [ -z \"\$(runc --root /run/qubefabric-prototype/runc list -q)\" ]"
+    "! pgrep -f '[q]f-runtime supervise' && [ -z \"\$(runc --root /run/qubefabric-prototype/runc list -q)\" ]"
 rm -r "$work"
 [ "$failed" = 0 ] && echo "all Cube tests passed"
 exit "$failed"

@@ -13,13 +13,14 @@ use crate::spec::{self, Plan};
 use crate::{unpack, user};
 
 /// Builds the folder from the verified image. An older one is replaced.
+/// Returns the user number the program will have on the server.
 pub(crate) fn build(
     cube: &Cube,
     instance: &str,
     image: &Image,
     manifest: &Manifest,
     first_user: u32,
-) -> Result<(), Failure> {
+) -> Result<u32, Failure> {
     remove(cube)?;
     let folder = cube.bundle();
     let root = folder.join("root");
@@ -35,18 +36,20 @@ pub(crate) fn build(
     prepare().or_fail(ErrorCode::Unavailable, "cannot create Cube folder")?;
     unpack::unpack(image, &root, first_user)?;
 
+    let user = user::resolve(&image.defaults().user, &root)?;
     let plan = Plan {
         name: cube.name(),
         instance,
         manifest,
         defaults: image.defaults(),
-        user: user::resolve(&image.defaults().user, &root)?,
+        user,
         first_user,
     };
     let what = "cannot write Cube configuration";
     let config = serde_json::to_vec_pretty(&spec::describe(&plan)?);
     let config = config.or_fail(ErrorCode::Invalid, what)?;
-    fs::write(folder.join("config.json"), config).or_fail(ErrorCode::Unavailable, what)
+    fs::write(folder.join("config.json"), config).or_fail(ErrorCode::Unavailable, what)?;
+    Ok(first_user + user.user)
 }
 
 /// Removes the folder of the previous run, if there is one.

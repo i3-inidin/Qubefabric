@@ -23,6 +23,8 @@ pub(crate) struct Record {
     pub(crate) image: String,
     /// First user number reserved for this Cube.
     pub(crate) first_user: u32,
+    /// The program's user as a number of the server. Known once unpacked.
+    pub(crate) user: Option<u32>,
     pub(crate) memory_mib: u64,
     pub(crate) stop_signal: i32,
     pub(crate) stop_timeout_seconds: u32,

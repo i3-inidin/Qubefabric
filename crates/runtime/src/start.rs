@@ -44,6 +44,10 @@ pub fn start(cube: &Cube, manifest: &Manifest, images: &Path) -> Result<String, 
     let instance = cube.instance(record.generation);
 
     let result = bundle::build(cube, &instance, &image, manifest, record.first_user)
+        .and_then(|user| {
+            record.user = Some(user);
+            record.save(cube)
+        })
         .and_then(|()| launch(cube));
     if let Err(failure) = result {
         // Leave nothing behind, then note why. The first failure counts.
@@ -99,6 +103,7 @@ fn reserve(
         boot: boot()?,
         image: manifest.image.to_string(),
         first_user,
+        user: None,
         memory_mib: manifest.memory_mib,
         stop_signal,
         stop_timeout_seconds: manifest.stop_timeout_seconds,

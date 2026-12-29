@@ -4,6 +4,7 @@
 //! started the Cube, keeps the output, observes the end and cleans up.
 
 use std::io::{PipeReader, Write, pipe};
+use std::os::unix::fs::fchown;
 use std::thread;
 
 use qf_types::{ErrorCode, Failure, OrFail};
@@ -62,6 +63,9 @@ fn begin(cube: &Cube, record: &mut Record, instance: &str) -> Result<(Pid, PipeR
     set_child_subreaper(Some(getpid())).or_fail(ErrorCode::Unavailable, "cannot supervise")?;
 
     let (reader, writer) = pipe().or_fail(ErrorCode::Unavailable, "cannot connect output")?;
+    // Many programs open their output a second time by name, for example nginx
+    // with /dev/stdout. That needs the Cube's user to be the owner.
+    fchown(&writer, record.user, None).or_fail(ErrorCode::Unavailable, "cannot hand over output")?;
     let number = runc::create(cube, instance, writer)?;
     let gone = || Failure::new(ErrorCode::Invalid, "the prepared process has ended");
     record.phase = Phase::Running {
