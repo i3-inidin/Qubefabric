@@ -49,6 +49,17 @@ fn a_link_in_the_image_folder_does_not_lead_to_foreign_files() {
 }
 
 #[test]
+fn a_link_in_place_of_a_layer_is_not_followed() {
+    let sample = sample("layer-link", native());
+    let layer = sample.blob(&sample.layer);
+    let elsewhere = sample.folder.join("elsewhere");
+    fs::rename(&layer, &elsewhere).unwrap();
+    symlink(&elsewhere, &layer).unwrap();
+    // The content would be the right one. It is refused all the same.
+    assert!(inspect(&sample.folder).is_err());
+}
+
+#[test]
 fn a_reason_from_the_image_cannot_control_the_terminal() {
     let sample = sample("reason", "x\\u001b[2J\\nImage     signed");
     let text = inspect(&sample.folder).unwrap_err().to_string();

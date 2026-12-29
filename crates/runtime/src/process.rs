@@ -125,7 +125,10 @@ pub(crate) fn stop_signal(name: Option<&str>) -> Result<i32, Failure> {
         "USR2" | "12" => Ok(12),
         "TERM" | "15" => Ok(15),
         "WINCH" | "28" => Ok(28),
-        _ => Err(Failure::not_available_yet(&format!("stop signal {}", quoted(name)))),
+        _ => Err(Failure::not_available_yet(&format!(
+            "stop signal {}",
+            quoted(name)
+        ))),
     }
 }
 

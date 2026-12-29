@@ -35,7 +35,9 @@ fn run() -> Result<ExitCode, Failure> {
     if !rustix::process::geteuid().is_root() {
         return Err(Failure::new(ErrorCode::Denied, "root rights are needed"));
     }
-    let chip = std::env::args_os().nth(1).is_none_or(|word| word != "--without-chip");
+    let chip = std::env::args_os()
+        .nth(1)
+        .is_none_or(|word| word != "--without-chip");
     let _lock = place::prepare()?;
     let own = place::listen(Service::Host)?;
     for service in Service::STARTED {

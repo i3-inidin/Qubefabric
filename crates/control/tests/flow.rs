@@ -113,7 +113,8 @@ fn asking_what_became_of_an_order_never_carries_it_out() {
     assert!(matches!(reply, Reply::Result { code: 0, text } if text.contains("start-cube")));
     assert!(later.calls().is_empty());
     // The disk was full when the result was to be recorded.
-    let is_result = |entry: &qf_audit::Entry| entry.order == preview.name && entry.step == Step::Done;
+    let is_result =
+        |entry: &qf_audit::Entry| entry.order == preview.name && entry.step == Step::Done;
     let mut entries = later.audit.entries.lock().unwrap();
     entries.retain(|entry| !is_result(entry));
     drop(entries);
