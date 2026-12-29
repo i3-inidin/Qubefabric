@@ -138,8 +138,10 @@ impl Authority {
             Some(counter) => Some(counter.value()?),
             None => None,
         };
-        let mut state = State::default();
-        state.protected = count.is_some();
+        let state = State {
+            protected: count.is_some(),
+            ..State::default()
+        };
         Ok(Stored { count, state })
     }
 

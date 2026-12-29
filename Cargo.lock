@@ -352,7 +352,6 @@ dependencies = [
  "qf-crypto",
  "qf-types",
  "serde",
- "serde_json",
 ]
 
 [[package]]

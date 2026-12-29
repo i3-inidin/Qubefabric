@@ -1,0 +1,89 @@
+#!/bin/sh
+# Installs Qubefabric in a virtual machine with Debian 13 and a security chip,
+# restarts the machine, resets it to an older state and removes everything.
+#
+# Usage: vm.sh <folder with the built programs> <folder with test images>
+# Needs KVM, QEMU, swtpm and cloud-localds. Changes nothing outside the machine.
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+programs=$1
+images=$2
+work=$(mktemp -d)
+image=https://cloud.debian.org/images/cloud/trixie/20261217-2695/debian-13-generic-amd64-20261217-2695.qcow2
+sum=9f1a8c1fbca490070086a4c815400a9e6da6815aabe14cc855f295177feb51b4d24eb88beeafcd8979231f7b0571b03cea264aa4a1c4eb8e18fcbcf8fb953c96
+failed=0
+trap 'kill $(cat "$work"/*.pid 2>/dev/null) 2>/dev/null; rm -rf "$work"' EXIT
+
+vm() { # vm <command>: runs it as an ordinary user who may use sudo
+    ssh -q -i "$work/key" -p 2222 -o StrictHostKeyChecking=no -o ConnectTimeout=3 \
+        -o UserKnownHostsFile=/dev/null admin@127.0.0.1 "$@"
+}
+reachable() { # waits up to a minute
+    for _ in $(seq 120); do
+        vm true && return 0
+        sleep 0.5
+    done
+    tail -n 30 "$work/console.log"
+    return 1
+}
+boot() {
+    swtpm socket --tpm2 --tpmstate "dir=$work/chip" --pid "file=$work/chip.pid" \
+        --ctrl "type=unixio,path=$work/chip.sock" --daemon
+    qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 2048 -display none \
+        -serial "file:$work/console.log" -pidfile "$work/vm.pid" -daemonize \
+        -drive "file=$work/disk.qcow2,if=virtio" \
+        -drive "file=$work/seed.img,if=virtio,format=raw" \
+        -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22 \
+        -chardev "socket,id=chip,path=$work/chip.sock" \
+        -tpmdev emulator,id=chip,chardev=chip -device tpm-crb,tpmdev=chip
+    reachable
+}
+part() { # part <name>: runs one part of the test inside the machine
+    vm "sudo sh test/inside.sh $1" || failed=1
+}
+
+curl -fsSL -o "$work/disk.qcow2" "$image"
+echo "$sum  $work/disk.qcow2" | sha512sum --check --quiet || exit 1
+ssh-keygen -q -t ed25519 -N '' -f "$work/key"
+cat >"$work/user" <<EOF
+#cloud-config
+users:
+  - name: admin
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys: ["$(cat "$work/key.pub")"]
+packages: [runc, jq]
+EOF
+printf 'instance-id: test\nlocal-hostname: server\n' >"$work/meta"
+cloud-localds "$work/seed.img" "$work/user" "$work/meta"
+mkdir "$work/chip"
+boot || exit 1
+vm 'cloud-init status --wait' >/dev/null
+
+mkdir "$work/test"
+cp "$here/inside.sh" "$here/chip.py" "$work/test"
+for name in qf qf-api qf-audit qf-host qf-issuer qf-local qf-runtime qf-setup qf-sign-image; do
+    cp "$programs/$name" "$work/test"
+done
+strip "$work"/test/qf*
+cp -r "$images" "$work/test/images"
+tar -C "$work" -cz test | vm 'tar -xz'
+
+part install
+part cube
+echo "== The server restarts, nobody signs in"
+before=$(vm cat /proc/sys/kernel/random/boot_id)
+vm sudo systemctl reboot
+for _ in $(seq 120); do
+    now=$(vm cat /proc/sys/kernel/random/boot_id) && [ "$now" != "$before" ] && break
+    sleep 0.5
+done
+part restarted
+part reset
+part remove
+vm sudo systemctl reboot
+sleep 3
+reachable || failed=1
+part removed
+[ "$failed" = 0 ] && echo "all server tests passed"
+exit "$failed"
