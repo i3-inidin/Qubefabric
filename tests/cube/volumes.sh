@@ -34,6 +34,7 @@ address=https://127.0.0.1:8200
 echo "Without a KMS"
 for role in operation keys data-deletion; do qf role activate "$role" >/dev/null; done
 accept postgres "$work/operator.pem" --offline >/dev/null
+accept box "$work/operator.pem" --offline >/dev/null
 qf kms status >"$work/check" 2>&1
 check "it is not connected" grep -q "not connected to a KMS" "$work/check"
 refuses "no Cube with a volume is started" 1 database 512
@@ -116,7 +117,7 @@ check "it still remembers" patiently remembers
 
 echo "Limits"
 check "it stops" qf cube stop db
-refuses "another size is not possible yet" 1 database 1024
+refuses "another size is not possible yet" 3 database 1024
 check "the reason is named" grep -q "changing the size of volume data" "$work/answer"
 manifest box '["/bin/true"]'
 jq '.volumes = [{ name: "big", path: "/big", sizeMib: 16000000 }]' "$work/box.json" >"$work/big.json"

@@ -150,7 +150,7 @@ database)
 continued)
     check "once the KMS is ready, the database starts by itself" patiently remembers
     check "it is a new run" says db "Instance  db-2"
-    qf cube log db >/tmp/output 2>&1
+    qf cube log db --last 1000 >/tmp/output 2>&1
     check "it had finished its work before the restart" names "database system is shut down"
     check "a role is activated" qf role activate operation
     check "it stops" qf cube stop db

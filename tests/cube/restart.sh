@@ -30,10 +30,10 @@ kill "$service"
 wait "$service" 2>/dev/null
 kill -KILL "$(pid steady)"
 serve
-check "it is started again with them" eventually run_of steady 3
 login >/dev/null
 qf role activate operation >/dev/null
 qf role activate image-trust >/dev/null
+check "it is started again with them" eventually run_of steady 3
 
 echo "A program that cannot run"
 check "starts" lasting failing 'sleep 1; exit 3'
@@ -49,7 +49,7 @@ echo "An image that is no longer trusted"
 operator=$(qf image trusted)
 check "the key is no longer trusted" qf image distrust "$operator"
 kill -KILL "$(pid steady)"
-check "the Cube stays down" eventually says steady "Waiting   .*not signed by a trusted key"
+check "the Cube stays down" eventually says steady "Waiting   .*no key for images is trusted"
 check "the key is trusted again" qf image trust "$work/operator.pub.pem"
 patiently() { eventually "$@" || eventually "$@" || eventually "$@"; }
 check "it starts by itself" patiently run_of steady 4
