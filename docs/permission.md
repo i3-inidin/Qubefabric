@@ -27,7 +27,7 @@ An account *holds* roles. Holding one changes nothing until it is activated, for
 | Role | Allows | Fresh proof |
 |---|---|---|
 | `operation` | Start a Cube, ask it to stop | no |
-| `forced-end` | End a Cube at once, unsaved work is lost | yes |
+| `forced-end` | End a Cube that does not stop in time, unsaved work is lost | yes |
 | `image-trust` | Decide whose signatures count for images | yes, for a new key |
 
 *Fresh proof* means that the passphrase is asked for again, for this very order.
@@ -37,10 +37,23 @@ An order that was confirmed while the role was active remains valid.
 ## Preview and confirmation
 
 If anything changes between preview and confirmation, for example because the
-Cube was restarted, the order is refused and the person looks again.
+Cube was restarted, the order is refused and the person looks again. This is also
+the case if everything reads the same afterwards, for example because a key was
+withdrawn and accepted again.
 
-If the answer gets lost on its way, it can be asked for again. The order is not
-carried out a second time.
+Every preview names its order. If the answer gets lost, `qf order <name>` shows what
+became of it. This question never carries anything out. After a restart of the
+service, the audit still knows the answer. If the result was never recorded, it is
+shown as unclear.
+
+## Ending by force
+
+`qf cube stop <name> --force` asks the program first and gives it the time from its
+manifest. Only then it is ended. If an earlier stop has already waited, that time
+counts.
+
+If it is unclear whether a process still belongs to a Cube, nothing is ended and
+nothing is reported as ended.
 
 ## The audit
 
@@ -75,6 +88,6 @@ Old sessions of a replaced key end at once.
 | Missing | Planned with |
 |---|---|
 | Halting the server when logs cannot be written, a warning before that, moving logs, retention | area 3 |
-| Passkeys and hardware keys, the web interface | area 4 |
-| Further accounts, external identity services | not assigned to an area yet |
+| Further accounts, replacing a single key, passkeys and hardware keys, the web interface | area 4 |
+| External identity services | not assigned to an area yet |
 | A separate log server | several servers |

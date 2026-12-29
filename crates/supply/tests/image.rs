@@ -78,7 +78,9 @@ fn a_changed_document_is_denied_despite_the_signature() {
     let (sample, trust) = signed("document");
     let approval = trust.approve(&sample.folder, &sample.image).unwrap();
     let path = sample.blob(&sample.image);
-    let changed = fs::read_to_string(&path).unwrap().replace("\"schemaVersion\":2", "\"schemaVersion\":3");
+    let changed = fs::read_to_string(&path)
+        .unwrap()
+        .replace("\"schemaVersion\":2", "\"schemaVersion\":3");
     fs::write(&path, changed).unwrap();
     let failure = Image::open(&sample.folder, &approval).unwrap_err();
     assert_eq!(failure.code(), ErrorCode::Denied);

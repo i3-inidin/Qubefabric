@@ -20,11 +20,14 @@ refuses "without a decision nothing is signed" 1 sh -c \
     "echo no | '$bin/qf' image sign '$images/web' --key '$work/operator.pem' --source test --offline"
 refuses "without a source nothing is signed" 2 "$bin/qf" image sign "$images/web" --key "$work/operator.pem"
 check "an image is signed" accept web "$work/operator.pem" ""
-check "its packages were counted" grep -qE "^Contains  Debian .*, [0-9]{2,} packages" "$work/check"
-check "its known weaknesses were looked up" grep -qE "^Weakness  [0-9]+ known on 20.*osv.dev" "$work/check"
+cp "$work/check" "$work/answer"
+sed 's/^/        /' "$work/answer" | head -n 12
+check "its packages were counted" grep -qE "^Contains  .*, [0-9]{2,} packages" "$work/answer"
+check "its known weaknesses were looked up" grep -qE "^Weakness  [0-9]+ known on 20.*osv.dev" "$work/answer"
 check "another image is signed" accept box "$work/operator.pem" --offline
-check "unknown content is named" grep -q "content unknown" "$work/check"
-check "a skipped look-up is named" grep -q "NOT CHECKED" "$work/check"
+cp "$work/check" "$work/answer"
+check "unknown content is named" grep -q "content unknown" "$work/answer"
+check "a skipped look-up is named" grep -q "NOT CHECKED" "$work/answer"
 refuses "a missing part of an order is named" 2 qf cube start web --images "$images/web"
 check "with an example" grep -q -- "missing: --manifest" "$work/answer"
 

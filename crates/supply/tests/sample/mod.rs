@@ -41,7 +41,10 @@ pub fn sample(test: &str, architecture: &str) -> Sample {
     fs::create_dir_all(folder.join("blobs/sha256")).unwrap();
     let mut archive = tar::Builder::new(Vec::new());
     for (path, text) in [
-        ("etc/os-release", "ID=debian\nVERSION_ID=\"13\"\nPRETTY_NAME=\"Debian 13\"\n"),
+        (
+            "etc/os-release",
+            "ID=debian\nVERSION_ID=\"13\"\nPRETTY_NAME=\"Debian 13\"\n",
+        ),
         ("var/lib/dpkg/status", "Package: bash\nVersion: 5.2-1\n"),
         ("hello", "layer content"),
     ] {
@@ -49,7 +52,9 @@ pub fn sample(test: &str, architecture: &str) -> Sample {
         header.set_size(text.len() as u64);
         header.set_mode(0o644);
         header.set_cksum();
-        archive.append_data(&mut header, path, text.as_bytes()).unwrap();
+        archive
+            .append_data(&mut header, path, text.as_bytes())
+            .unwrap();
     }
     let content = archive.into_inner().unwrap();
     let layer = store(&folder, &content);

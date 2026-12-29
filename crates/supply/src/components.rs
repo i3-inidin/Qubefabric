@@ -57,10 +57,9 @@ impl Contents {
     /// The list in the CycloneDX format, which other tools can read. The same
     /// image always leads to the same text.
     pub(crate) fn to_list(&self, image: &Digest) -> Result<Vec<u8>, Failure> {
-        let (id, version) = self
-            .system
-            .as_ref()
-            .map_or(("", ""), |system| (system.id.as_str(), system.version.as_str()));
+        let (id, version) = self.system.as_ref().map_or(("", ""), |system| {
+            (system.id.as_str(), system.version.as_str())
+        });
         let kind = if id == "alpine" { "apk" } else { "deb" };
         let entries = self.components.iter().map(|one| {
             let address = format!(

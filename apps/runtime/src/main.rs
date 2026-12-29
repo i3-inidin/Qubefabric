@@ -52,10 +52,7 @@ fn main() -> ExitCode {
 fn base(words: &[&str]) -> Result<String, Failure> {
     let server = || {
         let state = qf_quorum::read()?;
-        Ok::<_, Failure>(format!(
-            "{}/{}/{}",
-            state.host, state.epoch, state.revision
-        ))
+        Ok::<_, Failure>(format!("{}/{}/{}", state.host, state.epoch, state.revision))
     };
     match words {
         ["start", name, ..] => Ok(format!("{} {}", server()?, revision(&cube(name)?)?)),

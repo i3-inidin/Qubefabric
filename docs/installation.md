@@ -10,7 +10,7 @@ removes it again. Both show first what they would do and wait for your `yes`.
 | Debian 13 with systemd | The only system this is tested on |
 | The package `runc` | Creates the isolated processes |
 | Rust, `gcc`, `libssl-dev`, `pkg-config` | Only for building. There are no finished packages yet |
-| A security chip (TPM 2.0), if there is one | Notices when the server is reset to an older state |
+| A security chip (TPM 2.0) | Notices when the server is reset to an older state. Without one you have to say so, see below |
 
 ## Install
 
@@ -23,8 +23,12 @@ target/release/qf account key admin.key
 sudo target/release/qf-setup install admin admin.pub.pem
 ```
 
-If something goes wrong on the way, everything is removed again. If something
-foreign is in the way, such as a service of the same name, nothing is changed.
+If something goes wrong on the way, everything is removed again. This includes the
+case that the services cannot use the security chip as announced.
+
+If something foreign is in the way, such as a service or a folder of the same name,
+nothing is changed. Every folder of Qubefabric carries the mark
+`belongs-to-qubefabric`. Without it, a folder is neither used nor removed.
 
 Then sign in and continue with [try a Cube](try-a-cube.md):
 
@@ -55,7 +59,7 @@ systemd starts `qf-host` together with the server, without anybody signing in.
 | `qf-host` | Starts the others, runs the helper that handles Cubes | root |
 | `qf-api` | Talks to administrators and checks their orders | none of its own |
 | `qf-audit` | Writes the audit | its own files only |
-| `qf-issuer` | Gives every run of a Cube its identity | its own key only |
+| `qf-issuer` | Gives every run of a Cube its identity | its own key, and the question which state is in force |
 | `qf-local` | Confirms accounts and trusted keys | its own file and the counter |
 
 All except `qf-host` have a user number of their own that nobody can sign in
@@ -77,8 +81,10 @@ security chip, which can never go down. If the file does not match the counter,
 nobody can sign in any more, and the reason is shown. Running Cubes continue.
 The way out is a decision by root: `qf-setup start-over`.
 
-`qf server` always shows whether this protection exists. Without a chip,
-Qubefabric works as well, but says clearly that it is missing.
+`qf server` always shows whether this protection exists.
+
+Without a chip, the installation is refused unless you add `--without-chip`. Nobody
+notices a reset then. **After restoring a backup, you must start over yourself.**
 
 **Limits:**
 
@@ -87,18 +93,37 @@ Qubefabric works as well, but says clearly that it is missing.
   disk.
 - Whoever is root can start over at any time.
 
+## Which state is in force
+
+Before every start of a Cube, `qf-local` compares its file with the counter again
+and signs the result: server, epoch, revision and checksum of the state. It is
+valid for five minutes, counted from the start of the server and not by the clock.
+
+| Name | Changes when |
+|---|---|
+| Server | a state was lost or could no longer be confirmed |
+| Epoch | the authority starts over |
+| Revision | an account or a trusted key changes |
+
 ## Remove
 
 ```sh
 sudo qf-setup remove
 ```
 
-Running Cubes are asked to stop first. Whoever takes too long is ended. Then all
+Exactly the runs you have confirmed are asked to stop. Whoever takes too long is
+ended. If another Cube has started in the meantime, or if one does not end, nothing
+is deleted and the services start again.
+
+Only after the certain end of all Cubes, all
 programs, services, data and the counter are deleted for good. **This includes
 the audit.** Copy `/var/lib/qubefabric-prototype/audit` first if you need it.
 
 Your images and your keys remain. Messages in the system journal remain until the
 system deletes them.
+
+Anything foreign that lies between the files of Qubefabric in `/opt` stays and is
+named.
 
 If the power fails during an installation or a removal, run `qf-setup remove` once
 more. It recognizes what is left and removes it.
@@ -107,8 +132,8 @@ more. It recognizes what is left and removes it.
 
 | Missing | Planned with |
 |---|---|
-| Finished packages for download | later, not assigned yet |
+| Finished packages for download | area 6 |
 | Starting Cubes again after a restart of the server | area 3 |
 | Replacing a version by a newer one, with a way back | area 6 |
 | Hardening a server that is exposed to the internet | area 5 |
-| The sign-in as a service of its own (`qf-login`) | not assigned yet |
+| The sign-in as a service of its own (`qf-login`) | area 4 |

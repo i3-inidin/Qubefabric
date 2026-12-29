@@ -111,7 +111,10 @@ pub(crate) fn is_plain(text: &str) -> bool {
 impl std::fmt::Display for Acceptance {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         writeln!(f, "Origin    {}", self.source)?;
-        writeln!(f, "          as stated by the operator, not proven by its maker")?;
+        writeln!(
+            f,
+            "          as stated by the operator, not proven by its maker"
+        )?;
         let system = self.system.as_deref().unwrap_or("an unknown system");
         if self.packages == 0 {
             writeln!(

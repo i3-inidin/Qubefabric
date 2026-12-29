@@ -27,12 +27,9 @@ fn main() -> ExitCode {
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
     let result = match words.as_slice() {
         ["key", file] => create_key(Path::new(file)),
-        ["sign", images, key, source, mode @ ("online" | "offline")] => sign(
-            Path::new(images),
-            Path::new(key),
-            source,
-            *mode == "online",
-        ),
+        ["sign", images, key, source, mode @ ("online" | "offline")] => {
+            sign(Path::new(images), Path::new(key), source, *mode == "online")
+        }
         _ => Err(Failure::new(ErrorCode::Invalid, "please use qf")),
     };
     let written = match &result {

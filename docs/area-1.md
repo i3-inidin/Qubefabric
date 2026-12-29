@@ -46,7 +46,9 @@ Each point is shown by an automatic test that runs with every change.
 | A fresh Debian 13 server is installed and a web server image runs as a Cube. | `tests/server`, a complete virtual machine |
 | A changed image, a missing manifest and a missing permission are refused. | `tests/cube` and the tests of the command line |
 | The Cube stops in an orderly way, and no process is left behind. | `tests/cube` |
-| After removal, the server is in the state it had before installation. | `tests/server`, all files and services are compared |
+| After removal, the server is in the state it had before installation. | `tests/server`, compares files, services and packages |
+| Foreign files and folders are neither used nor removed. | `tests/server` |
+| Without proof, no process is reported as ended. | `tests/cube` |
 
 The security chip in these tests is simulated. A test with real hardware
 follows with the 30-day test.

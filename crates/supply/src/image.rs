@@ -106,9 +106,7 @@ impl Image {
         let process = config.config.unwrap_or_default();
         let mut claims = process.labels.unwrap_or_default();
         claims.extend(manifest.annotations.unwrap_or_default());
-        claims.retain(|name, value| {
-            name.starts_with(CLAIMS) && is_plain(name) && is_plain(value)
-        });
+        claims.retain(|name, value| name.starts_with(CLAIMS) && is_plain(name) && is_plain(value));
         let mut command = process.entrypoint.unwrap_or_default();
         command.extend(process.cmd.unwrap_or_default());
         Ok(Self {

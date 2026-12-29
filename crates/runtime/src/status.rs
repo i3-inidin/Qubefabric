@@ -166,7 +166,10 @@ pub(crate) fn is_occupied(instance: &str) -> Result<bool, Failure> {
         }
         text => text.or_fail(ErrorCode::UnknownOutcome, what)?,
     };
-    match text.lines().find_map(|line| line.strip_prefix("populated ")) {
+    match text
+        .lines()
+        .find_map(|line| line.strip_prefix("populated "))
+    {
         Some("0") => Ok(false),
         Some("1") => Ok(true),
         _ => Err(Failure::new(ErrorCode::UnknownOutcome, what)),

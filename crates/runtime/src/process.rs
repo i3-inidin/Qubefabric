@@ -83,13 +83,15 @@ impl Process {
 /// Start time of a process in kernel ticks since the server started.
 pub(crate) fn start_ticks(pid: i32) -> Result<u64, Failure> {
     let stat = fs::read_to_string(format!("/proc/{pid}/stat"));
-    stat.ok().and_then(|stat| parse_ticks(&stat)).ok_or_else(|| {
-        let text = format!(
-            "it is unclear whether process {pid} still belongs to this Cube, because its start \
+    stat.ok()
+        .and_then(|stat| parse_ticks(&stat))
+        .ok_or_else(|| {
+            let text = format!(
+                "it is unclear whether process {pid} still belongs to this Cube, because its start \
              time cannot be read. Nothing was changed"
-        );
-        Failure::new(ErrorCode::UnknownOutcome, text)
-    })
+            );
+            Failure::new(ErrorCode::UnknownOutcome, text)
+        })
 }
 
 /// The start time is field 22. The name in field 2 may contain spaces and

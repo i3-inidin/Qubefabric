@@ -45,6 +45,7 @@ Packages for Windows appear in `Cargo.lock` but are never built.
 |---|---|---|
 | OpenSSL 3.5 or newer | Apache-2.0 | Signatures that withstand quantum computers. Taken from the distribution, which also delivers its security updates. |
 | `runc` | Apache-2.0 | Creates the isolated process. Taken from the distribution. |
+| `curl` | curl | Asks osv.dev for known weaknesses when an image is accepted. Taken from the distribution, only needed there. |
 
 ## Not used on purpose
 

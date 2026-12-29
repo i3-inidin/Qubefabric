@@ -7,7 +7,7 @@ virtual machine is fine. The first two steps are explained in
 ## 1. Build and install
 
 ```sh
-sudo apt install runc skopeo jq gcc git libssl-dev pkg-config
+sudo apt install runc skopeo jq curl gcc git libssl-dev pkg-config
 cargo build --workspace --release
 target/release/qf account key admin.key
 sudo target/release/qf-setup install admin admin.pub.pem
@@ -34,11 +34,14 @@ qf image key operator.pem
 qf image trust operator.pub.pem
 ```
 
-Then check the image completely and sign it:
+Then let the image be examined, decide and sign it:
 
 ```sh
-qf image sign images/web --key operator.pem
+qf image sign images/web --key operator.pem --source docker.io/nginxinc/nginx-unprivileged
 ```
+
+This asks osv.dev for known weaknesses. Only names and versions of packages are sent.
+Add `--offline` to send nothing.
 
 Keep `operator.pem` secret. Whoever has it decides what may run. What the
 signature proves is explained in [trust](trust.md).

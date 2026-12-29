@@ -42,10 +42,7 @@ fn run(generation: u64) -> Binding {
 }
 
 fn ask(issuer: &Issuer, binding: Binding) -> Result<Identity, Failure> {
-    issuer.issue(
-        Request::new(binding, &SigningKey::generate()?)?,
-        &domain(),
-    )
+    issuer.issue(Request::new(binding, &SigningKey::generate()?)?, &domain())
 }
 
 #[test]

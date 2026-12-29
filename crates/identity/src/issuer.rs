@@ -104,7 +104,9 @@ impl Issuer {
         serde_json::from_slice(&data)
             .ok()
             .and_then(Identity::from_document)
-            .filter(|identity| identity.binding().service == *cube && identity.is_from(&self.public))
+            .filter(|identity| {
+                identity.binding().service == *cube && identity.is_from(&self.public)
+            })
             .map(|identity| Some(identity.binding().generation))
             .ok_or_else(|| {
                 let text = format!("the issuer's memory of cube {cube} is damaged");

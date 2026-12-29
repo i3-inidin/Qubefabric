@@ -5,22 +5,45 @@ and **which run is this?** If either answer is missing, no process is created.
 
 ## Approved images
 
-The operator signs the digest of an image with their own key (ML-DSA-65). The
+The operator accepts an image and signs that with their own key (ML-DSA-65). The
 server only knows public keys. It refuses an image if
 
-- no trusted key has signed it,
-- the signature belongs to another image or is damaged,
-- any byte of the image differs from the signed digest,
-- somebody other than the owner could have changed the list of trusted keys.
+- no trusted key has signed its acceptance,
+- the acceptance belongs to another image or was changed,
+- its component list is missing or was changed,
+- any byte of the image differs from the signed digest.
 
 One person and one key are enough.
 
-`qf image sign` needs neither root rights nor a server. It is best used on a
-computer that runs no Cubes. It reads the complete image first and signs nothing
-that is damaged or ambiguous.
+```sh
+qf image sign images/web --key operator.pem --source docker.io/library/nginx:1.29
+```
 
-**What the signature proves:** the operator has accepted exactly this content.
-It does not prove who built the image, nor that it is free of weaknesses.
+The command reads the complete image and shows what is known about it. Nothing is
+signed without your `yes`, and nothing that is damaged or ambiguous.
+
+| Shown and signed | Where it comes from |
+|---|---|
+| Origin | Your own words. It is marked as stated, not proven |
+| Claims | What the image says about itself. Anybody could write that |
+| Packages | The package lists of Debian or Alpine inside the image |
+| Known weaknesses | The public database osv.dev, on this day |
+
+**What the signature proves:** the operator has accepted exactly this content with
+this knowledge. It does not prove who built the image.
+
+**What the list cannot know:** programs that were copied into the image without a
+package. If there is no package list at all, that is said clearly.
+
+**Known weaknesses never prevent a start by themselves.** You see them before you
+sign and before every start.
+
+**What is sent:** names and versions of the packages go to osv.dev, nothing else.
+With `--offline` nothing is sent, and the acceptance says that nobody has looked.
+
+The command needs neither root rights nor a server, but `curl`. It is best used on a
+computer that runs no Cubes. Next to the image it stores the component list as
+`components.cdx.json` in the CycloneDX format.
 
 Accepting a key needs the role `image-trust` and a fresh proof.
 
@@ -28,8 +51,19 @@ Accepting a key needs the role `image-trust` and a fresh proof.
 
 ## Identity of a run
 
-Every start creates a new key. The issuer of the server signs which Cube, which
-run, which image and which start of the server the key belongs to.
+Every start creates a new key. The issuer of the server signs what the key belongs
+to:
+
+| Bound to | Meaning |
+|---|---|
+| Server and epoch | Under whose authority it runs, see [installation](installation.md) |
+| Start of the server | Nothing of it fits any more after a restart |
+| Service | The name of the Cube |
+| Instance | A random name that no other run on any server ever has |
+| Generation | Number of the run, it only increases |
+| Image | The digest that was approved |
+
+Before it signs, the issuer asks the local authority which state is in force.
 
 - Each run gets at most one identity. The number of the run only increases.
 - The private key stays in the memory of the program that watches the Cube. It
@@ -48,4 +82,5 @@ follow in area 2.
 |---|---|
 | Expiry of an identity, which needs trusted time | area 2 |
 | Withdrawing an identity while its Cube runs | area 2 |
-| Proof of origin, component list and check for known weaknesses | not assigned to an area yet |
+| Looking for new weaknesses of images in use | area 6 |
+| Proof of origin by the maker of an image, more than one database for weaknesses | area 6 |
