@@ -179,6 +179,7 @@ mod tests {
         describe(&Plan {
             name: &Id::parse("web").unwrap(),
             instance: "web-1",
+            volumes: &[],
             manifest: &manifest,
             defaults: &Defaults::default(),
             user: User {
