@@ -68,7 +68,7 @@ identity() { qf cube status web | sed -n 's/^Identity  //p'; }
 no_stray_key() { # only the issuer stores a private key
     # Libraries inside the image contain the words as well, but no key.
     grep -rl 'PRIVATE KEY' /var/lib/qubefabric-prototype /run/qubefabric-prototype |
-        grep -v "^$data/web/bundle/rootfs/" >"$work/keys"
+        grep -v "^$data/web/bundle/root/" >"$work/keys"
     cat "$work/keys"
     [ "$(cat "$work/keys")" = /var/lib/qubefabric-prototype/issuer/key.pem ] &&
         ! grep -rlx -- '-----BEGIN PRIVATE KEY-----' "$data"
