@@ -22,6 +22,8 @@ that is damaged or ambiguous.
 **What the signature proves:** the operator has accepted exactly this content.
 It does not prove who built the image, nor that it is free of weaknesses.
 
+Accepting a key needs the role `image-trust` and a fresh proof.
+
 `qf image distrust` prevents new starts. Running Cubes continue.
 
 ## Identity of a run
@@ -36,8 +38,9 @@ run, which image and which start of the server the key belongs to.
 
 `qf cube status` shows the short name of the identity and of the signing key.
 
-An identity permits nothing by itself. Permissions follow in step 1.4, and
-protected connections, which will use the identity, in area 2.
+An identity permits nothing by itself. What people may do is explained in
+[permission](permission.md). Protected connections, which will use the identity,
+follow in area 2.
 
 ## Not covered yet
 

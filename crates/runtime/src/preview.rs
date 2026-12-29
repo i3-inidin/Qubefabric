@@ -29,14 +29,14 @@ pub fn preview_start(
     let approval = trust.approve(images, &manifest.image)?;
     Image::open(images, &approval)?;
     let previous = Record::load(cube)?;
-    if let Some(record) = &previous {
-        if !matches!(
+    if let Some(record) = &previous
+        && !matches!(
             observe(cube, record)?,
             Observed::Recorded(_) | Observed::Gone
-        ) {
-            let text = format!("cube {} is already running", cube.name());
-            return Err(Failure::new(ErrorCode::Conflict, text));
-        }
+        )
+    {
+        let text = format!("cube {} is already running", cube.name());
+        return Err(Failure::new(ErrorCode::Conflict, text));
     }
     let next = previous.map_or(1, |record| record.generation + 1);
     let program = manifest.command.as_ref().map_or_else(

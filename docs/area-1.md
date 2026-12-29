@@ -10,11 +10,11 @@ image from the command line, look at its state and stop it in an orderly way.
 | 1.1 Foundation | The workspace builds, tests and quality checks run with one command. | done |
 | 1.2 First Cube | `qf` starts a local image as an isolated Cube without a volume, shows its real state and stops it. See [try a Cube](try-a-cube.md). | done |
 | 1.3 Trust | Only an image with a matching digest and a valid signature starts. Every start gets a fresh identity. See [trust](trust.md). | done |
-| 1.4 Permission | An administrator signs in, sees a preview and confirms. Each action is recorded. | next |
-| 1.5 Installation | One command installs, one removes everything again. The services start with the server. | open |
+| 1.4 Permission | An administrator signs in, sees a preview and confirms. Each action is recorded. See [permission](permission.md). | done |
+| 1.5 Installation | One command installs, one removes everything again. The services start with the server. | next |
 
 Everything so far runs on throwaway machines only. It is not a release: there is
-no installation before 1.4 is done.
+no installation yet, and the services do not start with the server.
 
 ## Boundaries
 
@@ -25,7 +25,8 @@ no installation before 1.4 is done.
   Success is only reported once the process has really ended.
 - The stop signal is sent once, as soon as the program listens to it. A program
   that ignores it keeps running until an administrator forces its end.
-- Code that needs root rights stays in a small, separate program.
+- Code that needs root rights stays in a small, separate program. `qf` itself
+  runs as an ordinary user.
 
 ## Isolation so far
 
