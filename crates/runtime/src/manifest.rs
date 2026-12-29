@@ -113,7 +113,10 @@ impl Manifest {
         }
         for (index, volume) in document.volumes.iter().enumerate() {
             Id::parse(&volume.name).or_fail(ErrorCode::Invalid, "volume name")?;
-            if document.volumes[..index].iter().any(|other| other.name == volume.name) {
+            if document.volumes[..index]
+                .iter()
+                .any(|other| other.name == volume.name)
+            {
                 return Err(invalid("a volume is listed twice"));
             }
             // The encryption needs 16 MiB for itself.
@@ -160,7 +163,9 @@ fn check_paths(document: &Document) -> Result<(), Failure> {
             .iter()
             .any(|other| covers(path, other) || covers(other, path))
         {
-            return Err(invalid("a folder lies inside another one or is listed twice"));
+            return Err(invalid(
+                "a folder lies inside another one or is listed twice",
+            ));
         }
     }
     Ok(())

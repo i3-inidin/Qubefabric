@@ -83,7 +83,9 @@ pub fn needed() -> Result<Kms, Failure> {
 fn stored() -> Result<Option<Stored>, Failure> {
     let data = read("server.json", ACCESS)?;
     let stored = data.map(|data| serde_json::from_slice(&data));
-    stored.transpose().or_fail(ErrorCode::UnknownOutcome, ACCESS)
+    stored
+        .transpose()
+        .or_fail(ErrorCode::UnknownOutcome, ACCESS)
 }
 
 fn credential() -> Result<Credential, Failure> {

@@ -74,8 +74,13 @@ pub enum Service {
 
 impl Service {
     /// The services that `qf-host` starts.
-    pub const STARTED: [Self; 5] =
-        [Self::Audit, Self::Issuer, Self::Local, Self::Keys, Self::Api];
+    pub const STARTED: [Self; 5] = [
+        Self::Audit,
+        Self::Issuer,
+        Self::Local,
+        Self::Keys,
+        Self::Api,
+    ];
 
     /// Name of the program.
     #[must_use]

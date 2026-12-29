@@ -56,7 +56,7 @@ impl Opened {
 ///
 /// Fails if the KMS does not cooperate, or if the disk is full.
 pub fn open_all(cube: &Id, specs: &[Spec], keys: &dyn Keys) -> Result<Vec<Opened>, Failure> {
-    let result = specs.iter().map(|spec| open(cube, spec, keys)).collect();
+    let result: Result<Vec<_>, _> = specs.iter().map(|spec| open(cube, spec, keys)).collect();
     if result.is_err() {
         close_all(cube)?;
     }

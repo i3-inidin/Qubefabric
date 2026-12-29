@@ -30,7 +30,10 @@ pub fn run(kms: &Kms, credential: &Credential, work: &Work) -> Result<Vec<u8>, F
 fn carry_out(client: &Client<'_>, token: &str, key: &str, work: &Work) -> Result<Vec<u8>, Failure> {
     let encode = |bytes: &[u8]| encode_block(bytes);
     match work {
-        Work::Wrap { key: secret, purpose } => {
+        Work::Wrap {
+            key: secret,
+            purpose,
+        } => {
             let body = json!({
                 "plaintext": encode(secret),
                 "associated_data": encode(purpose.as_bytes())

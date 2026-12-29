@@ -89,7 +89,10 @@ mod tests {
         let some = |host: &str, port| Some((host.to_owned(), port));
         assert_eq!(place("https://kms.example:8200"), some("kms.example", 8200));
         assert_eq!(place("https://192.0.2.1"), some("192.0.2.1", 443));
-        assert_eq!(place("https://[2001:db8::1]:8200"), some("2001:db8::1", 8200));
+        assert_eq!(
+            place("https://[2001:db8::1]:8200"),
+            some("2001:db8::1", 8200)
+        );
         for wrong in [
             "http://kms.example:8200",
             "kms.example",

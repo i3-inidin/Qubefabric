@@ -75,7 +75,14 @@ pub fn resume(
     }
     let manifest = wanted::manifest(cube)?;
     let previous = previous(cube)?;
-    run(cube, &manifest, trust, keys, previous.as_ref(), about_to_run)
+    run(
+        cube,
+        &manifest,
+        trust,
+        keys,
+        previous.as_ref(),
+        about_to_run,
+    )
 }
 
 /// The latest run. It is certain that it is over, and nothing of it is left.

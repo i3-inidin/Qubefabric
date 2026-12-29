@@ -33,7 +33,10 @@ impl Credential {
     ///
     /// Fails if the library refuses.
     pub fn generate() -> Result<Self, Failure> {
-        create().or_fail(ErrorCode::Unavailable, "cannot create the access to the KMS")
+        create().or_fail(
+            ErrorCode::Unavailable,
+            "cannot create the access to the KMS",
+        )
     }
 
     /// Both parts as text. **Secret.**

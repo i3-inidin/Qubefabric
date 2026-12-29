@@ -69,6 +69,9 @@ fn unused(volume: &Volume) -> Result<(), Failure> {
     if idle && !volume.is_open() {
         return Ok(());
     }
-    let text = format!("cube {0} needs it, stop it first: qf cube stop {0}", volume.cube);
+    let text = format!(
+        "cube {0} needs it, stop it first: qf cube stop {0}",
+        volume.cube
+    );
     Err(Failure::new(ErrorCode::Conflict, text))
 }

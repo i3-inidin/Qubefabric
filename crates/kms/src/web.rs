@@ -100,7 +100,8 @@ impl<'a> Client<'a> {
         let places = (host, port).to_socket_addrs();
         let mut last = Err(Failure::new(ErrorCode::Unavailable, what.as_str()));
         for place in places.or_fail(ErrorCode::Unavailable, &what)? {
-            last = TcpStream::connect_timeout(&place, CONNECT).or_fail(ErrorCode::Unavailable, &what);
+            last =
+                TcpStream::connect_timeout(&place, CONNECT).or_fail(ErrorCode::Unavailable, &what);
             if last.is_ok() {
                 break;
             }
@@ -160,7 +161,10 @@ mod tests {
     fn only_complete_answers_are_accepted() {
         let answer = parse(b"HTTP/1.0 200 OK\r\nContent-Length: 7\r\n\r\n{\"a\":1}").unwrap();
         assert_eq!((answer.status, &answer.body["a"]), (200, &Value::from(1)));
-        assert_eq!(parse(b"HTTP/1.1 204 No Content\r\n\r\n").unwrap().status, 204);
+        assert_eq!(
+            parse(b"HTTP/1.1 204 No Content\r\n\r\n").unwrap().status,
+            204
+        );
         for wrong in [
             &b"HTTP/1.0 200 OK\r\nContent-Length: 9\r\n\r\n{\"a\":1}"[..],
             b"HTTP/1.0 200 OK\r\n\r\n{\"a\":",
