@@ -22,7 +22,7 @@ pub fn receive(desk: &Desk, socket: UnixStream) {
                 || "a caller without proof".to_owned(),
                 |connection| connection.to_string(),
             );
-            desk.note(format!("refused  {wanted}: {reason}"));
+            desk.refused(format!("refused  {wanted}: {reason}"));
         }
     }
 }
@@ -57,13 +57,13 @@ fn admit(desk: &Desk, guest: Guest) {
     let app = match app {
         Ok(app) => app,
         Err(failure) => {
-            desk.note(format!("failed   {connection}: {failure}"));
+            desk.refused(format!("failed   {connection}: {failure}"));
             return guest.refuse("its application does not accept connections there");
         }
     };
     let (channel, ticket, stop) = match guest.welcome() {
         Ok(open) => open,
-        Err(failure) => return desk.note(format!("failed   {connection}: {failure}")),
+        Err(failure) => return desk.refused(format!("failed   {connection}: {failure}")),
     };
     desk.note(format!(
         "opened   {connection}, encrypted from run {run} of {}",

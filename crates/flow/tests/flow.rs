@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use qf_capability::{Connection, Grant, LIFETIME, Pass, Passport, Sheet};
 use qf_crypto::{ChannelKey, SigningKey, Step, digest};
 use qf_flow::greeting::{Refusal, call, receive};
-use qf_flow::{Amount, Book, Direction, Rights, Stop, carry, dial};
+use qf_flow::{Amount, Book, Direction, PER_SERVICE, Rights, Stop, carry, dial};
 use qf_identity::{Binding, Domain, Identity, Issuer, Request};
 use qf_types::{ErrorCode, Failure, Generation, Id};
 
@@ -214,7 +214,7 @@ fn data_flows_in_both_directions_and_each_ends_on_its_own() {
     let size = data.len() as u64;
     assert_eq!((amount.sent, amount.received), (size, size));
     accepted.unwrap().join().unwrap().1.unwrap();
-    assert!(app.book.wait_empty(Duration::ZERO) && db.book.wait_empty(Duration::ZERO));
+    assert!(app.book.is_empty() && db.book.is_empty());
 }
 
 #[test]
@@ -346,4 +346,19 @@ fn a_run_from_an_earlier_epoch_gets_no_rights() {
     let app = server.endpoint("app", &[]);
     let later = server.renew_with(&app, vec![], vec![], 2);
     assert_eq!(later.unwrap_err().code(), ErrorCode::Denied);
+}
+
+#[test]
+fn one_service_cannot_use_up_all_places() {
+    let server = Server::new("places");
+    let rules = [rule("app", "db", 5432), rule("other", "db", 5432)];
+    let db = server.endpoint("db", &rules);
+    let stop = Arc::new(Stop::new().unwrap());
+    let enter = |rule| db.book.enter(rule, Direction::In, &stop, NOW);
+    let open: Vec<_> = (0..PER_SERVICE).map(|_| enter(&rules[0]).unwrap()).collect();
+    let refused = enter(&rules[0]).map(|_| ()).unwrap_err();
+    assert_eq!(refused.code(), ErrorCode::Exhausted);
+    assert!(enter(&rules[1]).is_ok());
+    drop(open);
+    assert!(enter(&rules[0]).is_ok());
 }

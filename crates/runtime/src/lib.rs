@@ -21,6 +21,7 @@ mod bundle;
 mod cleanup;
 mod cube;
 mod endpoint;
+mod group;
 mod keeper;
 mod log;
 mod manifest;

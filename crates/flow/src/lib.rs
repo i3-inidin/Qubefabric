@@ -15,6 +15,7 @@
 
 mod book;
 mod carry;
+mod dial;
 pub mod dns;
 pub mod greeting;
 pub mod link;
@@ -22,8 +23,9 @@ mod names;
 mod rights;
 mod stop;
 
-pub use book::{Book, Direction, MOST, Ticket};
-pub use carry::{Amount, carry, dial, reset};
+pub use book::{Book, Direction, MOST, PER_SERVICE, Ticket};
+pub use carry::{Amount, carry};
+pub use dial::{dial, doubt, knock};
 pub use names::{Names, OWN_ADDRESS, RESOLVER, SERVICES};
 pub use rights::Rights;
 pub use stop::Stop;

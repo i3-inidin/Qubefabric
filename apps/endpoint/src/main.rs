@@ -7,6 +7,7 @@
 //! It starts without any permission. The supervisor of the run hands it new ones
 //! every minute, and it ends together with the supervisor.
 
+mod crowd;
 mod desk;
 mod incoming;
 mod names;
@@ -18,14 +19,16 @@ use std::os::fd::AsFd;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use crowd::{Crowd, serve};
 use desk::Desk;
 use qf_crypto::ChannelKey;
-use qf_flow::link::{Ear, Event, Order};
-use qf_flow::{MOST, NAMES_PORT, Rights, TAKEOVER_PORT};
+use qf_flow::link::{Ear, Event, ORDERS, Order};
+use qf_flow::{MOST, NAMES_PORT, PER_SERVICE, Rights, TAKEOVER_PORT, doubt};
 use qf_service::{enter, uptime};
 use qf_types::{ErrorCode, Failure, OrFail};
+use rustix::net::sockopt::socket_peercred;
 use rustix::process::{Resource, Rlimit, setrlimit};
 
 /// How long data on its way may take once the program in the Cube has ended.
@@ -53,9 +56,15 @@ fn run() -> Result<(), Failure> {
         UdpSocket::bind((Ipv4Addr::LOCALHOST, NAMES_PORT)).or_fail(ErrorCode::Unavailable, what)?;
     let ear = link.try_clone().or_fail(ErrorCode::Unavailable, "link")?;
     let desk = Arc::new(Desk::new(ChannelKey::generate()?, link));
-    work(&desk, guests, applications, questions);
+    // The program in the Cube may use all places, but only takes them from itself.
+    let (own, others) = (Crowd::new(MOST), Crowd::new(PER_SERVICE));
+    work(&desk, &own, &others, guests, applications);
+    let at = Arc::clone(&desk);
+    std::thread::spawn(move || names::answer(&at, &questions));
     desk.tell(&Event::Ready(desk.key.public().as_raw().to_vec()))?;
-    obey(&desk, &mut Ear::new(ear))
+    obey(&desk, &mut Ear::new(ear, ORDERS))?;
+    finish(&desk, &own, &others);
+    Ok(())
 }
 
 /// The connection to the supervisor comes as standard output.
@@ -81,13 +90,28 @@ fn limit() -> Result<(), Failure> {
     Ok(())
 }
 
-fn work(desk: &Arc<Desk>, guests: UnixListener, applications: TcpListener, questions: UdpSocket) {
-    let at = Arc::clone(desk);
-    std::thread::spawn(move || desk::serve(&at, || Ok(applications.accept()?.0), outgoing::open));
-    let at = Arc::clone(desk);
-    std::thread::spawn(move || desk::serve(&at, || Ok(guests.accept()?.0), incoming::receive));
-    let at = Arc::clone(desk);
-    std::thread::spawn(move || names::answer(&at, &questions));
+fn work(
+    desk: &Arc<Desk>,
+    own: &Arc<Crowd>,
+    others: &Arc<Crowd>,
+    guests: UnixListener,
+    applications: TcpListener,
+) {
+    let (at, crowd) = (Arc::clone(desk), Arc::clone(own));
+    let accept = move || {
+        let app = applications.accept()?.0;
+        // Whatever happens to it from here on, only a regular end looks like one.
+        doubt(&app).map_err(std::io::Error::other)?;
+        Ok((app, 0))
+    };
+    std::thread::spawn(move || serve(&at, &crowd, accept, outgoing::open));
+    let (at, crowd) = (Arc::clone(desk), Arc::clone(others));
+    let accept = move || {
+        let guest = guests.accept()?.0;
+        let who = socket_peercred(&guest)?.uid.as_raw();
+        Ok((guest, who))
+    };
+    std::thread::spawn(move || serve(&at, &crowd, accept, incoming::receive));
     let at = Arc::clone(desk);
     std::thread::spawn(move || {
         loop {
@@ -97,16 +121,18 @@ fn work(desk: &Arc<Desk>, guests: UnixListener, applications: TcpListener, quest
             if uptime().and_then(|now| at.book.expire(now)).is_err() {
                 std::process::exit(1);
             }
+            at.sum_up();
         }
     });
 }
 
-/// Does what the supervisor says, until it is gone.
+/// Does what the supervisor says, until the program in the Cube has ended.
 fn obey(desk: &Desk, ear: &mut Ear) -> Result<(), Failure> {
     loop {
         match ear.hear()? {
-            Order::Renew(passport) => {
+            Order::Renew { passport, names } => {
                 let now = uptime()?;
+                *desk.names() = names;
                 let renewed = Rights::read(*passport, desk.key.public(), now).and_then(|rights| {
                     let revision = rights.revision();
                     let ended = desk.book.renew(rights, now)?;
@@ -120,10 +146,21 @@ fn obey(desk: &Desk, ear: &mut Ear) -> Result<(), Failure> {
                     }
                 }
             }
-            Order::Finish => {
-                let _ = desk.book.wait_empty(LAST_DATA);
-                return Ok(());
-            }
+            Order::Finish => return Ok(()),
         }
+    }
+}
+
+/// Lets data arrive that is still on its way.
+fn finish(desk: &Desk, own: &Crowd, others: &Crowd) {
+    let deadline = Instant::now() + LAST_DATA;
+    // The program may have opened a connection in its very last moment.
+    std::thread::sleep(Duration::from_millis(50));
+    while !(own.is_empty() && others.is_empty() && desk.book.is_empty()) {
+        if Instant::now() > deadline {
+            desk.note("ended    connections were still open when the program ended".to_owned());
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
     }
 }

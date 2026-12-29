@@ -77,8 +77,9 @@ if ! helper trust <"$work/images.pub.pem"; then
 fi
 
 echo "Three Cubes, each with a kernel of its own"
-ask="PGPASSWORD='$password' PGCONNECT_TIMEOUT=2 psql -h db -U postgres"
-client="trap 'exit 0' TERM; dmesg | head -n 1
+login="export PGPASSWORD='$password' PGCONNECT_TIMEOUT=2"
+ask="psql -h db -U postgres"
+client="trap 'exit 0' TERM; $login; echo \"kernel \$(uname -r)\"
 while :; do
     if $ask -tAc 'select 1' >/dev/null 2>&1; then echo answered; else echo refused; fi
     sleep 1
@@ -87,7 +88,9 @@ check "the database starts" start db postgres \
     "POSTGRES_PASSWORD='$password' exec docker-entrypoint.sh postgres"
 check "the application starts" start app postgres "$client"
 check "a third Cube starts" start other postgres "$client"
-check "its kernel is not the one of the server" eventually said app gVisor
+check "its kernel can be looked up" eventually said app "^kernel "
+check "it is not the one of the server" sh -c "! grep -qx 'kernel $(uname -r)' $data/app/output.log"
+grep "^kernel " "$data/app/output.log" | sed 's/^/        /'
 check "the database is ready" eventually said db "listening on IPv4 address"
 check "the application is refused without a permission" eventually last app refused
 
@@ -102,7 +105,8 @@ helper connection-log app | tail -n 4 | sed 's/^/        /'
 echo "Speed on this machine, for information"
 helper allow app db 5432 >/dev/null
 helper stop app >/dev/null
-start app postgres "time sh -c \"for i in \\\$(seq 20); do $ask -tAc 'select 1' >/dev/null; done\"
+start app postgres "$login
+time sh -c \"for i in \\\$(seq 20); do $ask -tAc 'select 1' >/dev/null; done\"
 echo '20 sign-ins'
 time $ask -tAc \"copy (select repeat('x', 1000) from generate_series(1, 200000)) to stdout\" >/dev/null
 echo '200 MB, all done'" >/dev/null

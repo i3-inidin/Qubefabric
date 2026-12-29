@@ -10,7 +10,10 @@ use qf_types::{ErrorCode, Failure, Id};
 use crate::{Rights, Stop};
 
 /// Most connections of one endpoint, in both directions together.
-pub const MOST: usize = 256;
+pub const MOST: usize = 1024;
+/// Most of them with one other service in one direction, so that nobody can use
+/// up all places alone.
+pub const PER_SERVICE: usize = 256;
 /// How long to wait until ended connections are really gone.
 const PATIENCE: Duration = Duration::from_secs(3);
 
@@ -60,7 +63,9 @@ impl Book {
     /// `UnknownOutcome` if one of them does not go away. The caller then has to
     /// end the whole endpoint.
     pub fn renew(&self, rights: Rights, now: u64) -> Result<usize, Failure> {
-        self.replace(Some(Arc::new(rights)), now)
+        let mut pages = self.pages();
+        pages.rights = Some(Arc::new(rights));
+        self.settle(pages, now)
     }
 
     /// Ends everything if the time of the rights is over.
@@ -69,13 +74,13 @@ impl Book {
     ///
     /// See [`Book::renew`].
     pub fn expire(&self, now: u64) -> Result<usize, Failure> {
-        let rights = self.pages().rights.clone();
-        self.replace(rights, now)
+        self.settle(self.pages(), now)
     }
 
-    fn replace(&self, rights: Option<Arc<Rights>>, now: u64) -> Result<usize, Failure> {
-        let mut pages = self.pages();
-        pages.rights = rights.filter(|rights| !rights.is_over(now));
+    /// Ends what the rights do not cover. The lock is held from the change of the
+    /// rights on, so that nobody acts on earlier ones.
+    fn settle(&self, mut pages: MutexGuard<'_, Pages>, now: u64) -> Result<usize, Failure> {
+        pages.rights = pages.rights.take().filter(|rights| !rights.is_over(now));
         let rights = pages.rights.clone();
         let covered = |open: &Open| {
             let rights = rights.as_deref();
@@ -147,6 +152,15 @@ impl Book {
             let text = format!("more than {MOST} connections at once");
             return Err(Failure::new(ErrorCode::Exhausted, text));
         }
+        let same = |open: &&Open| {
+            open.direction == direction
+                && open.connection.from == connection.from
+                && open.connection.to == connection.to
+        };
+        if pages.open.values().filter(same).count() >= PER_SERVICE {
+            let text = format!("more than {PER_SERVICE} connections between the two at once");
+            return Err(Failure::new(ErrorCode::Exhausted, text));
+        }
         let number = pages.next;
         pages.next += 1;
         let open = Open {
@@ -161,15 +175,10 @@ impl Book {
         })
     }
 
-    /// Waits until no connection is open any more. Returns whether that is so.
+    /// Whether no connection is open.
     #[must_use]
-    pub fn wait_empty(&self, limit: Duration) -> bool {
-        let open = |pages: &mut Pages| !pages.open.is_empty();
-        let (pages, _) = self
-            .changed
-            .wait_timeout_while(self.pages(), limit, open)
-            .unwrap_or_else(PoisonError::into_inner);
-        pages.open.is_empty()
+    pub fn is_empty(&self) -> bool {
+        self.pages().open.is_empty()
     }
 
     fn pages(&self) -> MutexGuard<'_, Pages> {

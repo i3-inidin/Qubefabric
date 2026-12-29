@@ -11,6 +11,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use qf_crypto::PublicKey;
+use qf_flow::Names;
 use qf_flow::link::{Event, Order};
 use qf_protocol::send;
 use qf_types::{ErrorCode, Failure, OrFail, date, printable};
@@ -52,10 +53,13 @@ pub(crate) struct Keeper {
 }
 
 struct Work {
+    instance: String,
     papers: Box<dyn Papers>,
     first_user: u32,
     place: UnixListener,
     log: Log,
+    /// Addresses the program may remember. They outlast a single endpoint.
+    names: Names,
     endpoint: Option<(Endpoint, PublicKey)>,
     /// Number of the latest endpoint.
     number: u32,
@@ -76,6 +80,7 @@ impl Keeper {
     /// Nothing of the endpoint is left then.
     pub(crate) fn start(
         cube: &Cube,
+        instance: &str,
         process: i32,
         first_user: u32,
         papers: Box<dyn Papers>,
@@ -86,6 +91,8 @@ impl Keeper {
         // finds somebody to tell.
         let requests = refresh::open(cube.name())?;
         let mut work = Work {
+            instance: instance.to_owned(),
+            names: Names::default(),
             papers,
             first_user,
             place: open_place(cube.name())?,
@@ -215,9 +222,15 @@ impl Work {
     fn start(&mut self) -> Result<(), Failure> {
         self.number += 1;
         let sender = self.sender.clone();
-        let endpoint = Endpoint::start(&self.place, self.first_user, self.number, sender)?;
+        let endpoint = Endpoint::start(
+            &self.instance,
+            &self.place,
+            self.first_user,
+            self.number,
+            sender,
+        )?;
         // From here on, leaving early ends it.
-        let key = match self.answer()? {
+        let key = match self.answer(Instant::now() + PATIENCE)? {
             Event::Ready(key) => PublicKey::from_raw(&key)?,
             _ => return Err(unclear()),
         };
@@ -236,9 +249,20 @@ impl Work {
             return Ok(0);
         };
         let passport = self.papers.passport(key)?;
-        let wanted = passport.sheet.revision;
-        let told = endpoint.tell(&Order::Renew(Box::new(passport)));
-        let event = told.and_then(|()| self.answer());
+        let sheet = &passport.sheet;
+        let wanted = sheet.revision;
+        let called = sheet.outgoing.iter().map(|grant| &grant.connection.to);
+        let callers = sheet.incoming.iter().map(|connection| &connection.from);
+        called
+            .chain(callers)
+            .for_each(|name| self.names.learn(name));
+        let order = Order::Renew {
+            names: self.names.clone(),
+            passport: Box::new(passport),
+        };
+        let deadline = Instant::now() + PATIENCE;
+        let told = endpoint.tell(&order, deadline);
+        let event = told.and_then(|()| self.answer(deadline));
         match event {
             Ok(Event::Renewed { revision, ended }) if revision == wanted => Ok(ended),
             Ok(Event::Rejected(reason)) => Err(Failure::new(ErrorCode::Denied, reason)),
@@ -265,8 +289,7 @@ impl Work {
     }
 
     /// Waits for the answer of the endpoint. Notes are written down meanwhile.
-    fn answer(&mut self) -> Result<Event, Failure> {
-        let deadline = Instant::now() + PATIENCE;
+    fn answer(&mut self, deadline: Instant) -> Result<Event, Failure> {
         loop {
             match self.next(deadline) {
                 Some(News::Event(_, note @ Event::Note(_))) => self.note(note),
@@ -288,6 +311,10 @@ impl Work {
     fn next(&self, deadline: Instant) -> Option<News> {
         loop {
             let left = deadline.saturating_duration_since(Instant::now());
+            // Also if there is more to read: nobody may talk past the deadline.
+            if left.is_zero() {
+                return None;
+            }
             match self.news.recv_timeout(left) {
                 Ok(News::Event(number, _) | News::Gone(number)) if number != self.number => {}
                 Ok(news) => return Some(news),

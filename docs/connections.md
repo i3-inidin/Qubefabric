@@ -44,6 +44,8 @@ A permission opens the way. The database still asks for its own password.
 | `198.18.x.y` | Address of another service. It is only valid inside this one Cube |
 | `198.19.0.1` | The Cube itself, under its own name |
 
+An address stays the same for as long as the Cube runs.
+
 A database sees each service that connects under an address of its own, but never as
 `127.0.0.1`. Many programs trust that address without a password.
 
@@ -92,7 +94,7 @@ stays untouched inside.
 | The local authority does not answer | Open connections continue for five minutes at most, then they end |
 | An endpoint ends | Its connections are cut off, a new one starts by itself |
 | The supervisor of a Cube ends | Its endpoint ends as well. The Cube has no connections until it is started again |
-| The administrator starts over | All permissions are gone. Running Cubes have no connections until they are started again |
+| The administrator starts over | All permissions are gone and all connections end. Running Cubes have none until they are started again |
 
 An application always notices a cut-off as an error, never as a regular end.
 
@@ -100,7 +102,11 @@ An application always notices a cut-off as an error, never as a regular end.
 
 - TCP only.
 - One server only.
-- At most 256 connections at once for each Cube.
+- At most 1024 connections at once for each Cube, and 256 of them with one other Cube
+  in one direction.
+- An endpoint may use 256 MiB of memory and as much processor time as its Cube, but at
+  least half a core. This comes on top of the limits of the Cube.
+- The log names 50 refused connections in ten seconds and counts the rest.
 - Root on the server can read the memory of every process, and thus everything.
 - All programs inside of one Cube share its permissions.
 - A single connection must not carry more than about 380 GB. After that, its keys

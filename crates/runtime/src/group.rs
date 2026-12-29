@@ -1,0 +1,146 @@
+//! Resource groups: what a run may use, and which processes belong to it.
+//!
+//! A process cannot leave its group. So the kernel knows for certain whether
+//! something of a run is left, even if nobody wrote down what it started.
+
+use std::fs;
+use std::io::{self, ErrorKind};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use qf_types::{ErrorCode, Failure, OrFail};
+
+use crate::spec::cgroup;
+
+const ROOT: &str = "/sys/fs/cgroup";
+/// The group vanished while it was being used.
+const NO_DEVICE: i32 = 19;
+/// How long ended processes may take to disappear.
+const PATIENCE: Duration = Duration::from_secs(2);
+
+/// Limits of an endpoint. Enough for as many connections as it may have.
+const ENDPOINT: [(&str, &str); 2] = [("memory.max", "268435456"), ("pids.max", "2200")];
+
+/// The resource group of the endpoint of one run.
+pub(crate) struct EndpointGroup(PathBuf);
+
+/// Creates the group all others are in. It belongs to Qubefabric, so nobody else
+/// removes it together with a single run.
+pub(crate) fn prepare() -> Result<(), Failure> {
+    let result = fs::create_dir(path("")).or_else(|error| match error.kind() {
+        ErrorKind::AlreadyExists => Ok(()),
+        _ => Err(error),
+    });
+    result.or_fail(ErrorCode::Unavailable, "cannot create resource groups")
+}
+
+/// Whether the kernel still knows processes of this run.
+pub(crate) fn is_occupied(instance: &str) -> Result<bool, Failure> {
+    occupied(&path(instance))
+}
+
+/// Memory in use in MiB.
+pub(crate) fn memory(instance: &str) -> Option<u64> {
+    let text = fs::read_to_string(path(instance).join("memory.current")).ok()?;
+    let bytes: u64 = text.trim().parse().ok()?;
+    Some(bytes.div_ceil(1024 * 1024))
+}
+
+impl EndpointGroup {
+    /// The group belonging to this run. It need not exist.
+    pub(crate) fn of(instance: &str) -> Self {
+        // The name of a run ends with a number, so this one is always free.
+        Self(path(&format!("{instance}-endpoint")))
+    }
+
+    /// Creates it anew. An endpoint may use as much processor time as its Cube,
+    /// but at least half a core: otherwise it could not prove itself in time.
+    pub(crate) fn create(&self, instance: &str) -> Result<(), Failure> {
+        self.end()?;
+        let create = || {
+            fs::create_dir(&self.0)?;
+            for (name, value) in ENDPOINT {
+                fs::write(self.0.join(name), value)?;
+            }
+            let time = fs::read_to_string(path(instance).join("cpu.max"))?;
+            fs::write(self.0.join("cpu.max"), share(&time))
+        };
+        create().or_fail(ErrorCode::Unavailable, "cannot limit the endpoint")
+    }
+
+    /// Puts a process into it. Everything it starts later belongs to it as well.
+    pub(crate) fn admit(&self, process: u32) -> Result<(), Failure> {
+        fs::write(self.0.join("cgroup.procs"), process.to_string())
+            .or_fail(ErrorCode::Unavailable, "cannot limit the endpoint")
+    }
+
+    /// Ends every process in it and removes it. On success, nothing is left.
+    pub(crate) fn end(&self) -> Result<(), Failure> {
+        let deadline = Instant::now() + PATIENCE;
+        loop {
+            let result = fs::write(self.0.join("cgroup.kill"), "1")
+                .and_then(|()| fs::remove_dir(&self.0));
+            match result {
+                Err(error) if is_gone(&error) => return Ok(()),
+                Ok(()) => return Ok(()),
+                Err(_) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                Err(error) => {
+                    let what = "processes of the endpoint may be left";
+                    return Err(error).or_fail(ErrorCode::UnknownOutcome, what);
+                }
+            }
+        }
+    }
+}
+
+/// `quota` and `period` in the notation of the kernel.
+fn share(time: &str) -> String {
+    let mut words = time.split_whitespace();
+    let quota = words.next().and_then(|word| word.parse::<u64>().ok());
+    let period = words.next().and_then(|word| word.parse::<u64>().ok());
+    match (quota, period) {
+        (Some(quota), Some(period)) => format!("{} {period}", quota.max(period / 2)),
+        // Without a limit for the Cube, "max" stays.
+        _ => time.trim().to_owned(),
+    }
+}
+
+fn path(instance: &str) -> PathBuf {
+    PathBuf::from(format!("{ROOT}{}", cgroup(instance)))
+}
+
+fn is_gone(error: &io::Error) -> bool {
+    // Without the first file there are no resource groups to look at.
+    Path::new(ROOT).join("cgroup.controllers").is_file()
+        && (error.kind() == ErrorKind::NotFound || error.raw_os_error() == Some(NO_DEVICE))
+}
+
+fn occupied(group: &Path) -> Result<bool, Failure> {
+    let what = "it is unclear whether processes of this Cube are left";
+    let text = match fs::read_to_string(group.join("cgroup.events")) {
+        Err(error) if is_gone(&error) => return Ok(false),
+        text => text.or_fail(ErrorCode::UnknownOutcome, what)?,
+    };
+    match text
+        .lines()
+        .find_map(|line| line.strip_prefix("populated "))
+    {
+        Some("0") => Ok(false),
+        Some("1") => Ok(true),
+        _ => Err(Failure::new(ErrorCode::UnknownOutcome, what)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_endpoint_gets_the_time_of_its_cube_but_at_least_half_a_core() {
+        assert_eq!(share("200000 100000\n"), "200000 100000");
+        assert_eq!(share("1000 100000\n"), "50000 100000");
+        assert_eq!(share("max 100000\n"), "max 100000");
+    }
+}

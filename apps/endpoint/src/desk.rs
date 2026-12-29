@@ -1,16 +1,19 @@
 //! What all threads of an endpoint share.
 
-use std::io;
 use std::os::unix::net::UnixStream;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use qf_capability::Connection;
 use qf_crypto::ChannelKey;
 use qf_flow::link::{Event, say};
-use qf_flow::{Amount, Book, MOST, Names};
+use qf_flow::{Amount, Book, Names};
 use qf_types::{ErrorCode, Failure};
+
+/// So many refusals are written down in detail within [`WINDOW`]. A program that
+/// tries without end must not fill the log.
+const REFUSALS: usize = 50;
+const WINDOW: Duration = Duration::from_secs(10);
 
 /// Shared by all threads.
 pub struct Desk {
@@ -20,6 +23,14 @@ pub struct Desk {
     pub book: Arc<Book>,
     names: Mutex<Names>,
     link: Mutex<UnixStream>,
+    refusals: Mutex<Refusals>,
+}
+
+/// Refusals since the beginning of the current window.
+struct Refusals {
+    since: Instant,
+    noted: usize,
+    skipped: usize,
 }
 
 impl Desk {
@@ -30,6 +41,11 @@ impl Desk {
             book: Arc::default(),
             names: Mutex::default(),
             link: Mutex::new(link),
+            refusals: Mutex::new(Refusals {
+                since: Instant::now(),
+                noted: 0,
+                skipped: 0,
+            }),
         }
     }
 
@@ -41,13 +57,48 @@ impl Desk {
     /// Tells the supervisor something.
     pub fn tell(&self, event: &Event) -> Result<(), Failure> {
         let link = self.link.lock().unwrap_or_else(PoisonError::into_inner);
-        say(&link, event)
+        say(&link, event, None)
     }
 
     /// Leaves a note for the administrator.
     pub fn note(&self, text: String) {
         // Without the supervisor the endpoint is about to end anyway.
         let _ = self.tell(&Event::Note(text));
+    }
+
+    /// Leaves a note about a connection that did not come about.
+    pub fn refused(&self, text: String) {
+        self.sum_up();
+        let mut refusals = self.refusals();
+        if refusals.noted < REFUSALS {
+            refusals.noted += 1;
+            drop(refusals);
+            self.note(text);
+        } else {
+            refusals.skipped += 1;
+        }
+    }
+
+    /// Tells how many refusals were not written down, once there is room again.
+    pub fn sum_up(&self) {
+        let mut refusals = self.refusals();
+        if refusals.since.elapsed() < WINDOW {
+            return;
+        }
+        let skipped = refusals.skipped;
+        *refusals = Refusals {
+            since: Instant::now(),
+            noted: 0,
+            skipped: 0,
+        };
+        drop(refusals);
+        if skipped > 0 {
+            self.note(format!("skipped  {skipped} more refusals"));
+        }
+    }
+
+    fn refusals(&self) -> MutexGuard<'_, Refusals> {
+        self.refusals.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Notes that a connection is over, and why.
@@ -61,51 +112,5 @@ impl Desk {
         self.note(format!(
             "ended    {connection}, {sent} bytes sent, {received} received{why}"
         ));
-    }
-}
-
-/// Handles every connection in a thread of its own, forever. As many may be
-/// waiting for a decision as may be open.
-pub fn serve<S: Send + 'static>(
-    desk: &Arc<Desk>,
-    accept: impl Fn() -> io::Result<S>,
-    handle: fn(&Desk, S),
-) {
-    let busy = Arc::new(AtomicUsize::new(0));
-    loop {
-        let Ok(stream) = accept() else {
-            std::thread::sleep(Duration::from_millis(100));
-            continue;
-        };
-        let place = Place::take(&busy);
-        if place.number > MOST {
-            continue;
-        }
-        let desk = Arc::clone(desk);
-        std::thread::spawn(move || {
-            handle(&desk, stream);
-            drop(place);
-        });
-    }
-}
-
-/// Counts the connections being handled.
-struct Place {
-    busy: Arc<AtomicUsize>,
-    number: usize,
-}
-
-impl Place {
-    fn take(busy: &Arc<AtomicUsize>) -> Self {
-        Self {
-            number: busy.fetch_add(1, Ordering::Relaxed) + 1,
-            busy: Arc::clone(busy),
-        }
-    }
-}
-
-impl Drop for Place {
-    fn drop(&mut self) {
-        self.busy.fetch_sub(1, Ordering::Relaxed);
     }
 }

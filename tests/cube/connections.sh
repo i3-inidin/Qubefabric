@@ -119,7 +119,26 @@ check "it can be allowed again" qf connection allow $rule
 check "without a restart it works again" ask app db "select 1"
 
 echo "Failures"
-kill -KILL "$(endpoint db)"
+connected() { ! unconnected db; }
+cut_off() { # cut_off <name>: ends this endpoint while a connection waits for data
+    eventually unconnected db
+    nsenter -t "$(pid app)" -n python3 -u -c '
+import socket
+stream = socket.create_connection(("198.18.0.1", 5432), 10)
+try:
+    print("data" if stream.recv(1) else "a regular end")
+except ConnectionResetError:
+    print("an error")' >"$work/held" 2>&1 &
+    held=$!
+    eventually connected
+    kill -KILL "$(endpoint "$1")"
+    wait "$held"
+    cat "$work/held"
+    grep -qx "an error" "$work/held"
+}
+check "if its own endpoint is lost, the application gets an error" cut_off app
+check "the address it knows still leads to the database" eventually ask app 198.18.0.1 "select 1"
+check "the same if the other endpoint is lost" cut_off db
 check "a lost endpoint is replaced" eventually ask app db "select 1"
 check "that was noted" noted db "the endpoint has ended, all connections are gone"
 check "the database stops" qf cube stop db
@@ -154,6 +173,20 @@ pkill -KILL -f 'qf-runtime supervise app$'
 refuses "without its supervisor a Cube has no connections" 2 ask app db "select 1"
 check "no endpoint stays behind" sh -c "[ \$(pgrep -xc qf-endpoint) = 2 ]"
 
+echo "A program that tries without end"
+flood() {
+    nsenter -t "$(pid other)" -n python3 -c '
+import socket
+for _ in range(3000):
+    try:
+        socket.create_connection(("198.18.0.9", 80), 5).recv(1)
+    except OSError:
+        pass'
+}
+check "it is turned away every time" flood
+check "its refusals are counted, not listed" eventually noted other "more refusals"
+check "its endpoint still works" test -n "$(endpoint other)"
+
 echo "Speed on this machine, for information"
 qf cube stop app >/dev/null
 postgres app "$waiting" >/dev/null
@@ -172,10 +205,16 @@ timed "200 MB between two Cubes" large app db 200000
 
 echo "What an administrator can look up"
 qf connection log app 2>&1 | head -n 4 | sed "s/^/        /"
+group=/sys/fs/cgroup$(sed 's/^0:://' "/proc/$(endpoint app)/cgroup")
+check "an endpoint has a resource group of its own" test "${group%-endpoint}" != "$group"
+setpriv --reuid "$(user app)" --regid 65534 --clear-groups sleep 1000 &
+stray=$!
+echo "$stray" >"$group/cgroup.procs"
 for name in app db other; do
     check "$name stops" qf cube stop "$name"
     check "nothing of it is left" nothing_left "$name"
 done
+refuses "nor anything its endpoint has started" 137 wait "$stray"
 check "no endpoint is left" sh -c "! pgrep -x qf-endpoint"
 check "no meeting place is left" sh -c "! ls $places | grep -E '^(app|db|other).sock'"
 # shellcheck disable=SC2086

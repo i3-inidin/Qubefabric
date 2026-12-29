@@ -4,10 +4,10 @@
 //! connect. They prove nothing and permit nothing. Every other service gets one
 //! of its own, so that a program can tell its callers apart.
 
-use std::collections::HashMap;
 use std::net::Ipv4Addr;
 
 use qf_types::Id;
+use serde::{Deserialize, Serialize};
 
 /// The other services, `198.18.0.1` and up. This range is reserved for closed
 /// test networks and never used on the internet.
@@ -18,27 +18,27 @@ pub const OWN_ADDRESS: Ipv4Addr = Ipv4Addr::new(198, 19, 0, 1);
 /// Where the Cube asks for names.
 pub const RESOLVER: Ipv4Addr = Ipv4Addr::new(198, 19, 0, 53);
 
-/// The addresses given out so far. A name keeps its address as long as the
-/// endpoint runs, because programs remember addresses.
-#[derive(Debug, Default)]
-pub struct Names {
-    numbers: HashMap<Id, u16>,
-    names: Vec<Id>,
-}
+/// The addresses given out so far. A name keeps its address as long as the run
+/// lasts, because programs remember addresses. Therefore the supervisor of the
+/// run keeps this list, not the endpoint, which may have to be replaced.
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Names(Vec<Id>);
 
 impl Names {
-    /// The address of a service. A new one gets the next free address, `None`
-    /// means that there is none left.
-    pub fn address(&mut self, name: &Id) -> Option<Ipv4Addr> {
-        let number = if let Some(number) = self.numbers.get(name) {
-            *number
-        } else {
-            let number = u16::try_from(self.names.len() + 1).ok()?;
-            self.names.push(name.clone());
-            self.numbers.insert(name.clone(), number);
-            number
-        };
-        let [high, low] = number.to_be_bytes();
+    /// Gives a new service the next free address. If there is none left, the
+    /// service stays without one.
+    pub fn learn(&mut self, name: &Id) {
+        if !self.0.contains(name) && self.0.len() < usize::from(u16::MAX) {
+            self.0.push(name.clone());
+        }
+    }
+
+    /// The address of a service, if it has one.
+    #[must_use]
+    pub fn address(&self, name: &Id) -> Option<Ipv4Addr> {
+        let index = self.0.iter().position(|known| known == name)?;
+        let [high, low] = u16::try_from(index + 1).ok()?.to_be_bytes();
         let [first, second, ..] = SERVICES.octets();
         Some(Ipv4Addr::new(first, second, high, low))
     }
@@ -49,7 +49,7 @@ impl Names {
         let [first, second, high, low] = address.octets();
         let ours = SERVICES.octets()[..2] == [first, second];
         let number = usize::from(u16::from_be_bytes([high, low]));
-        ours.then(|| self.names.get(number.checked_sub(1)?))
+        ours.then(|| self.0.get(number.checked_sub(1)?))
             .flatten()
     }
 }
@@ -62,7 +62,11 @@ mod tests {
     fn every_service_keeps_an_address_of_its_own() {
         let mut names = Names::default();
         let (db, web) = (Id::parse("db").unwrap(), Id::parse("web").unwrap());
+        assert_eq!(names.address(&db), None);
+        names.learn(&db);
         let first = names.address(&db).unwrap();
+        names.learn(&web);
+        names.learn(&db);
         let second = names.address(&web).unwrap();
         assert_ne!(first, second);
         assert_eq!(names.address(&db), Some(first));

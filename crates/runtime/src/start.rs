@@ -15,6 +15,7 @@ use crate::cube::{Cube, Lock};
 use crate::manifest::Manifest;
 use crate::process::stop_signal;
 use crate::record::{End, Phase, Record};
+use crate::group::{self, EndpointGroup};
 use crate::status::{Observed, observe, unclear};
 use crate::supervise::STARTED;
 use crate::{network, runc};
@@ -79,14 +80,19 @@ pub(crate) fn check_server() -> Result<(), Failure> {
         return Err(Failure::new(ErrorCode::Unavailable, text));
     }
     runc::check()?;
-    network::check()
+    network::check()?;
+    group::prepare()
 }
 
 /// Makes sure that the previous run is over, and removes its remains.
 fn clear(cube: &Cube, record: &Record) -> Result<(), Failure> {
     match observe(cube, record)? {
         Observed::Recorded(_) => Ok(()),
-        Observed::Gone => runc::delete(cube, &cube.instance(record.generation)),
+        Observed::Gone => {
+            let instance = cube.instance(record.generation);
+            runc::delete(cube, &instance)?;
+            EndpointGroup::of(&instance).end()
+        }
         Observed::Remains => Err(unclear(cube)),
         Observed::Starting | Observed::Alive { .. } | Observed::Ending => Err(Failure::new(
             ErrorCode::Conflict,

@@ -1,21 +1,17 @@
 //! Carries data between an application and the encrypted channel.
 
 use std::io::{ErrorKind, Read, Write};
-use std::net::{Shutdown, SocketAddrV4, TcpStream};
+use std::net::{Shutdown, TcpStream};
 use std::os::fd::AsFd;
-use std::time::{Duration, Instant};
 
 use qf_crypto::{Channel, Step};
 use qf_types::{ErrorCode, Failure, OrFail};
 use rustix::event::PollFlags;
-use rustix::io::Errno;
-use rustix::net::{AddressFamily, SocketFlags, SocketType, bind, connect, socket_with, sockopt};
 
 use crate::Stop;
+use crate::dial::{doubt, trust};
 
 const PART: usize = 32 * 1024;
-/// How long the application may take to accept a connection.
-const PATIENCE: Duration = Duration::from_secs(10);
 
 /// How much was carried, in bytes.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -71,29 +67,22 @@ impl Lane {
 /// ends only its own direction, the other one continues.
 ///
 /// The result is `Denied` if the permission ended, and another failure if one
-/// side broke off. The connection to the application is then reset, so that it
-/// cannot mistake the abort for a regular end.
+/// side broke off. The application then gets an error and cannot mistake the abort
+/// for a regular end, see [`doubt`].
 pub fn carry(
     mut app: TcpStream,
     mut channel: Channel,
     stop: &Stop,
 ) -> (Amount, Result<(), Failure>) {
     let mut amount = Amount::default();
-    let result = app
-        .set_nonblocking(true)
-        .or_fail(ErrorCode::Unavailable, "application")
-        .and_then(|()| exchange(&mut app, &mut channel, stop, &mut amount));
-    if result.is_err() {
-        reset(app);
-    }
+    let result = doubt(&app)
+        .and_then(|()| {
+            app.set_nonblocking(true)
+                .or_fail(ErrorCode::Unavailable, "application")
+        })
+        .and_then(|()| exchange(&mut app, &mut channel, stop, &mut amount))
+        .and_then(|()| trust(&app));
     (amount, result)
-}
-
-/// Ends a connection so that the application notices an error.
-pub fn reset(app: TcpStream) {
-    // With this setting, closing discards everything and says so.
-    let _ = sockopt::set_socket_linger(&app, Some(Duration::ZERO));
-    drop(app);
 }
 
 fn exchange(
@@ -218,32 +207,4 @@ fn done(step: Step, wanted: &mut PollFlags) -> Result<Option<usize>, Failure> {
 
 fn passing(error: &std::io::Error) -> bool {
     matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted)
-}
-
-/// Connects to the own application. It sees `from` as the address of the caller.
-///
-/// # Errors
-///
-/// Fails if nobody listens there or the application does not accept.
-pub fn dial(from: SocketAddrV4, to: SocketAddrV4, stop: &Stop) -> Result<TcpStream, Failure> {
-    let what = "the application does not accept";
-    let flags = SocketFlags::CLOEXEC | SocketFlags::NONBLOCK;
-    let socket = socket_with(AddressFamily::INET, SocketType::STREAM, flags, None)
-        .or_fail(ErrorCode::Unavailable, what)?;
-    bind(&socket, &from).or_fail(ErrorCode::Unavailable, what)?;
-    match connect(&socket, &to) {
-        Ok(()) => {}
-        Err(Errno::INPROGRESS) => {
-            let deadline = Instant::now() + PATIENCE;
-            stop.wait(&[(&socket, PollFlags::OUT)], Some(deadline))?;
-            if stop.is_given() {
-                return Err(Failure::new(ErrorCode::Denied, "the permission has ended"));
-            }
-            sockopt::socket_error(&socket)
-                .and_then(|result| result)
-                .or_fail(ErrorCode::Unavailable, what)?;
-        }
-        Err(error) => return Err(error).or_fail(ErrorCode::Unavailable, what),
-    }
-    Ok(TcpStream::from(socket))
 }

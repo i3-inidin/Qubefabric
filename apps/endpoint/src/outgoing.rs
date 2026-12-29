@@ -2,12 +2,11 @@
 
 use std::net::TcpStream;
 use std::num::NonZeroU16;
-use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 
 use qf_capability::Connection;
 use qf_crypto::Channel;
-use qf_flow::{Direction, Stop, Ticket, carry, greeting, reset};
+use qf_flow::{Direction, Stop, Ticket, carry, greeting, knock};
 use qf_service::{meeting_place, uptime};
 use qf_types::{ErrorCode, Failure, Id};
 use rustix::net::sockopt::ip_original_dst;
@@ -15,18 +14,18 @@ use rustix::net::sockopt::ip_original_dst;
 use crate::desk::Desk;
 
 /// Finds out where the program wants to go and takes its data there. If that is
-/// not possible, its connection is reset.
+/// not possible, the program gets an error.
 pub fn open(desk: &Desk, app: TcpStream) {
     let Some((to, port)) = target(desk, &app) else {
         // An address nobody asked the name of. It leads nowhere.
-        desk.note("refused  a connection to an unknown address".to_owned());
-        return reset(app);
+        desk.refused("refused  a connection to an unknown address".to_owned());
+        return;
     };
     let from = match uptime().and_then(|now| desk.book.rights(now)) {
         Ok(rights) => rights.service().clone(),
         Err(failure) => {
-            desk.note(format!("refused  a connection to {to}:{port}: {failure}"));
-            return reset(app);
+            desk.refused(format!("refused  a connection to {to}:{port}: {failure}"));
+            return;
         }
     };
     let connection = Connection { from, to, port };
@@ -36,10 +35,7 @@ pub fn open(desk: &Desk, app: TcpStream) {
             drop(ticket);
             desk.note_end(&connection, amount, result);
         }
-        Err(failure) => {
-            desk.note(format!("refused  {connection}: {failure}"));
-            reset(app);
-        }
+        Err(failure) => desk.refused(format!("refused  {connection}: {failure}")),
     }
 }
 
@@ -50,7 +46,7 @@ fn reach(desk: &Desk, connection: &Connection) -> Result<(Channel, Ticket, Arc<S
     let ticket = desk.book.enter(connection, Direction::Out, &stop, now)?;
     let rights = desk.book.rights(now)?;
     let text = format!("{} is not running", connection.to);
-    let socket = UnixStream::connect(meeting_place(&connection.to))
+    let socket = knock(&meeting_place(&connection.to))
         .map_err(|_| Failure::new(ErrorCode::Unavailable, text))?;
     let (channel, peer) = greeting::call(socket, &desk.key, &rights, connection, &stop, now)?;
     let run = peer.binding().generation.get();

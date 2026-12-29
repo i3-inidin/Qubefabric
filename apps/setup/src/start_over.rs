@@ -7,6 +7,7 @@ use qf_audit::{Entry, Journal, Step, Writer};
 use qf_crypto::PublicKey;
 use qf_login::Account;
 use qf_quorum::{Change, State, change, read};
+use qf_runtime::{Cube, refresh};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
 use crate::system::as_root;
@@ -62,13 +63,14 @@ pub fn start_over(name: &str, key: &Path) -> Result<(), Failure> {
         Ok(state) => {
             let accounts: Vec<&str> = state.accounts.iter().map(|one| one.name()).collect();
             format!(
-                "Forgets   accounts: {}, trusted image keys: {}",
+                "Forgets   accounts: {}, trusted image keys: {}, permitted connections: {}",
                 if accounts.is_empty() {
                     "none".to_owned()
                 } else {
                     accounts.join(", ")
                 },
-                state.image_keys.len()
+                state.image_keys.len(),
+                state.connections.len()
             )
         }
         Err(failure) if failure.code() == ErrorCode::Stale => format!("Reason    {failure}"),
@@ -77,14 +79,28 @@ pub fn start_over(name: &str, key: &Path) -> Result<(), Failure> {
     confirm(&format!(
         "{now}\n\
          Afterwards {} with key {} is the only administrator\n\
-         Remains   Cubes keep running, the audit continues",
+         Remains   Cubes keep running, the audit continues\n\
+         Ends      all connections between Cubes. A running Cube gets new ones only after \
+         it was started again",
         account.name,
         account.key.fingerprint()
     ))?;
     let state = apply(&account, "start-over")?;
     say(&format!("{name} is now the only administrator"));
+    end_connections()?;
     if !state.protected {
         say("WARNING: no security chip is used, nobody notices a reset to an older state");
+    }
+    Ok(())
+}
+
+/// Lets every running Cube know that its permissions are gone. Without that,
+/// open connections would continue for up to five minutes.
+fn end_connections() -> Result<(), Failure> {
+    for cube in Cube::all()? {
+        if let Err(failure) = refresh(&cube) {
+            say(&format!("WARNING: {failure}"));
+        }
     }
     Ok(())
 }

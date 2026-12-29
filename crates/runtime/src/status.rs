@@ -1,20 +1,12 @@
 //! Finds out what a Cube is really doing.
 
-use std::fs;
-use std::io::ErrorKind;
-use std::path::Path;
-
 use qf_service::boot;
-use qf_types::{ErrorCode, Failure, OrFail};
+use qf_types::{ErrorCode, Failure};
 
 use crate::cube::{Cube, Lock};
+use crate::group::{is_occupied, memory};
 use crate::process::Process;
 use crate::record::{End, Phase, Record, now};
-use crate::spec;
-
-const GROUPS: &str = "/sys/fs/cgroup";
-/// The group vanished while it was being read.
-const NO_DEVICE: i32 = 19;
 
 /// The real state of a Cube.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -152,30 +144,6 @@ fn leftover(cube: &Cube, record: &Record) -> Result<Observed, Failure> {
     })
 }
 
-pub(crate) fn is_occupied(instance: &str) -> Result<bool, Failure> {
-    let what = "it is unclear whether processes of this Cube are left";
-    let path = format!("{GROUPS}{}/cgroup.events", spec::cgroup(instance));
-    let text = match fs::read_to_string(path) {
-        // Without the first file there are no resource groups to look at.
-        Err(error)
-            if Path::new(GROUPS).join("cgroup.controllers").is_file()
-                && (error.kind() == ErrorKind::NotFound
-                    || error.raw_os_error() == Some(NO_DEVICE)) =>
-        {
-            return Ok(false);
-        }
-        text => text.or_fail(ErrorCode::UnknownOutcome, what)?,
-    };
-    match text
-        .lines()
-        .find_map(|line| line.strip_prefix("populated "))
-    {
-        Some("0") => Ok(false),
-        Some("1") => Ok(true),
-        _ => Err(Failure::new(ErrorCode::UnknownOutcome, what)),
-    }
-}
-
 pub(crate) fn unclear(cube: &Cube) -> Failure {
     let name = cube.name();
     let text = format!(
@@ -190,12 +158,6 @@ fn started_at(record: &Record) -> Option<u64> {
         Phase::Running { started_at, .. } => Some(started_at),
         _ => None,
     }
-}
-
-fn memory(instance: &str) -> Option<u64> {
-    let path = format!("{GROUPS}{}/memory.current", spec::cgroup(instance));
-    let bytes: u64 = fs::read_to_string(path).ok()?.trim().parse().ok()?;
-    Some(bytes.div_ceil(1024 * 1024))
 }
 
 impl std::fmt::Display for Report {

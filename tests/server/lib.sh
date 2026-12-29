@@ -74,8 +74,6 @@ snapshot() {
     systemctl list-unit-files --no-legend --no-pager | grep -v " transient " | sort
     dpkg-query -W
 }
-lost_rights() { # the supervisor asks every minute, a change makes it ask at once
-    qf role activate connections >/dev/null
-    qf connection allow --from web --to late --port 8080
+lost_rights() { # starting over tells every running Cube at once
     qf connection log web | grep "belongs to an earlier state of the server"
 }
