@@ -19,7 +19,7 @@ mkdir -p "$audit"
 refuses "a foreign folder is not used" 1 "$bin/qf-host"
 check "the reason is named" grep -q "does not belong to Qubefabric" "$work/answer"
 touch /var/lib/qubefabric-prototype/belongs-to-qubefabric
-mount -t tmpfs -o size=1m,mode=700 none "$audit"
+mount -t tmpfs -o size=300m,mode=700 none "$audit"
 serve
 refuses "a second service is refused" 1 "$bin/qf-host"
 refuses "without an account nobody gets in" 1 login

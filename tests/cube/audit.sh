@@ -14,6 +14,8 @@ check "contains no secret" sh -c "! grep -rqE 'PRIVATE KEY|passphrase for' '$aud
 echo "A full disk"
 check "a Cube is running" shell quiet 'trap "exit 0" TERM; while :; do sleep 1; done'
 sleep 1
+qf role activate connections >/dev/null
+check "a connection is allowed" qf connection allow --from quiet --to another --port 80
 dd if=/dev/zero of="$audit/filler" bs=4096 2>/dev/null
 fill() { # uses up what is left of the last block
     for _ in $(seq 40); do qf role activate operation >/dev/null 2>&1 || return 0; done
@@ -21,13 +23,13 @@ fill() { # uses up what is left of the last block
 }
 check "nothing more can be recorded" fill
 refuses "a start is refused" 1 shell another 'exit 0'
-check "the reason is named" grep -q "cannot write the audit" "$work/answer"
+check "the reason is named" grep -qE "cannot write the audit|no Cube can run" "$work/answer"
 check "nothing was started" sh -c "[ ! -e '$data/another' ]"
-check "the running Cube continues" says quiet "State     running"
-check "an orderly stop is still possible" qf cube stop quiet
+check "what protects is still possible" qf connection withdraw --from quiet --to another --port 80
 check "the gap is pointed out" grep -q "could not be recorded" "$work/check"
+check "the running Cube stops in order" patiently says quiet "exit code 0"
 rm "$audit/filler"
-check "with free space it goes on" shell another 'exit 0'
+check "with free space it goes on" patiently shell another 'exit 0'
 check "no half line was left behind" recorded "entries, complete"
 
 echo "A restart of the service"

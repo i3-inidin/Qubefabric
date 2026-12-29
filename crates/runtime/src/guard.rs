@@ -75,7 +75,8 @@ impl Guard {
             (None, Some(_)) if room.is_ok_and(|room| room.free >= 2 * RESERVE) => {
                 if set_halted(None).is_ok() {
                     say("Cubes may run again");
-                    self.logs.record("continue", "the logs can be written again");
+                    self.logs
+                        .record("continue", "the logs can be written again");
                 }
             }
             _ => {}
@@ -89,7 +90,10 @@ impl Guard {
     fn warn(&mut self, room: &Room) {
         let level = room.level();
         if level > self.level {
-            say(&format!("the disk with the logs fills up, {}", room.describe()));
+            say(&format!(
+                "the disk with the logs fills up, {}",
+                room.describe()
+            ));
             self.logs.record("warn-log-disk", &room.describe());
         }
         self.level = level;

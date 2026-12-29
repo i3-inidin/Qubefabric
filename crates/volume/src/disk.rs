@@ -8,8 +8,8 @@ use std::thread::sleep;
 use std::time::Duration;
 
 use openssl::rand::rand_bytes;
-use qf_types::{ErrorCode, Failure, Id, OrFail};
 use qf_service::DATA;
+use qf_types::{ErrorCode, Failure, Id, OrFail};
 use rustix::fs::{FallocateFlags, fallocate, statvfs};
 
 use crate::store::{Keys, Note, Spec, Volume, create_folder, folder, mounts, purpose};

@@ -161,7 +161,8 @@ impl Samples {
             return;
         }
         self.free.push((now, free));
-        self.free.retain(|&(at, _)| now.saturating_sub(at) <= MEMORY);
+        self.free
+            .retain(|&(at, _)| now.saturating_sub(at) <= MEMORY);
         if let Ok(data) = serde_json::to_vec(self) {
             let _ = store(&Self::file(), &data);
         }

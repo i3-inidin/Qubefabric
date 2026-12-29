@@ -20,9 +20,12 @@ fn main() -> ExitCode {
     match started {
         Ok((listener, audit)) => {
             let callers = [Service::Api, Service::Host];
-            answer(&listener, Service::Audit, &callers, move |caller, question| {
-                reply(&audit, caller, question)
-            })
+            answer(
+                &listener,
+                Service::Audit,
+                &callers,
+                move |caller, question| reply(&audit, caller, question),
+            )
         }
         Err(failure) => {
             let _ = writeln!(std::io::stderr(), "qf-audit: {failure}");

@@ -42,7 +42,9 @@ pub(crate) fn current(home: &Path) -> Result<PathBuf, Failure> {
 /// stored, what a restart would find decides.
 pub(crate) fn switch(home: &Path, to: &Path) -> Result<(), Failure> {
     let what = "the path of the folder has unusual characters";
-    let text = to.to_str().ok_or_else(|| Failure::new(ErrorCode::Invalid, what))?;
+    let text = to
+        .to_str()
+        .ok_or_else(|| Failure::new(ErrorCode::Invalid, what))?;
     let stored = store(&home.join(POINTER), text.as_bytes());
     if stored.is_err() && current(home)? == to {
         return Ok(());

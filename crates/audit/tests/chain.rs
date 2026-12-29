@@ -100,7 +100,11 @@ fn moving_keeps_every_entry_and_survives_a_restart() {
     let audit = Audit::open(&home.0).unwrap();
     write(&audit, &["d"]);
     let reading = audit.read(1000).unwrap();
-    let targets: Vec<_> = reading.lines.iter().map(|line| &line.entry.target).collect();
+    let targets: Vec<_> = reading
+        .lines
+        .iter()
+        .map(|line| &line.entry.target)
+        .collect();
     assert_eq!(targets, ["a", "b", "c", "d"]);
     assert!(reading.damage.is_empty(), "{:?}", reading.damage);
 
