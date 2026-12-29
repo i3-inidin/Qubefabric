@@ -54,6 +54,9 @@ shown as a warning.
 starts. An orderly stop, withdrawing trust from a key and signing out remain
 possible, with a warning about the gap.
 
+Cubes that are already running continue for now. The planned behavior is
+stricter: a server that can no longer write its logs halts its operation.
+
 **Limit:** whoever is root on a single server can replace the complete audit and
 can also start programs without Qubefabric. Protection against that needs a
 separate log server.
@@ -72,7 +75,7 @@ Removing an account file ends its access at once.
 | Missing | Planned with |
 |---|---|
 | Services with user accounts of their own instead of one service as root | step 1.5 |
-| Moving logs, a warning before the disk is full, retention | area 3 |
+| Halting the server when logs cannot be written, a warning before that, moving logs, retention | area 3 |
 | Passkeys and hardware keys, the web interface | area 4 |
 | Further accounts, replacing a lost key, external identity services | not assigned to an area yet |
 | A separate log server | several servers |
