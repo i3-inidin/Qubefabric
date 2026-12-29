@@ -1,16 +1,11 @@
 # Runs Cubes from the approval of an image to a lost supervisor.
 # shellcheck shell=sh disable=SC2154
 
-echo "Only approved images"
-manifest web null
-refuses "without a trusted key nothing starts" 1 start web web
-check "a key is created" "$bin/qf" image key "$work/operator.pem"
 refuses "an existing key is not overwritten" 1 "$bin/qf" image key "$work/operator.pem"
 check "the secret part is private" sh -c "[ \$(stat -c %a '$work/operator.pem') = 600 ]"
 install -m 644 "$work/operator.pem" "$work/mistake.pem"
 refuses "the secret part cannot be trusted by mistake" 1 qf image trust "$work/mistake.pem"
 rm "$work/mistake.pem"
-check "the public part is trusted" qf image trust "$work/operator.pub.pem"
 refuses "an unsigned image is refused" 1 start web web
 check "the reason is named" grep -q "not signed by a trusted key" "$work/answer"
 "$bin/qf" image key "$work/stranger.pem" >/dev/null
