@@ -49,8 +49,7 @@ impl Names {
         let [first, second, high, low] = address.octets();
         let ours = SERVICES.octets()[..2] == [first, second];
         let number = usize::from(u16::from_be_bytes([high, low]));
-        ours.then(|| self.0.get(number.checked_sub(1)?))
-            .flatten()
+        ours.then(|| self.0.get(number.checked_sub(1)?)).flatten()
     }
 }
 

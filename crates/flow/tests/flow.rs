@@ -355,7 +355,9 @@ fn one_service_cannot_use_up_all_places() {
     let db = server.endpoint("db", &rules);
     let stop = Arc::new(Stop::new().unwrap());
     let enter = |rule| db.book.enter(rule, Direction::In, &stop, NOW);
-    let open: Vec<_> = (0..PER_SERVICE).map(|_| enter(&rules[0]).unwrap()).collect();
+    let open: Vec<_> = (0..PER_SERVICE)
+        .map(|_| enter(&rules[0]).unwrap())
+        .collect();
     let refused = enter(&rules[0]).map(|_| ()).unwrap_err();
     assert_eq!(refused.code(), ErrorCode::Exhausted);
     assert!(enter(&rules[1]).is_ok());

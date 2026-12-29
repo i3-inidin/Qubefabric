@@ -78,8 +78,8 @@ impl EndpointGroup {
     pub(crate) fn end(&self) -> Result<(), Failure> {
         let deadline = Instant::now() + PATIENCE;
         loop {
-            let result = fs::write(self.0.join("cgroup.kill"), "1")
-                .and_then(|()| fs::remove_dir(&self.0));
+            let result =
+                fs::write(self.0.join("cgroup.kill"), "1").and_then(|()| fs::remove_dir(&self.0));
             match result {
                 Err(error) if is_gone(&error) => return Ok(()),
                 Ok(()) => return Ok(()),
