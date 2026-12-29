@@ -59,8 +59,8 @@ unchanged() { # everything on the server is as it was before the first installat
     snapshot >/tmp/now 2>/dev/null
     diff "$before" /tmp/now
 }
-services() { pgrep -x 'qf-(host|api|audit|issuer|local)' | wc -l; }
-all_services() { [ "$(services)" = 5 ]; }
+services() { pgrep -x 'qf-(host|api|audit|issuer|keys|local)' | wc -l; }
+all_services() { [ "$(services)" = 6 ]; }
 # Every file on the disk and every setting an installation could touch.
 snapshot() {
     find /etc /opt /usr /var/lib /srv /root -xdev \

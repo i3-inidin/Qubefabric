@@ -68,11 +68,14 @@ pub enum Service {
     Issuer,
     /// Confirms accounts and trusted keys.
     Local,
+    /// Talks to the key management service.
+    Keys,
 }
 
 impl Service {
     /// The services that `qf-host` starts.
-    pub const STARTED: [Self; 4] = [Self::Audit, Self::Issuer, Self::Local, Self::Api];
+    pub const STARTED: [Self; 5] =
+        [Self::Audit, Self::Issuer, Self::Local, Self::Keys, Self::Api];
 
     /// Name of the program.
     #[must_use]
@@ -83,6 +86,7 @@ impl Service {
             Self::Audit => "qf-audit",
             Self::Issuer => "qf-issuer",
             Self::Local => "qf-local",
+            Self::Keys => "qf-keys",
         }
     }
 
@@ -96,6 +100,7 @@ impl Service {
             Self::Audit => FIRST_USER + 2,
             Self::Issuer => FIRST_USER + 3,
             Self::Local => FIRST_USER + 4,
+            Self::Keys => FIRST_USER + 5,
         }
     }
 
@@ -109,7 +114,7 @@ impl Service {
     #[must_use]
     pub fn data(self) -> Option<PathBuf> {
         match self {
-            Self::Host | Self::Api => None,
+            Self::Host | Self::Api | Self::Keys => None,
             Self::Audit | Self::Issuer | Self::Local => Some(Path::new(DATA).join(self.short())),
         }
     }
@@ -119,6 +124,8 @@ impl Service {
     pub(crate) const fn patience(self) -> Option<Duration> {
         match self {
             Self::Host => None,
+            // Up to four connections to another computer.
+            Self::Keys => Some(Duration::from_secs(90)),
             _ => Some(Duration::from_secs(30)),
         }
     }

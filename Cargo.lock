@@ -375,6 +375,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "qf-keys"
+version = "0.0.1"
+dependencies = [
+ "qf-kms",
+ "qf-service",
+ "qf-types",
+]
+
+[[package]]
+name = "qf-kms"
+version = "0.0.1"
+dependencies = [
+ "openssl",
+ "qf-crypto",
+ "qf-service",
+ "qf-types",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "qf-local-app"
 version = "0.0.1"
 dependencies = [
@@ -437,6 +458,7 @@ dependencies = [
 name = "qf-runtime-app"
 version = "0.0.1"
 dependencies = [
+ "qf-audit",
  "qf-capability",
  "qf-crypto",
  "qf-identity",

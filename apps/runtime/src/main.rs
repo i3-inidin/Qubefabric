@@ -19,8 +19,8 @@ use qf_audit::{Entry, Journal, Step, Writer};
 use qf_capability::Connection;
 use qf_crypto::{Fingerprint, PublicKey};
 use qf_runtime::{
-    Cube, Manifest, Stopped, output, preview_start, preview_stop, resume, revision, shut_down, start,
-    status, stop, supervise, watch,
+    Cube, Manifest, Stopped, output, preview_start, preview_stop, resume, revision, shut_down,
+    start, status, stop, supervise, watch,
 };
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
@@ -104,7 +104,9 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["stop", name] => stopped(name, false),
         ["force-end", name] => stopped(name, true),
         ["output", name, last] => {
-            let last = last.parse().or_fail(ErrorCode::Invalid, "number of lines")?;
+            let last = last
+                .parse()
+                .or_fail(ErrorCode::Invalid, "number of lines")?;
             say(&output(&cube(name)?, last)?)
         }
         ["watch"] => watch().map(|()| ExitCode::SUCCESS),

@@ -29,11 +29,11 @@ refuses "an ordinary user cannot create accounts" 1 \
 refuses "without a confirmation no account is created" 1 first no
 check "root creates the first administrator" first yes
 service_user() { ps -o uid= -C "$1" | tr -d ' '; }
-for name in qf-api qf-audit qf-issuer qf-local; do
+for name in qf-api qf-audit qf-issuer qf-keys qf-local; do
     check "$name has a user number of its own" test "$(service_user "$name")" -gt 2147418112
     check "$name cannot gain rights" grep -qx 'NoNewPrivs:	1' "/proc/$(pgrep -x "$name")/status"
 done
-check "all of them differ" sh -c "[ \$(ps -o uid= -C qf-api,qf-audit,qf-issuer,qf-local | sort -u | wc -l) = 4 ]"
+check "all of them differ" sh -c "[ \$(ps -o uid= -C qf-api,qf-audit,qf-issuer,qf-keys,qf-local | sort -u | wc -l) = 5 ]"
 as_api() { setpriv --reuid "$(service_user qf-api)" --regid "$(service_user qf-api)" --clear-groups "$@"; }
 refuses "qf-api cannot open the audit" 2 as_api ls "$audit"
 refuses "qf-api cannot open the key of the issuer" 1 \

@@ -17,6 +17,7 @@ qf-control = { path = "crates/control" }
 qf-crypto = { path = "crates/crypto" }
 qf-flow = { path = "crates/flow" }
 qf-identity = { path = "crates/identity" }
+qf-kms = { path = "crates/kms" }
 qf-login = { path = "crates/login" }
 qf-protocol = { path = "crates/protocol" }
 qf-quorum = { path = "crates/quorum" }

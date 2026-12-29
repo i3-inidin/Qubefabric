@@ -29,9 +29,10 @@ pub(crate) fn remember(cube: &Cube, manifest: &Manifest) -> Result<(), Failure> 
 pub(crate) fn forget(cube: &Cube) -> Result<(), Failure> {
     note(cube, None);
     match fs::remove_file(cube.wanted_file()) {
-        Err(error) if error.kind() != ErrorKind::NotFound => {
-            Err(error).or_fail(ErrorCode::Unavailable, "cannot note that the Cube is to stop")
-        }
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error).or_fail(
+            ErrorCode::Unavailable,
+            "cannot note that the Cube is to stop",
+        ),
         _ => Ok(()),
     }
 }

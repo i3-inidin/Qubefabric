@@ -42,7 +42,7 @@ pub fn install(name: &str, key: &Path, chip: bool) -> Result<(), Failure> {
          Programs  {PROGRAMS}, linked as {} and {}\n\
          Start     one entry in systemd, {UNIT}. It starts qf-host together\n\
          \u{20}         with the server, and qf-host starts the other services\n\
-         Services  qf-host as root. qf-api, qf-audit, qf-issuer and qf-local each with a\n\
+         Services  qf-host as root. qf-api, qf-audit, qf-issuer, qf-keys and qf-local each with a\n\
          \u{20}         user number of its own that nobody can sign in with\n\
          Data      {DATA}\n\
          Reset     {protection}\n\
