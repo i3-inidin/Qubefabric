@@ -76,7 +76,8 @@ impl Guard {
                 if room.is_ok_and(|room| room.free >= 2 * RESERVE) && set_halted(None).is_ok() =>
             {
                 say("Cubes may run again");
-                self.logs.record("continue", "the logs can be written again");
+                self.logs
+                    .record("continue", "the logs can be written again");
             }
             _ => {}
         }

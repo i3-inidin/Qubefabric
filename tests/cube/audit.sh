@@ -64,5 +64,8 @@ check "it was carried out only once" test "$(grep -c "stop-cube  cube slow  conf
 check "the program ended in order" eventually says slow "exit code 0"
 check "and was asked once" sh -c "[ \$(grep -c asked '$data/slow/output.log') = 1 ]"
 
-sed -i '3s/admin/other/' "$audit/00000001.jsonl"
+cp "$audit/00000001.jsonl" "$work/original"
+sed -i '0,/admin/s//other/' "$audit/00000001.jsonl"
 check "a changed audit is noticed" recorded "WARNING: the audit was damaged or changed"
+cat "$work/original" >"$audit/00000001.jsonl"
+check "without the change it is complete again" recorded "entries, complete"

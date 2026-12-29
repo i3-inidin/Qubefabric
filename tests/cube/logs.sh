@@ -14,8 +14,8 @@ disk logs-one
 disk logs-two
 login >/dev/null
 qf role activate operation >/dev/null
-qf server >"$work/check" 2>&1
-check "the server names their place" grep -q "^Logs      $audit, [0-9]* MiB of [0-9]* MiB are free" "$work/check"
+qf server >"$work/seen" 2>&1
+check "the server names their place" grep -q "^Logs      $audit, [0-9]* MiB of [0-9]* MiB are free" "$work/seen"
 refuses "this needs a role of its own" 1 qf log move --to /srv/logs-one
 qf role activate logs >/dev/null
 mkdir "$work/open"
@@ -30,8 +30,8 @@ check "no entry is missing" test "$after" -gt "$before"
 check "nothing is left at the earlier place" sh -c "! ls $audit/*.jsonl 2>/dev/null"
 check "only their service can read them" sh -c "[ \$(stat -c %a $logs) = 700 ] && [ \$(stat -c %u $logs) != 0 ]"
 refuses "they are there already" 1 qf log move --to /srv/logs-one
-qf server >"$work/check" 2>&1
-check "the server names the new place" grep -q "^Logs      $logs" "$work/check"
+qf server >"$work/seen" 2>&1
+check "the server names the new place" grep -q "^Logs      $logs" "$work/seen"
 
 echo "The services start again"
 kill "$service"
@@ -49,9 +49,9 @@ rest=$(($(df --output=avail -B1M /srv/logs-one | tail -n 1) - 40))
 fallocate -l "${rest}M" /srv/logs-one/more
 check "the Cube stops" patiently says patient "State     ended, exit code 0"
 check "it could finish its work" said patient "^finished"
-qf server >"$work/check" 2>&1
-check "the server says why" grep -q "^HALTED    the disk with the logs is full" "$work/check"
-check "and what helps" grep -q "qf log move --to" "$work/check"
+qf server >"$work/seen" 2>&1
+check "the server says why" grep -q "^HALTED    the disk with the logs is full" "$work/seen"
+check "and what helps" grep -q "qf log move --to" "$work/seen"
 refuses "nothing starts now" 1 shell other 'sleep 1'
 check "the reason is named" grep -q "no Cube can run at the moment" "$work/answer"
 sleep 3
@@ -60,13 +60,13 @@ check "the Cube waits" says patient "Waiting   the logs cannot be written"
 echo "Moving them away solves it"
 check "they move" qf log move --to /srv/logs-two
 check "the Cube starts by itself" patiently run_of patient 2
-qf server >"$work/check" 2>&1
-refuses "the server is no longer halted" 1 grep -q "^HALTED" "$work/check"
-qf audit --last 50 >"$work/check" 2>&1
-check "the audit names the warning" grep -q "server  warn-log-disk" "$work/check"
-check "the halt" grep -q "server  halt  logs  done  the disk with the logs is full" "$work/check"
-check "and the end of it" grep -q "server  continue" "$work/check"
-check "it is complete" grep -q "entries, complete" "$work/check"
+qf server >"$work/seen" 2>&1
+refuses "the server is no longer halted" 1 grep -q "^HALTED" "$work/seen"
+qf audit --last 50 >"$work/seen" 2>&1
+check "the audit names the warning" grep -q "server  warn-log-disk" "$work/seen"
+check "the halt" grep -q "server  halt  logs  done  the disk with the logs is full" "$work/seen"
+check "and the end of it" grep -q "server  continue" "$work/seen"
+check "it is complete" grep -q "entries, complete" "$work/seen"
 
 echo "Their disk is missing"
 kill "$service"
