@@ -1,36 +1,26 @@
 # Try a Cube
 
-**Only on a throwaway Linux machine.** There is no installation yet, and nothing
-starts by itself after a restart.
+**Only on a machine without real data.** You need Debian 13 with root rights. A
+virtual machine is fine. The first two steps are explained in
+[installation](installation.md).
 
-You need root rights, `runc`, `skopeo`, `jq`, cgroup version 2, Rust, and
-OpenSSL 3.5 or newer with its development files (`libssl-dev`, `pkg-config`).
-Debian 13 has all of them.
-
-## 1. Build and fetch an image
+## 1. Build and install
 
 ```sh
-cargo build --workspace
+sudo apt install runc skopeo jq gcc git libssl-dev pkg-config
+cargo build --workspace --release
+target/release/qf account key admin.key
+sudo target/release/qf-setup install admin admin.pub.pem
+```
+
+## 2. Fetch an image and sign in
+
+```sh
 mkdir images && sh tests/cube/images.sh images
-```
-
-## 2. Create the first administrator and start the service
-
-`qf` works as an ordinary user. Only the service needs root rights.
-
-```sh
-target/debug/qf account key admin.key
-sudo target/debug/qf-api setup admin admin.pub.pem
-sudo target/debug/qf-api serve
-```
-
-The service keeps running in this terminal. Use a second one from here on:
-
-```sh
-target/debug/qf login admin --key admin.key
-target/debug/qf role activate image-trust
-target/debug/qf role activate operation
-target/debug/qf whoami
+qf login admin --key admin.key
+qf role activate image-trust
+qf role activate operation
+qf whoami
 ```
 
 Who may do what is explained in [permission](permission.md).
@@ -40,14 +30,14 @@ Who may do what is explained in [permission](permission.md).
 Create a key for images once. The server only gets its public part.
 
 ```sh
-target/debug/qf image key operator.pem
-target/debug/qf image trust operator.pub.pem
+qf image key operator.pem
+qf image trust operator.pub.pem
 ```
 
 Then check the image completely and sign it:
 
 ```sh
-target/debug/qf image sign images/web --key operator.pem
+qf image sign images/web --key operator.pem
 ```
 
 Keep `operator.pem` secret. Whoever has it decides what may run. What the
@@ -82,10 +72,10 @@ EOF
 ## 5. Start, look, stop
 
 ```sh
-target/debug/qf cube start web --manifest web.json --images images/web
-target/debug/qf cube status web
-target/debug/qf cube stop web
-target/debug/qf audit
+qf cube start web --manifest web.json --images images/web
+qf cube status web
+qf cube stop web
+qf audit
 ```
 
 Before every change, `qf` shows what would happen and waits for your `yes`.
@@ -103,4 +93,10 @@ Its output is in `/var/lib/qubefabric-prototype/cubes/web/output.log`.
 
 ```sh
 sudo env QF_THROWAWAY_MACHINE=yes sh tests/cube/run.sh target/debug images
+```
+
+## 6. Remove everything
+
+```sh
+sudo qf-setup remove
 ```

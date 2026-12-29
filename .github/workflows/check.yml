@@ -83,15 +83,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install the tools for virtual machines
+      # The programs must fit the libraries of Debian 13, so they are built there.
+      - name: Install tools, fetch images and build on Debian 13
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends \
-            cloud-image-utils qemu-system-x86 qemu-utils swtpm swtpm-tools >/dev/null
-          sudo chmod 666 /dev/kvm
-      # The programs must fit the libraries of Debian 13.
-      - name: Build on Debian 13
-        run: |
+          (
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends \
+              cloud-image-utils qemu-system-x86 qemu-utils swtpm swtpm-tools >/dev/null
+          ) &
+          tools=$!
+          (mkdir images && sh tests/cube/images.sh images) &
+          images=$!
           rustup toolchain install
           docker run --rm -v "$PWD:/code" -v "$HOME/.rustup:/rustup:ro" -v "$HOME/.cargo:/cargo" \
             -e RUSTUP_HOME=/rustup -e CARGO_HOME=/cargo -w /code debian:13 sh -euc '
@@ -99,7 +101,8 @@ jobs:
               apt-get install -y -qq --no-install-recommends \
                 ca-certificates gcc libc6-dev libssl-dev pkg-config >/dev/null
               /cargo/bin/cargo build --workspace --locked'
-      - name: Fetch test images
-        run: mkdir images && sh tests/cube/images.sh images
+          wait "$tools"
+          wait "$images"
+          sudo chmod 666 /dev/kvm
       - name: Install, restart, reset and remove
         run: sh tests/server/vm.sh target/debug images

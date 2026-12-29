@@ -1,0 +1,113 @@
+# Installation
+
+Qubefabric is installed on an existing Debian 13. One command installs it, one
+removes it again. Both show first what they would do and wait for your `yes`.
+
+## What you need
+
+| Needed | Why |
+|---|---|
+| Debian 13 with systemd | The only system this is tested on |
+| The package `runc` | Creates the isolated processes |
+| Rust, `gcc`, `libssl-dev`, `pkg-config` | Only for building. There are no finished packages yet |
+| A security chip (TPM 2.0), if there is one | Notices when the server is reset to an older state |
+
+## Install
+
+You create your personal key first, as an ordinary user. The server only gets its
+public part.
+
+```sh
+cargo build --workspace --release
+target/release/qf account key admin.key
+sudo target/release/qf-setup install admin admin.pub.pem
+```
+
+If something goes wrong on the way, everything is removed again. If something
+foreign is in the way, such as a service of the same name, nothing is changed.
+
+Then sign in and continue with [try a Cube](try-a-cube.md):
+
+```sh
+qf login admin --key admin.key
+qf server
+```
+
+## What it adds
+
+| Place | Content |
+|---|---|
+| `/opt/qubefabric-prototype` | The programs |
+| `/usr/local/bin/qf`, `/usr/local/sbin/qf-setup` | Links to two of them |
+| `/etc/systemd/system/qubefabric-prototype.service` | The only entry in systemd |
+| `/var/lib/qubefabric-prototype` | Accounts, trusted keys, audit and Cubes |
+| One counter in the security chip | See below |
+
+No package, user or setting is changed, and no network port is opened.
+
+## The services
+
+systemd starts `qf-host` together with the server, without anybody signing in.
+`qf-host` starts the others and starts them again if they end.
+
+| Service | Task | Rights |
+|---|---|---|
+| `qf-host` | Starts the others, runs the helper that handles Cubes | root |
+| `qf-api` | Talks to administrators and checks their orders | none of its own |
+| `qf-audit` | Writes the audit | its own files only |
+| `qf-issuer` | Gives every run of a Cube its identity | its own key only |
+| `qf-local` | Confirms accounts and trusted keys | its own file and the counter |
+
+All except `qf-host` have a user number of their own that nobody can sign in
+with. Each one only answers those it is meant for.
+
+Running Cubes do not depend on the services. They continue if all of them fail.
+
+**Limit:** `qf-host` believes what `qf-api` tells it. Whoever takes over `qf-api`
+cannot change accounts or the audit, but can start and stop Cubes and accept
+image keys.
+
+## Protection against an older state
+
+You remove a trusted key because it was stolen. Later somebody restores a backup.
+Without protection, the stolen key would be valid again.
+
+Therefore every change of accounts and trusted keys also raises a counter in the
+security chip, which can never go down. If the file does not match the counter,
+nobody can sign in any more, and the reason is shown. Running Cubes continue.
+The way out is a decision by root: `qf-setup start-over`.
+
+`qf server` always shows whether this protection exists. Without a chip,
+Qubefabric works as well, but says clearly that it is missing.
+
+**Limits:**
+
+- Only accounts and trusted keys are covered, not the audit and not Cubes.
+- The chip of a virtual machine only helps if it is not reset together with the
+  disk.
+- Whoever is root can start over at any time.
+
+## Remove
+
+```sh
+sudo qf-setup remove
+```
+
+Running Cubes are asked to stop first. Whoever takes too long is ended. Then all
+programs, services, data and the counter are deleted for good. **This includes
+the audit.** Copy `/var/lib/qubefabric-prototype/audit` first if you need it.
+
+Your images and your keys remain. Messages in the system journal remain until the
+system deletes them.
+
+An interrupted installation or removal is finished with the same command.
+
+## Not covered yet
+
+| Missing | Planned with |
+|---|---|
+| Finished packages for download | later, not assigned yet |
+| Starting Cubes again after a restart of the server | area 3 |
+| Replacing a version by a newer one, with a way back | area 6 |
+| Hardening a server that is exposed to the internet | area 5 |
+| The sign-in as a service of its own (`qf-login`) | not assigned yet |

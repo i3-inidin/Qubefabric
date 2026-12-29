@@ -66,16 +66,15 @@ separate log server.
 | Lost | What to do |
 |---|---|
 | Session, or the computer it was on | Sign in again. The old session ends after eight hours, or at once when the service restarts. |
-| Personal key or passphrase | There is no way to replace it yet. As root, remove `/var/lib/qubefabric-prototype/accounts/<name>.json` and run `qf-api setup` again. |
+| Personal key or passphrase | Create a new key. As root, run `qf-setup start-over <account> <public key>`. It forgets all accounts and trusted image keys. Cubes keep running and the audit continues. |
 
-Removing an account file ends its access at once.
+Old sessions of a replaced key end at once.
 
 ## Not covered yet
 
 | Missing | Planned with |
 |---|---|
-| Services with user accounts of their own instead of one service as root | step 1.5 |
 | Halting the server when logs cannot be written, a warning before that, moving logs, retention | area 3 |
 | Passkeys and hardware keys, the web interface | area 4 |
-| Further accounts, replacing a lost key, external identity services | not assigned to an area yet |
+| Further accounts, external identity services | not assigned to an area yet |
 | A separate log server | several servers |

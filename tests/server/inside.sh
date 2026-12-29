@@ -5,6 +5,8 @@ home=/home/admin
 cd "$home/test" || exit 1
 state=/var/lib/qubefabric-prototype/local/state.json
 passphrase="a passphrase for tests"
+# Outside of the folders that are compared, and kept over a restart.
+before=/var/tmp/before
 failed=0
 
 pass() { echo "  ok    $1"; }
@@ -61,14 +63,15 @@ snapshot() {
         ! -path '/var/lib/apt/*' ! -path '/var/lib/dpkg/*' ! -path '/var/cache/*' \
         -type f -printf '%p %s %m %U %G %T@\n' -o -type l -printf '%p %l\n' \
         -o -printf '%p %m %U %G\n' | sort
-    systemctl list-unit-files --no-legend --no-pager | sort
+    # Without the sessions of the test itself.
+    systemctl list-unit-files --no-legend --no-pager | grep -v " transient " | sort
     dpkg-query -W
 }
 
 case $1 in
 install)
     echo "== Installation"
-    snapshot >/root/.before 2>/dev/null
+    snapshot >"$before" 2>/dev/null
     key() { printf '%s\n%s\n' "$passphrase" "$passphrase" | runuser -u admin -- ./qf account key "$home/anna.key"; }
     check "an ordinary user creates the key" key
     public=$home/anna.pub.pem
@@ -78,7 +81,7 @@ install)
     check "the preview names the security chip" names "counter in the security chip"
     check "the preview knows the system" names "Debian GNU/Linux 13"
     snapshot >/tmp/now 2>/dev/null
-    check "nothing was changed so far" diff /root/.before /tmp/now
+    check "nothing was changed so far" diff "$before" /tmp/now
 
     unit=/etc/systemd/system/qubefabric-prototype.service
     echo "# something else" >"$unit"
@@ -99,7 +102,7 @@ install)
     refuses "a failed installation is reported" setup yes install anna "$public"
     check "it was removed again" names "Everything was removed again"
     snapshot >/tmp/now 2>/dev/null
-    check "nothing is left of it" diff /root/.before /tmp/now
+    check "nothing is left of it" diff "$before" /tmp/now
 
     check "one command installs" setup yes install anna "$public"
     refuses "installing twice is refused" setup yes install anna "$public"
@@ -188,14 +191,14 @@ remove)
     check "no resource group is left" sh -c "! ls -d /sys/fs/cgroup/qubefabric*"
     check "nothing is left in the memory of the server" sh -c "! ls -d /run/qubefabric*"
     snapshot >/tmp/now 2>/dev/null
-    check "the disk is as it was before" diff /root/.before /tmp/now
+    check "the disk is as it was before" diff "$before" /tmp/now
     check "the place in the security chip is free" python3 chip.py
     refuses "removing twice is refused" setup yes remove
     ;;
 removed)
     echo "== After another restart"
     snapshot >/tmp/now 2>/dev/null
-    check "the disk is as it was before" diff /root/.before /tmp/now
+    check "the disk is as it was before" diff "$before" /tmp/now
     check "nothing of Qubefabric is running" sh -c "! pgrep qf-"
     ;;
 esac
