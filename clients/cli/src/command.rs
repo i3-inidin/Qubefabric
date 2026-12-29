@@ -175,11 +175,13 @@ fn image(words: &[&str]) -> Action {
 }
 
 fn connection(words: &[&str]) -> Action {
-    let read = |rest: &[&str], example, draft: fn([String; 3]) -> Draft| {
-        match options(rest, ["--from", "--to", "--port"], example) {
-            Ok(values) => Action::Change(draft(values)),
-            Err(text) => Action::Refuse(text),
-        }
+    let read = |rest: &[&str], example, draft: fn([String; 3]) -> Draft| match options(
+        rest,
+        ["--from", "--to", "--port"],
+        example,
+    ) {
+        Ok(values) => Action::Change(draft(values)),
+        Err(text) => Action::Refuse(text),
     };
     match words {
         ["allow", rest @ ..] => read(rest, ALLOW_EXAMPLE, Draft::Allow),

@@ -78,6 +78,9 @@ pub fn preview_start(
         manifest.cpu_percent,
         manifest.processes,
     );
+    if let Some(user) = &manifest.user {
+        text = format!("{text}\nUser      {user:?}");
+    }
     for folder in &manifest.writable {
         let line = format!(
             "{:?}, {} MiB, lost at the end",

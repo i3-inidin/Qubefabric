@@ -5,6 +5,7 @@
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, TcpStream};
 use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -19,6 +20,7 @@ use qf_types::{ErrorCode, Failure, Generation, Id};
 const NOW: u64 = 1000;
 
 struct Server {
+    folder: PathBuf,
     issuer: Issuer,
     authority: SigningKey,
     domain: Domain,
@@ -32,12 +34,18 @@ struct Endpoint {
     book: Arc<Book>,
 }
 
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
 impl Server {
     fn new(name: &str) -> Self {
         let folder = std::env::temp_dir().join(format!("qf-flow-{name}-{}", std::process::id()));
         let issuer = Issuer::open(&folder).unwrap();
-        std::fs::remove_dir_all(&folder).unwrap();
         Self {
+            folder,
             issuer,
             authority: SigningKey::generate().unwrap(),
             domain: Domain {

@@ -68,6 +68,7 @@ EOF
 |---|---|
 | `image` | Digest of the image. A name such as `nginx:latest` is refused, because its content can change. |
 | `command` | Optional. Replaces the command of the image. |
+| `user` | Optional. A user of the image. Needed for images that begin as root and change the user themselves, because a Cube cannot do that. |
 | `memoryMib`, `cpuPercent`, `processes` | Limits. 100 percent is one processor core. |
 | `writable` | Temporary folders. Everything else is read-only. |
 | `stopTimeoutSeconds` | How long `qf cube stop` waits. Afterwards the Cube keeps running. |

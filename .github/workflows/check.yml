@@ -44,8 +44,10 @@ jobs:
           persist-credentials: false
       - name: Build
         run: rustup toolchain install && cargo build --workspace --locked
-      - name: Fetch test images
-        run: mkdir images && sh tests/cube/images.sh images
+      - name: Fetch test images and tools
+        run: |
+          mkdir images && sh tests/cube/images.sh images
+          sudo apt-get install -y -qq --no-install-recommends nftables strace >/dev/null
       - name: Run real Cubes
         run: sudo env QF_THROWAWAY_MACHINE=yes sh tests/cube/run.sh target/debug images
 

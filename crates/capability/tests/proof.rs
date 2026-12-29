@@ -1,6 +1,8 @@
 //! Tries to use proofs that belong to somebody or something else.
 #![allow(clippy::unwrap_used)] // Helpers here are used by tests only.
 
+use std::path::PathBuf;
+
 use qf_capability::{Connection, Grant, LIFETIME, Pass};
 use qf_crypto::{PublicKey, SigningKey, digest};
 use qf_identity::{Binding, Domain, Identity, Issuer, Request};
@@ -15,17 +17,24 @@ struct Run {
 }
 
 struct Server {
+    folder: PathBuf,
     issuer: Issuer,
     authority: SigningKey,
     domain: Domain,
 }
 
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
 impl Server {
     fn new(name: &str) -> Self {
         let folder = std::env::temp_dir().join(format!("qf-proof-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
         let issuer = Issuer::open(&folder).unwrap();
         Self {
+            folder,
             issuer,
             authority: SigningKey::generate().unwrap(),
             domain: Domain {

@@ -10,6 +10,9 @@ pub struct Manifest {
     pub image: Digest,
     /// Program and arguments, if the image's own command is not wanted.
     pub command: Option<Vec<String>>,
+    /// User of the program, if not the one named by the image. A name or number
+    /// from the image, optionally with `:group`.
+    pub user: Option<String>,
     /// Memory limit in MiB.
     pub memory_mib: u64,
     /// Processor time in percent of one core.
@@ -42,6 +45,8 @@ struct Document {
     label: String,
     #[serde(default)]
     command: Option<Vec<String>>,
+    #[serde(default)]
+    user: Option<String>,
     memory_mib: u64,
     cpu_percent: u64,
     processes: u32,
@@ -94,6 +99,7 @@ impl Manifest {
         Ok(Self {
             image: Digest::parse(&document.image).or_fail(ErrorCode::Invalid, "image")?,
             command: document.command,
+            user: document.user,
             memory_mib: document.memory_mib,
             cpu_percent: document.cpu_percent,
             processes: document.processes,

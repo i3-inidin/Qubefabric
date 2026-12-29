@@ -117,9 +117,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
             ))
         }
         ["trusted"] => say(&keys::list()?),
-        ["allow", from, to, port] => {
-            say(&connections::allow(&Connection::parse(from, to, port)?)?)
-        }
+        ["allow", from, to, port] => say(&connections::allow(&Connection::parse(from, to, port)?)?),
         ["withdraw", from, to, port] => {
             say(&connections::withdraw(&Connection::parse(from, to, port)?)?)
         }

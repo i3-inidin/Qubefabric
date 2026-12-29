@@ -54,7 +54,10 @@ fn reach(desk: &Desk, connection: &Connection) -> Result<(Channel, Ticket, Arc<S
         .map_err(|_| Failure::new(ErrorCode::Unavailable, text))?;
     let (channel, peer) = greeting::call(socket, &desk.key, &rights, connection, &stop, now)?;
     let run = peer.binding().generation.get();
-    desk.note(format!("opened   {connection}, encrypted to run {run} of {}", connection.to));
+    desk.note(format!(
+        "opened   {connection}, encrypted to run {run} of {}",
+        connection.to
+    ));
     Ok((channel, ticket, stop))
 }
 

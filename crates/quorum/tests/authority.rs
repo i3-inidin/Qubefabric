@@ -211,7 +211,7 @@ fn a_connection_counts_from_its_permission_to_its_withdrawal() {
     assert!(sheet.incoming.is_empty());
     let sheet = authority.sheet(&db, "run").unwrap();
     assert!(sheet.outgoing.is_empty());
-    assert_eq!(sheet.incoming, [rule.clone()]);
+    assert_eq!(sheet.incoming, std::slice::from_ref(&rule));
 
     let backup = fs::read(server.file()).unwrap();
     authority.change(Change::Withdraw(rule.clone())).unwrap();

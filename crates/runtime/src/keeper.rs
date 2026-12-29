@@ -205,7 +205,11 @@ impl Work {
             }
         };
         let _ = send(stream, &refreshed);
-        if self.endpoint.is_some() { RENEWAL } else { RETRY }
+        if self.endpoint.is_some() {
+            RENEWAL
+        } else {
+            RETRY
+        }
     }
 
     /// Starts an endpoint and gives it its first permissions.

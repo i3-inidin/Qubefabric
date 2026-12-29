@@ -141,7 +141,10 @@ pub fn log(cube: &Cube) -> Result<String, Failure> {
     let lines: Vec<&str> = text.lines().collect();
     let latest = &lines[lines.len().saturating_sub(LINES)..];
     Ok(if latest.is_empty() {
-        format!("nothing has happened yet in the latest run of {}", cube.name())
+        format!(
+            "nothing has happened yet in the latest run of {}",
+            cube.name()
+        )
     } else {
         latest.join("\n")
     })

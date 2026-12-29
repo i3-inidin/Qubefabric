@@ -23,8 +23,6 @@ const FINISH: Duration = Duration::from_secs(5);
 pub(crate) struct Endpoint {
     child: Child,
     link: UnixStream,
-    /// Tells its messages from those of an earlier one.
-    pub(crate) number: u32,
 }
 
 /// Opens the place where the endpoints of other Cubes find this one. It stays
@@ -42,7 +40,8 @@ pub(crate) fn open_place(service: &Id) -> Result<UnixListener, Failure> {
 
 impl Endpoint {
     /// Starts an endpoint in the network of this thread. The kernel ends it as
-    /// soon as this thread is gone.
+    /// soon as this thread is gone. `number` tells its messages from those of an
+    /// earlier one.
     pub(crate) fn start(
         place: &UnixListener,
         first_user: u32,
@@ -73,11 +72,7 @@ impl Endpoint {
             }
             let _ = news.send(News::Gone(number));
         });
-        Ok(Self {
-            child,
-            link,
-            number,
-        })
+        Ok(Self { child, link })
     }
 
     /// Gives it an order.

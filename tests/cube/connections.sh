@@ -1,0 +1,155 @@
+# An application uses PostgreSQL in another Cube, a third one stays out.
+# Included by run.sh.
+# shellcheck shell=sh disable=SC2154
+
+password="only for tests"
+places=/run/qubefabric-prototype/connect
+postgres() { # postgres <name> <script>: starts a Cube with the PostgreSQL image
+    manifest postgres "$(jq -n --arg script "$2" '["/bin/sh", "-c", $script]')"
+    jq '.user = "postgres" | .memoryMib = 256 | .writable += [
+        { path: "/var/lib/postgresql", sizeMib: 128 }, { path: "/var/run/postgresql", sizeMib: 1 }]' \
+        "$work/postgres.json" >"$work/$1.json"
+    qf cube start "$1" --manifest "$work/$1.json" --images "$images/postgres"
+}
+within() { # within <name> <command...>: like a program in this Cube
+    target=$(pid "$1")
+    shift
+    nsenter --target "$target" --all --setuid 70 --setgid 70 env PGPASSWORD="$password" \
+        PGCONNECT_TIMEOUT=5 "$@"
+}
+ask() { within "$1" psql -h "$2" -U postgres -tAc "$3"; }
+ready() { within db pg_isready -q -h 127.0.0.1; }
+noted() { qf connection log "$1" 2>&1 | grep -q -- "$2"; }
+endpoint() { # endpoint <name>: number of the endpoint process of this Cube
+    pgrep -P "$(pgrep -f "[q]f-runtime supervise $1\$")" -x qf-endpoint
+}
+user() { ps -o uid= -p "$(endpoint "$1")" | tr -d ' '; }
+listed() { qf connection list 2>&1 | grep -qx "app -> db:5432"; }
+audited() { qf audit --last 300 2>&1 | grep -q -- "$1"; }
+rule="--from app --to db --port 5432"
+
+echo "Three Cubes without any permission"
+accept postgres "$work/operator.pem" --offline >/dev/null
+waiting='trap "exit 0" TERM; while :; do sleep 1; done'
+check "the database starts" postgres db "POSTGRES_PASSWORD='$password' exec docker-entrypoint.sh postgres"
+check "the application starts" postgres app "$waiting"
+check "a third Cube starts" postgres other "$waiting"
+check "the database is ready" eventually ready
+refuses "the application does not even find the name" 2 ask app db "select 1"
+check "the reason can be looked up" noted app 'asked for "db", which it may not reach'
+check "the status says so" says app "no connection is allowed"
+for name in db app other; do
+    user "$name" >>"$work/users"
+    check "the endpoint of $name has a user number of its own" test "$(user $name)" -ge 2147422208
+    check "and no rights" grep -qx 'CapEff:	0000000000000000' "/proc/$(endpoint $name)/status"
+done
+check "all of them differ" test "$(sort -u "$work/users" | wc -l)" = 3
+
+echo "One permission"
+# shellcheck disable=SC2086 # several words
+check "the connection is allowed" qf connection allow $rule
+check "the preview says that it is encrypted" grep -q "encrypted between the two Cubes" "$work/check"
+# shellcheck disable=SC2086
+refuses "it cannot be allowed twice" 1 qf connection allow $rule
+check "it is listed" listed
+check "the application gets an answer" ask app db "select 1"
+check "it is seen under an address of its own" \
+    test "$(ask app db "select host(inet_client_addr())")" = 198.18.0.1
+wrong() { within app env PGPASSWORD=wrong psql -h db -U postgres -c "select 1"; }
+refuses "the database still asks for its own password" 2 wrong
+large() { ask "$1" "$2" "copy (select repeat('x', 1000) from generate_series(1, $3)) to stdout"; }
+check "a large answer arrives completely" test "$(large app db 50000 | wc -c)" = 50050000
+check "both sides know the connection" noted app "opened   app -> db:5432, encrypted to run 1 of db"
+check "on the other side as well" noted db "opened   app -> db:5432, encrypted from run 1 of app"
+
+echo "Everything else stays closed"
+refuses "the third Cube does not find the name" 2 ask other db "select 1"
+refuses "nor does the known address help" 2 ask other 198.18.0.1 "select 1"
+check "that was noted" noted other "refused  a connection to an unknown address"
+refuses "the way back is closed" 2 ask db app "select 1"
+refuses "even with the known address" 2 ask db 198.18.0.1 "select 1"
+check "that was noted" noted db "refused  db -> app:5432: not allowed"
+refuses "another port is closed" 2 within app psql -h db -p 5433 -U postgres -c "select 1"
+check "that was noted" noted app "refused  app -> db:5433: not allowed"
+refuses "there is no way to the internet" 1 within app wget -T 3 -q -O /dev/null http://1.1.1.1/
+knock() { # knock <user> <group>: somebody without proof wants to talk TLS
+    setpriv --reuid "$1" --regid "$2" --clear-groups timeout 5 \
+        openssl s_client -unix "$places/db.sock" -tls1_3 -groups X25519MLKEM768 -quiet </dev/null
+}
+refuses "an ordinary user does not reach the endpoint" 1 knock tester tester
+knock "$(user other)" "$(ps -o gid= -p "$(endpoint other)" | tr -d ' ')" >/dev/null 2>&1
+check "without a proof nobody gets in" noted db "refused  a caller without proof"
+
+echo "What can be seen between the Cubes"
+marker=visible-only-inside
+strace -f -yy -s 400 -e trace=read,write,recvfrom,sendto -p "$(endpoint app)" -o "$work/trace" 2>/dev/null &
+tracer=$!
+eventually grep -q "TracerPid:	$tracer" "/proc/$(endpoint app)/status"
+ask app db "select '$marker'" >/dev/null
+sleep 0.5
+kill "$tracer"
+wait "$tracer" 2>/dev/null
+check "the application side shows the text" sh -c "grep -v UNIX '$work/trace' | grep -q $marker"
+check "between the Cubes there is traffic" sh -c "[ \$(grep -c 'UNIX' '$work/trace') -gt 10 ]"
+check "but never the text" sh -c "! grep UNIX '$work/trace' | grep -q $marker"
+
+echo "Withdrawal"
+within app psql -h db -U postgres -c "select pg_sleep(100)" >"$work/busy" 2>&1 &
+busy=$!
+(sleep 100 | within app psql -h db -U postgres) >"$work/idle" 2>&1 &
+sessions() { [ "$(within db psql -U postgres -tAc "select count(*) from pg_stat_activity where client_port > 0")" = "$1" ]; }
+check "one connection is working, another one waits" eventually sessions 2
+began=$(date +%s)
+# shellcheck disable=SC2086
+check "the permission is withdrawn" qf connection withdraw $rule
+check "both connections have ended" grep -qx "Ended     2 open connections, none is left" "$work/check"
+refuses "the application notices at once" 2 wait "$busy"
+check "within a few seconds" test $(($(date +%s) - began)) -le 5
+check "the database has none left" eventually sessions 0
+refuses "no new one is opened" 2 ask app db "select 1"
+check "the reason was noted" noted app "CUT OFF: the permission has ended"
+# shellcheck disable=SC2086
+check "it can be allowed again" qf connection allow $rule
+check "without a restart it works again" ask app db "select 1"
+
+echo "Failures"
+kill -KILL "$(endpoint db)"
+check "a lost endpoint is replaced" eventually ask app db "select 1"
+check "that was noted" noted db "the endpoint has ended, all connections are gone"
+check "the database stops" qf cube stop db
+refuses "without it there is no connection" 2 ask app db "select 1"
+check "the reason is named" noted app "db is not running"
+check "it starts again" postgres db "POSTGRES_PASSWORD='$password' exec docker-entrypoint.sh postgres"
+check "it is ready" eventually ready
+check "the application reaches the new run" ask app db "select 1"
+check "and knows that it is a new one" noted app "encrypted to run 2 of db"
+pkill -KILL -f 'qf-runtime supervise app$'
+refuses "without its supervisor a Cube has no connections" 2 ask app db "select 1"
+check "no endpoint stays behind" sh -c "[ \$(pgrep -xc qf-endpoint) = 2 ]"
+
+echo "Speed on this machine, for information"
+qf cube stop app >/dev/null
+postgres app "$waiting" >/dev/null
+timed() { # timed <text> <command...>
+    text=$1
+    shift
+    from=$(date +%s%N)
+    "$@" >/dev/null 2>&1
+    echo "        $text: $((($(date +%s%N) - from) / 1000000)) ms"
+}
+many() { within "$1" sh -c "for i in \$(seq 20); do psql -h $2 -U postgres -tAc 'select 1'; done"; }
+timed "20 sign-ins inside one Cube" many db 127.0.0.1
+timed "20 sign-ins between two Cubes" many app db
+timed "200 MB inside one Cube" large db 127.0.0.1 200000
+timed "200 MB between two Cubes" large app db 200000
+
+for name in app db other; do
+    check "$name stops" qf cube stop "$name"
+    check "nothing of it is left" nothing_left "$name"
+done
+check "no endpoint is left" sh -c "! pgrep -x qf-endpoint"
+check "no meeting place is left" sh -c "[ -z \"\$(ls $places)\" ]"
+# shellcheck disable=SC2086
+qf connection withdraw $rule >/dev/null
+check "the audit names the permission" audited "allow-connection  connection app -> db:5432  done"
+check "and its withdrawal" audited "withdraw-connection  connection app -> db:5432  done"

@@ -35,10 +35,12 @@ pub(crate) fn build(
     };
     prepare().or_fail(ErrorCode::Unavailable, "cannot create Cube folder")?;
     unpack::unpack(image, &root, first_user)?;
-    network::write_names(&root, cube.name(), first_user)
-        .or_fail(ErrorCode::Unavailable, "cannot write the names of other Cubes")?;
+    network::write_names(&root, cube.name(), first_user).or_fail(
+        ErrorCode::Unavailable,
+        "cannot write the names of other Cubes",
+    )?;
 
-    let user = user::resolve(&image.defaults().user, &root)?;
+    let user = user::resolve(manifest.user.as_ref().unwrap_or(&image.defaults().user), &root)?;
     let plan = Plan {
         name: cube.name(),
         instance,

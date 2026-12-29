@@ -155,6 +155,7 @@ mod tests {
         let manifest = Manifest {
             image: Digest::from_sha256([0; 32]),
             command,
+            user: None,
             memory_mib: 64,
             cpu_percent: 50,
             processes: 32,

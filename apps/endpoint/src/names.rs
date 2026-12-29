@@ -37,7 +37,9 @@ pub fn answer(desk: &Desk, socket: &UdpSocket) {
             && noted.len() < NOTED
             && noted.insert(name.clone())
         {
-            desk.note(format!("unknown  the program asked for \"{name}\", which it may not reach"));
+            desk.note(format!(
+                "unknown  the program asked for \"{name}\", which it may not reach"
+            ));
         }
     }
 }

@@ -49,8 +49,8 @@ fn run() -> Result<(), Failure> {
     // Nothing of the program in the Cube runs yet, so these places are free.
     let applications = TcpListener::bind((Ipv4Addr::LOCALHOST, TAKEOVER_PORT))
         .or_fail(ErrorCode::Unavailable, what)?;
-    let questions = UdpSocket::bind((Ipv4Addr::LOCALHOST, NAMES_PORT))
-        .or_fail(ErrorCode::Unavailable, what)?;
+    let questions =
+        UdpSocket::bind((Ipv4Addr::LOCALHOST, NAMES_PORT)).or_fail(ErrorCode::Unavailable, what)?;
     let ear = link.try_clone().or_fail(ErrorCode::Unavailable, "link")?;
     let desk = Arc::new(Desk::new(ChannelKey::generate()?, link));
     work(&desk, guests, applications, questions);
@@ -81,12 +81,7 @@ fn limit() -> Result<(), Failure> {
     Ok(())
 }
 
-fn work(
-    desk: &Arc<Desk>,
-    guests: UnixListener,
-    applications: TcpListener,
-    questions: UdpSocket,
-) {
+fn work(desk: &Arc<Desk>, guests: UnixListener, applications: TcpListener, questions: UdpSocket) {
     let at = Arc::clone(desk);
     std::thread::spawn(move || desk::serve(&at, || Ok(applications.accept()?.0), outgoing::open));
     let at = Arc::clone(desk);

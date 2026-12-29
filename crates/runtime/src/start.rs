@@ -15,9 +15,9 @@ use crate::cube::{Cube, Lock};
 use crate::manifest::Manifest;
 use crate::process::stop_signal;
 use crate::record::{End, Phase, Record};
-use crate::{network, runc};
 use crate::status::{Observed, observe, unclear};
 use crate::supervise::STARTED;
+use crate::{network, runc};
 
 /// Starts the Cube with an image from the given folder and returns the name of
 /// the new run. On return the program is running. The image must be signed by a
