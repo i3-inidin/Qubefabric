@@ -72,8 +72,10 @@ sleep 1
 refuses "is reported as still running, not as stopped" 4 qf cube stop stubborn
 check "the reason is named" grep -q "does not react" "$work/answer"
 check "was not harmed" says stubborn "State     running"
+began=$(date +%s)
 check "ends when forced" qf cube stop stubborn --force
-check "a forced end still gave it its time" grep -q "is asked to finish and gets 5 s" "$work/check"
+check "the preview promised it its time" grep -q "is asked to finish and gets 5 s" "$work/check"
+check "a forced end really gave it its time" test $(($(date +%s) - began)) -ge 5
 check "is reported as killed" says stubborn "killed (signal 9)"
 check "leaves nothing behind" nothing_left stubborn
 
@@ -95,7 +97,10 @@ refuses "the first request is noticed" 4 qf cube stop twice
 refuses "the second request only waits" 4 qf cube stop twice
 check "the program was asked once" sh -c "[ \$(grep -c asked '$data/twice/output.log') = 1 ]"
 check "its output is private" sh -c "[ \$(stat -c %a '$data/twice/output.log') = 600 ]"
+began=$(date +%s)
 check "ends when forced" qf cube stop twice --force
+check "the preview says that its time counts from then" grep -q "already been asked" "$work/check"
+check "it does not get the time once more" test $(($(date +%s) - began)) -lt 5
 
 echo "A program that tries to break out"
 shell probe '

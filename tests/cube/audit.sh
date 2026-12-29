@@ -58,6 +58,7 @@ check "the order can be found later" grep -q "qf order $order" "$work/lost"
 check "a new session opens" login
 refuses "its result is not made up" 1 qf order "$order"
 check "but named as unclear" grep -q "UNCLEAR" "$work/answer"
+check "it was carried out only once" test "$(grep -c "stop-cube  cube slow  confirmed" "$work/answer")" = 1
 check "the program ended in order" eventually says slow "exit code 0"
 check "and was asked once" sh -c "[ \$(grep -c asked '$data/slow/output.log') = 1 ]"
 

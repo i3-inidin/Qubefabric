@@ -12,8 +12,10 @@ use serde_json::json;
 
 use crate::checked::LayerReader;
 
-/// Largest accepted package database.
-const FILE_LIMIT: u64 = 64 * 1024 * 1024;
+/// Most that is kept in memory, for all package lists of an image together.
+const LIMIT: u64 = 64 * 1024 * 1024;
+/// What an entry needs besides its content.
+const ENTRY: u64 = 512;
 const DEBIAN: &str = "var/lib/dpkg/status";
 /// Images without a package manager keep one file per package here.
 const DEBIAN_FOLDER: &str = "var/lib/dpkg/status.d/";
@@ -84,8 +86,19 @@ impl Contents {
 }
 
 /// Collects the files that matter, layer by layer.
-#[derive(Default)]
-pub(crate) struct Collector(BTreeMap<String, Vec<u8>>);
+pub(crate) struct Collector {
+    files: BTreeMap<String, Vec<u8>>,
+    limit: u64,
+}
+
+impl Default for Collector {
+    fn default() -> Self {
+        Self {
+            files: BTreeMap::new(),
+            limit: LIMIT,
+        }
+    }
+}
 
 impl Collector {
     /// Reads a complete layer and confirms its checksum.
@@ -93,6 +106,8 @@ impl Collector {
         let what = "image layer";
         let mut archive = tar::Archive::new(layer);
         let mut added = BTreeMap::new();
+        let sizes = self.files.values().map(|data| data.len() as u64 + ENTRY);
+        let mut held: u64 = sizes.sum();
         for entry in archive.entries().or_fail(ErrorCode::Denied, what)? {
             let mut entry = entry.or_fail(ErrorCode::Denied, what)?;
             let path = {
@@ -109,8 +124,9 @@ impl Collector {
             } else if matters(&path) {
                 self.hide(&path);
                 if entry.header().entry_type().is_file() {
-                    if entry.size() > FILE_LIMIT {
-                        let text = format!("{path} in the image is too large");
+                    held = held.saturating_add(entry.size()).saturating_add(ENTRY);
+                    if held > self.limit {
+                        let text = "the package lists in the image are too large";
                         return Err(Failure::new(ErrorCode::Invalid, text));
                     }
                     let mut data = Vec::new();
@@ -121,7 +137,7 @@ impl Collector {
                 }
             }
         }
-        self.0.extend(added);
+        self.files.extend(added);
         archive
             .into_inner()
             .finish()
@@ -129,7 +145,7 @@ impl Collector {
     }
 
     fn hide(&mut self, path: &str) {
-        self.0.retain(|file, _| {
+        self.files.retain(|file, _| {
             let below = file.strip_prefix(path);
             !path.is_empty() && !below.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
         });
@@ -138,11 +154,11 @@ impl Collector {
     /// Reads the collected files.
     pub(crate) fn contents(&self) -> Contents {
         let text = |path: &str| {
-            let data = self.0.get(path);
+            let data = self.files.get(path);
             data.map(|data| String::from_utf8_lossy(data).into_owned())
         };
         let mut components = Vec::new();
-        for path in self.0.keys() {
+        for path in self.files.keys() {
             let list = text(path).unwrap_or_default();
             if path == DEBIAN || path.starts_with(DEBIAN_FOLDER) {
                 components.extend(paragraphs(&list).filter_map(debian));
@@ -241,7 +257,10 @@ mod tests {
         let files = files
             .iter()
             .map(|&(path, text)| (path.to_owned(), text.as_bytes().to_vec()));
-        Collector(files.collect())
+        Collector {
+            files: files.collect(),
+            ..Collector::default()
+        }
     }
 
     #[test]
@@ -291,11 +310,35 @@ mod tests {
     fn an_upper_layer_hides_what_is_below() {
         let mut files = collected(&[(DEBIAN, "a"), ("etc/os-release", "b")]);
         files.hide("var/lib/dp");
-        assert_eq!(files.0.len(), 2, "only complete names count");
+        assert_eq!(files.files.len(), 2, "only complete names count");
         files.hide("var/lib");
-        assert_eq!(files.0.len(), 1);
+        assert_eq!(files.files.len(), 1);
         files.hide("");
-        assert!(files.0.is_empty());
+        assert!(files.files.is_empty());
+    }
+
+    #[test]
+    fn many_small_lists_cannot_fill_the_memory() {
+        let mut archive = tar::Builder::new(Vec::new());
+        for number in 0..4 {
+            let mut header = tar::Header::new_ustar();
+            header.set_size(400);
+            header.set_cksum();
+            let path = format!("{DEBIAN_FOLDER}{number}");
+            let data = [b'x'; 400];
+            archive.append_data(&mut header, path, &data[..]).unwrap();
+        }
+        let layer = archive.into_inner().unwrap();
+        let add = |limit: u64| {
+            let mut collector = Collector {
+                limit,
+                ..Collector::default()
+            };
+            let content = std::io::Cursor::new(layer.clone());
+            collector.add(LayerReader(Box::new(content)))
+        };
+        assert!(add(4 * (400 + ENTRY)).is_ok());
+        assert!(add(4 * (400 + ENTRY) - 1).is_err());
     }
 
     #[test]

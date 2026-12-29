@@ -37,6 +37,11 @@ fn store(folder: &Path, data: &[u8]) -> Digest {
 
 /// Builds an image for this kind of processor.
 pub fn sample(test: &str, architecture: &str) -> Sample {
+    sample_with(test, architecture, "Package: bash\nVersion: 5.2-1\n")
+}
+
+/// Builds an image with this package list. `architecture` is JSON.
+pub fn sample_with(test: &str, architecture: &str, packages: &str) -> Sample {
     let folder = std::env::temp_dir().join(format!("qf-supply-{test}-{}", std::process::id()));
     fs::create_dir_all(folder.join("blobs/sha256")).unwrap();
     let mut archive = tar::Builder::new(Vec::new());
@@ -45,7 +50,7 @@ pub fn sample(test: &str, architecture: &str) -> Sample {
             "etc/os-release",
             "ID=debian\nVERSION_ID=\"13\"\nPRETTY_NAME=\"Debian 13\"\n",
         ),
-        ("var/lib/dpkg/status", "Package: bash\nVersion: 5.2-1\n"),
+        ("var/lib/dpkg/status", packages),
         ("hello", "layer content"),
     ] {
         let mut header = tar::Header::new_ustar();

@@ -69,18 +69,22 @@ impl<E: Executor, J: Journal> Control<E, J> {
             return Err(failure);
         }
 
-        let _busy = self.reserve(target)?;
-        let Described { base, text } = checked.describe(&self.executor)?;
-        // The same effects are not enough: a right may have been withdrawn and
-        // granted again in between.
-        if (base, text) != (shown.base, shown.text.clone()) {
-            let text = "the situation has changed since the preview, please look again";
-            return Err(Failure::new(ErrorCode::Stale, text));
-        }
+        // From here on the order may take effect at any moment, and whoever asks
+        // about it is told so. Looking again can take a while.
         if !self.state().previews.begin(preview) {
             let text = "this order is already being carried out";
             return Err(Failure::new(ErrorCode::Conflict, text));
         }
+        let unchanged = self
+            .reserve(target)
+            .and_then(|busy| self.compare(&checked, &shown).map(|()| busy));
+        let _busy = match unchanged {
+            Ok(busy) => busy,
+            Err(failure) => {
+                self.state().previews.reopen(preview);
+                return Err(failure);
+            }
+        };
         let recorded = self
             .journal
             .record(entry(Step::Confirmed, &facts(&shown.text)));
@@ -102,6 +106,18 @@ impl<E: Executor, J: Journal> Control<E, J> {
         };
         self.state().previews.finish(preview, &reply);
         Ok(reply)
+    }
+
+    /// Makes sure that the order still means what the person has seen.
+    fn compare(&self, checked: &Checked<'_>, shown: &Preview) -> Result<(), Failure> {
+        let Described { base, text } = checked.describe(&self.executor)?;
+        // The same effects are not enough: a right may have been withdrawn and
+        // granted again in between.
+        if (&base, &text) == (&shown.base, &shown.text) {
+            return Ok(());
+        }
+        let text = "the situation has changed since the preview, please look again";
+        Err(Failure::new(ErrorCode::Stale, text))
     }
 
     /// Keeps other orders away from this target until the guard is dropped.

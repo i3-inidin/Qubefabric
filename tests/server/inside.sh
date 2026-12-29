@@ -3,88 +3,21 @@
 set -u
 home=/home/admin
 cd "$home/test" || exit 1
-state=/var/lib/qubefabric-prototype/local/state.json
-passphrase="a passphrase for tests"
-# Outside of the folders that are compared, and kept over a restart.
-before=/var/tmp/before
-failed=0
-
-pass() { echo "  ok    $1"; }
-fail() {
-    echo "  FAIL  $1"
-    sed 's/^/        /' /tmp/output | tail -n 15
-    failed=1
-}
-check() { # check <text> <command...>
-    text=$1
-    shift
-    # Only now, so that a check can look at the output of the one before it.
-    "$@" >/tmp/newer 2>&1
-    result=$?
-    mv /tmp/newer /tmp/output
-    if [ "$result" = 0 ]; then pass "$text"; else fail "$text"; fi
-}
-refuses() { # refuses <text> <command...>
-    text=$1
-    shift
-    if "$@" >/tmp/output 2>&1; then fail "$text"; else pass "$text"; fi
-}
-missing() { ! names "$1"; }
-names() { cat /tmp/output && grep -q -- "$1" /tmp/output; }
-qf() { # as an ordinary user, confirms and gives the passphrase if asked
-    printf 'yes\n%s\n' "$passphrase" |
-        runuser -u admin -- env XDG_RUNTIME_DIR="/run/user/1000" qf "$@"
-}
-login() {
-    printf '%s\n' "$passphrase" |
-        runuser -u admin -- env XDG_RUNTIME_DIR="/run/user/1000" qf login anna --key "$home/anna.key"
-}
-setup() { # setup <answer> <words...>
-    answer=$1
-    shift
-    echo "$answer" | ./qf-setup "$@"
-}
-eventually() {
-    for _ in $(seq 100); do
-        "$@" && return 0
-        sleep 0.1
-    done
-    return 1
-}
-says() { qf cube status "$1" 2>&1 | grep -q -- "$2"; }
-server() { qf server | grep -q -- "$1"; }
-services() { pgrep -x 'qf-(host|api|audit|issuer|local)' | wc -l; }
-all_services() { [ "$(services)" = 5 ]; }
-# Every file on the disk and every setting an installation could touch.
-snapshot() {
-    find /etc /opt /usr /var/lib /srv /root -xdev \
-        ! -path '/var/lib/systemd/*' ! -path '/var/lib/cloud*' ! -path '/var/lib/private*' \
-        ! -path '/var/lib/chrony*' ! -path '/etc/resolv.conf' ! -path '/var/lib/dhcpcd*' \
-        ! -path '/var/lib/apt/*' ! -path '/var/lib/dpkg/*' ! -path '/var/cache/*' \
-        -type f -printf '%p %s %m %U %G %T@\n' -o -type l -printf '%p %l\n' \
-        -o -printf '%p %m %U %G\n' | sort
-    # Without the sessions of the test itself.
-    find /run/qubefabric* /sys/fs/cgroup/qubefabric* -printf '%p\n' 2>/dev/null
-    systemctl list-unit-files --no-legend --no-pager | grep -v " transient " | sort
-    dpkg-query -W
-}
+. ./lib.sh
 
 case $1 in
+chip)
+    . ./chip.sh
+    ;;
 install)
     echo "== Installation"
-    snapshot >"$before" 2>/dev/null
-    key() { printf '%s\n%s\n' "$passphrase" "$passphrase" | runuser -u admin -- ./qf account key "$home/anna.key"; }
-    check "an ordinary user creates the key" key
-    public=$home/anna.pub.pem
     refuses "an ordinary user cannot install" runuser -u admin -- ./qf-setup install anna "$public"
     refuses "nothing happens without a confirmation" setup no install anna "$public"
     check "the preview names the entry in systemd" names qubefabric-prototype.service
     check "the preview names the security chip" names "counter in the security chip"
     check "the preview knows the system" names "Debian GNU/Linux 13"
-    snapshot >/tmp/now 2>/dev/null
-    check "nothing was changed so far" diff "$before" /tmp/now
+    check "nothing was changed so far" unchanged
 
-    unit=/etc/systemd/system/qubefabric-prototype.service
     echo "# something else" >"$unit"
     refuses "a foreign service of the same name is in the way" setup yes install anna "$public"
     check "it is named" names "$unit"
@@ -116,8 +49,17 @@ install)
     chmod 755 qf-local
     refuses "a failed installation is reported" setup yes install anna "$public"
     check "it was removed again" names "Everything was removed again"
-    snapshot >/tmp/now 2>/dev/null
-    check "nothing is left of it" diff "$before" /tmp/now
+    check "nothing is left of it" unchanged
+    check "not even in the security chip" chip absent
+
+    # Its last file does not fit on the disk any more.
+    mount -t tmpfs -o size=4k none /etc/systemd/system
+    dd if=/dev/zero of=/etc/systemd/system/filler bs=4096 count=1 2>/dev/null
+    refuses "a full disk is reported" setup yes install anna "$public"
+    check "it was removed again" names "Everything was removed again"
+    check "no half entry stays in systemd" test ! -e "$unit"
+    umount /etc/systemd/system
+    check "nothing is left of it" unchanged
 
     # The preview promised a protection that the service does not get.
     printf '#!/bin/sh\nexec /var/tmp/qf-local\n' >qf-local
@@ -207,6 +149,13 @@ restarted)
     check "the new Cube continues" says late "State     running"
     check "a role is activated" qf role activate operation
     check "the new Cube stops" qf cube stop late
+
+    echo "== A Cube ends while nobody watches it"
+    check "it starts" qf cube start lost --manifest "$PWD/web.json" --images "$PWD/images/web"
+    pkill -KILL -f 'qf-runtime supervise lost'
+    kill -KILL "$(jq -r .phase.pid /var/lib/qubefabric-prototype/cubes/lost/state.json)"
+    check "its end is not made up" eventually says lost "the reason was not observed"
+    check "its resource group stays behind" test -d /sys/fs/cgroup/qubefabric-prototype/lost-1
     ;;
 reset)
     echo "== An older state is brought back"
@@ -233,6 +182,16 @@ remove)
     refuses "nothing happens without a confirmation" setup no remove
     check "the preview names the running Cube" names "Cubes     web-"
     check "it is still running" says web "State     running"
+    blind() { # sees everything except the start time of the running Cube
+        pid=$(jq -r .phase.pid /var/lib/qubefabric-prototype/cubes/web/state.json)
+        unshare --mount sh -c 'mount -t tmpfs none "/proc/$1" && echo yes | ./qf-setup remove' sh "$pid"
+    }
+    refuses "a Cube that cannot be recognized prevents the removal" blind
+    check "nothing was deleted" names "Nothing was deleted"
+    check "the services are running again" eventually all_services
+    check "the administrator signs in" login
+    check "the Cube continues" says web "State     running"
+
     # A foreign file next to the programs belongs to somebody else.
     echo "not ours" >/opt/qubefabric-prototype/file
     check "one command removes everything" sh -c "echo yes | /usr/local/sbin/qf-setup remove"
@@ -241,15 +200,13 @@ remove)
     check "nothing is left in the memory of the server" sh -c "! ls -d /run/qubefabric*"
     check "a foreign file stays" grep -qx "not ours" /opt/qubefabric-prototype/file
     rm -r /opt/qubefabric-prototype
-    snapshot >/tmp/now 2>/dev/null
-    check "the disk is as it was before" diff "$before" /tmp/now
-    check "the place in the security chip is free" python3 chip.py
+    check "the disk is as it was before" unchanged
+    check "the place in the security chip is free" chip absent
     refuses "removing twice is refused" setup yes remove
     ;;
 removed)
     echo "== After another restart"
-    snapshot >/tmp/now 2>/dev/null
-    check "the disk is as it was before" diff "$before" /tmp/now
+    check "the disk is as it was before" unchanged
     check "nothing of Qubefabric is running" sh -c "! pgrep qf-"
     ;;
 esac

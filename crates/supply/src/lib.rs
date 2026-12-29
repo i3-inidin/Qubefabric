@@ -21,6 +21,7 @@ mod components;
 mod document;
 mod image;
 mod inspect;
+mod places;
 mod trust;
 
 pub use acceptance::{Acceptance, Weakness, Weaknesses};

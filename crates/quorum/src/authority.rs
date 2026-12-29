@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 use crate::standing::Standing;
 use crate::state::{Change, State};
 
+const FILE: &str = "state.json";
+
 /// A number outside of the disk that can only go up.
 pub trait Counter: Send {
     /// The current value.
@@ -47,12 +49,22 @@ struct Stored {
     state: State,
 }
 
+/// Whether the state in this folder needs a counter. For a removal that cannot
+/// find the counter any more.
+#[must_use]
+pub fn relies_on_counter(folder: &Path) -> bool {
+    fs::read(folder.join(FILE))
+        .ok()
+        .and_then(|data| serde_json::from_slice::<Stored>(&data).ok())
+        .is_some_and(|stored| stored.count.is_some())
+}
+
 impl Authority {
     /// Uses the state in this folder and, if there is one, a counter.
     #[must_use]
     pub fn new(folder: &Path, counter: Option<Box<dyn Counter>>) -> Self {
         Self {
-            file: folder.join("state.json"),
+            file: folder.join(FILE),
             counter,
             confirmed: None,
         }
@@ -149,8 +161,10 @@ impl Authority {
             return Ok(stored);
         };
         let counter = self.counter.as_mut().ok_or_else(|| {
-            let text = "the counter in the security chip that protects this server is missing";
-            Failure::new(ErrorCode::Unavailable, text)
+            let text = "the counter in the security chip that protects this server is missing. \
+                        Nobody can tell whether its state is the last one, so nothing in it is \
+                        used. As root, see: qf-setup start-over";
+            Failure::new(ErrorCode::Stale, text)
         })?;
         let value = counter.value()?;
         if count == value || (count == value + 1 && counter.increment()? == count) {

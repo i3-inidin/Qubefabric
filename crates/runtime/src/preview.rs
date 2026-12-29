@@ -120,7 +120,15 @@ pub fn preview_stop(cube: &Cube, force: bool) -> Result<String, Failure> {
         Observed::Alive { .. } | Observed::Ending | Observed::Gone => {}
     }
     let instance = cube.instance(record.generation);
-    Ok(if force {
+    Ok(if force && cube.asked_file().exists() {
+        // The rest of the time is not named: it changes every second.
+        format!(
+            "End       {instance}\n\
+             Effect    its program has already been asked to finish. Its {} s count from then.\n\
+             \u{20}         When they are over, it is ended and its unsaved work is lost",
+            record.stop_timeout_seconds
+        )
+    } else if force {
         format!(
             "End       {instance}\n\
              Effect    its program is asked to finish and gets {} s for it\n\

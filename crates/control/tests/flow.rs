@@ -3,10 +3,12 @@
 
 mod support;
 
+use std::time::{Duration, Instant};
+
 use qf_audit::Step;
 use qf_control::Control;
 use qf_crypto::SigningKey;
-use qf_protocol::{Command, Order, Reply};
+use qf_protocol::{Command, Order, Reply, exit};
 use qf_types::{ErrorCode, Failure};
 use support::{NONCE, Server, succeeded};
 
@@ -110,6 +112,49 @@ fn asking_what_became_of_an_order_never_carries_it_out() {
     let reply = ask(&client, &preview.name);
     assert!(matches!(reply, Reply::Result { code: 0, text } if text.contains("start-cube")));
     assert!(later.calls().is_empty());
+    // The disk was full when the result was to be recorded.
+    let is_result = |entry: &qf_audit::Entry| entry.order == preview.name && entry.step == Step::Done;
+    let mut entries = later.audit.entries.lock().unwrap();
+    entries.retain(|entry| !is_result(entry));
+    drop(entries);
+    let reply = ask(&client, &preview.name);
+    assert!(matches!(reply, Reply::Result { code: 1, text } if text.contains("UNCLEAR")));
+}
+
+#[test]
+fn an_order_about_to_take_effect_is_never_named_as_not_carried_out() {
+    let server = Server::new(&ALL);
+    let client = server.sign_in(&server.person).unwrap();
+    client.activate("operation");
+    let preview = client.preview(&start());
+    let question = Command::Order {
+        order: preview.name.clone(),
+    };
+    // The helper does not get to answer as long as this is held.
+    let facts = server.helper.facts.lock().unwrap();
+    std::thread::scope(|scope| {
+        let confirmed = scope.spawn(|| client.confirm(&preview, &start(), None));
+        let begun = Instant::now();
+        let mut code = None;
+        while code != Some(exit::RUNNING) && begun.elapsed() < Duration::from_secs(20) {
+            if let Reply::Result { code: now, .. } = client.ask(&question) {
+                code = Some(now);
+            }
+        }
+        assert!(server.calls().is_empty());
+        drop(facts);
+        assert!(succeeded(&confirmed.join().unwrap()));
+        assert_eq!(code, Some(exit::RUNNING));
+    });
+    // An order that is refused in the end is open again, not lost.
+    let preview = client.preview(&stop());
+    *server.helper.base.lock().unwrap() += 1;
+    assert!(!succeeded(&client.confirm(&preview, &stop(), None)));
+    let question = Command::Order {
+        order: preview.name,
+    };
+    let reply = client.ask(&question);
+    assert!(matches!(reply, Reply::Result { code: 1, text } if text.contains("not been carried")));
 }
 
 #[test]

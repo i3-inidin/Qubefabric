@@ -72,7 +72,7 @@ boot || exit 1
 vm 'cloud-init status --wait' >/dev/null
 
 mkdir "$work/test"
-cp "$here/inside.sh" "$here/chip.py" "$work/test"
+cp "$here/inside.sh" "$here/lib.sh" "$here/chip.sh" "$here/chip.py" "$work/test"
 for name in qf qf-api qf-audit qf-host qf-issuer qf-local qf-runtime qf-setup qf-sign-image; do
     cp "$programs/$name" "$work/test"
 done
@@ -80,6 +80,7 @@ strip "$work"/test/qf*
 cp -r "$images" "$work/test/images"
 tar -C "$work" -cz test | vm 'tar -xz'
 
+part chip
 part install
 part cube
 echo "== The server restarts, nobody signs in"

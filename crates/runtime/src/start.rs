@@ -10,6 +10,7 @@ use qf_supply::{Approval, Image, Trust};
 use qf_types::{ErrorCode, Failure, Generation, OrFail};
 
 use crate::bundle;
+use crate::cleanup::clean_up;
 use crate::cube::{Cube, Lock};
 use crate::manifest::Manifest;
 use crate::process::stop_signal;
@@ -62,8 +63,7 @@ pub fn start(
     if let Err(failure) = result {
         // Leave nothing behind, then note why. Without a completed cleanup
         // nothing is noted: the end would not be certain.
-        let noted = runc::delete(cube, &instance)
-            .and_then(|()| bundle::remove(cube))
+        let noted = clean_up(cube, &instance)
             .and_then(|()| record.finish(cube, End::StartFailed(failure.to_string())));
         return Err(match noted {
             Ok(()) => failure,

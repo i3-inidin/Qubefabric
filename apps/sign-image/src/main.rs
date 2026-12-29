@@ -17,7 +17,10 @@ use std::process::ExitCode;
 
 use qf_crypto::SigningKey;
 use qf_supply::{Acceptance, Weaknesses, inspect};
-use qf_types::{ErrorCode, Failure, OrFail};
+use qf_types::{ErrorCode, Failure, OrFail, printable};
+
+/// Exit code that `qf` promises for functions that are still missing.
+const NOT_AVAILABLE: u8 = 3;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args_os()
@@ -32,14 +35,20 @@ fn main() -> ExitCode {
         }
         _ => Err(Failure::new(ErrorCode::Invalid, "please use qf")),
     };
-    let written = match &result {
-        Ok(text) => writeln!(std::io::stdout(), "{text}"),
-        Err(failure) => writeln!(std::io::stderr(), "{failure}"),
-    };
-    if result.is_ok() && written.is_ok() {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
+    match result {
+        Ok(text) => match writeln!(std::io::stdout(), "{}", printable(&text)) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(_) => ExitCode::FAILURE,
+        },
+        Err(failure) => {
+            let text = printable(&failure.to_string());
+            let _ = writeln!(std::io::stderr(), "{text}");
+            if failure.is_missing_function() {
+                ExitCode::from(NOT_AVAILABLE)
+            } else {
+                ExitCode::FAILURE
+            }
+        }
     }
 }
 
@@ -102,6 +111,8 @@ fn describe(acceptance: &Acceptance) -> String {
 }
 
 fn confirm(text: &str) -> Result<(), Failure> {
+    // Parts of it come from the image, which nobody trusts yet.
+    let text = printable(text);
     let mut output = std::io::stdout();
     write!(
         output,

@@ -16,6 +16,7 @@
 
 mod admission;
 mod bundle;
+mod cleanup;
 mod cube;
 mod log;
 mod manifest;

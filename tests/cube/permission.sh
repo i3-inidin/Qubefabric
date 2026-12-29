@@ -17,6 +17,7 @@ refuses "no service runs on its own" 1 "$bin/qf-api"
 # A small disk of its own, so that it can really be filled later.
 mkdir -p "$audit"
 refuses "a foreign folder is not used" 1 "$bin/qf-host"
+check "the reason is named" grep -q "does not belong to Qubefabric" "$work/answer"
 touch /var/lib/qubefabric-prototype/belongs-to-qubefabric
 mount -t tmpfs -o size=1m,mode=700 none "$audit"
 serve

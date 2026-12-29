@@ -4,11 +4,11 @@ use std::time::{Duration, Instant};
 
 use qf_types::{ErrorCode, Failure, OrFail};
 
+use crate::cleanup::clean_up;
 use crate::cube::{Cube, create_private};
 use crate::process::Process;
 use crate::record::{End, Record};
-use crate::status::{Observed, is_occupied, observe, unclear};
-use crate::{bundle, runc};
+use crate::status::{Observed, observe, unclear};
 
 /// Time for cleaning up after the program has ended.
 const CLEANUP: Duration = Duration::from_secs(20);
@@ -123,12 +123,7 @@ fn finish(cube: &Cube, mut record: Record, supervised: bool) -> Result<Stopped, 
     if !supervised {
         // Nobody else cleans up, so it is done here.
         let instance = cube.instance(record.generation);
-        runc::delete(cube, &instance)?;
-        if is_occupied(&instance)? {
-            let text = format!("processes of {instance} cannot be ended");
-            return Err(Failure::new(ErrorCode::UnknownOutcome, text));
-        }
-        bundle::remove(cube)?;
+        clean_up(cube, &instance)?;
         record.finish(cube, End::Unobserved)?;
         return Ok(Stopped::Ended(End::Unobserved));
     }

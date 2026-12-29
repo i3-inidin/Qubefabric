@@ -32,6 +32,7 @@ install -d -m 700 -o tester "$work/session"
 . "$here/lib.sh"
 . "$here/permission.sh"
 . "$here/cubes.sh"
+. "$here/changes.sh"
 . "$here/audit.sh"
 
 check "no process of a Cube is left on the server" sh -c \

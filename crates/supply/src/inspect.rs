@@ -9,7 +9,8 @@ use qf_types::{Digest, ErrorCode, Failure, OrFail};
 use crate::acceptance::{Acceptance, Weaknesses};
 use crate::components::{Collector, Contents};
 use crate::image::Image;
-use crate::trust::{Approval, Places};
+use crate::places::Places;
+use crate::trust::Approval;
 
 /// An image of which every byte has been read and checked.
 #[derive(Debug)]
@@ -75,20 +76,13 @@ impl Inspected {
     ///
     /// Fails if it cannot be stored.
     pub fn sign(&self, acceptance: Acceptance, key: &SigningKey) -> Result<Approval, Failure> {
-        let what = "cannot store the acceptance";
         let signer = key.public()?.fingerprint();
         let places = Places::new(&self.images, &self.digest, &signer);
-        let document = serde_json::to_vec_pretty(&acceptance).or_fail(ErrorCode::Invalid, what)?;
+        let document = serde_json::to_vec_pretty(&acceptance);
+        let document = document.or_fail(ErrorCode::Invalid, "acceptance")?;
         let signature = key.sign(Purpose::ImageApproval, &document)?;
         let list = self.contents.to_list(&self.digest)?;
-        let store = || {
-            std::fs::create_dir_all(&places.folder)?;
-            std::fs::write(&places.components, &list)?;
-            std::fs::write(&places.document, &document)?;
-            // Last: without the signature the rest means nothing.
-            std::fs::write(&places.signature, &signature)
-        };
-        store().or_fail(ErrorCode::Unavailable, what)?;
+        places.store(&list, &document, &signature)?;
         Ok(Approval::new(self.digest, signer, acceptance))
     }
 }

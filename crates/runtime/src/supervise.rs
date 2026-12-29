@@ -11,10 +11,11 @@ use qf_types::{Digest, ErrorCode, Failure, Generation, OrFail};
 use rustix::process::{Pid, WaitOptions, getpid, set_child_subreaper, setsid, waitpid};
 
 use crate::admission::{Admission, Run};
+use crate::cleanup::clean_up;
 use crate::cube::{Cube, Lock};
 use crate::process::start_ticks;
 use crate::record::{End, Phase, Record, now};
-use crate::{bundle, log, runc};
+use crate::{log, runc};
 
 /// Answer to the waiting start command once the program is running.
 pub(crate) const STARTED: &str = "started";
@@ -55,8 +56,7 @@ pub fn supervise(
 
     let end = wait(pid)?;
     // First clean up, then record. "Ended" thus also means "nothing is left".
-    runc::delete(cube, &instance)?;
-    bundle::remove(cube)?;
+    clean_up(cube, &instance)?;
     let _ = writer.join();
     record.finish(cube, end)
 }
@@ -78,6 +78,7 @@ fn begin(
         instance: record.instance.clone(),
         generation: Generation::new(record.generation),
         image: Digest::parse(&record.image).or_fail(ErrorCode::UnknownOutcome, "Cube state")?,
+        signer: record.signer.clone(),
         boot: record.boot.clone(),
     })?);
 

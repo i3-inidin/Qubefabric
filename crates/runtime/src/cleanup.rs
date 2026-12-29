@@ -1,0 +1,19 @@
+//! Removes what is left of a run.
+
+use qf_types::{ErrorCode, Failure};
+
+use crate::cube::Cube;
+use crate::status::is_occupied;
+use crate::{bundle, runc};
+
+/// Ends every process of the run and removes its files. Only after this
+/// succeeded, a run may be called ended.
+pub(crate) fn clean_up(cube: &Cube, instance: &str) -> Result<(), Failure> {
+    runc::delete(cube, instance)?;
+    // runc also reports success for a run it does not know. The kernel knows.
+    if is_occupied(instance)? {
+        let text = format!("processes of {instance} cannot be ended");
+        return Err(Failure::new(ErrorCode::UnknownOutcome, text));
+    }
+    bundle::remove(cube)
+}

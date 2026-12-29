@@ -21,9 +21,15 @@ const MARK: &str = "belongs-to-qubefabric";
 pub fn claim(folder: &Path) -> Result<(), Failure> {
     let what = format!("cannot create {}", folder.display());
     match DirBuilder::new().mode(0o700).create(folder) {
-        Ok(()) => File::create_new(folder.join(MARK))
-            .and_then(|mark| mark.sync_all())
-            .or_fail(ErrorCode::Unavailable, &what),
+        Ok(()) => {
+            let marked = File::create_new(folder.join(MARK)).and_then(|mark| mark.sync_all());
+            if marked.is_err() {
+                // Without the mark, nobody would recognize the folder later.
+                let _ = fs::remove_file(folder.join(MARK));
+                let _ = fs::remove_dir(folder);
+            }
+            marked.or_fail(ErrorCode::Unavailable, &what)
+        }
         Err(error) if error.kind() != ErrorKind::AlreadyExists => {
             Err(error).or_fail(ErrorCode::Unavailable, &what)
         }

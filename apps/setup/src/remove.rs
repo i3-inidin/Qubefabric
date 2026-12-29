@@ -4,9 +4,9 @@ use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::Path;
 
-use qf_quorum::{DEVICE, TpmCounter};
+use qf_quorum::{DEVICE, TpmCounter, relies_on_counter};
 use qf_runtime::{Cube, State, Stopped, status, stop};
-use qf_service::{DATA, RUN, discard, is_own};
+use qf_service::{DATA, RUN, Service, discard, is_own};
 use qf_types::{ErrorCode, Failure, OrFail};
 
 use crate::place::{GROUPS, LINKS, MARK, PROGRAMS, UNIT, UNIT_FILE};
@@ -48,19 +48,16 @@ pub fn remove() -> Result<(), Failure> {
          \u{20}         copy {DATA}/audit first\n\
          Unchanged packages, users and settings of this server, your images and keys"
     ))?;
-    let kept = clean(&names)?;
-    if !kept.is_empty() {
-        let kept = kept.join(", ");
-        say(&format!(
-            "Left in place, because it does not belong to Qubefabric: {kept}"
-        ));
+    for note in clean(&names)? {
+        say(&note);
     }
     say("Removed. Messages in the system journal remain until the system deletes them.");
     Ok(())
 }
 
 /// Removes everything that belongs to an installation, complete or not. Can be
-/// repeated after an interruption. Returns what is foreign and stays.
+/// repeated after an interruption. Returns one sentence about everything that
+/// stays.
 ///
 /// `confirmed` names the runs that may be ended for this. If there is another
 /// one, or if one does not end, nothing is deleted.
@@ -101,12 +98,30 @@ fn end(confirmed: &[&str]) -> Result<(), Failure> {
         }
     }
     match self::running()?.first() {
-        None => Ok(()),
+        None => remove_groups(),
         Some(one) => {
             let text = format!("{} is still running", one.run);
             Err(Failure::new(ErrorCode::UnknownOutcome, text))
         }
     }
+}
+
+/// If the supervisor of a Cube disappears, the resource group of the run stays
+/// behind. The kernel only removes an empty one, so this also proves once more
+/// that nothing is running.
+fn remove_groups() -> Result<(), Failure> {
+    if !place::is_installed() || !place::exists(GROUPS) {
+        return Ok(());
+    }
+    let what = "cannot look for remaining processes";
+    for entry in fs::read_dir(GROUPS).or_fail(ErrorCode::UnknownOutcome, what)? {
+        let path = entry.or_fail(ErrorCode::UnknownOutcome, what)?.path();
+        if path.is_dir() {
+            let what = format!("processes may be left in {}", path.display());
+            gone(fs::remove_dir(&path)).or_fail(ErrorCode::UnknownOutcome, &what)?;
+        }
+    }
+    Ok(())
 }
 
 fn delete() -> Result<Vec<String>, Failure> {
@@ -118,7 +133,7 @@ fn delete() -> Result<Vec<String>, Failure> {
         // Only needed after a crash. Without one there is nothing to reset.
         let _ = system::systemctl(&["reset-failed", UNIT]);
     }
-    forget_counter()?;
+    let mut notes: Vec<String> = forget_counter().into_iter().collect();
     for (link, target) in LINKS {
         if place::is_own_link(link, target) {
             fs::remove_file(link).or_fail(ErrorCode::Unavailable, WHAT)?;
@@ -147,21 +162,37 @@ fn delete() -> Result<Vec<String>, Failure> {
             result => result.or_fail(ErrorCode::Unavailable, WHAT)?,
         }
     }
-    Ok(kept)
+    if !kept.is_empty() {
+        let kept = kept.join(", ");
+        notes.push(format!(
+            "Left in place, because it does not belong to Qubefabric: {kept}"
+        ));
+    }
+    Ok(notes)
 }
 
-/// Removes the counter from the security chip, if there is one.
-pub fn forget_counter() -> Result<(), Failure> {
+/// Removes the counter from the security chip, if there is one. A chip that does
+/// not cooperate must not keep anybody from removing the rest. What stays in it
+/// is returned as a sentence.
+fn forget_counter() -> Option<String> {
+    let harmless = "It does no harm, and a new installation takes it over";
     if !Path::new(DEVICE).exists() {
-        return Ok(());
+        let folder = Service::Local.data()?;
+        return relies_on_counter(&folder).then(|| {
+            format!("The security chip cannot be reached, so the counter in it stays. {harmless}")
+        });
     }
-    match TpmCounter::device().and_then(TpmCounter::open) {
+    let result = match TpmCounter::device().and_then(TpmCounter::open) {
         Ok(Some(counter)) => counter.remove(),
         // A foreign entry stays where it is.
         Ok(None) => Ok(()),
         Err(failure) if failure.code() == ErrorCode::Conflict => Ok(()),
         Err(failure) => Err(failure),
-    }
+    };
+    let failure = result.err()?;
+    Some(format!(
+        "If there is a counter in the security chip, it stays: {failure}. {harmless}"
+    ))
 }
 
 fn running() -> Result<Vec<Running>, Failure> {

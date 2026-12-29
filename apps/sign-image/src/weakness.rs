@@ -20,14 +20,35 @@ const BATCH: usize = 500;
 /// More rounds than any real image needs.
 const ROUNDS: usize = 100;
 
+/// A package of every distribution in a version with many known weaknesses.
+const OUTDATED: (&str, &str) = ("openssl", "1.0.0-r0");
+
 /// Looks for known weaknesses of everything in the image.
 pub fn look_up(contents: &Contents) -> Result<Weaknesses, Failure> {
+    look_up_with(contents, ask)
+}
+
+fn look_up_with(
+    contents: &Contents,
+    ask: impl Fn(&Value) -> Result<Value, Failure>,
+) -> Result<Weaknesses, Failure> {
+    let not_checked = |reason: &str| {
+        let reason = reason.to_owned();
+        Ok(Weaknesses::NotChecked { reason })
+    };
     let known = contents.system.as_ref().and_then(collection);
     let Some(collection) = known.filter(|_| !contents.components.is_empty()) else {
-        let reason = "the image has no package list that the database knows".to_owned();
-        return Ok(Weaknesses::NotChecked { reason });
+        return not_checked("the image has no package list that the database knows");
     };
-    let found = search(contents, &collection, ask)?;
+    // Several packages often come from the same source.
+    let sources = contents.components.iter();
+    let sources = sources.map(|one| (one.source.as_str(), one.source_version.as_str()));
+    let found = search(sources.collect(), &collection, &ask)?;
+    // About a release it does not know, the database says nothing as well. In
+    // every release it knows, this old version has weaknesses.
+    if found.is_empty() && search([OUTDATED].into(), &collection, &ask)?.is_empty() {
+        return not_checked("the database does not know this release of the system");
+    }
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
     Ok(Weaknesses::Checked {
         service: SERVICE.to_owned(),
@@ -50,16 +71,10 @@ fn collection(system: &System) -> Option<String> {
 }
 
 fn search(
-    contents: &Contents,
+    sources: BTreeSet<(&str, &str)>,
     collection: &str,
     ask: impl Fn(&Value) -> Result<Value, Failure>,
 ) -> Result<Vec<Weakness>, Failure> {
-    // Several packages often come from the same source.
-    let sources: BTreeSet<(&str, &str)> = contents
-        .components
-        .iter()
-        .map(|one| (one.source.as_str(), one.source_version.as_str()))
-        .collect();
     let mut open: Vec<(&str, &str, Option<String>)> = sources
         .into_iter()
         .map(|(name, version)| (name, version, None))
@@ -87,7 +102,12 @@ fn search(
             .filter(|results| results.len() == batch.len())
             .ok_or_else(|| misunderstood("the number of answers does not fit"))?;
         for ((name, version, _), result) in batch.into_iter().zip(results) {
-            for one in result["vulns"].as_array().into_iter().flatten() {
+            let list: &[Value] = match &result["vulns"] {
+                Value::Array(list) => list,
+                Value::Null if result.is_object() && result.get("error").is_none() => &[],
+                _ => return Err(misunderstood("an answer has an unknown form")),
+            };
+            for one in list {
                 let id = one["id"].as_str();
                 found.insert(Weakness {
                     component: name.to_owned(),
@@ -168,7 +188,7 @@ mod tests {
 
     #[test]
     fn every_source_is_asked_once_and_all_pages_are_read() {
-        let found = search(&contents(), "Debian:13", |question| {
+        let found = look_up_with(&contents(), |question| {
             let results = question["queries"].as_array().unwrap().iter().map(|one| {
                 assert_eq!(one["package"]["ecosystem"], "Debian:13");
                 assert_eq!(one["version"], "1");
@@ -182,7 +202,10 @@ mod tests {
             });
             Ok(json!({ "results": results.collect::<Vec<_>>() }))
         });
-        let ids: Vec<String> = found.unwrap().into_iter().map(|one| one.id).collect();
+        let Weaknesses::Checked { found, .. } = found.unwrap() else {
+            panic!("it was checked");
+        };
+        let ids: Vec<String> = found.into_iter().map(|one| one.id).collect();
         assert_eq!(ids, ["A", "B"]);
     }
 
@@ -192,9 +215,33 @@ mod tests {
             json!({}),
             json!({ "results": [] }),
             json!({ "results": [{ "vulns": [{}] }, {}] }),
+            json!({ "results": [{ "vulns": "none" }, {}] }),
+            json!({ "results": [{ "error": "too busy" }, {}] }),
+            json!({ "results": [null, null] }),
         ] {
-            assert!(search(&contents(), "Debian:13", |_| Ok(answer.clone())).is_err());
+            assert!(look_up_with(&contents(), |_| Ok(answer.clone())).is_err());
         }
+    }
+
+    #[test]
+    fn silence_about_an_unknown_release_is_not_taken_for_no_weakness() {
+        let look_up = |known: bool| {
+            let result = look_up_with(&contents(), |question| {
+                let answer = |one: &Value| {
+                    if known && one["version"] == OUTDATED.1 {
+                        json!({ "vulns": [{ "id": "OLD" }] })
+                    } else {
+                        json!({})
+                    }
+                };
+                let results = question["queries"].as_array().unwrap().iter().map(answer);
+                Ok(json!({ "results": results.collect::<Vec<_>>() }))
+            });
+            result.unwrap()
+        };
+        assert!(matches!(look_up(false), Weaknesses::NotChecked { .. }));
+        // Nothing known about these packages, and the old one is not listed.
+        assert!(matches!(look_up(true), Weaknesses::Checked { found, .. } if found.is_empty()));
     }
 
     #[test]

@@ -27,8 +27,9 @@ If something goes wrong on the way, everything is removed again. This includes t
 case that the services cannot use the security chip as announced.
 
 If something foreign is in the way, such as a service or a folder of the same name,
-nothing is changed. Every folder of Qubefabric carries the mark
-`belongs-to-qubefabric`. Without it, a folder is neither used nor removed.
+nothing is changed. Every folder of Qubefabric carries a mark:
+`installed-by-qf-setup` in `/opt`, `belongs-to-qubefabric` elsewhere. Without it, a
+folder is neither used nor removed.
 
 Then sign in and continue with [try a Cube](try-a-cube.md):
 
@@ -45,6 +46,8 @@ qf server
 | `/usr/local/bin/qf`, `/usr/local/sbin/qf-setup` | Links to two of them |
 | `/etc/systemd/system/qubefabric-prototype.service` | The only entry in systemd |
 | `/var/lib/qubefabric-prototype` | Accounts, trusted keys, audit and Cubes |
+| `/run/qubefabric-prototype` | Connections between the services, gone after a restart |
+| `/sys/fs/cgroup/qubefabric-prototype` | Limits of the running Cubes, gone after a restart |
 | One counter in the security chip | See below |
 
 No package, user or setting is changed, and no network port is opened.
@@ -78,13 +81,14 @@ Without protection, the stolen key would be valid again.
 
 Therefore every change of accounts and trusted keys also raises a counter in the
 security chip, which can never go down. If the file does not match the counter,
-nobody can sign in any more, and the reason is shown. Running Cubes continue.
+nobody can sign in any more, and the reason is shown. The same happens if the chip
+or its counter is gone. Running Cubes continue.
 The way out is a decision by root: `qf-setup start-over`.
 
 `qf server` always shows whether this protection exists.
 
-Without a chip, the installation is refused unless you add `--without-chip`. Nobody
-notices a reset then. **After restoring a backup, you must start over yourself.**
+Without a chip, the installation is refused unless you add `--without-chip`. A chip
+that exists nevertheless is left alone. Nobody notices a reset then. **After restoring a backup, you must start over yourself.**
 
 **Limits:**
 
@@ -125,8 +129,19 @@ system deletes them.
 Anything foreign that lies between the files of Qubefabric in `/opt` stays and is
 named.
 
-If the power fails during an installation or a removal, run `qf-setup remove` once
-more. It recognizes what is left and removes it.
+If the chip does not let go of its counter, for example because its owner has set a
+password, everything else is removed and the counter is named. It does no harm, and a
+new installation takes it over.
+
+If the power fails during an installation or a removal, run the command once more. It
+recognizes what is left and removes it. The link may be gone already, so use the full
+path:
+
+```sh
+sudo /opt/qubefabric-prototype/qf-setup remove
+```
+
+If this file is gone as well, use the `qf-setup` you have built.
 
 ## Not covered yet
 

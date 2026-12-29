@@ -1,16 +1,17 @@
 //! Finds and opens an image by its digest.
 
 use std::collections::BTreeMap;
-use std::fs::{self, File};
+use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use flate2::read::MultiGzDecoder;
-use qf_types::{Digest, ErrorCode, Failure, OrFail};
+use qf_types::{Digest, ErrorCode, Failure, OrFail, quoted};
 
 use crate::acceptance::is_plain;
 use crate::checked::{Checked, LayerReader};
 use crate::document::{ConfigDocument, Descriptor, IndexDocument, ManifestDocument};
+use crate::places::read_small;
 use crate::trust::Approval;
 
 /// Largest accepted JSON document of an image.
@@ -67,7 +68,8 @@ impl Image {
     /// Opens the only image in a folder, before it is signed.
     pub(crate) fn only(folder: &Path) -> Result<Self, Failure> {
         let what = "image folder";
-        let data = fs::read(folder.join("index.json")).or_fail(ErrorCode::Invalid, what)?;
+        let data = read_small(&folder.join("index.json"), DOCUMENT_LIMIT);
+        let data = data.or_fail(ErrorCode::Invalid, what)?;
         let index: IndexDocument =
             serde_json::from_slice(&data).or_fail(ErrorCode::Invalid, what)?;
         let [only] = index.manifests.as_slice() else {
@@ -88,8 +90,8 @@ impl Image {
         if config.os != "linux" || config.architecture != architecture() {
             return Err(invalid(&format!(
                 "image is made for {}/{}, this computer needs linux/{}",
-                config.os,
-                config.architecture,
+                quoted(&config.os),
+                quoted(&config.architecture),
                 architecture()
             )));
         }
@@ -163,7 +165,7 @@ fn layer(descriptor: &Descriptor, unpacked: &str) -> Result<Layer, Failure> {
         "application/vnd.oci.image.layer.v1.tar+gzip"
         | "application/vnd.docker.image.rootfs.diff.tar.gzip" => true,
         other => {
-            let what = format!("image layer of type {other}");
+            let what = format!("image layer of type {}", quoted(other));
             return Err(Failure::not_available_yet(&what));
         }
     };

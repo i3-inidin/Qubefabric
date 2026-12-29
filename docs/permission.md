@@ -49,8 +49,8 @@ shown as unclear.
 ## Ending by force
 
 `qf cube stop <name> --force` asks the program first and gives it the time from its
-manifest. Only then it is ended. If an earlier stop has already waited, that time
-counts.
+manifest. Only then it is ended. If an earlier stop has already asked, the time counts
+from then. The preview says which of the two applies.
 
 If it is unclear whether a process still belongs to a Cube, nothing is ended and
 nothing is reported as ended.

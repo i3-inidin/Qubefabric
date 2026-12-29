@@ -24,7 +24,7 @@ struct Kept {
 pub enum Progress {
     /// Waiting for a decision.
     Open,
-    /// Being carried out.
+    /// Confirmed and being carried out.
     Running,
     /// Carried out with this result.
     Finished(Reply),
@@ -105,6 +105,13 @@ impl Previews {
                 true
             }
             _ => false,
+        }
+    }
+
+    /// The order did not get as far as taking effect. It can be decided again.
+    pub fn reopen(&mut self, name: &str) {
+        if let Some(kept) = self.0.get_mut(name) {
+            kept.progress = Progress::Open;
         }
     }
 

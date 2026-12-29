@@ -29,15 +29,16 @@ pub fn sibling(name: &str) -> Result<PathBuf, Failure> {
     Err(Failure::new(ErrorCode::Unavailable, text))
 }
 
-/// Keeps a service running for as long as this one runs.
-pub fn keep_running(service: Service, listener: UnixListener) -> Result<(), Failure> {
+/// Keeps a service running for as long as this one runs. `chip` says whether the
+/// security chip may be used.
+pub fn keep_running(service: Service, listener: UnixListener, chip: bool) -> Result<(), Failure> {
     let program = sibling(service.name())?;
     let socket = OwnedFd::from(listener);
     // The thread lives as long as the service: the kernel ends a service when
     // the thread that started it is gone.
     std::thread::spawn(move || {
         loop {
-            let result = run(service, &program, &socket);
+            let result = run(service, &program, &socket, chip);
             let text = result.unwrap_or_else(|error| error.to_string());
             let _ = writeln!(io::stderr(), "qf-host: {} ended, {text}", service.name());
             std::thread::sleep(PAUSE);
@@ -46,7 +47,7 @@ pub fn keep_running(service: Service, listener: UnixListener) -> Result<(), Fail
     Ok(())
 }
 
-fn run(service: Service, program: &Path, socket: &OwnedFd) -> io::Result<String> {
+fn run(service: Service, program: &Path, socket: &OwnedFd, chip: bool) -> io::Result<String> {
     let mut command = Command::new(program);
     command
         .env_clear()
@@ -56,7 +57,8 @@ fn run(service: Service, program: &Path, socket: &OwnedFd) -> io::Result<String>
         .gid(service.user())
         .stdin(socket.try_clone()?)
         .stdout(Stdio::null());
-    if service == Service::Local
+    if chip
+        && service == Service::Local
         && let Ok(chip) = File::options().read(true).write(true).open(CHIP)
     {
         command.arg("chip").stdout(chip);

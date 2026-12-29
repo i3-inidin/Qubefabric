@@ -1,7 +1,7 @@
 //! Installs Qubefabric.
 
 use std::fs::{self, DirBuilder, File, Permissions};
-use std::io;
+use std::io::{self, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -10,8 +10,8 @@ use qf_quorum::{DEVICE, TpmCounter};
 use qf_service::DATA;
 use qf_types::{ErrorCode, Failure, OrFail};
 
-use crate::place::{LINKS, MARK, NAMES, PROGRAMS, UNIT, UNIT_FILE, UNIT_TEXT};
-use crate::remove::{clean, forget_counter};
+use crate::place::{LINKS, MARK, NAMES, PROGRAMS, UNIT, UNIT_FILE};
+use crate::remove::clean;
 use crate::start_over::{administrator, apply};
 use crate::{confirm, place, say, system};
 
@@ -60,15 +60,9 @@ pub fn install(name: &str, key: &Path, chip: bool) -> Result<(), Failure> {
         let text = "the server has changed, please look again";
         return Err(Failure::new(ErrorCode::Stale, text));
     }
-    let done = copy(&programs)
+    let done = copy(&programs, chip)
         .or_fail(ErrorCode::Unavailable, "cannot copy the programs")
-        .and_then(|()| {
-            if chip {
-                create_counter()
-            } else {
-                forget_counter()
-            }
-        })
+        .and_then(|()| if chip { create_counter() } else { Ok(()) })
         .and_then(|()| start())
         .and_then(|()| apply(&account, "install"))
         .and_then(|state| {
@@ -82,12 +76,11 @@ pub fn install(name: &str, key: &Path, chip: bool) -> Result<(), Failure> {
     if let Err(failure) = done {
         // Leaves nothing half done. The first failure counts.
         let text = match clean(&[]) {
-            Ok(kept) if kept.is_empty() => format!("{failure}\nEverything was removed again"),
-            Ok(kept) => format!(
-                "{failure}\nEverything was removed again. Left in place, because it does not \
-                 belong to Qubefabric: {}",
-                kept.join(", ")
-            ),
+            Ok(notes) => {
+                let mut lines = vec![format!("{failure}\nEverything was removed again")];
+                lines.extend(notes);
+                lines.join("\n")
+            }
             Err(rest) => format!("{failure}\nIt could not be removed again: {rest}"),
         };
         return Err(Failure::new(failure.code(), text));
@@ -131,14 +124,18 @@ fn check() -> Result<Vec<PathBuf>, Failure> {
     }
 }
 
-fn copy(programs: &[PathBuf]) -> io::Result<()> {
+fn copy(programs: &[PathBuf], chip: bool) -> io::Result<()> {
     let folder = Path::new(PROGRAMS);
     DirBuilder::new()
         .recursive(true)
         .mode(0o755)
         .create(folder)?;
     fs::set_permissions(folder, Permissions::from_mode(0o755))?;
-    File::create_new(MARK)?;
+    if let Err(error) = create(MARK, "") {
+        // Without the mark, nobody would recognize the folder later.
+        let _ = fs::remove_dir(folder);
+        return Err(error);
+    }
     for program in programs {
         let target = folder.join(program.file_name().unwrap_or_default());
         fs::copy(program, &target)?;
@@ -151,8 +148,21 @@ fn copy(programs: &[PathBuf]) -> io::Result<()> {
         }
         symlink(target, link)?;
     }
-    fs::write(UNIT_FILE, UNIT_TEXT)?;
+    create(UNIT_FILE, &place::unit(chip))?;
     fs::set_permissions(UNIT_FILE, Permissions::from_mode(0o644))
+}
+
+/// Creates a file completely or not at all: on a full disk, half a file would
+/// stay behind that nobody recognizes as our own.
+fn create(path: &str, text: &str) -> io::Result<()> {
+    let mut file = File::create_new(path)?;
+    let written = file
+        .write_all(text.as_bytes())
+        .and_then(|()| file.sync_all());
+    if written.is_err() {
+        let _ = fs::remove_file(path);
+    }
+    written
 }
 
 fn create_counter() -> Result<(), Failure> {

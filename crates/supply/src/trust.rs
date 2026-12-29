@@ -3,14 +3,13 @@
 //! For an unchanged image from elsewhere, the signature documents that the
 //! operator has accepted it. It does not prove who built it.
 
-use std::fs;
-use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use qf_crypto::{Fingerprint, PublicKey, Purpose, digest as checksum};
 use qf_types::{Digest, ErrorCode, Failure};
 
 use crate::acceptance::Acceptance;
+use crate::places::{Places, read_small};
 
 /// An ML-DSA-65 signature has 3309 bytes.
 const SIGNATURE_LIMIT: u64 = 8192;
@@ -112,33 +111,4 @@ impl Trust {
             Failure::new(ErrorCode::MissingProof, text)
         })
     }
-}
-
-/// Where the acceptance of an image is stored, next to the image.
-pub(crate) struct Places {
-    pub(crate) folder: PathBuf,
-    pub(crate) components: PathBuf,
-    pub(crate) document: PathBuf,
-    pub(crate) signature: PathBuf,
-}
-
-impl Places {
-    pub(crate) fn new(images: &Path, digest: &Digest, signer: &Fingerprint) -> Self {
-        let folder = images.join("qubefabric-signatures").join(digest.hex());
-        Self {
-            components: folder.join("components.cdx.json"),
-            document: folder.join(format!("{signer}.json")),
-            signature: folder.join(format!("{signer}.sig")),
-            folder,
-        }
-    }
-}
-
-fn read_small(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
-    // Only regular files: a pipe or device would block or never end.
-    let data = path.symlink_metadata()?;
-    if !data.is_file() || data.len() > limit {
-        return Err(io::Error::other("this file is not usable"));
-    }
-    fs::read(path)
 }

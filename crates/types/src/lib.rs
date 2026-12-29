@@ -10,6 +10,7 @@ mod digest;
 mod error;
 mod failure;
 mod id;
+mod text;
 
 pub use counter::{Generation, Revision};
 pub use date::date;
@@ -17,6 +18,7 @@ pub use digest::Digest;
 pub use error::ErrorCode;
 pub use failure::{Failure, OrFail};
 pub use id::Id;
+pub use text::{is_visible, printable, quoted};
 
 /// Why a text or number could not be turned into one of the common types.
 ///

@@ -4,7 +4,9 @@ use qf_crypto::SigningKey;
 use qf_identity::{Binding, Domain, Identity, Request, obtain};
 use qf_quorum::standing;
 use qf_runtime::{Admission, Run};
-use qf_types::Failure;
+use qf_types::{ErrorCode, Failure};
+
+use crate::keys::trust;
 
 /// Holds the identity of one run for as long as the run lasts.
 ///
@@ -33,6 +35,14 @@ impl Admission for Desk {
         };
         let key = SigningKey::generate()?;
         let identity = obtain(&Request::new(binding, &key)?)?;
+        // Asked last: unpacking takes time, and a key that was withdrawn in the
+        // meantime must not start anything any more.
+        let trust = trust()?;
+        let mut keys = trust.keys().iter();
+        if !keys.any(|key| key.fingerprint().to_string() == run.signer) {
+            let text = "the key that signed the image is no longer trusted";
+            return Err(Failure::new(ErrorCode::Denied, text));
+        }
         let name = identity.key().fingerprint().to_string();
         self.current = Some((key, identity));
         Ok(name)

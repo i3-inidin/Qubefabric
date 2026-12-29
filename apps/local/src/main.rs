@@ -57,6 +57,11 @@ fn counter() -> Result<Option<Box<dyn Counter>>, Failure> {
     }
     let chip = stdout().as_fd().try_clone_to_owned();
     let chip = File::from(chip.or_fail(ErrorCode::Unavailable, "security chip")?);
-    let counter = TpmCounter::open(chip)?;
-    Ok(counter.map(|counter| Box::new(counter) as Box<dyn Counter>))
+    match TpmCounter::open(chip) {
+        Ok(counter) => Ok(counter.map(|counter| Box::new(counter) as Box<dyn Counter>)),
+        // Something foreign is in its place, so the counter does not exist. If
+        // the state needs one, everybody who asks gets to know that.
+        Err(failure) if failure.code() == ErrorCode::Conflict => Ok(None),
+        Err(failure) => Err(failure),
+    }
 }

@@ -7,7 +7,7 @@ use std::fs;
 use std::os::fd::OwnedFd;
 use std::time::{Duration, Instant};
 
-use qf_types::{ErrorCode, Failure, OrFail};
+use qf_types::{ErrorCode, Failure, OrFail, quoted};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::Errno;
 use rustix::process::{Pid, PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
@@ -125,7 +125,7 @@ pub(crate) fn stop_signal(name: Option<&str>) -> Result<i32, Failure> {
         "USR2" | "12" => Ok(12),
         "TERM" | "15" => Ok(15),
         "WINCH" | "28" => Ok(28),
-        _ => Err(Failure::not_available_yet(&format!("stop signal {name}"))),
+        _ => Err(Failure::not_available_yet(&format!("stop signal {}", quoted(name)))),
     }
 }
 

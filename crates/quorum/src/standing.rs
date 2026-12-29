@@ -15,6 +15,11 @@ const LIFETIME: u64 = 5 * 60;
 ///
 /// Its time counts from the start of the server, so changing the clock neither
 /// extends nor renews it.
+///
+/// **Limit:** it brings its key along. The signature shows that nothing in it was
+/// changed, not who made it. On a single server the origin is certain because it
+/// comes through a socket that only root can create. Before it leaves the server
+/// (area 2), its receiver must know the key beforehand.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Standing {
@@ -79,11 +84,11 @@ impl Standing {
     ///
     /// # Errors
     ///
-    /// `Denied` if it is not genuine, `Stale` if it is no longer valid.
+    /// `Denied` if it was changed, `Stale` if it is no longer valid.
     pub fn check(&self) -> Result<(), Failure> {
         let key = PublicKey::from_pem(self.key.as_bytes())?;
         if !key.verify(Purpose::Standing, &self.bytes(), &self.signature) {
-            let text = "the confirmation of the state is not genuine";
+            let text = "the confirmation of the state was changed";
             return Err(Failure::new(ErrorCode::Denied, text));
         }
         if self.boot != boot()? || !(self.from..self.until).contains(&uptime()?) {

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use qf_types::{Digest, ErrorCode, Failure, OrFail, date};
+use qf_types::{Digest, ErrorCode, Failure, OrFail, date, is_visible};
 use serde::{Deserialize, Serialize};
 
 /// Longest text from outside that is shown to people.
@@ -90,7 +90,14 @@ impl Acceptance {
         texts.extend(self.claims.iter().flat_map(|(name, value)| [name, value]));
         match &self.weaknesses {
             Weaknesses::NotChecked { reason } => texts.push(reason),
-            Weaknesses::Checked { service, .. } => texts.push(service),
+            Weaknesses::Checked { service, found, .. } => {
+                texts.push(service);
+                texts.extend(
+                    found
+                        .iter()
+                        .flat_map(|one| [&one.component, &one.version, &one.id]),
+                );
+            }
         }
         if self.source.trim().is_empty() {
             let text = "please say where the image comes from";
@@ -105,7 +112,7 @@ impl Acceptance {
 }
 
 pub(crate) fn is_plain(text: &str) -> bool {
-    text.len() <= LONGEST && !text.chars().any(char::is_control)
+    text.len() <= LONGEST && text.chars().all(is_visible)
 }
 
 impl std::fmt::Display for Acceptance {

@@ -2,7 +2,7 @@
 
 use std::io::{BufRead, Write, stderr, stdin, stdout};
 
-use qf_types::{ErrorCode, Failure, OrFail};
+use qf_types::{ErrorCode, Failure, OrFail, printable};
 use rustix::termios::{LocalModes, OptionalActions, isatty, tcgetattr, tcsetattr};
 
 const WHAT: &str = "cannot read from the terminal";
@@ -10,12 +10,12 @@ const WHAT: &str = "cannot read from the terminal";
 /// Prints a text. Characters that could control the terminal are replaced:
 /// parts of the text may come from a manifest or an image.
 pub fn say(text: &str) -> Result<(), Failure> {
-    writeln!(stdout(), "{}", clean(text)).or_fail(ErrorCode::Unavailable, "cannot write")
+    writeln!(stdout(), "{}", printable(text)).or_fail(ErrorCode::Unavailable, "cannot write")
 }
 
 /// Prints a warning or an error.
 pub fn warn(text: &str) {
-    let _ = writeln!(stderr(), "{}", clean(text));
+    let _ = writeln!(stderr(), "{}", printable(text));
 }
 
 /// Asks for a decision. Only the full word counts.
@@ -57,25 +57,4 @@ fn line() -> Result<String, Failure> {
     }
     line.truncate(line.trim_end_matches(['\r', '\n']).len());
     Ok(line)
-}
-
-fn clean(text: &str) -> String {
-    let safe = |c: char| {
-        if c.is_control() && c != '\n' {
-            '\u{fffd}'
-        } else {
-            c
-        }
-    };
-    text.chars().map(safe).collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::clean;
-
-    #[test]
-    fn a_text_cannot_control_the_terminal() {
-        assert_eq!(clean("a\u{1b}[2Jb\r\nc"), "a\u{fffd}[2Jb\u{fffd}\nc");
-    }
 }

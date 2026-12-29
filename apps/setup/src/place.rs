@@ -48,9 +48,10 @@ const UNIT_FOLDERS: [&str; 4] = [
     "/usr/lib/systemd/system",
 ];
 
+/// First line of the unit file. It tells the own one from any other.
+const UNIT_MARK: &str = "# Installed by qf-setup of Qubefabric. Remove it with: qf-setup remove";
 /// `KillMode=process`: Cubes continue when the service ends.
-pub const UNIT_TEXT: &str = "\
-# Installed by qf-setup of Qubefabric. Remove it with: qf-setup remove
+const UNIT_TEXT: &str = "\
 [Unit]
 Description=Qubefabric prototype
 After=local-fs.target
@@ -65,10 +66,21 @@ RestartSec=1
 WantedBy=multi-user.target
 ";
 
+/// The unit file. Without a chip, `qf-host` does not touch the one that may
+/// still be there.
+pub fn unit(chip: bool) -> String {
+    let start = "ExecStart=/opt/qubefabric-prototype/qf-host";
+    let text = if chip {
+        UNIT_TEXT.to_owned()
+    } else {
+        UNIT_TEXT.replace(start, &format!("{start} --without-chip"))
+    };
+    format!("{UNIT_MARK}\n{text}")
+}
+
 /// Whether the unit file is the one from this program.
 pub fn is_own_unit() -> bool {
-    let first = UNIT_TEXT.lines().next();
-    fs::read_to_string(UNIT_FILE).is_ok_and(|text| text.lines().next() == first)
+    fs::read_to_string(UNIT_FILE).is_ok_and(|text| text.lines().next() == Some(UNIT_MARK))
 }
 
 /// Whether a link leads to the program of this installation.

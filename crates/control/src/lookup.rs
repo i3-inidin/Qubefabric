@@ -22,7 +22,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
             ),
             Some(Progress::Open) => (
                 exit::FAILED,
-                "the order was not carried out, nothing was changed".to_owned(),
+                "the order has not been carried out, nothing was changed so far".to_owned(),
             ),
             None => self.recorded(name)?,
         };
@@ -41,7 +41,12 @@ impl<E: Executor, J: Journal> Control<E, J> {
             return Err(Failure::new(ErrorCode::UnknownOutcome, text));
         };
         let done = last.entry.step == Step::Done;
-        let entries: Vec<String> = lines.iter().map(views::entry).collect();
+        let mut entries: Vec<String> = lines.iter().map(views::entry).collect();
+        if last.entry.step == Step::Confirmed {
+            let text = "UNCLEAR: the result could not be recorded. Please check yourself what is \
+                        in effect";
+            entries.push(text.to_owned());
+        }
         let code = if done { 0 } else { exit::FAILED };
         Ok((code, entries.join("\n")))
     }

@@ -39,7 +39,8 @@ package. If there is no package list at all, that is said clearly.
 sign and before every start.
 
 **What is sent:** names and versions of the packages go to osv.dev, nothing else.
-With `--offline` nothing is sent, and the acceptance says that nobody has looked.
+With `--offline` nothing is sent, and the acceptance says that nobody has looked. The
+same is said if the database does not know the release of the system in the image.
 
 The command needs neither root rights nor a server, but `curl`. It is best used on a
 computer that runs no Cubes. Next to the image it stores the component list as
@@ -47,7 +48,8 @@ computer that runs no Cubes. Next to the image it stores the component list as
 
 Accepting a key needs the role `image-trust` and a fresh proof.
 
-`qf image distrust` prevents new starts. Running Cubes continue.
+`qf image distrust` prevents new starts. This includes a start that is under way and
+still unpacking the image. Running Cubes continue.
 
 ## Identity of a run
 

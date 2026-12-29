@@ -139,7 +139,7 @@ fn a_protected_state_is_not_used_without_its_chip() {
     let server = Server::new("chip");
     server.authority().change(start_over("admin")).unwrap();
     let mut without = Authority::new(&server.folder, None);
-    assert_eq!(without.state().unwrap_err().code(), ErrorCode::Unavailable);
+    assert_eq!(without.state().unwrap_err().code(), ErrorCode::Stale);
     // The other way round the state says honestly that it is not protected.
     without.change(start_over("admin")).unwrap();
     assert!(!server.authority().state().unwrap().protected);

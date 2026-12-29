@@ -95,7 +95,7 @@ Its output is in `/var/lib/qubefabric-prototype/cubes/web/output.log`.
 ## Run all tests
 
 ```sh
-sudo env QF_THROWAWAY_MACHINE=yes sh tests/cube/run.sh target/debug images
+sudo env QF_THROWAWAY_MACHINE=yes sh tests/cube/run.sh target/release images
 ```
 
 ## 6. Remove everything
