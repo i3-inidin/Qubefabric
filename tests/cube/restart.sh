@@ -51,7 +51,6 @@ check "the key is no longer trusted" qf image distrust "$operator"
 kill -KILL "$(pid steady)"
 check "the Cube stays down" eventually says steady "Waiting   .*no key for images is trusted"
 check "the key is trusted again" qf image trust "$work/operator.pub.pem"
-patiently() { eventually "$@" || eventually "$@" || eventually "$@"; }
 check "it starts by itself" patiently run_of steady 4
 check "it stops" qf cube stop steady
 sleep 2

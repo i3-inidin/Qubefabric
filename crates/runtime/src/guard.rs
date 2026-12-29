@@ -72,12 +72,11 @@ impl Guard {
                 self.logs.record("halt", &reason);
             }
             // Some distance, so that it does not go back and forth.
-            (None, Some(_)) if room.is_ok_and(|room| room.free >= 2 * RESERVE) => {
-                if set_halted(None).is_ok() {
-                    say("Cubes may run again");
-                    self.logs
-                        .record("continue", "the logs can be written again");
-                }
+            (None, Some(_))
+                if room.is_ok_and(|room| room.free >= 2 * RESERVE) && set_halted(None).is_ok() =>
+            {
+                say("Cubes may run again");
+                self.logs.record("continue", "the logs can be written again");
             }
             _ => {}
         }

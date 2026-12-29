@@ -62,6 +62,9 @@ eventually() { # eventually <command...>: gives it up to ten seconds
     done
     return 1
 }
+patiently() { # the same for half a minute
+    eventually "$@" || eventually "$@" || eventually "$@"
+}
 only_loopback() { # only_loopback <pid>: no other network device exists
     [ "$(nsenter -t "$1" -n ip -o link | cut -d: -f2 | tr -d ' ')" = lo ]
 }
