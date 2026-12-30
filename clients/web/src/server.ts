@@ -119,6 +119,10 @@ export interface Overview {
     cubes: Cube[];
     volumes: Volume[];
     connections: { from: string; to: string; port: number }[];
+    gateway: boolean;
+    exits: { from: string; to: string }[];
+    ports: { port: number; cube: string; at: number; proxyProtocol: boolean }[];
+    sites: { name: string; cube: string; port: number; daysLeft: number | null }[];
     keys: string[];
     accounts: { name: string; roles: string[] }[];
     kms: { address: string; key: string } | null;

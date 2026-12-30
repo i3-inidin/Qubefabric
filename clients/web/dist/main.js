@@ -5,6 +5,7 @@ import { connectionsPage } from "./connections.js";
 import { createPage } from "./create.js";
 import { cubePage } from "./cube.js";
 import { forget, invitationPage, restore, signInPage } from "./enter.js";
+import { internetPage } from "./internet.js";
 import { overviewPage } from "./overview.js";
 import { button, element, informWith, notice, tell } from "./page.js";
 import { data, SignedOut, text } from "./server.js";
@@ -12,6 +13,7 @@ import { storagePage } from "./storage.js";
 const PAGES = [
     ["", "Cubes"],
     ["connections", "Connections"],
+    ["internet", "Internet"],
     ["storage", "Storage and keys"],
     ["audit", "Audit"],
     ["account", "Account"],
@@ -50,6 +52,8 @@ function content(page, detail, overview) {
             });
         case "connections":
             return connectionsPage(overview, refresh);
+        case "internet":
+            return internetPage(overview, refresh);
         case "storage":
             return storagePage(overview, refresh);
         case "audit":

@@ -7,6 +7,7 @@ const MEANING = {
     "forced-end": "End Cubes by force",
     "image-trust": "Decide whose images are accepted",
     connections: "Decide who may reach whom",
+    internet: "Decide what is open to and from the internet",
     keys: "Connect the server to a KMS",
     "data-deletion": "Delete volumes for good",
     logs: "Move the logs",

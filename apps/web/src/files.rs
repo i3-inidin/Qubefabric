@@ -18,11 +18,13 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/icon.svg", "image/svg+xml", "public/icon.svg";
     "/account.js", SCRIPT, "dist/account.js";
     "/audit.js", SCRIPT, "dist/audit.js";
+    "/choice.js", SCRIPT, "dist/choice.js";
     "/connections.js", SCRIPT, "dist/connections.js";
     "/create.js", SCRIPT, "dist/create.js";
     "/cube.js", SCRIPT, "dist/cube.js";
     "/enter.js", SCRIPT, "dist/enter.js";
     "/format.js", SCRIPT, "dist/format.js";
+    "/internet.js", SCRIPT, "dist/internet.js";
     "/main.js", SCRIPT, "dist/main.js";
     "/orders.js", SCRIPT, "dist/orders.js";
     "/overview.js", SCRIPT, "dist/overview.js";

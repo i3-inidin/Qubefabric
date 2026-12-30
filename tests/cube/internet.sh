@@ -45,6 +45,7 @@ check "it has a user number of its own" sh -c "[ \$(ps -o uid= -p \$(pgrep -x qf
 check "and one right, to open low ports" grep -qx 'CapEff:	0000000000000400' "/proc/$(gateway)/status"
 check "it cannot get more" grep -qx 'CapBnd:	0000000000000400' "/proc/$(gateway)/status"
 check "no port is open at first" sh -c "[ -z \"\$(ss -Hltnp | grep qf-gateway)\" ]"
+for name in box web; do accept "$name" "$work/operator.pem" --offline >/dev/null; done
 manifest box null
 refuses "no Cube can take the name of the internet" 1 start internet box
 

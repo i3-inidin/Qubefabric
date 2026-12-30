@@ -38,6 +38,13 @@ export function warnings({ server }) {
         const link = element("a", { href: "#storage" }, "Move the logs to another disk");
         all.push(notice(tone, `The disk with the logs fills up: ${room}. `, link, "."));
     }
+    for (const { name, daysLeft } of server.sites) {
+        if (daysLeft !== null && daysLeft > 14)
+            continue;
+        const when = (daysLeft ?? -1) < 0 ? "is missing or has expired" : `expires in ${daysLeft} days`;
+        const link = element("a", { href: "#internet" }, "Replace it");
+        all.push(notice("warn", `The certificate of ${name} ${when}. `, link, "."));
+    }
     if (!server.protected) {
         const text = "No security chip is used. After a restored backup, removed accounts and keys are valid again.";
         all.push(notice("warn", text));
