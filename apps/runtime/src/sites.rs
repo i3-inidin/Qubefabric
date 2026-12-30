@@ -13,7 +13,7 @@ use qf_crypto::{Certificate, digest};
 use qf_quorum::{Change, State, change, read};
 use qf_runtime::{Cube, State as CubeState, status, write_settings};
 use qf_service::{DATA, RUN, store};
-use qf_types::{ErrorCode, Failure, Id, OrFail};
+use qf_types::{ErrorCode, Failure, Id, OrFail, date};
 use serde::{Deserialize, Serialize};
 
 use crate::envoy::{Ready, files};
@@ -71,12 +71,7 @@ impl Proof {
     }
 
     fn describe(&self) -> Result<String, Failure> {
-        let certificate = Certificate::from_pem(self.certificate.as_bytes())?;
-        let days = certificate.days_left()?.unwrap_or_default();
-        Ok(format!(
-            "from {}, valid for {days} more days",
-            certificate.issuer()
-        ))
+        lifetime(&self.certificate)
     }
 
     fn store(&self, name: &str) -> Result<(), Failure> {
@@ -179,7 +174,9 @@ pub fn preview_certificate(name: &str, proof: &Proof) -> Result<String, Failure>
          From now  {}\n\
          Effect    new visitors get the new one. Who is connected keeps the former one\n\
          \u{20}         for up to ten minutes. What takes longer then has to connect again",
-        validity(name),
+        load(name)
+            .and_then(|stored| lifetime(&stored.certificate))
+            .unwrap_or_else(|failure| failure.to_string()),
         proof.describe()?
     ))
 }
@@ -322,7 +319,9 @@ fn settle(state: &State) -> Vec<String> {
         problems.push(failure.to_string());
     }
     if let Err(error) = clean_up(state) {
-        problems.push(format!("a private key that is not needed any more is still there: {error}"));
+        problems.push(format!(
+            "a private key that is not needed any more is still there: {error}"
+        ));
     }
     problems
 }
@@ -367,6 +366,14 @@ pub fn problem(name: &str) -> Option<String> {
     let left: BTreeMap<String, String> =
         serde_json::from_slice(&fs::read(left_out()).ok()?).ok()?;
     left.get(name).cloned()
+}
+
+/// The certificate in a preview. It names no days that are left, because their
+/// number may change before the answer.
+fn lifetime(certificate: &str) -> Result<String, Failure> {
+    let certificate = Certificate::from_pem(certificate.as_bytes())?;
+    let end = date(certificate.expires()?);
+    Ok(format!("from {}, valid until {end}", certificate.issuer()))
 }
 
 /// How long the certificate is still valid, for people.

@@ -33,7 +33,11 @@ impl Memory {
     pub fn names(&self, cube: &Id, address: Ipv4Addr) -> Vec<String> {
         let all = self.all();
         let names = all.get(cube).and_then(|known| known.get(&address));
-        names.into_iter().flat_map(BTreeMap::keys).cloned().collect()
+        names
+            .into_iter()
+            .flat_map(BTreeMap::keys)
+            .cloned()
+            .collect()
     }
 
     /// Notes that this Cube got or used the address for these names.

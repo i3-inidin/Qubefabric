@@ -87,6 +87,19 @@ impl Certificate {
         Ok((begins <= 0).then(|| left.div_euclid(DAY)))
     }
 
+    /// When it expires, in seconds since 1970.
+    ///
+    /// # Errors
+    ///
+    /// Fails if it names no date after that.
+    pub fn expires(&self) -> Result<u64, Failure> {
+        let what = "end of the certificate";
+        let since = || Asn1Time::from_unix(0)?.diff(self.chain[0].not_after());
+        let since = since().or_fail(ErrorCode::Invalid, what)?;
+        let seconds = i64::from(since.days) * DAY + i64::from(since.secs);
+        u64::try_from(seconds).or_fail(ErrorCode::Invalid, what)
+    }
+
     /// Who has issued it, for people.
     #[must_use]
     pub fn issuer(&self) -> String {
@@ -142,6 +155,9 @@ mod tests {
         }
         assert_eq!(certificate.issuer(), "Test");
         assert!(matches!(certificate.days_left(), Ok(Some(29 | 30))));
+        let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs();
+        let left = certificate.expires().unwrap() - now;
+        assert!(left.abs_diff(30 * 24 * 60 * 60) < 60, "{left}");
     }
 
     #[test]
