@@ -296,3 +296,24 @@ pub fn preview_window(new: Option<&Window>) -> Result<String, Failure> {
     };
     Ok(format!("Window    {after}\nBefore    {before}"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_decision_covers_those_who_were_shown_and_nobody_else() {
+        let seen = |numbers: &[u64]| Seen {
+            job: "job".to_owned(),
+            open: BTreeMap::from([(Id::parse("db").unwrap(), numbers.to_vec())]),
+            stuck: BTreeSet::new(),
+        };
+        let shown = seen(&[4, 5]);
+        for (now, covered) in [(&[4, 5][..], true), (&[5], true), (&[], true), (&[5, 6], false)] {
+            assert_eq!(seen(now).is_part_of(&shown), covered, "{now:?}");
+        }
+        let mut other = seen(&[4]);
+        other.open.insert(Id::parse("web").unwrap(), vec![4]);
+        assert!(!other.is_part_of(&shown));
+    }
+}

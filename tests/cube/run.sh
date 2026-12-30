@@ -2,7 +2,8 @@
 # Runs real containers as Cubes and checks what happens on the server.
 #
 # Usage: run.sh <folder with the built programs> <folder with test images> [<part>]
-# A part is one of: cubes, connections, volumes, internet, web. Without it, all of them run in a row.
+# A part is one of: cubes, connections, volumes, internet, updates, web. Without it, all of
+# them run in a row.
 # Needs root rights and changes the computer. Only for throwaway machines.
 set -u
 if [ "${QF_THROWAWAY_MACHINE:-}" != yes ]; then
@@ -50,6 +51,9 @@ fi
 if [ "$part" = internet ] || [ "$part" = all ]; then
     # Goes on with websites.
     . "$here/internet.sh"
+fi
+if [ "$part" = updates ] || [ "$part" = all ]; then
+    . "$here/updates.sh"
 fi
 if [ "$part" = web ] || [ "$part" = all ]; then
     . "$here/web.sh"
