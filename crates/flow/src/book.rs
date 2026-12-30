@@ -16,7 +16,8 @@ pub const MOST: usize = 1024;
 /// Most of them with one other service in one direction, so that nobody can use
 /// up all places alone.
 pub const PER_SERVICE: usize = 256;
-/// The same if the other service is the internet, where many hide behind one name.
+/// The same if many hide behind one name: on the way to the internet and from the
+/// Cube that receives the visitors of websites.
 pub const WITH_INTERNET: usize = 768;
 /// How long to wait until ended connections are really gone.
 const PATIENCE: Duration = Duration::from_secs(3);
@@ -197,8 +198,9 @@ impl Book {
                 && open.connection.from == connection.from
                 && open.connection.to == connection.to
         };
-        let internet = connection.from.is_internet() || connection.to.is_internet();
-        let share = if internet {
+        let ends = [&connection.from, &connection.to];
+        let many = |end: &&Id| end.is_internet() || **end == Id::ingress();
+        let share = if ends.iter().any(many) {
             self.share.max(WITH_INTERNET)
         } else {
             self.share

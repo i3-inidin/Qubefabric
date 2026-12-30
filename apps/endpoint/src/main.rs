@@ -22,7 +22,6 @@ use names::Names;
 use qf_desk::{Crowd, Desk, Place, finish, obey, open, serve, watch};
 use qf_flow::link::Event;
 use qf_flow::{MOST, NAMES_PORT, PER_SERVICE, TAKEOVER_PORT, WITH_INTERNET, doubt};
-use qf_service::GATEWAY;
 use qf_types::{ErrorCode, Failure, OrFail};
 use rustix::net::sockopt::socket_peercred;
 
@@ -49,15 +48,9 @@ fn run() -> Result<(), Failure> {
     let questions =
         UdpSocket::bind((Ipv4Addr::LOCALHOST, NAMES_PORT)).or_fail(ErrorCode::Unavailable, what)?;
     // The program in the Cube may use all places, but only takes them from itself.
-    let own = Crowd::new(MOST, |()| MOST);
-    // Many visitors come through the one gateway.
-    let others = Crowd::new(MOST, |&who| {
-        if who == GATEWAY {
-            WITH_INTERNET
-        } else {
-            PER_SERVICE
-        }
-    });
+    let own = Crowd::new(MOST, MOST);
+    // Many visitors come through the one gateway. For Cubes, the book allows less.
+    let others = Crowd::new(MOST, WITH_INTERNET);
     let names = Names::new(&desk);
     work(&desk, &names, &own, applications);
     receive(&desk, &others, guests);

@@ -5,33 +5,15 @@ use std::io::ErrorKind;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 
-use qf_chip::{Chip, seal, unseal};
-use qf_crypto::secret::{protect, reveal};
 use qf_kms::{Credential, Kms, Wrapped, check};
 use qf_service::{DATA, store};
 use qf_types::{ErrorCode, Failure, OrFail};
 use qf_volume::{Keys, Volume, hold_keys, rewrap};
-use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-const ACCESS: &str = "cannot read the access to the KMS";
+use crate::hidden::Hidden;
 
-/// How this server proves itself, as stored on its disk.
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-enum Stored {
-    /// There is no security chip. Whoever copies this file has the access until
-    /// the KMS ends it.
-    Plain(#[serde(with = "qf_crypto::bytes")] Vec<u8>),
-    /// Only the security chip of this server opens the key it is encrypted with.
-    #[serde(rename_all = "camelCase")]
-    Sealed {
-        #[serde(with = "qf_crypto::bytes")]
-        key: Vec<u8>,
-        #[serde(with = "qf_crypto::bytes")]
-        data: Vec<u8>,
-    },
-}
+const ACCESS: &str = "cannot read the access to the KMS";
 
 /// Wraps and opens the keys of volumes.
 pub struct Vault;
@@ -91,7 +73,8 @@ pub fn needed() -> Result<Kms, Failure> {
     })
 }
 
-fn stored() -> Result<Option<Stored>, Failure> {
+/// How this server proves itself, as stored on its disk.
+fn stored() -> Result<Option<Hidden>, Failure> {
     let data = read("server.json", ACCESS)?;
     let stored = data.map(|data| serde_json::from_slice(&data));
     stored
@@ -100,33 +83,16 @@ fn stored() -> Result<Option<Stored>, Failure> {
 }
 
 fn credential() -> Result<Credential, Failure> {
-    let text = match stored()? {
-        None => return create(),
-        Some(Stored::Plain(text)) => text,
-        Some(Stored::Sealed { key, data }) => {
-            let key = unseal(&mut Chip::device()?, &key)?;
-            let key = key.try_into().map_err(|_| ErrorCode::Invalid);
-            let key = key.map_err(|code| Failure::new(code, ACCESS))?;
-            reveal(&key, &data)?
-        }
-    };
-    Credential::from_pem(&text)
+    match stored()? {
+        None => create(),
+        Some(hidden) => Credential::from_pem(&hidden.open()?),
+    }
 }
 
 fn create() -> Result<Credential, Failure> {
     let credential = Credential::generate()?;
-    let text = credential.to_pem()?;
-    // Whether the chip may be used was decided at the installation.
-    let stored = if qf_quorum::read()?.protected {
-        let key = qf_crypto::random_key()?;
-        Stored::Sealed {
-            key: seal(&mut Chip::device()?, &key)?,
-            data: protect(&key, &text)?,
-        }
-    } else {
-        Stored::Plain(text)
-    };
-    let data = serde_json::to_vec(&stored).or_fail(ErrorCode::Invalid, ACCESS)?;
+    let hidden = Hidden::new(&credential.to_pem()?)?;
+    let data = serde_json::to_vec(&hidden).or_fail(ErrorCode::Invalid, ACCESS)?;
     keep("server.json", &data)?;
     Ok(credential)
 }
@@ -201,7 +167,7 @@ pub fn preview(kms: &Kms) -> Result<String, Failure> {
 }
 
 fn protection() -> Result<&'static str, Failure> {
-    Ok(if matches!(stored()?, Some(Stored::Sealed { .. })) {
+    Ok(if stored()?.is_some_and(|hidden| hidden.is_sealed()) {
         "bound to the security chip of this server"
     } else {
         "lies on the disk, because no security chip is used. Whoever copies it\n\

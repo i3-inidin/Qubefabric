@@ -47,19 +47,19 @@ pub fn keep_running(service: Service, listener: UnixListener, chip: bool) -> Res
     Ok(())
 }
 
-/// Keeps the helper running that starts Cubes again.
-pub fn keep_watching() -> Result<(), Failure> {
+/// Keeps a helper with this duty running.
+pub fn keep_helping(duty: &'static str) -> Result<(), Failure> {
     let program = sibling("qf-runtime")?;
     std::thread::spawn(move || {
         loop {
             let mut command = Command::new(&program);
             command
-                .arg("watch")
+                .arg(duty)
                 .env_clear()
                 .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin");
             command.current_dir("/").stdin(Stdio::null());
             let ended = command.stdout(Stdio::null()).status();
-            let _ = writeln!(io::stderr(), "qf-host: qf-runtime watch ended, {ended:?}");
+            let _ = writeln!(io::stderr(), "qf-host: qf-runtime {duty} ended, {ended:?}");
             std::thread::sleep(PAUSE);
         }
     });

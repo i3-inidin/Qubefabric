@@ -12,6 +12,8 @@ const SIGN_EXAMPLE: &str =
 const ALLOW_EXAMPLE: &str = "qf connection allow --from app --to db --port 5432";
 const WITHDRAW_EXAMPLE: &str = "qf connection withdraw --from app --to db --port 5432";
 
+const PORT_EXAMPLE: &str = "qf port open 25 --to mail:2525";
+
 const ACCOUNT_EXAMPLE: &str = "qf account add kim --key kim.pub.pem --roles operation,logs";
 
 const KMS_EXAMPLE: &str =
@@ -79,6 +81,21 @@ pub enum Draft {
     Allow([String; 3]),
     /// No longer allow that.
     Withdraw([String; 3]),
+    /// Let a Cube reach a target on the internet.
+    AllowInternet([String; 2]),
+    /// No longer allow that.
+    WithdrawInternet([String; 2]),
+    /// Lead visitors of a port to a Cube: port, and Cube with port.
+    OpenPort {
+        /// Port of the server.
+        port: String,
+        /// Name of the Cube and its port.
+        to: [String; 2],
+        /// Whether the Cube gets to know the addresses of its visitors.
+        proxy_protocol: bool,
+    },
+    /// Close a port.
+    ClosePort(String),
     /// Connect the server to a KMS: address, file with its certificate, key.
     SetKms([String; 3]),
     /// Delete a volume.
@@ -141,6 +158,8 @@ pub fn decide(arguments: &[String]) -> Action {
         ["cube", rest @ ..] => cube(rest),
         ["image", rest @ ..] => image(rest),
         ["connection", rest @ ..] => connection(rest),
+        ["internet", rest @ ..] => internet(rest),
+        ["port", rest @ ..] => port(rest),
         ["kms", "status"] => Action::Ask(Command::Kms),
         ["kms", "certificate"] => Action::Ask(Command::KmsCertificate),
         ["kms", "set", rest @ ..] => {
@@ -260,6 +279,42 @@ fn connection(words: &[&str]) -> Action {
     }
 }
 
+fn internet(words: &[&str]) -> Action {
+    let target = |cube: &str, to: &str| [cube.to_owned(), to.to_owned()];
+    match words {
+        ["allow", cube] => Action::Change(Draft::AllowInternet(target(cube, "*"))),
+        ["allow", cube, "--to", to] => Action::Change(Draft::AllowInternet(target(cube, to))),
+        ["withdraw", cube] => Action::Change(Draft::WithdrawInternet(target(cube, "*"))),
+        ["withdraw", cube, "--to", to] => {
+            Action::Change(Draft::WithdrawInternet(target(cube, to)))
+        }
+        ["list"] => Action::Ask(Command::Internet),
+        ["log"] => Action::Ask(Command::ConnectionLog {
+            cube: Id::internet().to_string(),
+        }),
+        _ => unknown(),
+    }
+}
+
+fn port(words: &[&str]) -> Action {
+    let (port, to, proxy_protocol) = match words {
+        ["open", port, "--to", to] => (port, to, false),
+        ["open", port, "--to", to, "--proxy-protocol"] => (port, to, true),
+        ["close", port] => return Action::Change(Draft::ClosePort((*port).to_owned())),
+        _ => return unknown(),
+    };
+    match to.split_once(':') {
+        Some((cube, at)) => Action::Change(Draft::OpenPort {
+            port: (*port).to_owned(),
+            to: [cube.to_owned(), at.to_owned()],
+            proxy_protocol,
+        }),
+        None => Action::Refuse(format!(
+            "{to:?} names no port of the Cube. For example:\n  {PORT_EXAMPLE}"
+        )),
+    }
+}
+
 /// Reads `--name value` pairs in any order. All of them are needed.
 fn options<const N: usize>(
     words: &[&str],
@@ -338,6 +393,8 @@ mod tests {
             "image trusted",
             "connection list",
             "connection log db",
+            "internet list",
+            "internet log",
             "kms status",
             "kms certificate",
             "volume list",
@@ -364,6 +421,12 @@ mod tests {
             "account remove kim",
             "connection allow --from app --to db --port 5432",
             "connection withdraw --port 5432 --from app --to db",
+            "internet allow app",
+            "internet allow app --to example.org:443",
+            "internet withdraw app",
+            "port open 25 --to mail:2525",
+            "port open 25 --to mail:2525 --proxy-protocol",
+            "port close 25",
         ] {
             assert!(matches!(run(line), Action::Change(_)), "{line}");
         }
@@ -416,6 +479,10 @@ mod tests {
             "image trust",
             "connection allow app db 5432",
             "connection allow --from app --to db",
+            "internet allow",
+            "internet allow app --to",
+            "port open 25",
+            "port open 25 --to mail",
             "login admin",
             "kms set --address https://k",
             "volume delete db",

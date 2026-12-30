@@ -7,12 +7,16 @@
 mod accounts;
 mod admission;
 mod connections;
+mod hidden;
 mod image;
+mod internet;
 mod keys;
 mod kms;
 mod logs;
 mod overview;
+mod ports;
 mod server;
+mod tell;
 mod volumes;
 
 use std::io::{Read, Write};
@@ -20,14 +24,14 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use admission::Desk;
+use admission::{Desk, admit_gateway};
 use keys::trust;
 use kms::Vault;
 use qf_audit::{Entry, Journal, Step, Writer};
-use qf_capability::Connection;
+use qf_capability::{Connection, Entry as Door, Exit};
 use qf_crypto::{Fingerprint, PublicKey};
 use qf_runtime::{
-    Cube, Manifest, Stopped, output, preview_start, preview_stop, resume, revision, shut_down,
+    Cube, Manifest, Stopped, keep_gateway, output, preview_start, preview_stop, resume, revision, shut_down,
     start, status, stop, supervise, watch,
 };
 use qf_types::{ErrorCode, Failure, Id, OrFail};
@@ -73,6 +77,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
         ["log-move", _] => logs::revision(),
         ["volume-delete", cube, name] => volumes::revision(cube, name),
         ["trust"] | ["distrust", _] | ["allow" | "withdraw", ..] => server(),
+        ["internet-allow" | "internet-withdraw" | "port-open" | "port-close", ..] => server(),
         [
             "account-add" | "account-remove" | "passkey-invite" | "passkey-remove",
             ..,
@@ -106,6 +111,12 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["withdraw", from, to, port] => {
             connections::preview_withdraw(&Connection::parse(from, to, port)?)
         }
+        ["internet-allow", from, to] => internet::preview_allow(&Exit::parse(from, to)?),
+        ["internet-withdraw", from, to] => internet::preview_withdraw(&Exit::parse(from, to)?),
+        ["port-open", port, cube, at, how] => {
+            ports::preview_open(&Door::parse(port, cube, at, how)?)
+        }
+        ["port-close", port] => ports::preview_close(ports::number(port)?),
         ["account-add", name] => accounts::preview_add(name, &input()?),
         ["account-remove", name] => accounts::preview_remove(name),
         ["passkey-invite", account, name] => accounts::preview_invite(account, name),
@@ -135,6 +146,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
                 .or_fail(ErrorCode::Invalid, "number of lines")?;
             say(&output(&cube(name)?, last)?)
         }
+        ["gateway"] => keep_gateway(admit_gateway).map(|()| ExitCode::SUCCESS),
         ["watch"] => watch(Arc::new(logs::Disk)).map(|()| ExitCode::SUCCESS),
         ["resume", name] => {
             let instance = resume(&cube(name)?, &trust()?, &Vault, |instance| {
@@ -170,7 +182,17 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
             say(&connections::withdraw(&Connection::parse(from, to, port)?)?)
         }
         ["connections"] => say(&connections::list()?),
-        ["connection-log", name] => say(&connections::log(&cube(name)?)?),
+        ["connection-log", name] => {
+            let name = Id::parse(name).or_fail(ErrorCode::Invalid, "invalid Cube name")?;
+            say(&connections::log(&name)?)
+        }
+        ["internet-allow", from, to] => say(&internet::allow(&Exit::parse(from, to)?)?),
+        ["internet-withdraw", from, to] => say(&internet::withdraw(&Exit::parse(from, to)?)?),
+        ["port-open", port, cube, at, how] => {
+            say(&ports::open(&Door::parse(port, cube, at, how)?)?)
+        }
+        ["port-close", port] => say(&ports::close(ports::number(port)?)?),
+        ["internet"] => say(&internet::list()?),
         ["kms-set"] => say(&kms::set(&kms::parse(&input()?)?)?),
         ["log-move", to] => say(&logs::relocate(to)?),
         ["kms"] => say(&kms::status()?),
@@ -233,9 +255,12 @@ fn input() -> Result<Vec<u8>, Failure> {
 }
 
 fn cube(name: &str) -> Result<Cube, Failure> {
-    Id::parse(name)
-        .map(Cube::new)
-        .or_fail(ErrorCode::Invalid, "invalid Cube name")
+    let name = Id::parse(name).or_fail(ErrorCode::Invalid, "invalid Cube name")?;
+    if name.is_internet() {
+        let text = "the name internet stands for the internet, please choose another one";
+        return Err(Failure::new(ErrorCode::Invalid, text));
+    }
+    Ok(Cube::new(name))
 }
 
 fn unknown() -> Failure {

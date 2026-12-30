@@ -131,6 +131,8 @@ pub enum Command {
     TrustedKeys,
     /// Lists who may reach whom.
     Connections,
+    /// Lists what is permitted between Cubes and the internet.
+    Internet,
     /// Shows which connections of a Cube were opened, ended and refused.
     ConnectionLog {
         /// Name of the Cube.
@@ -238,6 +240,36 @@ pub enum Order {
         /// The Cube that is reached.
         to: String,
         /// The TCP port at which it listens.
+        port: String,
+    },
+    /// Lets a Cube open connections to a target on the internet.
+    AllowInternet {
+        /// The Cube.
+        cube: String,
+        /// The target: `*`, a name, a range of addresses, each with `:port`.
+        to: String,
+    },
+    /// No longer permits that and cuts off open connections.
+    WithdrawInternet {
+        /// The Cube.
+        cube: String,
+        /// The target.
+        to: String,
+    },
+    /// Leads everybody who connects to a port of the server to a Cube.
+    OpenPort {
+        /// The TCP port of the server.
+        port: String,
+        /// The Cube.
+        cube: String,
+        /// The TCP port at which it listens.
+        at: String,
+        /// Whether it learns the address of each visitor with the PROXY protocol.
+        proxy_protocol: bool,
+    },
+    /// Closes a port and cuts off its visitors.
+    ClosePort {
+        /// The TCP port of the server.
         port: String,
     },
     /// Connects the server to a key management service.

@@ -1,0 +1,23 @@
+[package]
+name = "qf-gateway-app"
+description = "The only way between Cubes and the internet"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "qf-gateway"
+path = "src/main.rs"
+
+[dependencies]
+qf-capability.workspace = true
+qf-crypto.workspace = true
+qf-desk.workspace = true
+qf-flow.workspace = true
+qf-service.workspace = true
+qf-types.workspace = true
+rustix.workspace = true
+
+[lints]
+workspace = true

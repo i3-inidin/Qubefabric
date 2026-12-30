@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use qf_audit::location;
 use qf_chip::{Chip, DEVICE};
 use qf_quorum::{TpmCounter, relies_on_counter};
-use qf_runtime::{Cube, State, Stopped, status, stop};
+use qf_runtime::{Cube, State, Stopped, end_gateway, status, stop};
 use qf_service::{DATA, RUN, Service, discard, is_own};
 use qf_types::{ErrorCode, Failure, OrFail};
 
@@ -102,7 +102,7 @@ fn end(confirmed: &[&str]) -> Result<(), Failure> {
         }
     }
     match self::running()?.first() {
-        None => remove_groups(),
+        None => end_gateway().and_then(|()| remove_groups()),
         Some(one) => {
             let text = format!("{} is still running", one.run);
             Err(Failure::new(ErrorCode::UnknownOutcome, text))

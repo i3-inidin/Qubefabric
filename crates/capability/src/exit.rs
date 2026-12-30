@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use qf_types::Id;
+use qf_types::{ErrorCode, Failure, Id, OrFail};
 use serde::{Deserialize, Serialize};
 
 use crate::Target;
@@ -15,6 +15,23 @@ pub struct Exit {
     pub from: Id,
     /// Where it may go.
     pub to: Target,
+}
+
+impl Exit {
+    /// Reads a rule from its parts.
+    ///
+    /// # Errors
+    ///
+    /// Fails for a wrong name or target.
+    pub fn parse(from: &str, to: &str) -> Result<Self, Failure> {
+        let from = Id::parse(from).or_fail(ErrorCode::Invalid, "invalid Cube name")?;
+        if from.is_internet() {
+            let text = "the internet is no Cube";
+            return Err(Failure::new(ErrorCode::Invalid, text));
+        }
+        let to = Target::parse(to)?;
+        Ok(Self { from, to })
+    }
 }
 
 impl fmt::Display for Exit {

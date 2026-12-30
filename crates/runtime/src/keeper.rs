@@ -17,10 +17,10 @@ use qf_protocol::send;
 use qf_types::{ErrorCode, Failure, OrFail, date, printable};
 
 use crate::admission::Papers;
-use crate::cube::Cube;
 use crate::endpoint::{Endpoint, open_place};
 use crate::log::Log;
 use crate::network;
+use crate::post::{Kind, Post};
 use crate::record::now;
 use crate::refresh::{self, Refreshed};
 
@@ -53,9 +53,8 @@ pub(crate) struct Keeper {
 }
 
 struct Work {
-    instance: String,
+    post: Post,
     papers: Box<dyn Papers>,
-    first_user: u32,
     place: UnixListener,
     log: Log,
     /// Addresses the program may remember. They outlast a single endpoint.
@@ -72,31 +71,30 @@ struct Work {
 }
 
 impl Keeper {
-    /// Prepares the network of the Cube whose first process this is, and starts
-    /// the endpoint. On return it works with fresh permissions.
+    /// Prepares the network of the Cube, if it is one, and starts the endpoint. On
+    /// return it works with fresh permissions.
     ///
     /// # Errors
     ///
     /// Nothing of the endpoint is left then.
-    pub(crate) fn start(
-        cube: &Cube,
-        instance: &str,
-        process: i32,
-        first_user: u32,
-        papers: Box<dyn Papers>,
-    ) -> Result<Self, Failure> {
+    pub(crate) fn start(post: Post, papers: Box<dyn Papers>) -> Result<Self, Failure> {
         let what = "cannot connect the Cube";
         let (sender, news) = sync_channel(QUEUE);
         // Open before the first permissions are fetched: a change from then on
         // finds somebody to tell.
-        let requests = refresh::open(cube.name())?;
+        let requests = refresh::open(&post.service)?;
+        let kind = post.kind;
+        let log = match kind {
+            Kind::Cube(..) => Log::open(&post.log),
+            // Its log is about all Cubes and outlasts a single run.
+            Kind::Gateway => Log::resume(&post.log),
+        };
         let mut work = Work {
-            instance: instance.to_owned(),
             names: Names::default(),
             papers,
-            first_user,
-            place: open_place(cube.name())?,
-            log: Log::open(&cube.connections_file()).or_fail(ErrorCode::Unavailable, what)?,
+            place: open_place(&post.service)?,
+            log: log.or_fail(ErrorCode::Unavailable, what)?,
+            post,
             endpoint: None,
             number: 0,
             news,
@@ -120,9 +118,13 @@ impl Keeper {
         // This thread stays in the network of the Cube, and the endpoint lives
         // no longer than the thread.
         let thread = std::thread::spawn(move || {
-            let started = network::enter(process)
-                .and_then(|()| network::prepare())
-                .and_then(|()| work.start());
+            let network = match kind {
+                Kind::Cube(process, _) => {
+                    network::enter(process).and_then(|()| network::prepare())
+                }
+                Kind::Gateway => Ok(()),
+            };
+            let started = network.and_then(|()| work.start());
             let failed = started.is_err();
             if ready.send(started).is_ok() && !failed {
                 work.keep();
@@ -181,7 +183,6 @@ impl Work {
             self.start()
         };
         let Err(failure) = result else {
-            self.problem = None;
             return RENEWAL;
         };
         let unknown = matches!(
@@ -202,7 +203,7 @@ impl Work {
     /// Puts changed permissions in force and says how that went.
     fn refresh(&mut self, stream: &UnixStream) -> Duration {
         let refreshed = match self.renew() {
-            Ok(ended) => Refreshed::Ended(ended),
+            Ok((ended, problems)) => Refreshed::InForce { ended, problems },
             Err(failure) => {
                 // Somebody has just changed something. Without knowing what,
                 // nothing may continue.
@@ -222,13 +223,7 @@ impl Work {
     fn start(&mut self) -> Result<(), Failure> {
         self.number += 1;
         let sender = self.sender.clone();
-        let endpoint = Endpoint::start(
-            &self.instance,
-            &self.place,
-            self.first_user,
-            self.number,
-            sender,
-        )?;
+        let endpoint = Endpoint::start(&self.post, &self.place, self.number, sender)?;
         // From here on, leaving early ends it.
         let key = match self.answer(Instant::now() + PATIENCE)? {
             Event::Ready(key) => PublicKey::from_raw(&key)?,
@@ -243,10 +238,10 @@ impl Work {
     }
 
     /// Fetches the current permissions and puts them in force. Returns how many
-    /// connections had to end.
-    fn renew(&mut self) -> Result<usize, Failure> {
+    /// connections had to end and what does not work.
+    fn renew(&mut self) -> Result<(usize, Vec<String>), Failure> {
         let Some((endpoint, key)) = &self.endpoint else {
-            return Ok(0);
+            return Ok((0, Vec::new()));
         };
         let passport = self.papers.passport(key)?;
         let sheet = &passport.sheet;
@@ -264,7 +259,19 @@ impl Work {
         let told = endpoint.tell(&order, deadline);
         let event = told.and_then(|()| self.answer(deadline));
         match event {
-            Ok(Event::Renewed { revision, ended }) if revision == wanted => Ok(ended),
+            Ok(Event::Renewed {
+                revision,
+                ended,
+                problems,
+            }) if revision == wanted => {
+                if problems.is_empty() {
+                    self.problem = None;
+                } else {
+                    let text = problems.join(", ");
+                    self.report(&Failure::new(ErrorCode::Unavailable, text));
+                }
+                Ok((ended, problems))
+            }
             Ok(Event::Rejected(reason)) => Err(Failure::new(ErrorCode::Denied, reason)),
             // Whatever it is doing, it does not do what it was told.
             _ => {

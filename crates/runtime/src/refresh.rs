@@ -12,8 +12,6 @@ use qf_service::{meeting_place, supervisors};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 use serde::{Deserialize, Serialize};
 
-use crate::cube::Cube;
-
 /// Longer than a supervisor needs, even if it has to end the endpoint.
 const PATIENCE: Duration = Duration::from_secs(12);
 /// Before asking again.
@@ -23,25 +21,30 @@ const PAUSE: Duration = Duration::from_millis(100);
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub enum Refreshed {
-    /// They are in force. So many connections had to end and are gone.
-    Ended(usize),
+    /// They are in force.
+    InForce {
+        /// So many connections had to end and are gone.
+        ended: usize,
+        /// What does not work although it is permitted.
+        problems: Vec<String>,
+    },
     /// They could not be put in force. All connections of the Cube were ended
     /// instead, for this reason.
     AllEnded(String),
 }
 
-/// Puts the current permissions in force in a running Cube and waits until that
-/// is confirmed. `None` means that the Cube has no endpoint and thus no
-/// connections.
+/// Puts the current permissions in force in a running Cube, or in the gateway to
+/// the internet, and waits until that is confirmed. `None` means that it has no
+/// endpoint and thus no connections.
 ///
 /// # Errors
 ///
 /// `UnknownOutcome` if its supervisor does not answer. Connections then end
 /// when their time is over.
-pub fn refresh(cube: &Cube) -> Result<Option<Refreshed>, Failure> {
+pub fn refresh(service: &Id) -> Result<Option<Refreshed>, Failure> {
     let deadline = Instant::now() + PATIENCE;
     loop {
-        let stream = match UnixStream::connect(path(cube.name())) {
+        let stream = match UnixStream::connect(path(service)) {
             // An endpoint never outlives its supervisor.
             Err(error)
                 if matches!(
@@ -59,7 +62,11 @@ pub fn refresh(cube: &Cube) -> Result<Option<Refreshed>, Failure> {
         }
         // A run that is just ending gives no answer. Soon it is gone.
         if Instant::now() >= deadline {
-            let text = format!("cube {} did not confirm the new permissions", cube.name());
+            let text = if service.is_internet() {
+                "the gateway to the internet did not confirm the new permissions".to_owned()
+            } else {
+                format!("cube {service} did not confirm the new permissions")
+            };
             return Err(Failure::new(ErrorCode::UnknownOutcome, text));
         }
         sleep(PAUSE);

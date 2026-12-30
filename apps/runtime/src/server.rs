@@ -3,7 +3,7 @@
 use std::process::{Command, Stdio};
 
 use qf_quorum::read;
-use qf_runtime::{Cube, State, status};
+use qf_runtime::{Cube, State, has_gateway, status};
 use qf_types::{ErrorCode, Failure, OrFail};
 
 use crate::logs;
@@ -21,6 +21,12 @@ pub fn describe() -> Result<String, Failure> {
         format!("Reset     {protection}"),
         format!("State     revision {}", state.revision),
     ];
+    let gateway = if has_gateway() {
+        "the gateway is there. What it lets through: qf internet list"
+    } else {
+        "the gateway is not running, nobody gets in or out"
+    };
+    lines.push(format!("Internet  {gateway}"));
     lines.extend(logs::about());
     for cube in Cube::all()? {
         let report = status(&cube);

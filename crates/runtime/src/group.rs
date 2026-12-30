@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use qf_types::{ErrorCode, Failure, OrFail};
 
+use crate::post::Kind;
 use crate::spec::cgroup;
 
 const ROOT: &str = "/sys/fs/cgroup";
@@ -20,6 +21,8 @@ const PATIENCE: Duration = Duration::from_secs(2);
 
 /// Limits of an endpoint. Enough for as many connections as it may have.
 const ENDPOINT: [(&str, &str); 2] = [("memory.max", "268435456"), ("pids.max", "2200")];
+/// The same for the gateway to the internet, which serves all Cubes.
+const GATEWAY: [(&str, &str); 2] = [("memory.max", "1073741824"), ("pids.max", "4400")];
 
 /// The resource group of the endpoint of one run.
 pub(crate) struct EndpointGroup(PathBuf);
@@ -30,6 +33,15 @@ pub(crate) fn prepare() -> Result<(), Failure> {
     let result = fs::create_dir(path("")).or_else(|error| match error.kind() {
         ErrorKind::AlreadyExists => Ok(()),
         _ => Err(error),
+    });
+    result.or_fail(ErrorCode::Unavailable, "cannot create resource groups")
+}
+
+/// Lets the kernel enforce limits in there. For Cubes, runc does that.
+pub(crate) fn enable() -> Result<(), Failure> {
+    let folders = [PathBuf::from(ROOT), path("")];
+    let result = folders.iter().try_for_each(|folder| {
+        fs::write(folder.join("cgroup.subtree_control"), "+cpu +memory +pids")
     });
     result.or_fail(ErrorCode::Unavailable, "cannot create resource groups")
 }
@@ -55,12 +67,19 @@ impl EndpointGroup {
 
     /// Creates it anew. An endpoint may use as much processor time as its Cube,
     /// but at least half a core: otherwise it could not prove itself in time.
-    pub(crate) fn create(&self, instance: &str) -> Result<(), Failure> {
+    pub(crate) fn create(&self, instance: &str, kind: Kind) -> Result<(), Failure> {
         self.end()?;
         let create = || {
             fs::create_dir(&self.0)?;
-            for (name, value) in ENDPOINT {
+            let limits = match kind {
+                Kind::Cube(..) => ENDPOINT,
+                Kind::Gateway => GATEWAY,
+            };
+            for (name, value) in limits {
                 fs::write(self.0.join(name), value)?;
+            }
+            if matches!(kind, Kind::Gateway) {
+                return Ok(());
             }
             let time = fs::read_to_string(path(instance).join("cpu.max"))?;
             fs::write(self.0.join("cpu.max"), share(&time))

@@ -14,7 +14,7 @@ pub struct Crowd<K> {
     /// Places for all together.
     most: usize,
     /// Most places for one caller.
-    share: fn(&K) -> usize,
+    share: usize,
     busy: Mutex<HashMap<K, usize>>,
 }
 
@@ -25,9 +25,9 @@ pub struct Seat<K: Hash + Eq + Copy> {
 }
 
 impl<K: Hash + Eq + Copy> Crowd<K> {
-    /// Nobody is there yet.
+    /// Nobody is there yet. One caller gets at most `share` of all places.
     #[must_use]
-    pub fn new(most: usize, share: fn(&K) -> usize) -> Arc<Self> {
+    pub fn new(most: usize, share: usize) -> Arc<Self> {
         Arc::new(Self {
             most,
             share,
@@ -47,7 +47,7 @@ impl<K: Hash + Eq + Copy> Crowd<K> {
         let mut busy = self.busy();
         let total: usize = busy.values().sum();
         let count = busy.get(&who).copied().unwrap_or(0);
-        if total >= self.most || count >= (self.share)(&who) {
+        if total >= self.most || count >= self.share {
             return None;
         }
         busy.insert(who, count + 1);
@@ -114,7 +114,7 @@ mod tests {
 
     #[test]
     fn one_caller_leaves_room_for_the_others() {
-        let crowd = Crowd::new(3, |who| if *who == 9 { 3 } else { 2 });
+        let crowd = Crowd::new(3, 2);
         let first = crowd.enter(1);
         let second = crowd.enter(1);
         assert!(first.is_some() && second.is_some());
@@ -124,9 +124,7 @@ mod tests {
         assert!(crowd.enter(3).is_none());
         drop((first, third));
         assert!(crowd.enter(1).is_some());
-        let special = (crowd.enter(9), crowd.enter(9));
-        assert!(special.0.is_some() && special.1.is_some());
-        drop((second, special));
+        drop(second);
         assert!(crowd.is_empty());
     }
 }

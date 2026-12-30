@@ -4,7 +4,7 @@
 //! reached is therefore a question of its own.
 
 use qf_quorum::{State as Confirmed, read};
-use qf_runtime::{Cube, Report, Room, State, halted, status};
+use qf_runtime::{Cube, Report, Room, State, halted, has_gateway, status};
 use qf_types::{ErrorCode, Failure, now};
 use qf_volume::Volume;
 use serde_json::{Value, json};
@@ -23,6 +23,21 @@ pub fn describe() -> Result<String, Failure> {
             json!({ "from": rule.from.as_str(), "to": rule.to.as_str(), "port": rule.port.get() })
         })
         .collect();
+    let exits = confirmed.exits.iter();
+    let exits: Vec<Value> = exits
+        .map(|exit| json!({ "from": exit.from.as_str(), "to": exit.to.to_string() }))
+        .collect();
+    let ports = confirmed.entries.iter();
+    let ports: Vec<Value> = ports
+        .map(|entry| {
+            json!({
+                "port": entry.port.get(),
+                "cube": entry.cube.as_str(),
+                "at": entry.at.get(),
+                "proxyProtocol": entry.proxy_protocol,
+            })
+        })
+        .collect();
     let data = json!({
         "protected": confirmed.protected,
         "revision": confirmed.revision,
@@ -30,6 +45,9 @@ pub fn describe() -> Result<String, Failure> {
         "cubes": cubes,
         "volumes": volumes,
         "connections": connections,
+        "gateway": has_gateway(),
+        "exits": exits,
+        "ports": ports,
         "keys": keys(&confirmed)?,
         "accounts": accounts(&confirmed),
         "kms": kms::connection()?,

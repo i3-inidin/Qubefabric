@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::path::Path;
 
 use qf_access::{Action, Role};
-use qf_capability::Connection;
+use qf_capability::{Connection, Entry, Exit};
 use qf_crypto::Fingerprint;
 use qf_protocol::{Order, exit};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
@@ -84,6 +84,26 @@ impl<'a> Checked<'a> {
             }
             Order::Withdraw { from, to, port } => {
                 return Self::connection(Action::Withdraw, ["withdraw", from, to, port]);
+            }
+            Order::AllowInternet { cube, to } => {
+                return Self::exit(Action::AllowExit, ["internet-allow", cube, to]);
+            }
+            Order::WithdrawInternet { cube, to } => {
+                return Self::exit(Action::WithdrawExit, ["internet-withdraw", cube, to]);
+            }
+            Order::OpenPort {
+                port,
+                cube,
+                at,
+                proxy_protocol,
+            } => {
+                let how = if *proxy_protocol { "proxy" } else { "plain" };
+                Entry::parse(port, cube, at, how)?;
+                let words = vec!["port-open", port, cube, at, how];
+                return Ok(Self::port(Action::OpenPort, port, words));
+            }
+            Order::ClosePort { port } => {
+                return Ok(Self::port(Action::ClosePort, port, vec!["port-close", port]));
             }
             Order::SetKms {
                 address,
@@ -179,6 +199,25 @@ impl<'a> Checked<'a> {
             words: words.to_vec(),
             input: Cow::default(),
         })
+    }
+
+    fn exit(action: Action, words: [&'a str; 3]) -> Result<Self, Failure> {
+        let [_, cube, to] = words;
+        Ok(Self {
+            action,
+            target: Exit::parse(cube, to)?.to_string(),
+            words: words.to_vec(),
+            input: Cow::default(),
+        })
+    }
+
+    fn port(action: Action, port: &str, words: Vec<&'a str>) -> Self {
+        Self {
+            action,
+            target: format!("port {port}"),
+            words,
+            input: Cow::default(),
+        }
     }
 
     /// Asks the helper what the order would do. Changes nothing.

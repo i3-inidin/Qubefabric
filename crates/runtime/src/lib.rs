@@ -21,18 +21,21 @@
 //! `qf-volume`.
 //!
 //! The network of a Cube is empty except for its endpoint, see [`refresh()`].
+//! The way to the internet leads through a gateway, see [`keep_gateway()`].
 
 mod admission;
 mod bundle;
 mod cleanup;
 mod cube;
 mod endpoint;
+mod gateway;
 mod group;
 mod guard;
 mod keeper;
 mod log;
 mod manifest;
 mod network;
+mod post;
 mod preview;
 mod process;
 mod record;
@@ -52,6 +55,7 @@ mod watch;
 
 pub use admission::{Admission, Papers, Run};
 pub use cube::Cube;
+pub use gateway::{end_gateway, has_gateway, internet_log, keep_gateway, next_gateway};
 pub use manifest::Manifest;
 pub use preview::{preview_start, preview_stop, revision};
 pub use refresh::{Refreshed, refresh};

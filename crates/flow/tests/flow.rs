@@ -109,6 +109,8 @@ impl Server {
                 until: NOW + LIFETIME,
                 outgoing,
                 incoming,
+                exits: Vec::new(),
+                entries: Vec::new(),
             },
         };
         endpoint.book.renew(Rights::read(passport, key, NOW)?, NOW)

@@ -8,7 +8,8 @@
 //!
 //! With `--without-chip` it leaves the security chip alone.
 //!
-//! It also keeps one helper running that starts Cubes again.
+//! It also keeps two helpers running: one starts Cubes again, the other one runs
+//! the gateway to the internet. The latter survives a restart of the services.
 //!
 //! **Not covered yet:** replacing itself with a newer version (area 6).
 
@@ -44,7 +45,8 @@ fn run() -> Result<ExitCode, Failure> {
     for service in Service::STARTED {
         start::keep_running(service, place::listen(service)?, chip)?;
     }
-    start::keep_watching()?;
+    start::keep_helping("watch")?;
+    start::keep_helping("gateway")?;
     answer(&own, Service::Host, &[Service::Api], |_, errand| {
         helper::run(&errand)
     })

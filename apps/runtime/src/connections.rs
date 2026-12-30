@@ -4,9 +4,12 @@ use std::fs;
 use std::io::ErrorKind;
 
 use qf_capability::Connection;
-use qf_quorum::{Change, State, change, read};
-use qf_runtime::{Cube, Refreshed, refresh, revision};
+use qf_quorum::{Change, change, read};
+use qf_runtime::{Cube, internet_log};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
+
+use crate::internet;
+use crate::tell::{tell, unknown_cube};
 
 /// So many lines of the log are shown.
 const LINES: usize = 50;
@@ -18,19 +21,13 @@ pub fn preview_allow(rule: &Connection) -> Result<String, Failure> {
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
     let Connection { from, to, port } = rule;
-    let mut text = format!(
+    let text = format!(
         "Allow     {rule} (TCP)\n\
          Effect    every run of {from} may open connections to {to} on port {port}.\n\
          \u{20}         They are encrypted between the two Cubes\n\
          Not       connections from {to} to {from}, and other ports"
     );
-    for name in [from, to] {
-        let cube = Cube::new(name.clone());
-        if revision(&cube)? == "never started" {
-            text = format!("{text}\nNote      no Cube {name} has ever been started here");
-        }
-    }
-    Ok(text)
+    Ok(format!("{text}{}{}", unknown_cube(from)?, unknown_cube(to)?))
 }
 
 /// Says what a withdrawal means.
@@ -49,59 +46,14 @@ pub fn preview_withdraw(rule: &Connection) -> Result<String, Failure> {
 
 /// Permits a connection and lets both Cubes know.
 pub fn allow(rule: &Connection) -> Result<String, Failure> {
-    change(Change::Allow(rule.clone())).map(|_: State| ())?;
-    let told = tell(rule);
-    let notes = told.notes.iter().chain(&told.unconfirmed);
-    let notes: String = notes.map(|note| format!("\nNote      {note}")).collect();
-    Ok(format!("{rule} is allowed{notes}"))
+    change(Change::Allow(rule.clone()))?;
+    tell(&[&rule.from, &rule.to]).permitted(&format!("{rule} is allowed"))
 }
 
 /// Withdraws a permission and makes sure that no connection is left.
 pub fn withdraw(rule: &Connection) -> Result<String, Failure> {
-    change(Change::Withdraw(rule.clone())).map(|_: State| ())?;
-    let told = tell(rule);
-    if told.unconfirmed.is_empty() {
-        let notes = told.notes.iter();
-        let notes: String = notes.map(|note| format!("\nNote      {note}")).collect();
-        return Ok(format!(
-            "{rule} is no longer allowed\nEnded     {} open connections, none is left{notes}",
-            told.ended
-        ));
-    }
-    let text = format!(
-        "{rule} is no longer allowed, new connections are refused.\nNOT CONFIRMED: {}\n\
-         Open connections end after 5 minutes at the latest",
-        told.unconfirmed.join("\n")
-    );
-    Err(Failure::new(ErrorCode::UnknownOutcome, text))
-}
-
-/// What the two Cubes said about a change.
-#[derive(Default)]
-struct Told {
-    /// Connections that had to end.
-    ended: usize,
-    notes: Vec<String>,
-    /// Who did not answer.
-    unconfirmed: Vec<String>,
-}
-
-/// Puts a change in force in both Cubes and waits for them.
-fn tell(rule: &Connection) -> Told {
-    let mut told = Told::default();
-    for name in [&rule.from, &rule.to] {
-        match refresh(&Cube::new(name.clone())) {
-            // Both sides count the same connections.
-            Ok(Some(Refreshed::Ended(ended))) => told.ended = told.ended.max(ended),
-            Ok(Some(Refreshed::AllEnded(reason))) => {
-                let note = format!("all connections of {name} were cut off: {reason}");
-                told.notes.push(note);
-            }
-            Ok(None) => {}
-            Err(failure) => told.unconfirmed.push(failure.to_string()),
-        }
-    }
-    told
+    change(Change::Withdraw(rule.clone()))?;
+    tell(&[&rule.from, &rule.to]).withdrawn(&format!("{rule} is no longer allowed"))
 }
 
 /// Lists all permissions.
@@ -116,9 +68,9 @@ pub fn list() -> Result<String, Failure> {
 
 /// What one Cube may reach and by whom it can be reached.
 pub fn about(name: &Id) -> Result<String, Failure> {
-    let rules = read()?.connections;
+    let state = read()?;
     let mut lines = Vec::new();
-    for rule in &rules {
+    for rule in &state.connections {
         let Connection { from, to, port } = rule;
         if from == name {
             lines.push(format!("may reach {to} on port {port}"));
@@ -126,25 +78,30 @@ pub fn about(name: &Id) -> Result<String, Failure> {
             lines.push(format!("reachable for {from} on port {port}"));
         }
     }
+    lines.extend(internet::about(&state, name));
     if lines.is_empty() {
         lines.push("no connection is allowed".to_owned());
     }
     Ok(format!("Network   {}", lines.join("\n          ")))
 }
 
-/// The latest events around the connections of a Cube.
-pub fn log(cube: &Cube) -> Result<String, Failure> {
-    let text = match fs::read_to_string(cube.connections_file()) {
+/// The latest events around the connections of a Cube, or of all of them with
+/// the internet.
+pub fn log(name: &Id) -> Result<String, Failure> {
+    let (file, whose) = if name.is_internet() {
+        (internet_log(), "yet between the Cubes and the internet".to_owned())
+    } else {
+        let file = Cube::new(name.clone()).connections_file();
+        (file, format!("yet in the latest run of {name}"))
+    };
+    let text = match fs::read_to_string(file) {
         Err(error) if error.kind() == ErrorKind::NotFound => String::new(),
         text => text.or_fail(ErrorCode::Unavailable, "connection log")?,
     };
     let lines: Vec<&str> = text.lines().collect();
     let latest = &lines[lines.len().saturating_sub(LINES)..];
     Ok(if latest.is_empty() {
-        format!(
-            "nothing has happened yet in the latest run of {}",
-            cube.name()
-        )
+        format!("nothing has happened {whose}")
     } else {
         latest.join("\n")
     })

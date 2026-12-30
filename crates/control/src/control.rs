@@ -160,6 +160,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
             }
             Command::TrustedKeys => self.look(&["trusted"]),
             Command::Connections => self.look(&["connections"]),
+            Command::Internet => self.look(&["internet"]),
             Command::ConnectionLog { cube } => self.look(&["connection-log", name(&cube)?]),
             Command::Kms => self.look(&["kms"]),
             Command::KmsCertificate => self.look(&["kms-certificate"]),

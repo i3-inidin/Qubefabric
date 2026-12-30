@@ -37,7 +37,7 @@ impl Names {
     /// Answers questions in single packets, forever.
     pub fn answer(self: &Arc<Self>, socket: UdpSocket) {
         let socket = Arc::new(socket);
-        let crowd = Crowd::new(AT_ONCE, |()| AT_ONCE);
+        let crowd = Crowd::new(AT_ONCE, AT_ONCE);
         let mut message = [0; dns::LIMIT];
         loop {
             let Ok((length, from)) = socket.recv_from(&mut message) else {

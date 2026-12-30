@@ -22,6 +22,9 @@ Look, always possible:
   qf connection list              show which Cubes may reach each other
   qf connection log <name>        show which connections of a Cube were opened,
                                   ended and refused
+  qf internet list                show what is allowed between Cubes and the
+                                  internet
+  qf internet log                 show which connections there were
   qf kms status                   show whether the key management service answers
   qf kms certificate              show the certificate the KMS has to accept
   qf volume list                  list the volumes of all Cubes
@@ -44,6 +47,18 @@ Change, after a preview and your confirmation:
   qf connection withdraw --from <name> --to <name> --port <number>
                                   no longer allow it and cut off what is open,
                                   role connections
+  qf internet allow <cube> [--to <target>]
+                                  let a Cube reach the internet. A target is
+                                  example.org, *.example.org, an address or a
+                                  range of them, or * for everything, each with
+                                  :port if needed. Role internet
+  qf internet withdraw <cube> [--to <target>]
+                                  no longer allow it and cut off what is open,
+                                  role internet
+  qf port open <port> --to <cube>:<port> [--proxy-protocol]
+                                  lead everybody who connects to this port of the
+                                  server to a Cube, role internet
+  qf port close <port>            close it and cut off its visitors, role internet
   qf kms set --address <https://...> --certificate <file> --key <name>
                                   connect the server to a KMS on another
                                   computer, role keys

@@ -66,14 +66,16 @@ pub fn start_over(name: &str, key: &Path) -> Result<(), Failure> {
         Ok(state) => {
             let accounts: Vec<&str> = state.accounts.iter().map(|one| one.name()).collect();
             format!(
-                "Forgets   accounts: {}, trusted image keys: {}, permitted connections: {}",
+                "Forgets   accounts: {}, trusted image keys: {}, permitted connections: {}, \
+                 ways to and from the internet: {}",
                 if accounts.is_empty() {
                     "none".to_owned()
                 } else {
                     accounts.join(", ")
                 },
                 state.image_keys.len(),
-                state.connections.len()
+                state.connections.len(),
+                state.exits.len() + state.doors().len()
             )
         }
         Err(failure) if failure.code() == ErrorCode::Stale => format!("Reason    {failure}"),
@@ -83,7 +85,7 @@ pub fn start_over(name: &str, key: &Path) -> Result<(), Failure> {
         "{now}\n\
          Afterwards {} with key {} is the only administrator\n\
          Remains   Cubes keep running, the audit continues\n\
-         Ends      all connections between Cubes. A running Cube gets new ones only after \
+         Ends      all connections between Cubes and with the internet. A running Cube gets new ones only after \
          it was started again",
         account.name,
         account.key.fingerprint()
@@ -115,8 +117,10 @@ fn repair_access() {
 /// Lets every running Cube know that its permissions are gone. Without that,
 /// open connections would continue for up to five minutes.
 fn end_connections() -> Result<(), Failure> {
-    for cube in Cube::all()? {
-        if let Err(failure) = refresh(&cube) {
+    let cubes = Cube::all()?;
+    let gateway = Id::internet();
+    for name in cubes.iter().map(Cube::name).chain([&gateway]) {
+        if let Err(failure) = refresh(name) {
             say(&format!("WARNING: {failure}"));
         }
     }

@@ -30,7 +30,7 @@ impl Log {
 
     /// Continues the file: what a program said before it crashed is needed most
     /// after it was started again.
-    fn resume(path: &Path) -> io::Result<Self> {
+    pub(crate) fn resume(path: &Path) -> io::Result<Self> {
         let mut options = OpenOptions::new();
         let file = options.create(true).append(true).mode(0o600).open(path)?;
         Ok(Self {

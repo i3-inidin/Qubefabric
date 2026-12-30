@@ -39,12 +39,15 @@ pub(crate) fn enter(process: i32) -> Result<(), Failure> {
 
 /// Sets up addresses and redirections in the network of this thread.
 pub(crate) fn prepare() -> Result<(), Failure> {
-    // On this device, the whole range then belongs to the Cube. Addresses
-    // outside of it remain unreachable.
-    let range = format!("{OWN_ADDRESS}/15");
+    // On this device, the whole range then belongs to the Cube.
+    let own = OWN_ADDRESS.to_string();
+    let range = format!("{own}/15");
     for words in [
         &["link", "set", "dev", "lo", "up"][..],
         &["address", "add", &range, "dev", "lo"],
+        // Addresses on the internet lead to the endpoint as well. It says no, or
+        // takes the data to the gateway.
+        &["route", "add", "default", "dev", "lo", "src", &own],
     ] {
         let mut ip = Command::new(find(IP, "iproute2")?);
         ip.args(words);
@@ -55,15 +58,22 @@ pub(crate) fn prepare() -> Result<(), Failure> {
     run(nft, &rules())
 }
 
-/// Connections to other services go to the endpoint, and so do questions for
-/// names. The kernel remembers the original address.
+/// Connections to others go to the endpoint, and so do all questions for names.
+/// The kernel remembers the original address. Everything else that would leave the
+/// Cube is refused at once, so that no program waits in vain.
 fn rules() -> String {
     format!(
         "table ip qubefabric {{\n\
          chain out {{\n\
          type nat hook output priority -100; policy accept;\n\
-         ip daddr {SERVICES}/16 tcp dport 1-65535 redirect to :{TAKEOVER_PORT}\n\
-         ip daddr {RESOLVER} udp dport 53 redirect to :{NAMES_PORT}\n\
+         ip daddr {{ 127.0.0.0/8, {OWN_ADDRESS} }} accept\n\
+         tcp dport 1-65535 redirect to :{TAKEOVER_PORT}\n\
+         udp dport 53 redirect to :{NAMES_PORT}\n\
+         }}\n\
+         chain rest {{\n\
+         type filter hook output priority 0; policy accept;\n\
+         ip daddr {{ 127.0.0.0/8, {SERVICES}/15 }} accept\n\
+         reject with icmp type admin-prohibited\n\
          }}\n\
          }}\n"
     )
@@ -143,11 +153,12 @@ mod tests {
     use std::os::unix::fs::{MetadataExt, symlink};
 
     #[test]
-    fn only_the_range_for_services_is_taken_over() {
+    fn everything_that_would_leave_is_taken_over_or_refused() {
         let rules = rules();
-        assert!(rules.contains("ip daddr 198.18.0.0/16 tcp dport 1-65535 redirect to :15001"));
-        assert!(rules.contains("ip daddr 198.19.0.53 udp dport 53 redirect to :15053"));
-        assert_eq!(rules.matches("redirect").count(), 2);
+        assert!(rules.contains("ip daddr { 127.0.0.0/8, 198.19.0.1 } accept\ntcp dport"));
+        assert!(rules.contains("tcp dport 1-65535 redirect to :15001"));
+        assert!(rules.contains("udp dport 53 redirect to :15053"));
+        assert!(rules.contains("ip daddr { 127.0.0.0/8, 198.18.0.0/15 } accept\nreject"));
     }
 
     #[test]

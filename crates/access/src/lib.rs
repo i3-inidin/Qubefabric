@@ -19,6 +19,9 @@ pub enum Role {
     ImageTrust,
     /// Decide which Cubes may reach each other.
     Connections,
+    /// Decide what Cubes may reach on the internet, and what can be reached from
+    /// there.
+    Internet,
     /// Connect the server to a key management service.
     Keys,
     /// Delete the data of a Cube for good.
@@ -31,11 +34,12 @@ pub enum Role {
 
 impl Role {
     /// All roles.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Operation,
         Self::ForcedEnd,
         Self::ImageTrust,
         Self::Connections,
+        Self::Internet,
         Self::Keys,
         Self::DataDeletion,
         Self::Logs,
@@ -50,6 +54,7 @@ impl Role {
             Self::ForcedEnd => "forced-end",
             Self::ImageTrust => "image-trust",
             Self::Connections => "connections",
+            Self::Internet => "internet",
             Self::Keys => "keys",
             Self::DataDeletion => "data-deletion",
             Self::Logs => "logs",
@@ -81,6 +86,14 @@ pub enum Action {
     Allow,
     /// No longer permit it.
     Withdraw,
+    /// Let a Cube reach something on the internet.
+    AllowExit,
+    /// No longer let it.
+    WithdrawExit,
+    /// Let the internet reach a Cube through a port of the server.
+    OpenPort,
+    /// Close the port.
+    ClosePort,
     /// Connect the server to a KMS.
     SetKms,
     /// Delete a volume with its data.
@@ -121,6 +134,8 @@ impl Action {
             Self::DistrustKey => (Role::ImageTrust, false, true),
             Self::Allow => (Role::Connections, true, false),
             Self::Withdraw => (Role::Connections, false, true),
+            Self::AllowExit | Self::OpenPort => (Role::Internet, true, false),
+            Self::WithdrawExit | Self::ClosePort => (Role::Internet, false, true),
             Self::SetKms => (Role::Keys, true, false),
             Self::DeleteVolume => (Role::DataDeletion, true, false),
             // Solves the very problem that nothing can be recorded.
@@ -146,6 +161,10 @@ impl Action {
             Self::DistrustKey => "distrust-key",
             Self::Allow => "allow-connection",
             Self::Withdraw => "withdraw-connection",
+            Self::AllowExit => "allow-internet",
+            Self::WithdrawExit => "withdraw-internet",
+            Self::OpenPort => "open-port",
+            Self::ClosePort => "close-port",
             Self::SetKms => "set-kms",
             Self::DeleteVolume => "delete-volume",
             Self::MoveLogs => "move-logs",
@@ -189,6 +208,10 @@ mod tests {
             Action::DistrustKey,
             Action::Allow,
             Action::Withdraw,
+            Action::AllowExit,
+            Action::WithdrawExit,
+            Action::OpenPort,
+            Action::ClosePort,
             Action::SetKms,
             Action::DeleteVolume,
             Action::MoveLogs,

@@ -4,17 +4,17 @@ use std::fs::{self, Permissions};
 use std::os::fd::OwnedFd;
 use std::os::unix::fs::{PermissionsExt, chown};
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::os::unix::process::CommandExt;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::mpsc::SyncSender;
 use std::time::{Duration, Instant};
 
 use qf_flow::link::{EVENTS, Ear, Event, Order, say};
-use qf_service::{ENDPOINTS, endpoint_user, meeting_place};
+use qf_service::{ENDPOINTS, meeting_place};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
 use crate::group::EndpointGroup;
 use crate::keeper::News;
+use crate::post::Post;
 
 const WHAT: &str = "cannot start the endpoint";
 /// How long the endpoint may take to deliver the last data.
@@ -45,24 +45,20 @@ impl Endpoint {
     /// soon as this thread is gone. `number` tells its messages from those of an
     /// earlier one.
     pub(crate) fn start(
-        instance: &str,
+        post: &Post,
         place: &UnixListener,
-        first_user: u32,
         number: u32,
         news: SyncSender<News>,
     ) -> Result<Self, Failure> {
-        let program = std::env::current_exe().or_fail(ErrorCode::Unavailable, WHAT)?;
         let (link, theirs) = UnixStream::pair().or_fail(ErrorCode::Unavailable, WHAT)?;
         let place = place.try_clone().or_fail(ErrorCode::Unavailable, WHAT)?;
         let ear = link.try_clone().or_fail(ErrorCode::Unavailable, WHAT)?;
-        let group = EndpointGroup::of(instance);
-        group.create(instance)?;
-        let child = Command::new(program.with_file_name("qf-endpoint"))
+        let group = EndpointGroup::of(&post.instance);
+        group.create(&post.instance, post.kind)?;
+        let mut command = post.command()?;
+        let child = command
             .env_clear()
             .current_dir("/")
-            // Also takes away all further groups.
-            .uid(endpoint_user(first_user))
-            .gid(ENDPOINTS)
             .stdin(OwnedFd::from(place))
             .stdout(OwnedFd::from(theirs))
             .stderr(Stdio::null())

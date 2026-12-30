@@ -328,11 +328,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "qf-desk"
+version = "0.0.1"
+dependencies = [
+ "qf-crypto",
+ "qf-flow",
+ "qf-service",
+ "qf-types",
+ "rustix",
+]
+
+[[package]]
 name = "qf-endpoint-app"
 version = "0.0.1"
 dependencies = [
  "qf-capability",
  "qf-crypto",
+ "qf-desk",
  "qf-flow",
  "qf-service",
  "qf-types",
@@ -350,6 +362,19 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "qf-gateway-app"
+version = "0.0.1"
+dependencies = [
+ "qf-capability",
+ "qf-crypto",
+ "qf-desk",
+ "qf-flow",
+ "qf-service",
+ "qf-types",
+ "rustix",
 ]
 
 [[package]]

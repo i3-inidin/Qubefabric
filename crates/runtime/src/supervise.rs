@@ -14,6 +14,7 @@ use crate::admission::{Admission, Run};
 use crate::cleanup::clean_up;
 use crate::cube::{Cube, Lock};
 use crate::keeper::Keeper;
+use crate::post::Post;
 use crate::process::start_ticks;
 use crate::record::{End, Phase, Record, now};
 use crate::{log, runc};
@@ -102,7 +103,8 @@ fn begin(
     // Recorded before the program runs: it can never run unknown to anyone.
     record.save(cube)?;
     // There is never a moment in which the program runs without its endpoint.
-    let keeper = Keeper::start(cube, instance, number, record.first_user, papers)?;
+    let post = Post::of(cube, instance, number, record.first_user);
+    let keeper = Keeper::start(post, papers)?;
     if let Err(failure) = runc::start(cube, instance) {
         keeper.end();
         return Err(failure);
