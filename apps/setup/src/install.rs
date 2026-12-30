@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use qf_chip::{Chip, DEVICE};
+use qf_protocol::WEB_PORT;
 use qf_quorum::TpmCounter;
 use qf_service::DATA;
 use qf_types::{ErrorCode, Failure, OrFail};
@@ -47,7 +48,7 @@ pub fn install(name: &str, key: &Path, chip: bool) -> Result<(), Failure> {
          \u{20}         user number of its own that nobody can sign in with\n\
          Data      {DATA}\n\
          Reset     {protection}\n\
-         Network   nothing is opened\n\
+         Network   the web interface answers on port {WEB_PORT}, but only on this server\n\
          Admin     {} with key {}\n\
          Unchanged packages, users and settings of this server",
         system::name(),

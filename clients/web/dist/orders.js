@@ -12,11 +12,13 @@ export function give(order, title) {
         const dialog = element("dialog", {}, element("h2", {}, title), content);
         let answer;
         let busy = false;
+        const cancelled = new AbortController();
         dialog.addEventListener("cancel", (event) => {
             if (busy)
                 event.preventDefault();
         });
         dialog.addEventListener("close", () => {
+            cancelled.abort();
             dialog.remove();
             resolve(answer);
         });
@@ -33,8 +35,11 @@ export function give(order, title) {
             try {
                 const confirmation = await digest(preview, order);
                 const proof = preview.needsProof
-                    ? { passkey: await prove("confirmation", confirmation) }
+                    ? { passkey: await prove("confirmation", confirmation, cancelled.signal) }
                     : null;
+                // Closed while the device was asking: nothing is sent any more.
+                if (!dialog.open)
+                    return;
                 busy = true;
                 show(element("p", { class: "quiet", role: "status" }, "Being carried out …"));
                 answer = await execute(preview, order, `sha256:${hex(confirmation)}`, proof);

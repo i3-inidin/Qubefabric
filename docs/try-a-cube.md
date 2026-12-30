@@ -98,7 +98,8 @@ From now on, the Cube is supposed to run. If its program ends or the server rest
 it is started again until you stop it. If that does not work, `qf cube status web` says
 why. The server keeps a copy of the image for this.
 
-To let two Cubes talk to each other, continue with [connections](connections.md).
+All of this is possible in the browser as well, see [web interface](web.md). To let two
+Cubes talk to each other, continue with [connections](connections.md).
 
 ## Run all tests
 

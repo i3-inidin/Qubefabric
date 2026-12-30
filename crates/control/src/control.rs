@@ -109,7 +109,14 @@ impl<E: Executor, J: Journal> Control<E, J> {
     ) -> Result<Caller<'a>, Failure> {
         let content = request_content(nonce, name, body);
         let session = self.state().sessions.verify(name, &content, signature)?;
-        let account = self.accounts.find(&session.account)?;
+        let account = match self.accounts.find(&session.account) {
+            Err(failure) if failure.code() == ErrorCode::Denied => {
+                self.state().sessions.close(name);
+                let text = format!("{failure}, please sign in again");
+                return Err(Failure::new(ErrorCode::Denied, text));
+            }
+            account => account?,
+        };
         if !account.has(&session.factor) {
             self.state().sessions.close(name);
             let text = "the key or passkey of this session was removed, please sign in again";

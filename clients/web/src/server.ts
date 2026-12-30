@@ -129,7 +129,7 @@ export interface Overview {
 /** One Cube. What is unknown is missing. */
 export interface Cube {
   name: string;
-  state: "starting" | "running" | "ending" | "ended" | "waiting" | "unclear";
+  state: "new" | "starting" | "running" | "ending" | "ended" | "waiting" | "unclear";
   wanted: boolean;
   detail?: string;
   waiting?: string | null;

@@ -27,6 +27,8 @@ pub(crate) struct Invitation {
     account: Id,
     name: String,
     until: Instant,
+    /// How the person had signed in who ordered it.
+    factor: Factor,
 }
 
 /// What is needed for getting in.
@@ -36,6 +38,11 @@ pub(crate) struct Entrance {
     invitations: Vec<Invitation>,
     refusals: u64,
     refusal_recorded: Option<Instant>,
+}
+
+fn outdated() -> Failure {
+    let text = "this invitation is not valid any more, see: qf passkey add";
+    Failure::new(ErrorCode::Denied, text)
 }
 
 impl<E: Executor, J: Journal> Control<E, J> {
@@ -164,6 +171,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
             account: caller.account.name.clone(),
             name: name.to_owned(),
             until: now + LIFETIME,
+            factor: caller.session.factor.clone(),
         });
         let text = format!(
             "Open this address in the browser within {} minutes:\n\n  {ORIGIN}/#invite={code}\n\n\
@@ -178,12 +186,15 @@ impl<E: Executor, J: Journal> Control<E, J> {
         let state = self.state();
         let now = Instant::now();
         let mut open = state.entrance.invitations.iter();
-        open.find(|one| one.code == code && one.until > now)
-            .cloned()
-            .ok_or_else(|| {
-                let text = "this invitation is not valid any more, see: qf passkey add";
-                Failure::new(ErrorCode::Denied, text)
-            })
+        let found = open.find(|one| one.code == code && one.until > now);
+        let found = found.cloned().ok_or_else(outdated)?;
+        drop(state);
+        // Whoever lost their key or passkey in the meantime does not get in this
+        // way either.
+        if self.accounts.find(&found.account)?.has(&found.factor) {
+            return Ok(found);
+        }
+        Err(outdated())
     }
 
     /// Says what an invitation is for.

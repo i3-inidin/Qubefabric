@@ -56,6 +56,13 @@ Packages for Windows appear in `Cargo.lock` but are never built.
 | Program | License | Purpose |
 |---|---|---|
 | OpenBao 2.7.4 | MPL-2.0 | Plays the key management service on another computer. |
+| Chrome and Node.js | BSD-3-Clause and others, MIT | Use the web interface like a person does. |
+
+## For developers only
+
+| Program | License | Purpose |
+|---|---|---|
+| TypeScript 7.0.2 | Apache-2.0 | Checks the web interface and removes the types. The result lies in `clients/web/dist`, so building and running Qubefabric does not need it. The web interface uses no foreign package. |
 
 ## Not used on purpose
 

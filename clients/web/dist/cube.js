@@ -11,7 +11,7 @@ function digest(name) {
 }
 function actions(cube, refresh) {
     const order = (order, title) => () => give({ order, cube: cube.name }, title).then(refresh);
-    const over = cube.state === "ended" && !cube.wanted;
+    const over = (cube.state === "ended" || cube.state === "new") && !cube.wanted;
     const start = element("a", { href: `#create/${cube.name}`, class: "button" }, "Start again");
     return element("div", { class: "buttons" }, over ? start : button("Stop", order("stopCube", `Stop ${cube.name}`)), over
         ? null

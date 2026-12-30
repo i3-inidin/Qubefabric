@@ -8,10 +8,11 @@ const TONES = {
     waiting: "warn",
     unclear: "bad",
     ended: "",
+    new: "",
 };
 /** The state of a Cube in one word. */
 export function state(cube) {
-    return badge(cube.state, TONES[cube.state]);
+    return badge(cube.state === "new" ? "never started" : cube.state, TONES[cube.state]);
 }
 /** What else is to say about it, in one line. */
 export function detail(cube) {

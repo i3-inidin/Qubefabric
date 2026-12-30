@@ -13,7 +13,8 @@ async function challenge(
 }
 
 function cancelled(error: unknown): never {
-  const known = error instanceof DOMException && error.name === "NotAllowedError";
+  const names = ["NotAllowedError", "AbortError"];
+  const known = error instanceof DOMException && names.includes(error.name);
   throw known ? new Error("The passkey was not used. Nothing has happened.") : error;
 }
 
@@ -46,10 +47,15 @@ export async function create(code: string, account: string, name: string): Promi
   };
 }
 
-/** Proves exactly this content. */
-export async function prove(purpose: string, content: Uint8Array): Promise<object> {
+/** Proves exactly this content, unless the person changes their mind. */
+export async function prove(
+  purpose: string,
+  content: Uint8Array,
+  signal?: AbortSignal,
+): Promise<object> {
   const found = await navigator.credentials
     .get({
+      ...(signal ? { signal } : {}),
       publicKey: {
         challenge: await challenge(purpose, content),
         rpId: PLACE,

@@ -16,7 +16,7 @@ function digest(name: string | null | undefined): HTMLElement | null {
 function actions(cube: Cube, refresh: () => void): HTMLElement {
   const order = (order: string, title: string) => () =>
     give({ order, cube: cube.name }, title).then(refresh);
-  const over = cube.state === "ended" && !cube.wanted;
+  const over = (cube.state === "ended" || cube.state === "new") && !cube.wanted;
   const start = element("a", { href: `#create/${cube.name}`, class: "button" }, "Start again");
   return element(
     "div",

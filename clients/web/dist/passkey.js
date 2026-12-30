@@ -6,7 +6,8 @@ async function challenge(purpose, content) {
     return checksum(forPurpose(purpose, content));
 }
 function cancelled(error) {
-    const known = error instanceof DOMException && error.name === "NotAllowedError";
+    const names = ["NotAllowedError", "AbortError"];
+    const known = error instanceof DOMException && names.includes(error.name);
     throw known ? new Error("The passkey was not used. Nothing has happened.") : error;
 }
 /** Creates a passkey for an invitation. */
@@ -38,10 +39,11 @@ export async function create(code, account, name) {
         clientData: list(response.clientDataJSON),
     };
 }
-/** Proves exactly this content. */
-export async function prove(purpose, content) {
+/** Proves exactly this content, unless the person changes their mind. */
+export async function prove(purpose, content, signal) {
     const found = await navigator.credentials
         .get({
+        ...(signal ? { signal } : {}),
         publicKey: {
             challenge: await challenge(purpose, content),
             rpId: PLACE,

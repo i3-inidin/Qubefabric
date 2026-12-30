@@ -508,6 +508,7 @@ dependencies = [
  "qf-chip",
  "qf-crypto",
  "qf-login",
+ "qf-protocol",
  "qf-quorum",
  "qf-runtime",
  "qf-service",

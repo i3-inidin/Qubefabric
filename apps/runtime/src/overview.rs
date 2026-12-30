@@ -5,7 +5,7 @@
 
 use qf_quorum::{State as Confirmed, read};
 use qf_runtime::{Cube, Report, Room, State, halted, status};
-use qf_types::{Failure, now};
+use qf_types::{ErrorCode, Failure, now};
 use qf_volume::Volume;
 use serde_json::{Value, json};
 
@@ -42,6 +42,10 @@ fn cube(cube: &Cube) -> Value {
     let report = status(cube);
     let mut data = match &report {
         Ok(report) => running(report),
+        // Its first start has not come far enough.
+        Err(failure) if failure.code() == ErrorCode::Invalid => {
+            json!({ "state": "new", "detail": failure.to_string() })
+        }
         // An unclear state is shown as such, never as "ended".
         Err(failure) => json!({ "state": "unclear", "detail": failure.to_string() }),
     };

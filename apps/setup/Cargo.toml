@@ -16,6 +16,7 @@ qf-audit.workspace = true
 qf-chip.workspace = true
 qf-crypto.workspace = true
 qf-login.workspace = true
+qf-protocol.workspace = true
 qf-quorum.workspace = true
 qf-runtime.workspace = true
 qf-service.workspace = true

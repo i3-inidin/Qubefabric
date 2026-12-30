@@ -234,7 +234,9 @@ fn only_the_right_key_signs_in_and_only_for_as_long_as_the_account_exists() {
     assert!(!succeeded(&server.control.answer("another", &recorded)));
     let gone = Failure::new(ErrorCode::Denied, "there is no such account");
     *server.accounts.0.lock().unwrap() = Err(gone);
-    assert!(!succeeded(&client.ask(&Command::Account)));
+    // These words let the web interface show the sign-in again.
+    let reply = client.ask(&Command::Account);
+    assert!(matches!(reply, Reply::Result { code: 1, text } if text.contains("please sign in")));
 }
 
 #[test]
