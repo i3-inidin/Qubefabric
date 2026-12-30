@@ -113,7 +113,7 @@ export function updatesPage(overview: Overview, refresh: () => void): Node[] {
 /** The page on which a Cube gets a new version. */
 export async function updatePage(cube: string, done: () => void): Promise<Node[]> {
   const images = field(
-    "Folder with the new image on the server",
+    "Image folder on the server",
     { placeholder: `/srv/images/${cube}`, required: true },
     "It must be signed with a trusted key",
   );

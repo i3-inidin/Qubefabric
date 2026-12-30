@@ -54,7 +54,7 @@ export function updatesPage(overview, refresh) {
 }
 /** The page on which a Cube gets a new version. */
 export async function updatePage(cube, done) {
-    const images = field("Folder with the new image on the server", { placeholder: `/srv/images/${cube}`, required: true }, "It must be signed with a trusted key");
+    const images = field("Image folder on the server", { placeholder: `/srv/images/${cube}`, required: true }, "It must be signed with a trusted key");
     const manifest = area("Manifest", 18);
     manifest.input.value = await text({ ask: "manifest", cube });
     const about = element("div", {});

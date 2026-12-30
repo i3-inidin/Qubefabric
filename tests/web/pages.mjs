@@ -124,10 +124,40 @@ await step("all of it is taken back", async () => {
   await confirm("Confirm", "is closed");
   await page.sees("Every Cube is cut off from the internet.");
 });
+await step("a new version is ordered", async () => {
+  await visit("cube/page");
+  await page.press("Update");
+  await page.fill("Image folder on the server", images);
+  await page.press("Look at what will happen");
+  await page.sees("Nobody new is let in. Who is connected may finish.");
+  // Its program does not react to the signal.
+  await confirm("Confirm", "its time is up and it still runs");
+});
+await step("the first page and the page for updates say so", async () => {
+  await visit("");
+  await page.sees("Cube page: the program of cube page was asked to stop");
+  await visit("updates");
+  await page.sees("A person can end it");
+  await page.picture(join(pictures, "updates.png"));
+});
+await step("a person does not wait", async () => {
+  await page.press("Do not wait");
+  await page.press("Activate forced-end for 60 minutes");
+  await confirm("Confirm with passkey", "page-2");
+  await page.sees("No update is under way.");
+});
+await step("a maintenance window is set and removed", async () => {
+  await page.press("Set");
+  await confirm("Confirm", "22:00-04:00");
+  await page.sees("Updates begin between 22:00-04:00");
+  await page.press("Remove");
+  await confirm("Confirm", "begin at");
+  await page.sees("There is none, updates begin at once.");
+});
 await step("a forced end is confirmed with the passkey", async () => {
   await visit("cube/page");
+  await page.sees("Return to the former version");
   await page.press("End by force");
-  await page.press("Activate forced-end for 60 minutes");
   await confirm("Confirm with passkey", "has ended");
   await page.sees("ended");
 });
