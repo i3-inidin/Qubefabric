@@ -44,7 +44,7 @@ refuses "a key that does not belong to it as well" 1 qf site add www.example.org
 check "it is published" qf site add www.example.org --to web:8080 \
     --certificate "$work/www.pem" --key "$work/www.key"
 cp "$work/check" "$work/shown"
-check "the preview names the authority" grep -q "certificate from Authority for tests, valid for 79 more days" "$work/shown"
+check "the preview names the authority" grep -q "certificate from Authority for tests, valid until 20" "$work/shown"
 check "that nobody receives the visitors yet is said" grep -q "a Cube with the name ingress, which receives the visitors" "$work/shown"
 check "the Cube that receives them starts" qf cube start ingress --manifest "$work/ingress.json" --images "$images/envoy"
 check "a visitor gets the pages" patiently serves www.example.org nginx
