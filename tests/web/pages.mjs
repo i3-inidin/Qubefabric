@@ -1,9 +1,10 @@
 // A person uses the web interface. Called by tests/cube/web.sh with the address
-// of an invitation, the folder of an image and a folder for pictures.
+// of an invitation, the folder of an image, a folder for pictures, and a
+// certificate with its key, without the end of their names.
 import { join } from "node:path";
 import { Page } from "./browser.mjs";
 
-const [invitation, images, pictures] = process.argv.slice(2);
+const [invitation, images, pictures, proof] = process.argv.slice(2);
 const page = await Page.start();
 let failed = 0;
 
@@ -83,6 +84,45 @@ await step("it is withdrawn", async () => {
   await page.press("Withdraw");
   await confirm("Confirm", "no longer allowed");
   await page.sees("No connection is allowed.");
+});
+await step("a way to the internet is allowed", async () => {
+  await visit("internet");
+  await page.sees("Every Cube is cut off from the internet.");
+  await page.fill("Cube", "page");
+  await page.fill("Target", "example.org:443");
+  await page.press("Allow");
+  await page.press("Activate internet for 60 minutes");
+  await confirm("Confirm with passkey", "example.org:443");
+  await page.sees("Withdraw");
+});
+await step("a port is opened", async () => {
+  await page.fill("Port of this server", "8081");
+  await page.fill("Leads to the Cube", "page");
+  await page.fill("Port of the Cube", "8080");
+  await page.press("Open");
+  await confirm("Confirm with passkey", "8081");
+  await page.sees("→ page:8080");
+});
+await step("a website is published", async () => {
+  await page.fill("Name", "www.example.org");
+  await page.fill("Cube with the pages", "page");
+  await page.fill("Its port", "8080");
+  await page.attach("Certificate", `${proof}.pem`);
+  await page.attach("Its private key", `${proof}.key`);
+  await page.press("Publish");
+  await confirm("Confirm with passkey", "www.example.org");
+  await page.sees("certificate valid for");
+  await page.sees("The Cube ingress is not running.");
+  await page.picture(join(pictures, "internet.png"));
+});
+await step("all of it is taken back", async () => {
+  await page.press("Withdraw");
+  await confirm("Confirm", "no longer");
+  await page.press("Remove");
+  await confirm("Confirm", "no longer published");
+  await page.press("Close");
+  await confirm("Confirm", "is closed");
+  await page.sees("Every Cube is cut off from the internet.");
 });
 await step("a forced end is confirmed with the passkey", async () => {
   await visit("cube/page");

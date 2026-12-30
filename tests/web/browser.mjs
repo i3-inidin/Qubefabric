@@ -149,6 +149,20 @@ export class Page {
     return eventually(`a field "${name}"`, () => this.run(write, name, value));
   }
 
+  /** Chooses a file for the field with this name. */
+  async attach(name, file) {
+    const find = (wanted) => {
+      const labels = [...document.querySelectorAll("label")];
+      const label = labels.find((one) => one.firstElementChild?.innerText.trim() === wanted);
+      return label?.querySelector("input[type=file]");
+    };
+    const { result } = await this.call("Runtime.evaluate", {
+      expression: `(${find})(${JSON.stringify(name)})`,
+    });
+    if (!result.objectId) throw new Error(`there is no field "${name}" for a file`);
+    await this.call("DOM.setFileInputFiles", { files: [file], objectId: result.objectId });
+  }
+
   async picture(file) {
     const { data } = await this.call("Page.captureScreenshot", { captureBeyondViewport: true });
     await writeFile(file, Buffer.from(data, "base64"));

@@ -52,7 +52,7 @@ function frame(page: string, account: string, content: Node[]): void {
       label,
     ),
   );
-  document.body.replaceChildren(
+  const parts = [
     element(
       "header",
       {},
@@ -62,7 +62,15 @@ function frame(page: string, account: string, content: Node[]): void {
     ),
     element("main", {}, ...content),
     element("footer", { class: "quiet" }, "Prototype, not released for operation."),
-  );
+  ];
+  // Somebody may have begun the next order before the page has caught up.
+  const dialog = earlier === location.hash ? document.querySelector("dialog") : null;
+  if (!dialog) {
+    document.body.replaceChildren(...parts);
+    return;
+  }
+  for (const old of [...document.body.children]) if (old !== dialog) old.remove();
+  dialog.before(...parts);
 }
 
 async function content(page: string, detail: string, overview: Overview): Promise<Node[]> {

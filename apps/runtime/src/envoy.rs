@@ -140,7 +140,7 @@ fn plain(sites: &[Ready]) -> Value {
         "name": "plain", "domains": names,
         "routes": [{
             "match": { "prefix": "/" },
-            "redirect": { "https_redirect": true, "port_redirect": 443 }
+            "redirect": { "https_redirect": true }
         }]
     }]);
     let [entry, _] = Site::entries();
@@ -219,7 +219,7 @@ fn pages(name: &str, hosts: &Value) -> Value {
             "server_header_transformation": "PASS_THROUGH",
             "request_headers_timeout": "10s",
             "stream_idle_timeout": "300s",
-            "common_http_protocol_options": { "idle_timeout": "300s" },
+            "common_http_protocol_options": { "idle_timeout": "60s" },
             "http2_protocol_options": {
                 "max_concurrent_streams": 100,
                 "initial_stream_window_size": 65536,
