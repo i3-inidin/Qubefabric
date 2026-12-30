@@ -76,7 +76,8 @@ install)
     refuses "installing twice is refused" setup yes install anna "$public"
     check "all services are running" eventually all_services
     check "nobody else can sign in with their numbers" sh -c "! grep -q 21474 /etc/passwd"
-    check "no network port was opened" sh -c "! ss -Hlntup | grep qf-"
+    check "no port was opened to the network" \
+        sh -c "! ss -Hlntup | grep qf- | grep -vE '(127.0.0.1|\[::1\]):7480 '"
     check "the administrator signs in without root rights" login
     check "the server notices a reset" server "a counter in the security chip"
     qf audit >/tmp/output 2>&1

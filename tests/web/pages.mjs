@@ -76,7 +76,7 @@ await step("a connection is allowed", async () => {
   await page.fill("Port", "80");
   await page.press("Allow");
   await page.press("Activate connections for 60 minutes");
-  await confirm("Confirm", "allowed");
+  await confirm("Confirm with passkey", "is allowed");
   await page.sees("→ other");
 });
 await step("it is withdrawn", async () => {
@@ -111,6 +111,9 @@ await step("signing out ends the session", async () => {
 });
 await step("the passkey opens another one", async () => {
   await page.press("Sign in");
+  await page.sees("Passkeys");
+  // This page looks again by itself.
+  await visit("");
   await page.sees("New Cube");
 });
 console.log("signed in again");
