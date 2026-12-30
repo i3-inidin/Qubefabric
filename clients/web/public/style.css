@@ -280,6 +280,7 @@ button,
   cursor: pointer;
 }
 
+.button.plain,
 button.plain,
 button.danger {
   background: transparent;

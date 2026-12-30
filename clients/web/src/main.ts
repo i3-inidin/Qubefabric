@@ -11,12 +11,14 @@ import { overviewPage } from "./overview.js";
 import { button, element, informWith, notice, tell } from "./page.js";
 import { data, type Overview, SignedOut, text } from "./server.js";
 import { storagePage } from "./storage.js";
+import { updatePage, updatesPage } from "./updates.js";
 
 const PAGES: [string, string][] = [
   ["", "Cubes"],
   ["connections", "Connections"],
   ["internet", "Internet"],
   ["storage", "Storage and keys"],
+  ["updates", "Updates"],
   ["audit", "Audit"],
   ["account", "Account"],
 ];
@@ -42,7 +44,7 @@ async function leave(): Promise<void> {
 }
 
 function frame(page: string, account: string, content: Node[]): void {
-  const here = page === "cube" || page === "create" ? "" : page;
+  const here = ["cube", "create", "update"].includes(page) ? "" : page;
   const links = PAGES.map(([target, label]) =>
     element(
       "a",
@@ -63,7 +65,7 @@ function frame(page: string, account: string, content: Node[]): void {
   );
 }
 
-function content(page: string, detail: string, overview: Overview): Node[] {
+async function content(page: string, detail: string, overview: Overview): Promise<Node[]> {
   const refresh = () => void show();
   switch (page) {
     case "":
@@ -80,6 +82,12 @@ function content(page: string, detail: string, overview: Overview): Node[] {
       return internetPage(overview, refresh);
     case "storage":
       return storagePage(overview, refresh);
+    case "updates":
+      return updatesPage(overview, refresh);
+    case "update":
+      return updatePage(detail, () => {
+        location.hash = `cube/${detail}`;
+      });
     case "audit":
       return auditPage();
     case "account":
@@ -97,7 +105,9 @@ async function show(): Promise<void> {
     const overview = await data<Overview>({ ask: "overview" });
     // Somebody may have gone on to another page in the meantime.
     if (mine !== shown) return;
-    frame(page, overview.me.account, content(page, detail, overview));
+    const parts = await content(page, detail, overview);
+    if (mine !== shown) return;
+    frame(page, overview.me.account, parts);
     if (earlier !== location.hash) scrollTo(0, 0);
     earlier = location.hash;
     if (page === "") setTimeout(() => void again(mine), INTERVAL);

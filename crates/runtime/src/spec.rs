@@ -185,6 +185,7 @@ mod tests {
             }],
             stop_timeout_seconds: 10,
             restart: true,
+            needs: Vec::new(),
             volumes: Vec::new(),
             source: Vec::new(),
         };

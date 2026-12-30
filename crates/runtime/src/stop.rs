@@ -56,7 +56,7 @@ pub fn stop(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
     }
     wanted::forget(cube)?;
     // Whoever stops a Cube does not want it to come back with a new version.
-    update::abandon(cube)?;
+    update::abandon(cube.name())?;
     halt(cube, force)
 }
 

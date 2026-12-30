@@ -6,13 +6,14 @@
 //! message is worthless on any other connection.
 
 mod message;
+mod order;
 mod proof;
 mod transport;
 
 pub use message::{
-    Command, Greeting, Message, Order, Preview, Reply, exit, passkey_content, request_content,
-    sign_in_content,
+    Command, Greeting, Message, Reply, exit, passkey_content, request_content, sign_in_content,
 };
+pub use order::{Order, Preview};
 pub use proof::{Assertion, ORIGIN, Proof, Registration, WEB_PORT};
 pub use transport::{receive, send};
 

@@ -154,6 +154,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
             }
             Command::Activate { role, minutes } => self.activate(caller, &role, minutes),
             Command::Status { cube } => self.look(&["status", name(&cube)?]),
+            Command::Manifest { cube } => self.look(&["manifest", name(&cube)?]),
             Command::Output { cube, last } => {
                 let last = last.min(MOST_LINES).to_string();
                 self.look(&["output", name(&cube)?, &last])

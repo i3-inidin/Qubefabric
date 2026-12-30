@@ -17,6 +17,7 @@ Look, always possible:
   qf update list                  show which updates are under way and what they
                                   wait for
   qf cube status <name>           show what the Cube is really doing
+  qf cube manifest <name>         show the manifest of its latest run
   qf cube log <name> [--last <number>]
                                   show what the Cube has written, 100 lines
                                   without a number

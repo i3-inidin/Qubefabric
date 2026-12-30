@@ -69,6 +69,12 @@ impl Cube {
         self.folder.join("former.json")
     }
 
+    /// Whether the version before its latest update is still there.
+    #[must_use]
+    pub fn has_former(&self) -> bool {
+        self.former_file().exists()
+    }
+
     /// Whether it is supposed to run, even if it does not at the moment.
     #[must_use]
     pub fn is_wanted(&self) -> bool {

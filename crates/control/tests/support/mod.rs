@@ -26,12 +26,16 @@ pub struct Helper {
 }
 
 impl Executor for Helper {
-    fn run(&self, words: &[&str], _input: &[u8]) -> Result<Outcome, Failure> {
+    fn run(&self, words: &[&str], input: &[u8]) -> Result<Outcome, Failure> {
         let text = if words[0] == "check" {
             let facts = self.facts.lock().unwrap();
             format!("{}\n{facts}", self.base.lock().unwrap())
         } else {
-            self.calls.lock().unwrap().push(words.join(" "));
+            let mut call = words.join(" ");
+            if words[0] == "update-force" {
+                call = format!("{call} for {}", String::from_utf8_lossy(input));
+            }
+            self.calls.lock().unwrap().push(call);
             "it is done".to_owned()
         };
         Ok(Outcome { code: 0, text })

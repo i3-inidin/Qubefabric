@@ -207,6 +207,24 @@ fn losing_data_needs_the_personal_key_for_this_very_order() {
 }
 
 #[test]
+fn not_waiting_covers_what_was_shown_even_if_somebody_has_left() {
+    let server = Server::new(&ALL);
+    let client = server.sign_in(&server.person).unwrap();
+    client.activate("forced-end");
+    let order = Order::ForceUpdate {
+        cube: Some("web".to_owned()),
+    };
+    let preview = client.preview(&order);
+    // The helper gets what was shown and compares it itself.
+    *server.helper.facts.lock().unwrap() = "nobody is connected".to_owned();
+    assert!(!succeeded(&client.confirm(&preview, &order, None)));
+    let reply = client.confirm(&preview, &order, Some(&server.person));
+    assert!(succeeded(&reply));
+    let expected = format!("update-force web for {}", preview.base);
+    assert_eq!(server.calls(), [expected]);
+}
+
+#[test]
 fn what_cannot_be_recorded_does_not_happen_unless_it_protects() {
     let server = Server::new(&ALL);
     let client = server.sign_in(&server.person).unwrap();

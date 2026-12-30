@@ -1,17 +1,8 @@
 // Volumes, the key management service, trusted image keys and the logs.
 import { short, size } from "./format.js";
 import { give } from "./orders.js";
-import { button, element, facts, field, section, table } from "./page.js";
+import { area, button, element, facts, field, section, table } from "./page.js";
 import { text } from "./server.js";
-function area(label) {
-    const input = element("textarea", {
-        rows: 5,
-        required: true,
-        spellcheck: "false",
-        placeholder: "-----BEGIN …",
-    });
-    return { whole: element("label", { class: "all" }, element("span", {}, label), input), input };
-}
 /** A part that is opened when needed. */
 function extra(title, label, inputs, work) {
     const form = element("form", { class: "fields" }, ...inputs);
@@ -27,7 +18,7 @@ function kms(overview, refresh) {
     const key = field("Name of the key", {});
     for (const { input } of [address, key])
         input.required = true;
-    const authority = area("Certificate of the KMS");
+    const authority = area("Certificate of the KMS", 5, "-----BEGIN …");
     if (current) {
         address.input.value = current.address;
         key.input.value = current.key;
@@ -64,7 +55,7 @@ export function storagePage(overview, refresh) {
         element("code", { title: key }, short(key)),
         button("Distrust", change({ order: "distrustKey", key }, "Distrust a key"), "danger"),
     ]);
-    const key = area("Public key");
+    const key = area("Public key", 5, "-----BEGIN …");
     const place = field("Folder on another disk", { placeholder: "/srv/logs", required: true });
     return [
         element("h1", {}, "Storage and keys"),

@@ -3,6 +3,7 @@
 import { duration, size } from "./format.js";
 import { badge, element, notice, section, table } from "./page.js";
 import type { Cube, Overview } from "./server.js";
+import { hints } from "./updates.js";
 
 const TONES: Record<Cube["state"], string> = {
   running: "good",
@@ -69,6 +70,7 @@ export function overviewPage(overview: Overview): Node[] {
   ]);
   return [
     ...warnings(overview),
+    ...hints(overview),
     section(
       "Cubes",
       element("a", { href: "#create", class: "button" }, "New Cube"),

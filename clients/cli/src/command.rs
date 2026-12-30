@@ -1,14 +1,12 @@
 //! Reads the command and decides what to do.
 
 use qf_protocol::{Command, Order};
-use qf_types::Id;
 
+use crate::cube::cube;
 use crate::help::HELP;
 use crate::network::{connection, internet, port, site};
 use crate::upkeep::{plain, update, window};
 
-const START_EXAMPLE: &str = "qf cube start web --manifest web.json --images images/web";
-const UPDATE_EXAMPLE: &str = "qf cube update web --manifest web.json --images images/web-2";
 const SIGN_EXAMPLE: &str =
     "qf image sign images/web --key operator.pem --source docker.io/library/nginx:1.29";
 
@@ -206,72 +204,6 @@ pub fn decide(arguments: &[String]) -> Action {
     }
 }
 
-fn cube(words: &[&str]) -> Action {
-    let (name, action) = match words {
-        ["start", name, rest @ ..] => {
-            let values = match options(rest, ["--manifest", "--images"], START_EXAMPLE) {
-                Ok(values) => values,
-                Err(text) => return Action::Refuse(text),
-            };
-            let [manifest, images] = values;
-            let cube = (*name).to_owned();
-            let draft = Draft::Start {
-                cube,
-                manifest,
-                images,
-            };
-            (name, Action::Change(draft))
-        }
-        ["update", name, rest @ ..] => {
-            let [manifest, images] = match options(rest, ["--manifest", "--images"], UPDATE_EXAMPLE)
-            {
-                Ok(values) => values,
-                Err(text) => return Action::Refuse(text),
-            };
-            let cube = (*name).to_owned();
-            let draft = Draft::Update {
-                cube,
-                manifest,
-                images,
-            };
-            (name, Action::Change(draft))
-        }
-        ["back", name] => {
-            let cube = (*name).to_owned();
-            (name, plain(Order::RevertCube { cube }))
-        }
-        ["status", name] => {
-            let cube = (*name).to_owned();
-            (name, Action::Ask(Command::Status { cube }))
-        }
-        ["log", name] => (name, log(name, "100")),
-        ["log", name, "--last", count] => (name, log(name, count)),
-        ["stop", name] => {
-            let cube = (*name).to_owned();
-            (name, Action::Change(Draft::Stop { cube }))
-        }
-        ["stop", name, "--force"] => {
-            let cube = (*name).to_owned();
-            (name, Action::Change(Draft::ForceEnd { cube }))
-        }
-        _ => return unknown(),
-    };
-    match Id::parse(name) {
-        Ok(_) => action,
-        Err(reason) => Action::Refuse(format!("invalid Cube name: {reason}")),
-    }
-}
-
-fn log(cube: &str, count: &str) -> Action {
-    count.parse().map_or_else(
-        |_| Action::Refuse("the count must be a number".to_owned()),
-        |last| {
-            let cube = cube.to_owned();
-            Action::Ask(Command::Output { cube, last })
-        },
-    )
-}
-
 fn image(words: &[&str]) -> Action {
     let sign = |words: &[&str]| Action::Sign(words.iter().map(|&w| w.to_owned()).collect());
     match words {
@@ -378,6 +310,7 @@ mod tests {
             "order abc",
             "audit --last 5",
             "cube status web",
+            "cube manifest web",
             "cube log web",
             "cube log web --last 5",
             "image trusted",
@@ -443,7 +376,7 @@ mod tests {
         let Action::Refuse(text) = run("cube start web --images image") else {
             unreachable!("it was accepted");
         };
-        assert!(text.contains("missing: --manifest.") && text.contains(START_EXAMPLE));
+        assert!(text.contains("missing: --manifest.") && text.contains("qf cube start web --manifest web.json"));
     }
 
     #[test]

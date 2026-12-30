@@ -10,11 +10,13 @@ import { overviewPage } from "./overview.js";
 import { button, element, informWith, notice, tell } from "./page.js";
 import { data, SignedOut, text } from "./server.js";
 import { storagePage } from "./storage.js";
+import { updatePage, updatesPage } from "./updates.js";
 const PAGES = [
     ["", "Cubes"],
     ["connections", "Connections"],
     ["internet", "Internet"],
     ["storage", "Storage and keys"],
+    ["updates", "Updates"],
     ["audit", "Audit"],
     ["account", "Account"],
 ];
@@ -35,11 +37,11 @@ async function leave() {
     enter();
 }
 function frame(page, account, content) {
-    const here = page === "cube" || page === "create" ? "" : page;
+    const here = ["cube", "create", "update"].includes(page) ? "" : page;
     const links = PAGES.map(([target, label]) => element("a", { href: `#${target}`, ...(target === here ? { "aria-current": "page" } : {}) }, label));
     document.body.replaceChildren(element("header", {}, element("a", { href: "#", class: "brand" }, element("img", { src: "/icon.svg", alt: "" }), "Qubefabric"), element("nav", { "aria-label": "Pages" }, ...links), element("span", { class: "quiet" }, account)), element("main", {}, ...content), element("footer", { class: "quiet" }, "Prototype, not released for operation."));
 }
-function content(page, detail, overview) {
+async function content(page, detail, overview) {
     const refresh = () => void show();
     switch (page) {
         case "":
@@ -56,6 +58,12 @@ function content(page, detail, overview) {
             return internetPage(overview, refresh);
         case "storage":
             return storagePage(overview, refresh);
+        case "updates":
+            return updatesPage(overview, refresh);
+        case "update":
+            return updatePage(detail, () => {
+                location.hash = `cube/${detail}`;
+            });
         case "audit":
             return auditPage();
         case "account":
@@ -73,7 +81,10 @@ async function show() {
         // Somebody may have gone on to another page in the meantime.
         if (mine !== shown)
             return;
-        frame(page, overview.me.account, content(page, detail, overview));
+        const parts = await content(page, detail, overview);
+        if (mine !== shown)
+            return;
+        frame(page, overview.me.account, parts);
         if (earlier !== location.hash)
             scrollTo(0, 0);
         earlier = location.hash;

@@ -2,18 +2,8 @@
 
 import { short, size } from "./format.js";
 import { give } from "./orders.js";
-import { button, element, facts, field, section, table } from "./page.js";
+import { area, button, element, facts, field, section, table } from "./page.js";
 import { type Overview, text } from "./server.js";
-
-function area(label: string): { whole: HTMLElement; input: HTMLTextAreaElement } {
-  const input = element("textarea", {
-    rows: 5,
-    required: true,
-    spellcheck: "false",
-    placeholder: "-----BEGIN …",
-  });
-  return { whole: element("label", { class: "all" }, element("span", {}, label), input), input };
-}
 
 /** A part that is opened when needed. */
 function extra(title: string, label: string, inputs: Node[], work: () => unknown): HTMLElement {
@@ -30,7 +20,7 @@ function kms(overview: Overview, refresh: () => void): HTMLElement {
   const address = field("Address", { type: "url", placeholder: "https://kms.example.org:8200" });
   const key = field("Name of the key", {});
   for (const { input } of [address, key]) input.required = true;
-  const authority = area("Certificate of the KMS");
+  const authority = area("Certificate of the KMS", 5, "-----BEGIN …");
   if (current) {
     address.input.value = current.address;
     key.input.value = current.key;
@@ -93,7 +83,7 @@ export function storagePage(overview: Overview, refresh: () => void): Node[] {
     element("code", { title: key }, short(key)),
     button("Distrust", change({ order: "distrustKey", key }, "Distrust a key"), "danger"),
   ]);
-  const key = area("Public key");
+  const key = area("Public key", 5, "-----BEGIN …");
   const place = field("Folder on another disk", { placeholder: "/srv/logs", required: true });
   return [
     element("h1", {}, "Storage and keys"),

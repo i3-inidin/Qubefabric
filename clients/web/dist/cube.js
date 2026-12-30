@@ -13,7 +13,9 @@ function actions(cube, refresh) {
     const order = (order, title) => () => give({ order, cube: cube.name }, title).then(refresh);
     const over = (cube.state === "ended" || cube.state === "new") && !cube.wanted;
     const start = element("a", { href: `#create/${cube.name}`, class: "button" }, "Start again");
-    return element("div", { class: "buttons" }, over ? start : button("Stop", order("stopCube", `Stop ${cube.name}`)), over
+    return element("div", { class: "buttons" }, cube.former && !over
+        ? button("Return to the former version", order("revertCube", `Return ${cube.name}`), "plain")
+        : null, over ? null : element("a", { href: `#update/${cube.name}`, class: "button plain" }, "Update"), over ? start : button("Stop", order("stopCube", `Stop ${cube.name}`)), over
         ? null
         : button("End by force", order("forceEnd", `End ${cube.name} by force`), "danger"));
 }

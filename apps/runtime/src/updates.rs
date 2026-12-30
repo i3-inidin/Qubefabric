@@ -4,7 +4,7 @@ use std::path::Path;
 
 use qf_quorum::read;
 use qf_runtime::{
-    Manifest, Target, Window, cancel, clear_window, describe_updates, force, job_revision,
+    Manifest, Target, Window, cancel, clear_window, describe_updates, force, job_revision, manifest,
     order_back, order_restart, order_update, pending, preview_back, preview_cancel, preview_force,
     preview_prolong, preview_restart, preview_update, preview_window, prolong, renew, revision,
     set_window, window,
@@ -80,6 +80,7 @@ pub fn run(words: &[&str]) -> Result<String, Failure> {
             sites::prepare(cube.name())?;
             renew(&cube, &trust()?, &Vault)
         }
+        ["manifest", name] => manifest(&cube(name)?),
         ["server-restart"] => order_restart(),
         ["update-force", whom] => force(&target(whom)?, &input()?),
         ["update-cancel", whom] => cancel(&target(whom)?),

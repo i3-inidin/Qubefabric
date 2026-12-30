@@ -84,6 +84,7 @@ fn cube(cube: &Cube) -> Value {
     };
     data["name"] = cube.name().as_str().into();
     data["wanted"] = cube.is_wanted().into();
+    data["former"] = cube.has_former().into();
     data
 }
 

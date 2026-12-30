@@ -61,6 +61,11 @@ export function field(label, attributes, hint = "") {
     const explanation = hint ? element("span", { class: "hint" }, hint) : null;
     return { whole: element("label", {}, element("span", {}, label), input, explanation), input };
 }
+/** An input for many lines. */
+export function area(label, rows, placeholder = "") {
+    const input = element("textarea", { rows, required: true, spellcheck: "false", placeholder });
+    return { whole: element("label", { class: "all" }, element("span", {}, label), input), input };
+}
 let inform = () => { };
 /** Decides where messages about failures go. */
 export function informWith(show) {

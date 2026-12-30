@@ -21,6 +21,10 @@ function actions(cube: Cube, refresh: () => void): HTMLElement {
   return element(
     "div",
     { class: "buttons" },
+    cube.former && !over
+      ? button("Return to the former version", order("revertCube", `Return ${cube.name}`), "plain")
+      : null,
+    over ? null : element("a", { href: `#update/${cube.name}`, class: "button plain" }, "Update"),
     over ? start : button("Stop", order("stopCube", `Stop ${cube.name}`)),
     over
       ? null

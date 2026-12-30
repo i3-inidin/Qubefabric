@@ -32,6 +32,7 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/passkey.js", SCRIPT, "dist/passkey.js";
     "/server.js", SCRIPT, "dist/server.js";
     "/storage.js", SCRIPT, "dist/storage.js";
+    "/updates.js", SCRIPT, "dist/updates.js";
 };
 
 /// Finds a file by its address.

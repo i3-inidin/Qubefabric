@@ -126,8 +126,18 @@ export interface Overview {
     keys: string[];
     accounts: { name: string; roles: string[] }[];
     kms: { address: string; key: string } | null;
+    updates: Update[];
+    window: { times: string; ask: boolean } | null;
     logs: { folder: string; level: "fine" | "early" | "urgent" | "full"; detail: string };
   };
+}
+
+/** An update that is not over, of a Cube or of the server itself. */
+export interface Update {
+  cube: string | null;
+  detail: string;
+  begun: boolean;
+  urgent: boolean;
 }
 
 /** One Cube. What is unknown is missing. */
@@ -135,6 +145,8 @@ export interface Cube {
   name: string;
   state: "new" | "starting" | "running" | "ending" | "ended" | "waiting" | "unclear";
   wanted: boolean;
+  /** Whether the version before its latest update is still there. */
+  former: boolean;
   detail?: string;
   waiting?: string | null;
   instance?: string;

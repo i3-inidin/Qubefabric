@@ -1,6 +1,7 @@
 // The first page: how the server and all Cubes are doing.
 import { duration, size } from "./format.js";
 import { badge, element, notice, section, table } from "./page.js";
+import { hints } from "./updates.js";
 const TONES = {
     running: "good",
     starting: "busy",
@@ -62,6 +63,7 @@ export function overviewPage(overview) {
     ]);
     return [
         ...warnings(overview),
+        ...hints(overview),
         section("Cubes", element("a", { href: "#create", class: "button" }, "New Cube"), table(["Name", "State", ""], rows, "No Cube has been started here yet.")),
     ];
 }

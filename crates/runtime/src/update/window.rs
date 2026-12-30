@@ -115,7 +115,8 @@ fn minutes(text: &str) -> Option<u32> {
     let (hours, minutes) = text.split_once(':')?;
     let number = |text: &str, most: u32| {
         let digits = text.len() == 2 && text.bytes().all(|byte| byte.is_ascii_digit());
-        text.parse().ok().filter(|&number| digits && number < most)
+        let number: u32 = text.parse().ok()?;
+        (digits && number < most).then_some(number)
     };
     Some(number(hours, 24)? * 60 + number(minutes, 60)?)
 }

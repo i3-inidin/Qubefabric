@@ -4,6 +4,7 @@
 //! answers and passes on what the person confirms.
 
 mod command;
+mod cube;
 mod help;
 mod network;
 mod server;
