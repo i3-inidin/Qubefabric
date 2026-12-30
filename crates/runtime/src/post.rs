@@ -64,9 +64,10 @@ impl Post {
                     .arg(format!("--regid={ENDPOINTS}"))
                     .arg("--clear-groups")
                     .arg("--no-new-privs")
-                    .args(["--bounding-set", "--inh-caps", "--ambient-caps"].map(|set| {
-                        format!("{set}=-all,+net_bind_service")
-                    }))
+                    .args(
+                        ["--bounding-set", "--inh-caps", "--ambient-caps"]
+                            .map(|set| format!("{set}=-all,+net_bind_service")),
+                    )
                     .arg(own.with_file_name("qf-gateway"));
                 command
             }

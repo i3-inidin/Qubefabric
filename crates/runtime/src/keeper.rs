@@ -119,9 +119,7 @@ impl Keeper {
         // no longer than the thread.
         let thread = std::thread::spawn(move || {
             let network = match kind {
-                Kind::Cube(process, _) => {
-                    network::enter(process).and_then(|()| network::prepare())
-                }
+                Kind::Cube(process, _) => network::enter(process).and_then(|()| network::prepare()),
                 Kind::Gateway => Ok(()),
             };
             let started = network.and_then(|()| work.start());

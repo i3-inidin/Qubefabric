@@ -278,7 +278,10 @@ fn only_the_gateway_learns_the_way_to_the_internet() {
     // Two targets, but only one way there.
     let sheet = authority.sheet(&app, "run").unwrap();
     assert_eq!(sheet.outgoing.len(), 1);
-    assert_eq!(sheet.outgoing[0].connection, Connection::outward(app.clone()));
+    assert_eq!(
+        sheet.outgoing[0].connection,
+        Connection::outward(app.clone())
+    );
     assert!(sheet.exits.is_empty() && sheet.entries.is_empty());
     let gateway = authority.sheet(&Id::internet(), "run").unwrap();
     assert_eq!((gateway.exits.len(), gateway.entries.len()), (2, 2));
@@ -286,7 +289,10 @@ fn only_the_gateway_learns_the_way_to_the_internet() {
     assert_eq!(gateway.outgoing.len(), 2);
     let ingress = authority.sheet(&Id::ingress(), "run").unwrap();
     assert_eq!(ingress.outgoing[0].connection, site.inward());
-    assert_eq!(authority.sheet(&web, "run").unwrap().incoming, [site.inward()]);
+    assert_eq!(
+        authority.sheet(&web, "run").unwrap().incoming,
+        [site.inward()]
+    );
 
     // The ports of the websites are taken as long as there is one.
     let port = NonZeroU16::new(443).unwrap();
@@ -306,7 +312,9 @@ fn only_the_gateway_learns_the_way_to_the_internet() {
     authority.change(Change::Close(port)).unwrap();
 
     let last = exit("192.0.2.1");
-    authority.change(Change::WithdrawExit(last.clone())).unwrap();
+    authority
+        .change(Change::WithdrawExit(last.clone()))
+        .unwrap();
     assert!(authority.change(Change::WithdrawExit(last)).is_err());
     let gateway = authority.sheet(&Id::internet(), "run").unwrap();
     assert_eq!((gateway.exits.len(), gateway.entries.len()), (1, 0));

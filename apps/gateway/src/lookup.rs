@@ -58,7 +58,11 @@ fn servers(text: &str) -> Vec<SocketAddr> {
 }
 
 fn ask(server: SocketAddr, message: &[u8]) -> std::io::Result<Vec<u8>> {
-    let any = if server.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" };
+    let any = if server.is_ipv4() {
+        "0.0.0.0:0"
+    } else {
+        "[::]:0"
+    };
     let socket = UdpSocket::bind(any)?;
     // From here on, only this server can answer.
     socket.connect(server)?;
@@ -106,7 +110,9 @@ fn belongs(answer: &[u8], message: &[u8]) -> bool {
         && answer[2] & 0x80 != 0
         && match u16::from_be_bytes([answer[4], answer[5]]) {
             0 => answer[3] & 0x0F != 0,
-            _ => answer.get(HEADER..HEADER + question.len()).is_some_and(same),
+            _ => answer
+                .get(HEADER..HEADER + question.len())
+                .is_some_and(same),
         }
 }
 
@@ -124,7 +130,11 @@ mod tests {
 
     #[test]
     fn only_the_answer_to_the_own_question_counts() {
-        let message = [&[7, 7, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0][..], b"\x01a\0\0\x01\0\x01"].concat();
+        let message = [
+            &[7, 7, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0][..],
+            b"\x01a\0\0\x01\0\x01",
+        ]
+        .concat();
         let mut answer = message.clone();
         assert!(!belongs(&answer, &message));
         answer[2] |= 0x80;

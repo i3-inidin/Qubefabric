@@ -43,9 +43,7 @@ fn guide(desk: &Desk, port: NonZeroU16, visitor: TcpStream, from: &str) -> Resul
     } = entry.ok_or_else(|| Failure::new(ErrorCode::Denied, "it has just been closed"))?;
     let connection = Connection::inward(cube.clone(), *at);
     let stop = Arc::new(Stop::new()?);
-    let ticket = desk
-        .book
-        .enter(&connection, Direction::Out, &stop, now)?;
+    let ticket = desk.book.enter(&connection, Direction::Out, &stop, now)?;
     ticket.leads(Outside::Through(port))?;
     let socket = knock(&meeting_place(cube)).map_err(|_| {
         let text = format!("{cube} is not running");

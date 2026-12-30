@@ -285,9 +285,7 @@ fn internet(words: &[&str]) -> Action {
         ["allow", cube] => Action::Change(Draft::AllowInternet(target(cube, "*"))),
         ["allow", cube, "--to", to] => Action::Change(Draft::AllowInternet(target(cube, to))),
         ["withdraw", cube] => Action::Change(Draft::WithdrawInternet(target(cube, "*"))),
-        ["withdraw", cube, "--to", to] => {
-            Action::Change(Draft::WithdrawInternet(target(cube, to)))
-        }
+        ["withdraw", cube, "--to", to] => Action::Change(Draft::WithdrawInternet(target(cube, to))),
         ["list"] => Action::Ask(Command::Internet),
         ["log"] => Action::Ask(Command::ConnectionLog {
             cube: Id::internet().to_string(),

@@ -99,7 +99,10 @@ fn is_own(to: SocketAddrV4) -> bool {
 /// Whether anybody on the internet can reach this port of the server.
 fn is_open(rights: &Rights, to: SocketAddrV4) -> bool {
     let port = NonZeroU16::new(to.port());
-    rights.entries().iter().any(|entry| Some(entry.port) == port)
+    rights
+        .entries()
+        .iter()
+        .any(|entry| Some(entry.port) == port)
 }
 
 fn answer(desk: &Desk, memory: &Memory, from: &Id, message: &[u8]) -> Result<Outcome, Failure> {

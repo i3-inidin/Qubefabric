@@ -47,8 +47,14 @@ mod tests {
         );
         assert_eq!(words[..12], SIGNATURE);
         assert_eq!(words[12..16], [0x21, 0x11, 0, 12]);
-        assert_eq!(words[16..], [192, 0, 2, 1, 192, 0, 2, 2, 0x9C, 0x40, 1, 0xBB]);
-        let words = introduce("[2001:db8::1]:1".parse().unwrap(), "[2001:db8::2]:2".parse().unwrap());
+        assert_eq!(
+            words[16..],
+            [192, 0, 2, 1, 192, 0, 2, 2, 0x9C, 0x40, 1, 0xBB]
+        );
+        let words = introduce(
+            "[2001:db8::1]:1".parse().unwrap(),
+            "[2001:db8::2]:2".parse().unwrap(),
+        );
         assert_eq!((words[13], words.len()), (0x21, 16 + 36));
     }
 }

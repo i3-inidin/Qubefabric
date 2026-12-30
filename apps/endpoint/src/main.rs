@@ -63,12 +63,7 @@ fn run() -> Result<(), Failure> {
 }
 
 /// Takes over the connections of the program.
-fn work(
-    desk: &Arc<Desk>,
-    names: &Arc<Names>,
-    own: &Arc<Crowd<()>>,
-    applications: TcpListener,
-) {
+fn work(desk: &Arc<Desk>, names: &Arc<Names>, own: &Arc<Crowd<()>>, applications: TcpListener) {
     let (at, crowd, names) = (Arc::clone(desk), Arc::clone(own), Arc::clone(names));
     let accept = move || {
         let accepted = applications.accept().and_then(|(app, _)| {

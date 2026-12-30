@@ -27,7 +27,11 @@ pub fn preview_allow(rule: &Connection) -> Result<String, Failure> {
          \u{20}         They are encrypted between the two Cubes\n\
          Not       connections from {to} to {from}, and other ports"
     );
-    Ok(format!("{text}{}{}", unknown_cube(from)?, unknown_cube(to)?))
+    Ok(format!(
+        "{text}{}{}",
+        unknown_cube(from)?,
+        unknown_cube(to)?
+    ))
 }
 
 /// Says what a withdrawal means.
@@ -89,7 +93,10 @@ pub fn about(name: &Id) -> Result<String, Failure> {
 /// the internet.
 pub fn log(name: &Id) -> Result<String, Failure> {
     let (file, whose) = if name.is_internet() {
-        (internet_log(), "yet between the Cubes and the internet".to_owned())
+        (
+            internet_log(),
+            "yet between the Cubes and the internet".to_owned(),
+        )
     } else {
         let file = Cube::new(name.clone()).connections_file();
         (file, format!("yet in the latest run of {name}"))

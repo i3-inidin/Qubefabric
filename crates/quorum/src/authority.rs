@@ -118,7 +118,12 @@ impl Authority {
             .iter()
             .filter(|rule| rule.from == *service)
             .map(|rule| Grant::sign(rule, identity, state.revision, now, &key));
-        let gateway = service.is_internet();
+        // Only the gateway needs to know where Cubes may go and what is open.
+        let (exits, entries) = if service.is_internet() {
+            (state.exits.clone(), state.doors())
+        } else {
+            (Vec::new(), Vec::new())
+        };
         Ok(Sheet {
             host: state.host.clone(),
             epoch: state.epoch,
@@ -131,8 +136,8 @@ impl Authority {
                 .filter(|rule| rule.to == *service)
                 .cloned()
                 .collect(),
-            exits: gateway.then(|| state.exits.clone()).unwrap_or_default(),
-            entries: gateway.then(|| state.doors()).unwrap_or_default(),
+            exits,
+            entries,
         })
     }
 

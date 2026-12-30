@@ -60,7 +60,9 @@ impl Doors {
                 Ok(door) => drop(open.insert(entry.port, door)),
                 Err(error) => {
                     let port = entry.port;
-                    problems.push(format!("port {port} of this server cannot be opened: {error}"));
+                    problems.push(format!(
+                        "port {port} of this server cannot be opened: {error}"
+                    ));
                 }
             }
         }

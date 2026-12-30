@@ -103,7 +103,11 @@ impl<'a> Checked<'a> {
                 return Ok(Self::port(Action::OpenPort, port, words));
             }
             Order::ClosePort { port } => {
-                return Ok(Self::port(Action::ClosePort, port, vec!["port-close", port]));
+                return Ok(Self::port(
+                    Action::ClosePort,
+                    port,
+                    vec!["port-close", port],
+                ));
             }
             Order::SetKms {
                 address,

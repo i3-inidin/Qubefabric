@@ -14,7 +14,9 @@ pub fn preview_allow(exit: &Exit) -> Result<String, Failure> {
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
     let Exit { from, to } = exit;
-    let shared = if to.to_string().starts_with(|first: char| first.is_ascii_digit() || first == '*')
+    let shared = if to
+        .to_string()
+        .starts_with(|first: char| first.is_ascii_digit() || first == '*')
     {
         ""
     } else {
@@ -110,7 +112,10 @@ pub fn about(state: &State, name: &Id) -> Vec<String> {
                 site.name
             ));
         } else if from == *name {
-            lines.push(format!("may reach {to} on port {port}, for https://{}", site.name));
+            lines.push(format!(
+                "may reach {to} on port {port}, for https://{}",
+                site.name
+            ));
         }
     }
     lines

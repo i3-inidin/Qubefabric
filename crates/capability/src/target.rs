@@ -175,10 +175,7 @@ fn range(text: &str) -> Option<Result<(Ipv4Addr, u8), Failure>> {
 
 /// Reads a full name. Names are compared without regard to case.
 pub(crate) fn host(text: &str) -> Result<String, Failure> {
-    let name = text
-        .strip_suffix('.')
-        .unwrap_or(text)
-        .to_ascii_lowercase();
+    let name = text.strip_suffix('.').unwrap_or(text).to_ascii_lowercase();
     let part = |part: &str| {
         let known = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_');
         (1..=63).contains(&part.len()) && part.bytes().all(known)
@@ -212,13 +209,38 @@ mod tests {
         assert!(covers("*", "192.0.2.1", 25, &[]));
         assert!(covers("*:443", "192.0.2.1", 443, &[]));
         assert!(!covers("*:443", "192.0.2.1", 80, &[]));
-        assert!(covers("Example.org.:443", "192.0.2.1", 443, &["example.org"]));
-        assert!(!covers("example.org:443", "192.0.2.1", 80, &["example.org"]));
-        assert!(!covers("example.org", "192.0.2.1", 443, &["www.example.org"]));
+        assert!(covers(
+            "Example.org.:443",
+            "192.0.2.1",
+            443,
+            &["example.org"]
+        ));
+        assert!(!covers(
+            "example.org:443",
+            "192.0.2.1",
+            80,
+            &["example.org"]
+        ));
+        assert!(!covers(
+            "example.org",
+            "192.0.2.1",
+            443,
+            &["www.example.org"]
+        ));
         assert!(!covers("example.org", "192.0.2.1", 443, &[]));
-        assert!(covers("*.example.org", "192.0.2.1", 443, &["a.b.example.org"]));
+        assert!(covers(
+            "*.example.org",
+            "192.0.2.1",
+            443,
+            &["a.b.example.org"]
+        ));
         assert!(!covers("*.example.org", "192.0.2.1", 443, &["example.org"]));
-        assert!(!covers("*.example.org", "192.0.2.1", 443, &["badexample.org"]));
+        assert!(!covers(
+            "*.example.org",
+            "192.0.2.1",
+            443,
+            &["badexample.org"]
+        ));
         assert!(covers("192.0.2.7/24", "192.0.2.200", 1, &[]));
         assert!(!covers("192.0.2.0/24", "192.0.3.1", 1, &["example.org"]));
         assert!(covers("192.0.2.1", "192.0.2.1", 1, &[]));
@@ -228,8 +250,21 @@ mod tests {
     #[test]
     fn whatever_is_no_target_is_refused() {
         for text in [
-            "", ":", ":443", "*:0", "*:x", "example", "a..b", ".org", "*.*.org", "1.2.3",
-            "192.0.2.0/33", "[::1]:443", "https://example.org", "a b.org", "*example.org",
+            "",
+            ":",
+            ":443",
+            "*:0",
+            "*:x",
+            "example",
+            "a..b",
+            ".org",
+            "*.*.org",
+            "1.2.3",
+            "192.0.2.0/33",
+            "[::1]:443",
+            "https://example.org",
+            "a b.org",
+            "*example.org",
         ] {
             assert!(Target::parse(text).is_err(), "accepted {text:?}");
         }
@@ -237,7 +272,12 @@ mod tests {
 
     #[test]
     fn private_networks_are_not_the_internet() {
-        for text in ["10.0.0.1", "192.168.0.0/16", "127.0.0.1:80", "169.254.169.254"] {
+        for text in [
+            "10.0.0.1",
+            "192.168.0.0/16",
+            "127.0.0.1:80",
+            "169.254.169.254",
+        ] {
             let failure = Target::parse(text).unwrap_err();
             assert!(failure.is_missing_function(), "{text}");
         }

@@ -31,8 +31,8 @@ use qf_audit::{Entry, Journal, Step, Writer};
 use qf_capability::{Connection, Entry as Door, Exit};
 use qf_crypto::{Fingerprint, PublicKey};
 use qf_runtime::{
-    Cube, Manifest, Stopped, keep_gateway, output, preview_start, preview_stop, resume, revision, shut_down,
-    start, status, stop, supervise, watch,
+    Cube, Manifest, Stopped, keep_gateway, output, preview_start, preview_stop, resume, revision,
+    shut_down, start, status, stop, supervise, watch,
 };
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
@@ -77,7 +77,10 @@ fn base(words: &[&str]) -> Result<String, Failure> {
         ["log-move", _] => logs::revision(),
         ["volume-delete", cube, name] => volumes::revision(cube, name),
         ["trust"] | ["distrust", _] | ["allow" | "withdraw", ..] => server(),
-        ["internet-allow" | "internet-withdraw" | "port-open" | "port-close", ..] => server(),
+        [
+            "internet-allow" | "internet-withdraw" | "port-open" | "port-close",
+            ..,
+        ] => server(),
         [
             "account-add" | "account-remove" | "passkey-invite" | "passkey-remove",
             ..,
