@@ -37,7 +37,21 @@ async function leave() {
 function frame(page, account, content) {
     const here = page === "cube" || page === "create" ? "" : page;
     const links = PAGES.map(([target, label]) => element("a", { href: `#${target}`, ...(target === here ? { "aria-current": "page" } : {}) }, label));
-    document.body.replaceChildren(element("header", {}, element("a", { href: "#", class: "brand" }, element("img", { src: "/icon.svg", alt: "" }), "Qubefabric"), element("nav", { "aria-label": "Pages" }, ...links), element("span", { class: "quiet" }, account)), element("main", {}, ...content), element("footer", { class: "quiet" }, "Prototype, not released for operation."));
+    const parts = [
+        element("header", {}, element("a", { href: "#", class: "brand" }, element("img", { src: "/icon.svg", alt: "" }), "Qubefabric"), element("nav", { "aria-label": "Pages" }, ...links), element("span", { class: "quiet" }, account)),
+        element("main", {}, ...content),
+        element("footer", { class: "quiet" }, "Prototype, not released for operation."),
+    ];
+    // Somebody may have begun the next order before the page has caught up.
+    const dialog = earlier === location.hash ? document.querySelector("dialog") : null;
+    if (!dialog) {
+        document.body.replaceChildren(...parts);
+        return;
+    }
+    for (const old of [...document.body.children])
+        if (old !== dialog)
+            old.remove();
+    dialog.before(...parts);
 }
 function content(page, detail, overview) {
     const refresh = () => void show();
