@@ -1,0 +1,235 @@
+# Ways to and from the internet. A second network on this computer plays the
+# internet. Included by run.sh.
+# shellcheck shell=sh disable=SC2154
+
+here_is=203.0.113.1
+shop=203.0.113.2
+other_shop=203.0.113.3
+six=fd00:113::1
+ip netns add outside
+ip link add qf-test type veth peer name eth0 netns outside
+ip address add "$here_is/24" dev qf-test
+ip address add "$six/64" dev qf-test nodad
+ip link set qf-test up
+outside() { ip netns exec outside "$@"; }
+outside ip address add "$shop/24" dev eth0
+outside ip address add "$other_shop/24" dev eth0
+outside ip address add fd00:113::2/64 dev eth0 nodad
+outside ip link set eth0 up
+outside ip link set lo up
+outside python3 "$here/outside.py" "$shop" "$other_shop" >"$work/outside" 2>&1 &
+eventually grep -q ready "$work/outside"
+echo "nameserver $shop" >"$work/resolv.conf"
+mount --bind "$work/resolv.conf" "$(readlink -f /etc/resolv.conf)"
+
+within() { # within <name> <command...>: like a program in this Cube
+    target=$(pid "$1")
+    shift
+    nsenter --target "$target" --all --setuid 0 --setgid 0 "$@"
+}
+fetch() { within "$1" wget -T 5 -q -O - "$2"; }
+gets() { fetch "$1" "$2" | grep -q "$3"; }
+noted() { qf internet log 2>&1 | grep -q -- "$1"; }
+noted_in() { qf connection log "$1" 2>&1 | grep -q -- "$2"; }
+visit() { outside curl -s --max-time 5 "$@"; }
+gateway() { pgrep -x qf-gateway; }
+no_visit() { ! visit -o /dev/null "http://$here_is:$1/"; }
+qf role activate internet >/dev/null
+waiting='trap "exit 0" TERM; while :; do sleep 1; done'
+
+echo "The gateway"
+check "it is running" eventually gateway
+server_says() { qf server 2>&1 | grep -q "$1"; }
+check "the server says so" server_says "the gateway is there"
+check "it has a user number of its own" sh -c "[ \$(ps -o uid= -p \$(pgrep -x qf-gateway)) -gt 2000000000 ]"
+check "and one right, to open low ports" grep -qx 'CapEff:	0000000000000400' "/proc/$(gateway)/status"
+check "it cannot get more" grep -qx 'CapBnd:	0000000000000400' "/proc/$(gateway)/status"
+check "no port is open at first" sh -c "[ -z \"\$(ss -Hltnp | grep qf-gateway)\" ]"
+manifest box null
+refuses "no Cube can take the name of the internet" 1 start internet box
+
+echo "Without a permission"
+check "an application starts" shell app "$waiting"
+check "another one starts" shell other "$waiting"
+refuses "no name is found" 1 fetch app http://shop.example.org/
+check "the reason can be looked up" noted_in app 'asked for "shop.example.org"'
+refuses "an address leads nowhere" 1 fetch app "http://$shop/"
+check "the reason can be looked up" noted_in app "refused  "
+
+echo "One place on the internet"
+check "it is allowed" qf internet allow app --to shop.example.org:80
+check "the preview names the limit" grep -q "this goes by the address behind the name" "$work/check"
+refuses "not twice" 1 qf internet allow app --to shop.example.org:80
+listed() { qf internet list 2>&1 | grep -qx "$1"; }
+check "it is listed" listed "app -> internet, shop.example.org:80"
+check "the status says so" says app "may reach shop.example.org:80 on the internet"
+check "the page is there" gets app http://shop.example.org/ "page of $shop"
+check "for the outside it comes from this server" gets app http://shop.example.org/ "for $here_is"
+check "the log names the place" noted "opened   app -> shop.example.org ($shop:80)"
+refuses "another port is closed" 1 fetch app http://shop.example.org:81/
+check "that was noted" noted "refused  app -> shop.example.org ($shop:81): not allowed"
+refuses "another name is not found" 1 fetch app http://other.example.org/
+refuses "nor does its address help" 1 fetch app "http://$other_shop/"
+refuses "the other application still gets nothing" 1 fetch other http://shop.example.org/
+packet() { # packet <address> <port>: exit code 0 if the Cube is told at once that this is impossible
+    nsenter -t "$(pid app)" -n python3 -c '
+import socket, sys, time
+began = time.monotonic()
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as packet:
+    packet.settimeout(5)
+    try:
+        packet.connect((sys.argv[1], int(sys.argv[2])))
+        packet.send(b"x")
+        packet.recv(1)
+    except TimeoutError:
+        sys.exit("no answer")
+    except OSError as error:
+        print(error)
+sys.exit(time.monotonic() - began > 1)' "$1" "$2"
+}
+check "other protocols are refused at once" packet "$shop" 123
+
+echo "Everything on the internet"
+check "it is allowed" qf internet allow other
+check "a name works" gets other http://other.example.org/ "page of $other_shop"
+check "an address works" gets other "http://$shop:81/" "page of $shop"
+python3 -m http.server --bind "$here_is" 8099 >/dev/null 2>&1 &
+private=$!
+eventually curl -s -o /dev/null "http://$here_is:8099/"
+refuses "but not this server itself" 1 fetch other "http://$here_is:8099/"
+check "that was noted" noted "this is the server itself"
+refuses "nor a private network" 1 fetch other http://inside.example.org/
+check "that was noted" noted "a private network as a target: not available yet"
+refuses "nor the place where clouds hand out secrets" 1 fetch other http://169.254.169.254/
+refuses "a private network cannot be allowed" 3 qf internet allow other --to 10.0.0.0/8
+long() { # asks for an answer that does not fit into one packet, like a resolver does
+    nsenter -t "$(pid other)" -n python3 -c '
+import socket, struct
+question = b"\x12\x34\x01\x00\x00\x01\0\0\0\0\0\0\x04long\x07example\x03org\0\0\x10\0\x01"
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as packet:
+    packet.settimeout(5)
+    packet.connect(("198.19.0.53", 53))
+    packet.send(question)
+    reply = packet.recv(4096)
+    assert reply[:2] == question[:2] and reply[2] & 2 and len(reply) <= 512, reply
+with socket.create_connection(("198.19.0.53", 53), 5) as line:
+    line.sendall(struct.pack("!H", len(question)) + question)
+    file = line.makefile("rb")
+    reply = file.read(struct.unpack("!H", file.read(2))[0])
+    assert reply[:2] == question[:2] and len(reply) > 2000, reply'
+}
+check "a long answer about a name arrives completely" long
+
+echo "Withdrawal"
+hold() { # hold <name> <file>: opens a line that stays, and says how it ended
+    nsenter -t "$(pid "$1")" -n python3 -u -c '
+import socket, sys
+line = socket.create_connection((sys.argv[1], 7000), 5)
+print(line.recv(6).decode(), end="")
+try:
+    print("data" if line.recv(1) else "a regular end")
+except ConnectionResetError:
+    print("an error")' "$shop" >"$2" 2>&1 &
+    held=$!
+    eventually grep -q hello "$2"
+}
+hold other "$work/held"
+check "a connection is open" grep -q hello "$work/held"
+check "a further permission does not disturb it" qf internet allow other --to "$shop"
+check "the wide one is withdrawn" qf internet withdraw other
+check "what is still allowed remains" grep -q "Ended     0 open connections" "$work/check"
+check "it was not cut off" kill -0 "$held"
+check "the narrow one is withdrawn" qf internet withdraw other --to "$shop"
+check "the connection has ended" grep -qx "Ended     1 open connections, none is left" "$work/check"
+wait "$held"
+check "for the program that was an error" grep -qx "an error" "$work/held"
+refuses "nothing is reachable any more" 1 fetch other "http://$shop/"
+
+echo "Open ports"
+manifest web null
+check "a web server starts" start web web
+check "nobody gets in" no_visit 80
+refuses "a port in use is noticed" 1 qf port open 8099 --to web:8080
+check "the reason is named" grep -q "another program of this server uses port 8099" "$work/answer"
+kill "$private"
+check "a port is opened" qf port open 80 --to web:8080
+check "a visitor gets the page" eventually sh -c "ip netns exec outside curl -s --max-time 5 http://$here_is/ | grep -q nginx"
+check "also with IPv6" sh -c "ip netns exec outside curl -g -s --max-time 5 'http://[$six]/' | grep -q nginx"
+check "the log names the visitor" noted "opened   port 80 -> web:8080, visitor $shop"
+check "the status says so" says web "reachable from the internet, port 80 of this server leads to its port 8080"
+refuses "it cannot be opened twice" 1 qf port open 80 --to app:80
+check "many visitors at once are served" sh -c "ip netns exec outside curl -s -Z --parallel-immediate --parallel-max 100 -o /dev/null -w '%{http_code}\n' 'http://$here_is/?[1-300]' | grep -c 200 | grep -qx 300"
+
+echo "The address of a visitor"
+check "a program that writes down what it gets" shell box \
+    'trap "exit 0" TERM; nc -l -p 9000 | hexdump -C & while :; do sleep 1; done'
+check "a port with the PROXY protocol is opened" qf port open 9000 --to box:9000 --proxy-protocol
+# shellcheck disable=SC2016 # for the other shell
+outside bash -c 'exec 3<>"/dev/tcp/$0/9000"; echo hi >&3; sleep 1' "$here_is"
+visitor_known() { qf cube log box 2>&1 | grep -q "21 11 00 0c  *cb 00 71 02\|cb 00 71 02 cb 00 71 01"; }
+check "the program knows the visitor" eventually visitor_known
+
+echo "Failures"
+hold_visit() { # a visitor who stays
+    outside python3 -u -c '
+import socket, sys
+line = socket.create_connection((sys.argv[1], 80), 5)
+line.sendall(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+print("hello" if line.recv(100000) else "nothing")
+line.settimeout(60)
+try:
+    while line.recv(100000):
+        pass
+    print("a regular end")
+except ConnectionResetError:
+    print("an error")' "$here_is" >"$1" 2>&1 &
+    held=$!
+    eventually grep -q hello "$1"
+}
+hold_visit "$work/visit"
+kill "$service"
+wait "$service" 2>/dev/null
+check "without the services visitors are still served" sh -c "ip netns exec outside curl -s --max-time 5 http://$here_is/ | grep -q nginx"
+check "and nobody is cut off" kill -0 "$held"
+serve
+login >/dev/null
+qf role activate internet >/dev/null
+qf role activate operation >/dev/null
+check "it is still the same gateway" kill -0 "$held"
+kill -KILL "$(gateway)"
+wait "$held"
+check "if the gateway is lost, a visitor notices" grep -qE "an error" "$work/visit"
+check "it is replaced" eventually sh -c "ip netns exec outside curl -s --max-time 5 http://$here_is/ | grep -q nginx"
+check "a Cube reaches the internet again" eventually gets app http://shop.example.org/ "page of $shop"
+pkill -KILL -f '[q]f-runtime gateway'
+check "the same if its supervisor is lost" eventually sh -c "ip netns exec outside curl -s --max-time 5 http://$here_is/ | grep -q nginx"
+check "a Cube reaches the internet again" eventually gets app http://shop.example.org/ "page of $shop"
+
+echo "Closing"
+hold_visit "$work/visit"
+check "the port is closed" qf port close 80
+check "the visitor was cut off" grep -qE "Ended     [1-9][0-9]* open connections, none is left" "$work/check"
+wait "$held"
+check "they noticed" grep -qE "an error" "$work/visit"
+check "nobody gets in any more" no_visit 80
+check "the port is free for others" sh -c "! ss -Hltn 'sport = 80' | grep ."
+qf audit --last 100 >"$work/audit" 2>&1
+check "opening is in the audit" grep -q "open-port  port 80  done" "$work/audit"
+check "closing as well" grep -q "close-port  port 80  done" "$work/audit"
+check "and the way out" grep -q "allow-internet  app -> internet, shop.example.org:80  done" "$work/audit"
+
+echo "Speed on this machine, for information"
+qf port open 80 --to web:8080 >/dev/null
+from=$(date +%s%N)
+visit -Z --parallel-max 20 -o /dev/null "http://$here_is/?[1-500]"
+echo "        500 pages for 20 visitors: $((($(date +%s%N) - from) / 1000000)) ms"
+qf port close 80 >/dev/null
+qf port close 9000 >/dev/null
+qf internet withdraw app --to shop.example.org:80 >/dev/null
+for name in app other box web; do
+    check "$name stops" qf cube stop "$name"
+done
+umount "$(readlink -f /etc/resolv.conf)"
+ip link delete qf-test
+ip netns pids outside | xargs -r kill
+ip netns delete outside

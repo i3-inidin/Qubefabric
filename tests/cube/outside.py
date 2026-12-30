@@ -1,0 +1,100 @@
+"""A small imitation of the internet for tests: name server, pages, a line that stays open.
+
+Usage: outside.py <address> <second address>
+"""
+
+import http.server
+import socket
+import struct
+import sys
+import threading
+
+FIRST, SECOND = sys.argv[1:3]
+NAMES = {
+    "shop.example.org": FIRST,
+    "other.example.org": SECOND,
+    "inside.example.org": "10.0.0.1",
+}
+
+
+def answer(message, whole):
+    """The answer to a question. Without `whole`, a long one is cut short."""
+    end = message.index(b"\0", 12) + 5
+    question = message[12:end]
+    labels, at = [], 0
+    while question[at]:
+        labels.append(question[at + 1 : at + 1 + question[at]].decode())
+        at += 1 + question[at]
+    name = ".".join(labels).lower()
+    kind = struct.unpack("!H", question[-4:-2])[0]
+    records = []
+    if name in NAMES and kind == 1:
+        records = [socket.inet_aton(NAMES[name])]
+    elif name == "long.example.org" and kind == 16:
+        records = [b"\xc8" + b"x" * 200] * 10
+    known = name in NAMES or name == "long.example.org"
+    cut = len(records) > 1 and not whole
+    flags = 0x8180 | (0x0200 if cut else 0) | (0 if known else 3)
+    head = message[:2] + struct.pack("!5H", flags, 1, 0 if cut else len(records), 0, 0)
+    body = b"".join(
+        b"\xc0\x0c" + struct.pack("!HHIH", kind, 1, 60, len(data)) + data for data in records
+    )
+    return head + question + (b"" if cut else body)
+
+
+def names_in_packets():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
+        server.bind((FIRST, 53))
+        while True:
+            message, sender = server.recvfrom(4096)
+            server.sendto(answer(message, False), sender)
+
+
+def names_in_lines(line):
+    length = struct.unpack("!H", line.recv(2))[0]
+    reply = answer(line.recv(length), True)
+    line.sendall(struct.pack("!H", len(reply)) + reply)
+    line.close()
+
+
+def stay(line):
+    """Greets and then waits until the other side goes."""
+    line.sendall(b"hello\n")
+    line.recv(1)
+    line.close()
+
+
+def lines(port, serve):
+    with socket.create_server((FIRST, port)) as server:
+        while True:
+            line, _ = server.accept()
+            threading.Thread(target=serve, args=(line,), daemon=True).start()
+
+
+class Page(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = f"page of {self.server.server_address[0]} for {self.client_address[0]}\n".encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_):
+        pass
+
+
+def pages(address, port):
+    http.server.ThreadingHTTPServer((address, port), Page).serve_forever()
+
+
+for work in [
+    (names_in_packets,),
+    (lines, 53, names_in_lines),
+    (lines, 7000, stay),
+    (pages, FIRST, 80),
+    (pages, FIRST, 81),
+    (pages, SECOND, 80),
+]:
+    threading.Thread(target=work[0], args=work[1:], daemon=True).start()
+print("ready", flush=True)
+threading.Event().wait()
