@@ -10,6 +10,7 @@ use qf_volume::Opened;
 
 use crate::cube::Cube;
 use crate::manifest::Manifest;
+use crate::settings::settings;
 use crate::spec::{self, Plan};
 use crate::{network, unpack, user};
 
@@ -49,7 +50,9 @@ pub(crate) fn build(
     for volume in volumes {
         volume.hand_over(first_user + user.user, first_user + user.group)?;
     }
+    let settings = settings(cube.name(), first_user + user.group)?;
     let plan = Plan {
+        settings: settings.as_deref(),
         name: cube.name(),
         instance,
         manifest,

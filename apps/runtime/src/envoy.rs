@@ -1,0 +1,287 @@
+//! Settings for Envoy, the program that receives the visitors of websites.
+//!
+//! It reads them from files and notices when they are replaced. Only the names
+//! change, so nobody is interrupted when a website is added.
+
+use qf_capability::Site;
+use serde_json::{Value, json};
+
+/// Where the Cube finds them.
+const FOLDER: &str = "/etc/envoy";
+const TYPES: &str = "type.googleapis.com/envoy";
+/// Each visitor needs two of the 1024 connections a program may have.
+const VISITORS: u32 = 450;
+
+/// A website with its certificate and private key in PEM form.
+pub struct Ready {
+    /// The website.
+    pub site: Site,
+    /// The certificate and those that vouch for it.
+    pub certificate: String,
+    /// Its private key.
+    pub key: String,
+}
+
+/// The files for these websites, by name.
+pub fn files(sites: &[Ready]) -> Vec<(&'static str, Vec<u8>)> {
+    let list = |resources: Vec<Value>| json!({ "resources": resources });
+    let mut places: Vec<(String, Value)> = sites.iter().map(|one| place(&one.site)).collect();
+    // Two websites can lead to the same pages.
+    places.sort_by(|one, other| one.0.cmp(&other.0));
+    places.dedup_by(|one, other| one.0 == other.0);
+    let places = places.into_iter().map(|(_, place)| place).collect();
+    let doors = if sites.is_empty() {
+        Vec::new()
+    } else {
+        vec![plain(sites), secure(sites)]
+    };
+    [
+        // First where requests go, then who may send some.
+        ("clusters.json", list(places)),
+        ("listeners.json", list(doors)),
+        // Valid as YAML as well. The image expects this name.
+        ("envoy.yaml", start()),
+    ]
+    .map(|(name, value)| (name, value.to_string().into_bytes()))
+    .into()
+}
+
+/// What Envoy reads once, when it starts.
+fn start() -> Value {
+    let from = |file: &str| {
+        json!({
+            "resource_api_version": "V3",
+            "path_config_source": {
+                "path": format!("{FOLDER}/{file}"),
+                "watched_directory": { "path": FOLDER }
+            }
+        })
+    };
+    let limit = format!(
+        "{TYPES}.extensions.resource_monitors.downstream_connections.v3.DownstreamConnectionsConfig"
+    );
+    json!({
+        "node": { "id": "ingress", "cluster": "qubefabric" },
+        "dynamic_resources": {
+            "cds_config": from("clusters.json"),
+            "lds_config": from("listeners.json")
+        },
+        "overload_manager": {
+            "resource_monitors": [{
+                "name": "envoy.resource_monitors.global_downstream_max_connections",
+                "typed_config": {
+                    "@type": limit,
+                    "max_active_downstream_connections": VISITORS
+                }
+            }]
+        }
+    })
+}
+
+/// Where the pages of a website come from. The name is looked up like in any
+/// other Cube, and the way there is encrypted by the endpoints.
+fn place(site: &Site) -> (String, Value) {
+    let name = format!("{}:{}", site.cube, site.port);
+    let options = format!("{TYPES}.extensions.upstreams.http.v3.HttpProtocolOptions");
+    let value = json!({
+        "@type": format!("{TYPES}.config.cluster.v3.Cluster"),
+        "name": name,
+        "type": "STRICT_DNS",
+        "dns_lookup_family": "V4_ONLY",
+        "connect_timeout": "5s",
+        "typed_extension_protocol_options": {
+            "envoy.extensions.upstreams.http.v3.HttpProtocolOptions": {
+                "@type": options,
+                // Most web servers give up unused connections after a minute.
+                "common_http_protocol_options": { "idle_timeout": "30s" },
+                "explicit_http_config": { "http_protocol_options": {} }
+            }
+        },
+        "load_assignment": {
+            "cluster_name": name,
+            "endpoints": [{ "lb_endpoints": [{ "endpoint": { "address": { "socket_address": {
+                "address": site.cube.as_str(), "port_value": site.port.get()
+            } } } }] }]
+        }
+    });
+    (name, value)
+}
+
+fn listener(name: &str, port: u16, inspect: bool, chains: &Value) -> Value {
+    // The gateway tells who the visitor is.
+    let mut filters = vec![json!({
+        "name": "envoy.filters.listener.proxy_protocol",
+        "typed_config": {
+            "@type": format!("{TYPES}.extensions.filters.listener.proxy_protocol.v3.ProxyProtocol")
+        }
+    })];
+    if inspect {
+        filters.push(json!({
+            "name": "envoy.filters.listener.tls_inspector",
+            "typed_config": {
+                "@type": format!("{TYPES}.extensions.filters.listener.tls_inspector.v3.TlsInspector")
+            }
+        }));
+    }
+    json!({
+        "@type": format!("{TYPES}.config.listener.v3.Listener"),
+        "name": name,
+        "address": { "socket_address": { "address": "0.0.0.0", "port_value": port } },
+        "per_connection_buffer_limit_bytes": 32768,
+        "listener_filters": filters,
+        "filter_chains": chains
+    })
+}
+
+/// Sends everybody on to the encrypted website.
+fn plain(sites: &[Ready]) -> Value {
+    let names: Vec<String> = sites.iter().flat_map(|one| names(&one.site)).collect();
+    let hosts = json!([{
+        "name": "plain", "domains": names,
+        "routes": [{
+            "match": { "prefix": "/" },
+            "redirect": { "https_redirect": true, "port_redirect": 443 }
+        }]
+    }]);
+    let [entry, _] = Site::entries();
+    listener("plain", entry.at.get(), false, &json!([{ "filters": [pages("plain", &hosts)] }]))
+}
+
+/// Each name proves itself with its own certificate. Whoever asks for another
+/// one is turned away before anything else happens.
+fn secure(sites: &[Ready]) -> Value {
+    let chains: Vec<Value> = sites.iter().map(chain).collect();
+    let [_, entry] = Site::entries();
+    listener("secure", entry.at.get(), true, &chains.into())
+}
+
+fn chain(ready: &Ready) -> Value {
+    let site = &ready.site;
+    let hosts = json!([{
+        "name": site.name, "domains": names(site),
+        "routes": [{
+            "match": { "prefix": "/" },
+            "route": {
+                "cluster": format!("{}:{}", site.cube, site.port),
+                // The pages decide how long an answer takes.
+                "timeout": "0s",
+                "retry_policy": { "retry_on": "connect-failure,refused-stream", "num_retries": 2 }
+            }
+        }]
+    }]);
+    let tls = format!("{TYPES}.extensions.transport_sockets.tls.v3.DownstreamTlsContext");
+    json!({
+        "name": site.name,
+        "filter_chain_match": { "server_names": [site.name] },
+        "transport_socket": {
+            "name": "envoy.transport_sockets.tls",
+            "typed_config": {
+                "@type": tls,
+                "common_tls_context": {
+                    "tls_params": {
+                        "tls_minimum_protocol_version": "TLSv1_3",
+                        "tls_maximum_protocol_version": "TLSv1_3",
+                        // The first one withstands quantum computers. Browsers
+                        // that do not know it yet use the second one.
+                        "ecdh_curves": ["X25519MLKEM768", "X25519"]
+                    },
+                    "tls_certificates": [{
+                        "certificate_chain": { "inline_string": ready.certificate },
+                        "private_key": { "inline_string": ready.key }
+                    }],
+                    "alpn_protocols": ["h2", "http/1.1"]
+                }
+            }
+        },
+        "filters": [pages(&site.name, &hosts)]
+    })
+}
+
+/// How requests are read and passed on.
+fn pages(name: &str, hosts: &Value) -> Value {
+    let http = format!("{TYPES}.extensions.filters.network.http_connection_manager.v3");
+    let router = format!("{TYPES}.extensions.filters.http.router.v3.Router");
+    let log = format!("{TYPES}.extensions.access_loggers.stream.v3.StdoutAccessLog");
+    json!({
+        "name": "envoy.filters.network.http_connection_manager",
+        "typed_config": {
+            "@type": format!("{http}.HttpConnectionManager"),
+            "stat_prefix": name,
+            // The pages learn the address of the visitor from the usual header,
+            // and nobody can bring one along.
+            "use_remote_address": true,
+            "normalize_path": true,
+            "server_header_transformation": "PASS_THROUGH",
+            "request_headers_timeout": "10s",
+            "stream_idle_timeout": "300s",
+            "common_http_protocol_options": { "idle_timeout": "300s" },
+            "http2_protocol_options": {
+                "max_concurrent_streams": 100,
+                "initial_stream_window_size": 65536,
+                "initial_connection_window_size": 1_048_576
+            },
+            "upgrade_configs": [{ "upgrade_type": "websocket" }],
+            "access_log": [{
+                "name": "envoy.access_loggers.stdout",
+                "typed_config": {
+                    "@type": log,
+                    "log_format": { "text_format_source": { "inline_string":
+                        "%START_TIME% %DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT% %RESPONSE_CODE% \
+                         %REQ(:METHOD)% %REQ(:AUTHORITY)% %REQ(:PATH)% %BYTES_SENT% B \
+                         %DURATION% ms %RESPONSE_FLAGS%\n"
+                    } }
+                }
+            }],
+            "route_config": { "name": name, "virtual_hosts": hosts },
+            "http_filters": [{
+                "name": "envoy.filters.http.router",
+                "typed_config": { "@type": router }
+            }]
+        }
+    })
+}
+
+/// Some programs add the port to the name.
+fn names(site: &Site) -> Vec<String> {
+    vec![site.name.clone(), format!("{}:*", site.name)]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ready(name: &str, cube: &str) -> Ready {
+        Ready {
+            site: Site::parse(name, cube, "8080").unwrap(),
+            certificate: format!("certificate of {name}"),
+            key: format!("key of {name}"),
+        }
+    }
+
+    fn file(sites: &[Ready], name: &str) -> Value {
+        let files = files(sites);
+        let data = &files.iter().find(|file| file.0 == name).unwrap().1;
+        serde_json::from_slice(data).unwrap()
+    }
+
+    #[test]
+    fn each_name_has_its_own_certificate_and_pages() {
+        let sites = [ready("a.example.org", "web"), ready("b.example.org", "web")];
+        let listeners = file(&sites, "listeners.json");
+        let secure = &listeners["resources"][1];
+        assert_eq!(secure["address"]["socket_address"]["port_value"], 8443);
+        let chains = secure["filter_chains"].as_array().unwrap();
+        assert_eq!(chains.len(), 2);
+        assert_eq!(chains[1]["filter_chain_match"]["server_names"][0], "b.example.org");
+        assert!(chains[1].to_string().contains("key of b.example.org"));
+        assert!(!chains[1].to_string().contains("a.example.org"));
+        let clusters = file(&sites, "clusters.json");
+        assert_eq!(clusters["resources"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn without_a_website_nobody_is_received() {
+        let listeners = file(&[], "listeners.json");
+        assert_eq!(listeners["resources"], json!([]));
+    }
+}

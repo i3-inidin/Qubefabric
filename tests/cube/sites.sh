@@ -1,0 +1,99 @@
+# Websites with certificates. Continues where internet.sh has ended.
+# shellcheck shell=sh disable=SC2154
+
+ca() { # ca <file> <days> <names...>: a certificate from an authority made for these tests
+    file=$work/$1
+    days=$2
+    shift 2
+    names=$(for name in "$@"; do printf 'DNS:%s,' "$name"; done)
+    openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=$1" \
+        -addext "subjectAltName=${names%,}" -keyout "$file.key" -out "$file.csr" 2>/dev/null
+    openssl x509 -req -in "$file.csr" -CA "$work/ca.pem" -CAkey "$work/ca.key" -days "$days" \
+        -copy_extensions copyall -out "$file.pem" 2>/dev/null
+    chmod 644 "$file.key"
+}
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/O=Authority for tests" \
+    -days 30 -keyout "$work/ca.key" -out "$work/ca.pem" 2>/dev/null
+ca www 80 www.example.org
+ca blog 80 "*.example.org"
+ca next 90 www.example.org
+site() { # site <name> <curl arguments...>: a visitor of this website
+    name=$1
+    shift
+    visit --cacert "$work/ca.pem" --resolve "$name:443:$here_is" --resolve "$name:80:$here_is" "$@"
+}
+serves() { site "$1" "https://$1/" | grep -q "$2"; }
+serial() { # serial <name>: number of the certificate a visitor gets
+    outside openssl s_client -connect "$here_is:443" -servername "$1" </dev/null 2>/dev/null |
+        openssl x509 -noout -serial
+}
+of_file() { openssl x509 -noout -serial -in "$work/$1.pem"; }
+sites() { qf site list 2>&1 | grep -q -- "$1"; }
+
+echo "A website"
+manifest web null
+check "the pages are there" start web web
+accept envoy "$work/operator.pem" --offline >/dev/null
+manifest envoy null
+jq '.memoryMib = 256' "$work/envoy.json" >"$work/ingress.json"
+refuses "a certificate for another name is refused" 1 qf site add shop.example.net --to web:8080 \
+    --certificate "$work/www.pem" --key "$work/www.key"
+check "the reason is named" grep -q "not made for shop.example.net" "$work/answer"
+refuses "a key that does not belong to it as well" 1 qf site add www.example.org --to web:8080 \
+    --certificate "$work/www.pem" --key "$work/blog.key"
+check "it is published" qf site add www.example.org --to web:8080 \
+    --certificate "$work/www.pem" --key "$work/www.key"
+check "the preview names the authority" grep -q "certificate from Authority for tests, valid for 79 more days" "$work/check"
+check "that nobody receives the visitors yet is said" grep -q "the Cube ingress is not running" "$work/check"
+check "the Cube that receives them starts" qf cube start ingress --manifest "$work/ingress.json" --images "$images/envoy"
+check "a visitor gets the pages" patiently serves www.example.org nginx
+check "over HTTP/2" test "$(site www.example.org -o /dev/null -w '%{http_version}' https://www.example.org/)" = 2
+pq() { site www.example.org --curves X25519MLKEM768 -o /dev/null https://www.example.org/; }
+check "with a key exchange that withstands quantum computers" pq
+older() { site www.example.org --tls-max 1.2 -o /dev/null https://www.example.org/; }
+refuses "older encryption is refused" 35 older
+check "without encryption they are sent on" test \
+    "$(site www.example.org -o /dev/null -w '%{http_code} %{redirect_url}' http://www.example.org/x)" = "301 https://www.example.org/x"
+stranger() { ! site other.example.org -o /dev/null https://other.example.org/; }
+check "another name gets nothing" stranger
+known() { qf cube log web 2>&1 | grep -q "\"$shop\""; }
+check "the pages learn the address of the visitor" eventually known
+recorded() { qf cube log ingress 2>&1 | grep -q "$shop 200 GET www.example.org /"; }
+check "the visit is recorded" patiently recorded
+check "it is listed" sites "https://www.example.org -> web:8080  certificate valid for 79 more days"
+check "the status names it" says web "shows https://www.example.org, reachable for ingress on port 8080"
+
+echo "Changes without an interruption"
+check "a second website starts" shell box "mkdir /tmp/pages; echo another page >/tmp/pages/index.html; exec httpd -f -p 8000 -h /tmp/pages"
+outside curl -s --cacert "$work/ca.pem" --resolve "www.example.org:443:$here_is" --max-time 60 \
+    --limit-rate 20k -o "$work/large" "https://www.example.org/?[1-400]" &
+visitor=$!
+check "it is published" qf site add blog.example.org --to box:8000 \
+    --certificate "$work/blog.pem" --key "$work/blog.key"
+check "it works" patiently serves blog.example.org "another page"
+check "the first one still does" serves www.example.org nginx
+check "the certificate is replaced" qf site certificate www.example.org \
+    --certificate "$work/next.pem" --key "$work/next.key"
+renewed() { [ "$(serial www.example.org)" = "$(of_file next)" ]; }
+check "new visitors get the new one" patiently renewed
+check "the other website keeps its own" test "$(serial blog.example.org)" = "$(of_file blog)"
+check "a visitor of the first one noticed nothing" wait "$visitor"
+private_key() { grep -rlF "$(sed -n 2p "$work/next.key")" /var/lib/qubefabric-prototype /run/qubefabric-prototype; }
+private_key >"$work/places" 2>/dev/null
+check "its private key lies in no Cube" sh -c "! grep '/cubes/' '$work/places'"
+check "the Cube that receives visitors stops" qf cube stop ingress
+check "it starts again" qf cube start ingress --manifest "$work/ingress.json" --images "$images/envoy"
+check "both websites are there" patiently serves www.example.org nginx
+check "the second one as well" patiently serves blog.example.org "another page"
+
+echo "The end of a website"
+check "it is removed" qf site remove www.example.org
+gone() { ! site www.example.org -o /dev/null https://www.example.org/; }
+check "nobody gets it any more" patiently gone
+check "the other one still works" serves blog.example.org "another page"
+check "the last one is removed" qf site remove blog.example.org
+check "the ports are closed" sh -c "! ss -Hltn 'sport = 443 or sport = 80' | grep ."
+check "no certificate is left" sh -c "! ls /var/lib/qubefabric-prototype/sites | grep -v lock"
+for name in ingress web box; do
+    check "$name stops" qf cube stop "$name"
+done

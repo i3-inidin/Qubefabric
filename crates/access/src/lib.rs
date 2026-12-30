@@ -94,6 +94,12 @@ pub enum Action {
     OpenPort,
     /// Close the port.
     ClosePort,
+    /// Publish a website.
+    AddSite,
+    /// Replace its certificate.
+    SetCertificate,
+    /// End it.
+    RemoveSite,
     /// Connect the server to a KMS.
     SetKms,
     /// Delete a volume with its data.
@@ -134,8 +140,8 @@ impl Action {
             Self::DistrustKey => (Role::ImageTrust, false, true),
             Self::Allow => (Role::Connections, true, false),
             Self::Withdraw => (Role::Connections, false, true),
-            Self::AllowExit | Self::OpenPort => (Role::Internet, true, false),
-            Self::WithdrawExit | Self::ClosePort => (Role::Internet, false, true),
+            Self::AllowExit | Self::OpenPort | Self::AddSite | Self::SetCertificate => (Role::Internet, true, false),
+            Self::WithdrawExit | Self::ClosePort | Self::RemoveSite => (Role::Internet, false, true),
             Self::SetKms => (Role::Keys, true, false),
             Self::DeleteVolume => (Role::DataDeletion, true, false),
             // Solves the very problem that nothing can be recorded.
@@ -165,6 +171,9 @@ impl Action {
             Self::WithdrawExit => "withdraw-internet",
             Self::OpenPort => "open-port",
             Self::ClosePort => "close-port",
+            Self::AddSite => "add-website",
+            Self::SetCertificate => "set-certificate",
+            Self::RemoveSite => "remove-website",
             Self::SetKms => "set-kms",
             Self::DeleteVolume => "delete-volume",
             Self::MoveLogs => "move-logs",
@@ -212,6 +221,9 @@ mod tests {
             Action::WithdrawExit,
             Action::OpenPort,
             Action::ClosePort,
+            Action::AddSite,
+            Action::SetCertificate,
+            Action::RemoveSite,
             Action::SetKms,
             Action::DeleteVolume,
             Action::MoveLogs,

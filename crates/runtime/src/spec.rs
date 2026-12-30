@@ -5,12 +5,15 @@
 //! to the folders and volumes named in the manifest. Nothing here depends on wishes of the
 //! image: it only supplies the program, user, folder and environment.
 
+use std::path::Path;
+
 use qf_supply::Defaults;
 use qf_types::{ErrorCode, Failure, Id};
 use qf_volume::Opened;
 use serde_json::{Value, json};
 
 use crate::manifest::Manifest;
+use crate::settings::PLACE;
 use crate::unpack::USERS;
 use crate::user::User;
 
@@ -43,6 +46,8 @@ pub(crate) struct Plan<'a> {
     pub(crate) instance: &'a str,
     pub(crate) manifest: &'a Manifest,
     pub(crate) volumes: &'a [Opened],
+    /// Folder with settings that the server writes for the program.
+    pub(crate) settings: Option<&'a Path>,
     pub(crate) defaults: &'a Defaults,
     pub(crate) user: User,
     pub(crate) first_user: u32,
@@ -88,7 +93,7 @@ pub(crate) fn describe(plan: &Plan<'_>) -> Result<Value, Failure> {
                 { "type": "RLIMIT_NOFILE", "soft": 1024, "hard": 65536 }
             ]
         },
-        "mounts": mounts(plan.manifest, plan.volumes),
+        "mounts": mounts(plan),
         "linux": {
             "namespaces": [
                 { "type": "user" }, { "type": "pid" }, { "type": "network" }, { "type": "ipc" },
@@ -116,7 +121,7 @@ pub(crate) fn cgroup(instance: &str) -> String {
     format!("/qubefabric-prototype/{instance}")
 }
 
-fn mounts(manifest: &Manifest, volumes: &[Opened]) -> Vec<Value> {
+fn mounts(plan: &Plan<'_>) -> Vec<Value> {
     let memory = |target: &str, options: &[&str], size: String| {
         let mut options: Vec<String> = options.iter().map(|&text| text.to_owned()).collect();
         options.push(size);
@@ -140,15 +145,22 @@ fn mounts(manifest: &Manifest, volumes: &[Opened]) -> Vec<Value> {
         memory("/dev/shm", &closed, "size=16m".to_owned()),
     ];
     mounts.extend(
-        manifest
+        plan.manifest
             .writable
             .iter()
             .map(|folder| memory(&folder.path, &closed, format!("size={}m", folder.size_mib))),
     );
-    mounts.extend(volumes.iter().map(|volume| {
+    mounts.extend(plan.volumes.iter().map(|volume| {
         json!({
             "destination": volume.path, "type": "bind", "source": volume.source,
             "options": ["bind", "rw", "nosuid", "nodev", "noexec"]
+        })
+    }));
+    // Last, so that nothing else can cover them.
+    mounts.extend(plan.settings.map(|folder| {
+        json!({
+            "destination": PLACE, "type": "bind", "source": folder,
+            "options": ["bind", "ro", "nosuid", "nodev", "noexec"]
         })
     }));
     mounts
@@ -180,6 +192,7 @@ mod tests {
             name: &Id::parse("web").unwrap(),
             instance: "web-1",
             volumes: &[],
+            settings: None,
             manifest: &manifest,
             defaults: &Defaults::default(),
             user: User {

@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::path::Path;
 
 use qf_access::{Action, Role};
-use qf_capability::{Connection, Entry, Exit};
+use qf_capability::{Connection, Entry, Exit, Site};
 use qf_crypto::Fingerprint;
 use qf_protocol::{Order, exit};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
@@ -109,6 +109,29 @@ impl<'a> Checked<'a> {
                     vec!["port-close", port],
                 ));
             }
+            Order::AddSite {
+                name,
+                cube,
+                port,
+                certificate,
+                key,
+            } => {
+                Site::parse(name, cube, port)?;
+                let words = vec!["site-add", name, cube, port];
+                return Self::site(Action::AddSite, name, words, Some([certificate, key]));
+            }
+            Order::SetCertificate {
+                name,
+                certificate,
+                key,
+            } => {
+                let words = vec!["site-certificate", name];
+                let proof = Some([certificate, key]);
+                return Self::site(Action::SetCertificate, name, words, proof);
+            }
+            Order::RemoveSite { name } => {
+                return Self::site(Action::RemoveSite, name, vec!["site-remove", name], None);
+            }
             Order::SetKms {
                 address,
                 authority,
@@ -212,6 +235,24 @@ impl<'a> Checked<'a> {
             target: Exit::parse(cube, to)?.to_string(),
             words: words.to_vec(),
             input: Cow::default(),
+        })
+    }
+
+    fn site(
+        action: Action,
+        name: &str,
+        words: Vec<&'a str>,
+        proof: Option<[&String; 2]>,
+    ) -> Result<Self, Failure> {
+        let input = proof.map(|[certificate, key]| {
+            let fields = json!({ "certificate": certificate, "key": key });
+            fields.to_string().into_bytes()
+        });
+        Ok(Self {
+            action,
+            target: format!("website {}", Site::name(name)?),
+            words,
+            input: input.unwrap_or_default().into(),
         })
     }
 

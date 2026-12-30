@@ -5,6 +5,7 @@
 
 mod command;
 mod help;
+mod network;
 mod server;
 mod session;
 mod terminal;
@@ -81,6 +82,23 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
             proxy_protocol,
         },
         Draft::ClosePort(port) => Order::ClosePort { port },
+        Draft::AddSite {
+            name,
+            to: [cube, port],
+            proof: [certificate, key],
+        } => Order::AddSite {
+            name,
+            cube,
+            port,
+            certificate: read(&certificate, "certificate")?,
+            key: read(&key, "private key")?,
+        },
+        Draft::SetCertificate(name, [certificate, key]) => Order::SetCertificate {
+            name,
+            certificate: read(&certificate, "certificate")?,
+            key: read(&key, "private key")?,
+        },
+        Draft::RemoveSite(name) => Order::RemoveSite { name },
         Draft::SetKms([address, authority, key]) => Order::SetKms {
             address,
             authority: read(&authority, "certificate of the KMS")?,

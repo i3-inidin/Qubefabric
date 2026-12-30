@@ -133,6 +133,8 @@ pub enum Command {
     Connections,
     /// Lists what is permitted between Cubes and the internet.
     Internet,
+    /// Lists the websites.
+    Sites,
     /// Shows which connections of a Cube were opened, ended and refused.
     ConnectionLog {
         /// Name of the Cube.
@@ -271,6 +273,33 @@ pub enum Order {
     ClosePort {
         /// The TCP port of the server.
         port: String,
+    },
+    /// Publishes a website.
+    AddSite {
+        /// Its full name.
+        name: String,
+        /// The Cube with the pages.
+        cube: String,
+        /// The TCP port at which it listens.
+        port: String,
+        /// Certificate for the name and those that vouch for it, in PEM form.
+        certificate: String,
+        /// Its private key in PEM form. **Secret.**
+        key: String,
+    },
+    /// Replaces the certificate of a website.
+    SetCertificate {
+        /// Name of the website.
+        name: String,
+        /// The new certificate, in PEM form.
+        certificate: String,
+        /// Its private key in PEM form. **Secret.**
+        key: String,
+    },
+    /// Ends a website.
+    RemoveSite {
+        /// Its name.
+        name: String,
     },
     /// Connects the server to a key management service.
     SetKms {

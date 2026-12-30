@@ -7,6 +7,7 @@
 mod accounts;
 mod admission;
 mod connections;
+mod envoy;
 mod hidden;
 mod image;
 mod internet;
@@ -16,6 +17,7 @@ mod logs;
 mod overview;
 mod ports;
 mod server;
+mod sites;
 mod tell;
 mod volumes;
 
@@ -27,8 +29,9 @@ use std::sync::Arc;
 use admission::{Desk, admit_gateway};
 use keys::trust;
 use kms::Vault;
+use sites::Proof;
 use qf_audit::{Entry, Journal, Step, Writer};
-use qf_capability::{Connection, Entry as Door, Exit};
+use qf_capability::{Connection, Entry as Door, Exit, Site};
 use qf_crypto::{Fingerprint, PublicKey};
 use qf_runtime::{
     Cube, Manifest, Stopped, keep_gateway, output, preview_start, preview_stop, resume, revision,
@@ -81,6 +84,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
             "internet-allow" | "internet-withdraw" | "port-open" | "port-close",
             ..,
         ] => server(),
+        ["site-add" | "site-certificate" | "site-remove", ..] => server(),
         [
             "account-add" | "account-remove" | "passkey-invite" | "passkey-remove",
             ..,
@@ -120,6 +124,15 @@ fn check(words: &[&str]) -> Result<String, Failure> {
             ports::preview_open(&Door::parse(port, cube, at, how)?)
         }
         ["port-close", port] => ports::preview_close(ports::number(port)?),
+        ["site-add", name, cube, port] => {
+            let site = Site::parse(name, cube, port)?;
+            sites::preview_add(&site, &Proof::parse(&input()?, &site.name)?)
+        }
+        ["site-certificate", name] => {
+            let name = Site::name(name)?;
+            sites::preview_certificate(&name, &Proof::parse(&input()?, &name)?)
+        }
+        ["site-remove", name] => sites::preview_remove(&Site::name(name)?),
         ["account-add", name] => accounts::preview_add(name, &input()?),
         ["account-remove", name] => accounts::preview_remove(name),
         ["passkey-invite", account, name] => accounts::preview_invite(account, name),
@@ -133,6 +146,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["start", name, images] => {
             let manifest = Manifest::parse(&input()?)?;
             let images = Path::new(images);
+            sites::prepare(cube(name)?.name())?;
             let instance = start(&cube(name)?, &manifest, images, &trust()?, &Vault)?;
             say(&format!("cube {name} is running as {instance}"))
         }
@@ -152,6 +166,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["gateway"] => keep_gateway(admit_gateway).map(|()| ExitCode::SUCCESS),
         ["watch"] => watch(Arc::new(logs::Disk)).map(|()| ExitCode::SUCCESS),
         ["resume", name] => {
+            sites::prepare(cube(name)?.name())?;
             let instance = resume(&cube(name)?, &trust()?, &Vault, |instance| {
                 record(name, instance)
             })?;
@@ -195,6 +210,16 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
             say(&ports::open(&Door::parse(port, cube, at, how)?)?)
         }
         ["port-close", port] => say(&ports::close(ports::number(port)?)?),
+        ["site-add", name, cube, port] => {
+            let site = Site::parse(name, cube, port)?;
+            say(&sites::add(&site, &Proof::parse(&input()?, &site.name)?)?)
+        }
+        ["site-certificate", name] => {
+            let name = Site::name(name)?;
+            say(&sites::replace(&name, &Proof::parse(&input()?, &name)?)?)
+        }
+        ["site-remove", name] => say(&sites::remove(&Site::name(name)?)?),
+        ["sites"] => say(&sites::list()?),
         ["internet"] => say(&internet::list()?),
         ["kms-set"] => say(&kms::set(&kms::parse(&input()?)?)?),
         ["log-move", to] => say(&logs::relocate(to)?),

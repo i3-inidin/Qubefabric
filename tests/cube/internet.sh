@@ -229,6 +229,9 @@ qf internet withdraw app --to shop.example.org:80 >/dev/null
 for name in app other box web; do
     check "$name stops" qf cube stop "$name"
 done
+
+. "$here/sites.sh"
+
 umount "$(readlink -f /etc/resolv.conf)"
 ip link delete qf-test
 ip netns pids outside | xargs -r kill

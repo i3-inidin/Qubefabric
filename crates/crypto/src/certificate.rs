@@ -2,7 +2,7 @@
 //! their methods are the usual ones and not ours.
 
 use openssl::asn1::Asn1Time;
-use openssl::pkey::{PKey, Private};
+use openssl::pkey::{Id, PKey, Private};
 use openssl::x509::X509;
 use qf_types::{ErrorCode, Failure, OrFail};
 
@@ -39,12 +39,16 @@ impl Certificate {
         // Whoever expects a passphrase would otherwise wait for one.
         let key: PKey<Private> = PKey::private_key_from_pem_callback(text, |_| Ok(0))
             .or_fail(ErrorCode::Invalid, what)?;
+        let refuse = |text| Err(Failure::new(ErrorCode::Invalid, text));
         let public = self.chain[0].public_key();
-        if public.is_ok_and(|public| public.public_eq(&key)) {
-            return Ok(());
+        if !public.is_ok_and(|public| public.public_eq(&key)) {
+            return refuse("the private key does not belong to the certificate");
         }
-        let text = "the private key does not belong to the certificate";
-        Err(Failure::new(ErrorCode::Invalid, text))
+        match key.id() {
+            Id::EC => Ok(()),
+            Id::RSA if key.bits() >= 2048 => Ok(()),
+            _ => refuse("browsers accept only ECDSA and RSA with 2048 bits or more"),
+        }
     }
 
     /// Whether browsers accept it for this name.
@@ -88,7 +92,65 @@ impl Certificate {
     #[must_use]
     pub fn issuer(&self) -> String {
         let name = self.chain[0].issuer_name();
-        let words = name.entries().filter_map(|entry| entry.data().to_string().ok());
+        let words = name.entries().filter_map(|entry| entry.data().as_utf8().ok());
+        let words = words.map(|word| word.to_string();
         words.collect::<Vec<_>>().join(", ")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use openssl::ec::{EcGroup, EcKey};
+    use openssl::hash::MessageDigest;
+    use openssl::nid::Nid;
+    use openssl::x509::X509NameBuilder;
+    use openssl::x509::extension::SubjectAlternativeName;
+
+    fn key() -> PKey<Private> {
+        let group = EcGroup::from_curve_name(Nid::X9_62_PRIME256V1).unwrap();
+        PKey::from_ec_key(EcKey::generate(&group).unwrap()).unwrap()
+    }
+
+    fn issue(key: &PKey<Private>, days: u32) -> Certificate {
+        let mut name = X509NameBuilder::new().unwrap();
+        name.append_entry_by_text("CN", "Test").unwrap();
+        let name = name.build();
+        let mut new = X509::builder().unwrap();
+        new.set_version(2).unwrap();
+        new.set_issuer_name(&name).unwrap();
+        new.set_pubkey(key).unwrap();
+        new.set_not_before(&Asn1Time::days_from_now(0).unwrap()).unwrap();
+        new.set_not_after(&Asn1Time::days_from_now(days).unwrap()).unwrap();
+        let mut names = SubjectAlternativeName::new();
+        names.dns("www.example.org").dns("*.shop.example.org");
+        let names = names.build(&new.x509v3_context(None, None)).unwrap();
+        new.append_extension(names).unwrap();
+        new.sign(key, MessageDigest::sha256()).unwrap();
+        Certificate::from_pem(&new.build().to_pem().unwrap()).unwrap()
+    }
+
+    #[test]
+    fn it_counts_for_its_own_names_only() {
+        let certificate = issue(&key(), 30);
+        for name in ["www.example.org", "a.shop.example.org"] {
+            assert!(certificate.covers(name), "{name}");
+        }
+        for name in ["example.org", "shop.example.org", "a.b.shop.example.org"] {
+            assert!(!certificate.covers(name), "{name}");
+        }
+        assert_eq!(certificate.issuer(), "Test");
+        assert!(matches!(certificate.days_left(), Ok(Some(29 | 30))));
+    }
+
+    #[test]
+    fn only_its_own_key_is_accepted() {
+        let own = key();
+        let certificate = issue(&own, 30);
+        let pem = |key: &PKey<Private>| key.private_key_to_pem_pkcs8().unwrap();
+        assert!(certificate.check_key(&pem(&own)).is_ok());
+        assert!(certificate.check_key(&pem(&key())).is_err());
+        assert!(certificate.check_key(b"nothing").is_err());
+        assert!(Certificate::from_pem(b"nothing").is_err());
     }
 }

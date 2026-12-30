@@ -48,6 +48,7 @@ if [ "$part" = volumes ] || [ "$part" = all ]; then
     . "$here/volumes.sh"
 fi
 if [ "$part" = internet ] || [ "$part" = all ]; then
+    # Goes on with websites.
     . "$here/internet.sh"
 fi
 if [ "$part" = web ] || [ "$part" = all ]; then

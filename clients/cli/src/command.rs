@@ -4,15 +4,13 @@ use qf_protocol::Command;
 use qf_types::Id;
 
 use crate::help::HELP;
+use crate::network::{connection, internet, port, site};
 
 const START_EXAMPLE: &str = "qf cube start web --manifest web.json --images images/web";
 const SIGN_EXAMPLE: &str =
     "qf image sign images/web --key operator.pem --source docker.io/library/nginx:1.29";
 
-const ALLOW_EXAMPLE: &str = "qf connection allow --from app --to db --port 5432";
-const WITHDRAW_EXAMPLE: &str = "qf connection withdraw --from app --to db --port 5432";
 
-const PORT_EXAMPLE: &str = "qf port open 25 --to mail:2525";
 
 const ACCOUNT_EXAMPLE: &str = "qf account add kim --key kim.pub.pem --roles operation,logs";
 
@@ -96,6 +94,19 @@ pub enum Draft {
     },
     /// Close a port.
     ClosePort(String),
+    /// Publish a website.
+    AddSite {
+        /// Its name.
+        name: String,
+        /// Name of the Cube and its port.
+        to: [String; 2],
+        /// Files with the certificate and its private key.
+        proof: [String; 2],
+    },
+    /// Replace its certificate: name, and both files.
+    SetCertificate(String, [String; 2]),
+    /// End a website.
+    RemoveSite(String),
     /// Connect the server to a KMS: address, file with its certificate, key.
     SetKms([String; 3]),
     /// Delete a volume.
@@ -160,6 +171,7 @@ pub fn decide(arguments: &[String]) -> Action {
         ["connection", rest @ ..] => connection(rest),
         ["internet", rest @ ..] => internet(rest),
         ["port", rest @ ..] => port(rest),
+        ["site", rest @ ..] => site(rest),
         ["kms", "status"] => Action::Ask(Command::Kms),
         ["kms", "certificate"] => Action::Ask(Command::KmsCertificate),
         ["kms", "set", rest @ ..] => {
@@ -259,62 +271,8 @@ fn image(words: &[&str]) -> Action {
     }
 }
 
-fn connection(words: &[&str]) -> Action {
-    let read = |rest: &[&str], example, draft: fn([String; 3]) -> Draft| match options(
-        rest,
-        ["--from", "--to", "--port"],
-        example,
-    ) {
-        Ok(values) => Action::Change(draft(values)),
-        Err(text) => Action::Refuse(text),
-    };
-    match words {
-        ["allow", rest @ ..] => read(rest, ALLOW_EXAMPLE, Draft::Allow),
-        ["withdraw", rest @ ..] => read(rest, WITHDRAW_EXAMPLE, Draft::Withdraw),
-        ["list"] => Action::Ask(Command::Connections),
-        ["log", cube] => Action::Ask(Command::ConnectionLog {
-            cube: (*cube).to_owned(),
-        }),
-        _ => unknown(),
-    }
-}
-
-fn internet(words: &[&str]) -> Action {
-    let target = |cube: &str, to: &str| [cube.to_owned(), to.to_owned()];
-    match words {
-        ["allow", cube] => Action::Change(Draft::AllowInternet(target(cube, "*"))),
-        ["allow", cube, "--to", to] => Action::Change(Draft::AllowInternet(target(cube, to))),
-        ["withdraw", cube] => Action::Change(Draft::WithdrawInternet(target(cube, "*"))),
-        ["withdraw", cube, "--to", to] => Action::Change(Draft::WithdrawInternet(target(cube, to))),
-        ["list"] => Action::Ask(Command::Internet),
-        ["log"] => Action::Ask(Command::ConnectionLog {
-            cube: Id::internet().to_string(),
-        }),
-        _ => unknown(),
-    }
-}
-
-fn port(words: &[&str]) -> Action {
-    let (port, to, proxy_protocol) = match words {
-        ["open", port, "--to", to] => (port, to, false),
-        ["open", port, "--to", to, "--proxy-protocol"] => (port, to, true),
-        ["close", port] => return Action::Change(Draft::ClosePort((*port).to_owned())),
-        _ => return unknown(),
-    };
-    match to.split_once(':') {
-        Some((cube, at)) => Action::Change(Draft::OpenPort {
-            port: (*port).to_owned(),
-            to: [cube.to_owned(), at.to_owned()],
-            proxy_protocol,
-        }),
-        None => Action::Refuse(format!(
-            "{to:?} names no port of the Cube. For example:\n  {PORT_EXAMPLE}"
-        )),
-    }
-}
-
 /// Reads `--name value` pairs in any order. All of them are needed.
-fn options<const N: usize>(
+pub fn options<const N: usize>(
     words: &[&str],
     names: [&str; N],
     example: &str,
@@ -357,7 +315,8 @@ fn audit(count: &str) -> Action {
     )
 }
 
-fn unknown() -> Action {
+/// Nothing that is known.
+pub fn unknown() -> Action {
     Action::Refuse("unknown command, see: qf help".to_owned())
 }
 
@@ -393,6 +352,7 @@ mod tests {
             "connection log db",
             "internet list",
             "internet log",
+            "site list",
             "kms status",
             "kms certificate",
             "volume list",
@@ -425,6 +385,9 @@ mod tests {
             "port open 25 --to mail:2525",
             "port open 25 --to mail:2525 --proxy-protocol",
             "port close 25",
+            "site add www.example.org --to web:8080 --certificate a --key b",
+            "site certificate www.example.org --certificate a --key b",
+            "site remove www.example.org",
         ] {
             assert!(matches!(run(line), Action::Change(_)), "{line}");
         }
@@ -481,6 +444,8 @@ mod tests {
             "internet allow app --to",
             "port open 25",
             "port open 25 --to mail",
+            "site add www.example.org --to web --certificate a --key b",
+            "site add www.example.org --to web:8080",
             "login admin",
             "kms set --address https://k",
             "volume delete db",

@@ -12,6 +12,7 @@
 
 mod browser;
 pub mod bytes;
+mod certificate;
 mod channel;
 mod key;
 mod locked;
@@ -22,6 +23,7 @@ use openssl::sha::sha256;
 use qf_types::{Digest, ErrorCode, Failure, OrFail};
 
 pub use browser::BrowserKey;
+pub use certificate::Certificate;
 pub use channel::{Channel, ChannelKey, Step};
 pub use key::{Fingerprint, PublicKey, SigningKey};
 

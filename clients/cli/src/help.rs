@@ -25,6 +25,7 @@ Look, always possible:
   qf internet list                show what is allowed between Cubes and the
                                   internet
   qf internet log                 show which connections there were
+  qf site list                    list the websites and their certificates
   qf kms status                   show whether the key management service answers
   qf kms certificate              show the certificate the KMS has to accept
   qf volume list                  list the volumes of all Cubes
@@ -59,6 +60,11 @@ Change, after a preview and your confirmation:
                                   lead everybody who connects to this port of the
                                   server to a Cube, role internet
   qf port close <port>            close it and cut off its visitors, role internet
+  qf site add <name> --to <cube>:<port> --certificate <file> --key <file>
+                                  publish a website, role internet
+  qf site certificate <name> --certificate <file> --key <file>
+                                  replace its certificate, role internet
+  qf site remove <name>           end it, role internet
   qf kms set --address <https://...> --certificate <file> --key <name>
                                   connect the server to a KMS on another
                                   computer, role keys
