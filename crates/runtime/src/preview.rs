@@ -117,16 +117,20 @@ pub fn preview_start(
 /// Fails if the Cube is not running.
 pub fn preview_stop(cube: &Cube, force: bool) -> Result<String, Failure> {
     let name = cube.name();
-    let record = Record::load(cube)?.ok_or_else(|| {
+    let idle = format!(
+        "Stop      cube {name}, which is not running at the moment\n\
+         Effect    it is not started by itself any more"
+    );
+    let Some(record) = Record::load(cube)? else {
+        if cube.is_wanted() {
+            return Ok(idle);
+        }
         let text = format!("cube {name} has never been started");
-        Failure::new(ErrorCode::Invalid, text)
-    })?;
+        return Err(Failure::new(ErrorCode::Invalid, text));
+    };
     let observed = observe(cube, &record)?;
     if matches!(observed, Observed::Recorded(_) | Observed::Gone) && cube.is_wanted() {
-        return Ok(format!(
-            "Stop      cube {name}, which is not running at the moment\n\
-             Effect    it is not started again by itself any more"
-        ));
+        return Ok(idle);
     }
     match observed {
         Observed::Recorded(end) => {

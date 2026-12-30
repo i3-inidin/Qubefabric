@@ -16,13 +16,31 @@ use crate::manifest::Manifest;
 /// Most of a log file that is read for display.
 const SHOWN: u64 = 256 * 1024;
 
+/// How a Cube was supposed to run before an attempt to change that.
+pub(crate) struct Before(Option<Vec<u8>>);
+
 /// Remembers that the Cube is supposed to run like this.
-pub(crate) fn remember(cube: &Cube, manifest: &Manifest) -> Result<(), Failure> {
-    if !manifest.restart {
-        return forget(cube);
+pub(crate) fn remember(cube: &Cube, manifest: &Manifest) -> Result<Before, Failure> {
+    let before = Before(fs::read(cube.wanted_file()).ok());
+    if manifest.restart {
+        keep(cube, &manifest.source)?;
+    } else {
+        forget(cube)?;
     }
+    Ok(before)
+}
+
+/// Everything is as it was before. Returns whether the Cube is supposed to run.
+pub(crate) fn restore(cube: &Cube, before: &Before) -> Result<bool, Failure> {
+    match &before.0 {
+        Some(manifest) => keep(cube, manifest).map(|()| true),
+        None => forget(cube).map(|()| false),
+    }
+}
+
+fn keep(cube: &Cube, manifest: &[u8]) -> Result<(), Failure> {
     let what = "cannot remember that the Cube is supposed to run";
-    store(&cube.wanted_file(), &manifest.source).or_fail(ErrorCode::Unavailable, what)
+    store(&cube.wanted_file(), manifest).or_fail(ErrorCode::Unavailable, what)
 }
 
 /// The Cube is not supposed to run any more. Works on a full disk as well.

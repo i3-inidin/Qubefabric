@@ -1,6 +1,7 @@
 //! Makes one person the only administrator.
 
 use std::path::Path;
+use std::process::{Command, Stdio};
 
 use qf_access::Role;
 use qf_audit::{Entry, Journal, Step, Writer};
@@ -10,6 +11,7 @@ use qf_quorum::{Change, State, change, read};
 use qf_runtime::{Cube, refresh};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
+use crate::place::PROGRAMS;
 use crate::system::as_root;
 use crate::{confirm, say};
 
@@ -88,10 +90,25 @@ pub fn start_over(name: &str, key: &Path) -> Result<(), Failure> {
     let state = apply(&account, "start-over")?;
     say(&format!("{name} is now the only administrator"));
     end_connections()?;
+    repair_access();
     if !state.protected {
         say("WARNING: no security chip is used, nobody notices a reset to an older state");
     }
     Ok(())
+}
+
+/// The access to the KMS may have been bound to a security chip that is gone.
+fn repair_access() {
+    let mut helper = Command::new(Path::new(PROGRAMS).join("qf-runtime"));
+    let text = match helper.arg("kms-access").stdin(Stdio::null()).output() {
+        Ok(output) if output.status.success() => output.stdout,
+        Ok(output) => output.stderr,
+        Err(error) => error.to_string().into_bytes(),
+    };
+    let text = String::from_utf8_lossy(&text);
+    if !text.trim().is_empty() {
+        say(&format!("WARNING: {}", text.trim()));
+    }
 }
 
 /// Lets every running Cube know that its permissions are gone. Without that,

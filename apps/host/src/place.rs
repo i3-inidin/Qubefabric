@@ -6,7 +6,7 @@ use std::os::unix::fs::{DirBuilderExt, PermissionsExt, chown};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 
-use qf_service::{DATA, RUN, Service, claim, meeting_places, supervisors};
+use qf_service::{DATA, RUN, Service, claim, closing, meeting_places, supervisors};
 use qf_types::{ErrorCode, Failure, OrFail};
 
 /// Creates all folders, but never uses a foreign one. The returned lock makes sure that this service runs
@@ -28,6 +28,8 @@ pub fn prepare() -> Result<File, Failure> {
     if lock.try_lock().is_err() {
         return Err(Failure::new(ErrorCode::Conflict, "it is running already"));
     }
+    // The server has started again without losing its memory (soft reboot).
+    let _ = fs::remove_file(closing());
     for service in Service::STARTED {
         if let Some(path) = service.data() {
             folder(&path, 0o700, service.user()).or_fail(ErrorCode::Unavailable, what)?;

@@ -56,6 +56,15 @@ refuses "nothing starts now" 1 shell other 'sleep 1'
 check "the reason is named" grep -q "no Cube can run at the moment" "$work/answer"
 sleep 3
 check "the Cube waits" says patient "Waiting   the logs cannot be written"
+dd if=/dev/zero of=/srv/logs-one/last bs=4096 2>/dev/null
+check "even without any room, people can sign in" login
+check "and get the role they need" qf role activate logs
+qf role activate operation >/dev/null
+mkdir -p /srv/logs-small
+mount -t tmpfs -o size=100M,mode=755 none /srv/logs-small
+refuses "the logs do not go where they would be stuck again" 1 qf log move --to /srv/logs-small
+check "the reason is named" grep -q "has too little room" "$work/answer"
+umount /srv/logs-small
 
 echo "Moving them away solves it"
 check "they move" qf log move --to /srv/logs-two

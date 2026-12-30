@@ -5,12 +5,15 @@ use std::time::{Duration, Instant};
 use qf_types::{ErrorCode, Failure, OrFail};
 
 use crate::cleanup::clean_up;
-use crate::cube::{Cube, create_private};
+use crate::cube::{Cube, Lock, create_private};
 use crate::process::Process;
 use crate::record::{End, Record};
-use crate::status::{Observed, observe, unclear};
+use crate::status::{Observed, observe, observe_alone, unclear};
 use crate::wanted;
 
+/// How long to wait for a start that is under way. Opening its volumes takes the
+/// longest.
+const STARTING: Duration = Duration::from_secs(30);
 /// Time for cleaning up after the program has ended.
 const CLEANUP: Duration = Duration::from_secs(20);
 /// How often to look whether the program listens yet.
@@ -22,6 +25,8 @@ const KILL: i32 = 9;
 pub enum Stopped {
     /// The program has ended and nothing of it is left.
     Ended(End),
+    /// It was supposed to run, but had never got that far.
+    NeverRan,
     /// The program was asked to stop but is still running. It was not harmed
     /// and may still finish by itself.
     StillRunning {
@@ -45,17 +50,23 @@ pub enum Stopped {
 /// Fails if the Cube was never started, is just starting, or if its end cannot
 /// be proven.
 pub fn stop(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
+    if Record::load(cube)?.is_none() && !cube.is_wanted() {
+        let text = format!("cube {} has never been started", cube.name());
+        return Err(Failure::new(ErrorCode::Invalid, text));
+    }
     wanted::forget(cube)?;
     halt(cube, force)
 }
 
 /// Stops without changing what is supposed to run.
 pub(crate) fn halt(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
-    let record = Record::load(cube)?.ok_or_else(|| {
-        let text = format!("cube {} has never been started", cube.name());
-        Failure::new(ErrorCode::Invalid, text)
-    })?;
-    match observe(cube, &record)? {
+    // Otherwise a start that is under way could let the program run after its
+    // end was reported.
+    let alone = cube.lock_within(Lock::Start, STARTING)?;
+    let Some(record) = Record::load(cube)? else {
+        return Ok(Stopped::NeverRan);
+    };
+    match observe_alone(cube, &record)? {
         Observed::Recorded(end) => Ok(Stopped::Ended(end)),
         Observed::Starting => {
             let text = format!("cube {} is still starting", cube.name());
@@ -66,6 +77,7 @@ pub(crate) fn halt(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
             supervised,
             ..
         } => {
+            drop(alone);
             let noticed = ask(cube, &process, &record, force)?;
             let mut ended = process.wait(Duration::ZERO)?;
             if force && !ended {
@@ -81,7 +93,10 @@ pub(crate) fn halt(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
                 noticed,
             })
         }
-        Observed::Ending => finish(cube, record, true),
+        Observed::Ending => {
+            drop(alone);
+            finish(cube, record, true)
+        }
         Observed::Remains if !force => Err(unclear(cube)),
         Observed::Remains | Observed::Gone => finish(cube, record, false),
     }

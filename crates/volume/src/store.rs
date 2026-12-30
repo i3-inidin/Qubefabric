@@ -1,8 +1,8 @@
 //! What the server remembers about a volume, and where.
 
-use std::fs::{self, DirBuilder};
+use std::fs::{self, DirBuilder, File};
 use std::io::ErrorKind;
-use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::path::{Path, PathBuf};
 
 use qf_kms::Wrapped;
@@ -149,7 +149,7 @@ impl Volume {
 
     /// The encrypted file.
     pub(crate) fn file(&self) -> PathBuf {
-        folder(&self.cube, &self.name).join("data.luks")
+        folder(&self.cube, &self.name).join(DATA_FILE)
     }
 
     /// Name of the opened device in the kernel.
@@ -171,6 +171,52 @@ pub(crate) fn purpose(cube: &Id, name: &Id, id: &str) -> String {
     format!("qubefabric volume {cube} {name} {id}")
 }
 
+/// Nobody creates a volume until the returned lock is gone. Needed for changing to
+/// another KMS: otherwise a volume could be missed that is just being created.
+///
+/// # Errors
+///
+/// Fails if the disk does.
+pub fn hold_keys() -> Result<File, Failure> {
+    let file = lock_file()?;
+    file.lock().or_fail(ErrorCode::Unavailable, "cannot lock")?;
+    Ok(file)
+}
+
+/// The KMS stays the same until the returned lock is gone.
+pub(crate) fn use_keys() -> Result<File, Failure> {
+    let file = lock_file()?;
+    file.lock_shared()
+        .or_fail(ErrorCode::Unavailable, "cannot lock")?;
+    Ok(file)
+}
+
+fn lock_file() -> Result<File, Failure> {
+    let made = DirBuilder::new().recursive(true).mode(0o700).create(base());
+    made.and_then(|()| File::create(base().join(".lock")))
+        .or_fail(ErrorCode::Unavailable, "cannot lock the volumes")
+}
+
+/// Bytes that all volumes take on the disk with this folder, or `None` if that
+/// cannot be found out.
+#[must_use]
+pub fn allocated(folder: &Path) -> Option<u64> {
+    let device = |path: &Path| path.metadata().map(|data| data.dev());
+    let base = base();
+    if !base.exists() || device(&base).ok()? != device(folder).ok()? {
+        return Some(0);
+    }
+    let mut bytes = 0;
+    for cube in names(&base).ok()? {
+        for name in names(&base.join(cube.as_str())).ok()? {
+            let file = self::folder(&cube, &name).join(DATA_FILE);
+            bytes += file.metadata().map_or(0, |data| data.len());
+        }
+    }
+    Some(bytes)
+}
+
+const DATA_FILE: &str = "data.luks";
 const NOTE: &str = "volume.json";
 
 fn base() -> PathBuf {

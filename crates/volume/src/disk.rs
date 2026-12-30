@@ -12,7 +12,7 @@ use qf_service::DATA;
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 use rustix::fs::{FallocateFlags, fallocate, statvfs};
 
-use crate::store::{Keys, Note, Spec, Volume, create_folder, folder, mounts, purpose};
+use crate::store::{Keys, Note, Spec, Volume, create_folder, folder, mounts, purpose, use_keys};
 use crate::tools::{Tool, run};
 
 /// Two keys of 256 bits each, as AES-256-XTS needs them.
@@ -100,6 +100,7 @@ fn create(cube: &Id, name: &Id, size_mib: u64, keys: &dyn Keys) -> Result<Volume
         .and_then(|()| rand_bytes(&mut id))
         .or_fail(ErrorCode::Unavailable, "no random numbers")?;
     let id: String = id.iter().map(|byte| format!("{byte:02x}")).collect();
+    let _same = use_keys()?;
     // First of all: without the KMS, not even a file is created.
     let wrapped = keys.wrap(&key, &purpose(cube, name, &id))?;
     let volume = Volume {
@@ -113,6 +114,10 @@ fn create(cube: &Id, name: &Id, size_mib: u64, keys: &dyn Keys) -> Result<Volume
     };
 
     let place = folder(cube, name);
+    if place.exists() {
+        // Before measuring: it takes the very room that is needed.
+        fs::remove_dir_all(&place).or_fail(ErrorCode::Unavailable, what)?;
+    }
     let disk = statvfs(DATA).or_fail(ErrorCode::Unavailable, what)?;
     if disk.f_bavail * disk.f_frsize < (size_mib + KEPT_MIB) * MIB {
         let text = format!(
@@ -121,16 +126,26 @@ fn create(cube: &Id, name: &Id, size_mib: u64, keys: &dyn Keys) -> Result<Volume
         );
         return Err(Failure::new(ErrorCode::Exhausted, text));
     }
-    if place.exists() {
-        fs::remove_dir_all(&place).or_fail(ErrorCode::Unavailable, what)?;
-    }
     create_folder(cube, name)?;
+    let made = fill(&volume, &key).and_then(|()| volume.save());
+    if let Err(failure) = made {
+        close(&volume)?;
+        // What stays in spite of this is removed by the next attempt.
+        let _ = fs::remove_dir_all(&place);
+        return Err(failure);
+    }
+    Ok(volume)
+}
+
+/// Makes the encrypted file and an empty file system in it. It is open on return.
+fn fill(volume: &Volume, key: &[u8]) -> Result<(), Failure> {
+    let size_mib = volume.size_mib();
     let file = File::options()
         .create_new(true)
         .write(true)
         .mode(0o600)
         .open(volume.file())
-        .or_fail(ErrorCode::Unavailable, what)?;
+        .or_fail(ErrorCode::Unavailable, "cannot create the volume")?;
     // Takes the whole space now. A database must not find out later that the
     // disk was promised to several of them.
     fallocate(&file, FallocateFlags::empty(), 0, size_mib * MIB).or_fail(
@@ -143,15 +158,11 @@ fn create(cube: &Id, name: &Id, size_mib: u64, keys: &dyn Keys) -> Result<Volume
     format.args(["--cipher", "aes-xts-plain64", "--key-size", "512"]);
     // The key is random already. Making guesses slow would only cost time.
     format.args(["--pbkdf", "pbkdf2", "--pbkdf-force-iterations", "1000"]);
-    run(format.args(["--key-file", "-"]).arg(&path), &key)?;
-    unlock(&volume, &key)?;
+    run(format.args(["--key-file", "-"]).arg(&path), key)?;
+    unlock(volume, key)?;
     let mut filesystem = Tool::Filesystem.command()?;
     filesystem.args(["-q", "-m", "0", "-E", "nodiscard"]);
-    let done = run(filesystem.arg(volume.device()), &[]).and_then(|()| volume.save());
-    if done.is_err() {
-        close(&volume)?;
-    }
-    done.map(|()| volume)
+    run(filesystem.arg(volume.device()), &[])
 }
 
 fn unlock(volume: &Volume, key: &[u8]) -> Result<(), Failure> {

@@ -97,6 +97,8 @@ check "nothing is open" closed
 shell free 'trap "exit 0" TERM; while :; do sleep 1; done' >"$work/check" 2>&1
 check "a Cube without a volume starts all the same" says free "State     running"
 qf cube stop free >/dev/null
+refuses "starting it by hand does not help either" 1 database 512
+check "but it still waits as before" grep -q "As before, cube db is started by itself" "$work/answer"
 kms_unseal
 check "it starts by itself once the KMS is back" patiently remembers
 
@@ -115,6 +117,31 @@ check "it stops" qf cube stop db
 check "it starts without the old key" database 512
 check "it still remembers" patiently remembers
 
+echo "The KMS gets a certificate from another authority"
+cp "$kms/ca.pem" "$work/earlier.pem"
+kms_renew
+renewed() { ! qf kms status 2>&1 | grep -q "^State     works"; }
+check "the server does not trust it" eventually renewed
+check "the running database is switched over" connect "$address" "$kms/ca.pem" two
+check "that is said" grep -q "1 switched over" "$work/check"
+kill -KILL "$(pid db)"
+check "its volume can be opened" patiently remembers
+
+echo "Stopping while it is being started"
+docker pause kms >/dev/null
+kill -KILL "$(pid db)"
+starting() { ! flock --nonblock --shared "$data/db/start.lock" true; }
+check "it is being started again" patiently starting
+(sleep 2 && docker unpause kms >/dev/null) &
+check "it stops all the same" qf cube stop db
+sleep 5
+check "and stays that way" says db "State     ended"
+check "its program never ran again" sh -c "! pgrep -f '[q]f-runtime supervise db'"
+check "nothing is open" closed
+check "it is not wanted any more" test ! -e "$data/db/wanted.json"
+check "it can be started again" database 512
+check "it still remembers" patiently remembers
+
 echo "Limits"
 check "it stops" qf cube stop db
 refuses "another size is not possible yet" 3 database 1024
@@ -124,6 +151,13 @@ jq '.volumes = [{ name: "big", path: "/big", sizeMib: 16000000 }]' "$work/box.js
 refuses "a volume that does not fit is refused" 1 qf cube start big --manifest "$work/big.json" --images "$images/box"
 check "the reason is named" grep -q "there is no room" "$work/answer"
 check "nothing is open" closed
+mkdir -p "$volumes/left/data"
+rest=$(($(df --output=avail -B1M "$volumes" | tail -n 1) - 2048))
+fallocate -l "${rest}M" "$volumes/left/data/data.luks"
+jq '.volumes = [{ name: "data", path: "/data", sizeMib: 3000 }]' "$work/box.json" >"$work/left.json"
+check "the rest of an earlier attempt is not in the way" qf cube start left --manifest "$work/left.json" --images "$images/box"
+qf cube stop left >/dev/null 2>&1
+check "its volume is deleted" eventually qf volume delete left data
 
 echo "Deleting"
 check "the volume is deleted" qf volume delete db data

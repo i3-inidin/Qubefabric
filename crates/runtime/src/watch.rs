@@ -6,13 +6,12 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::thread::{JoinHandle, sleep, spawn};
 use std::time::Duration;
 
-use qf_service::{RUN, boot, uptime};
+use qf_service::{boot, closing, uptime};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 use rustix::process::{Signal, set_parent_process_death_signal};
 
@@ -154,11 +153,6 @@ fn start(cube: &Cube) -> Result<(), String> {
     Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
 }
 
-/// Exists once the server is shutting down.
-fn closing() -> PathBuf {
-    Path::new(RUN).join("closing")
-}
-
 pub(crate) fn is_closing() -> bool {
     closing().exists()
 }
@@ -184,7 +178,7 @@ fn end(cube: &Cube) -> Option<String> {
     // Never started, or being started: the system ends the rest.
     Record::load(cube).ok()??;
     match halt(cube, false) {
-        Ok(Stopped::Ended(_)) => None,
+        Ok(Stopped::Ended(_) | Stopped::NeverRan) => None,
         Ok(Stopped::StillRunning { seconds, .. }) => Some(format!(
             "cube {} is still running after {seconds} s, the system ends it",
             cube.name()

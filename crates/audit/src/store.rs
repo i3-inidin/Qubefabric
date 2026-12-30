@@ -11,7 +11,7 @@ use qf_types::{ErrorCode, Failure, OrFail, now};
 use serde::{Deserialize, Serialize};
 
 use crate::entry::{Entry, Line, Step};
-use crate::place::{Copy, current, switch};
+use crate::place::{Copy, current, save_room, switch, use_room};
 
 /// Something that remembers events.
 pub trait Journal: Send + Sync {
@@ -105,6 +105,7 @@ impl Audit {
         }
         let files = files(folder)?;
         let (_, chain) = scan(&files)?;
+        save_room(folder);
         let next = files
             .last()
             .and_then(|path| path.file_stem()?.to_str()?.parse::<u64>().ok())
@@ -146,6 +147,8 @@ impl Audit {
         let _moving = self.moving.lock().unwrap_or_else(PoisonError::into_inner);
         let from = self.end().folder.clone();
         let copy = Copy::begin(&from, to)?;
+        // The new place is noted on the original disk, even if that one is full.
+        use_room(&from);
         let mut end = self.end();
         let path = to.join(end.path.file_name().unwrap_or_default());
         let moved = copy.complete().and_then(|()| {
@@ -183,6 +186,9 @@ impl Audit {
         });
         let removed = fs::remove_file(&path);
         let result = written.and(removed);
+        if result.is_ok() {
+            save_room(&self.end().folder);
+        }
         result.or_fail(ErrorCode::Unavailable, "cannot write the audit")
     }
 
@@ -205,10 +211,14 @@ impl Journal for Audit {
         let mut data = serde_json::to_vec(&line).or_fail(ErrorCode::Invalid, what)?;
         let previous = digest(&data).to_string();
         data.push(b'\n');
-        let written = end
-            .file
-            .write_all_at(&data, end.length)
-            .and_then(|()| end.file.sync_data());
+        let write = |end: &End| {
+            let written = end.file.write_all_at(&data, end.length);
+            written.and_then(|()| end.file.sync_data())
+        };
+        let mut written = write(&end);
+        if written.is_err() && use_room(&end.folder) {
+            written = write(&end);
+        }
         if let Err(error) = written {
             // Removes half a line. The next entry goes to the same place.
             let _ = end.file.set_len(end.length);

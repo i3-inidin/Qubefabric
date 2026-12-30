@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use qf_crypto::digest;
 use qf_service::{Service, store};
 use qf_types::{ErrorCode, Failure, OrFail};
+use rustix::fs::{FallocateFlags, fallocate, statvfs};
 
 use crate::store::files;
 
@@ -19,6 +20,11 @@ const POINTER: &str = "place";
 /// Exists while a copy is not complete. Whatever lies next to it is worthless.
 const DRAFT: &str = "incomplete";
 const WHAT: &str = "cannot copy the audit";
+/// Holds some room. On a full disk it is given up, so that people can still sign
+/// in and move the logs away: both must be recorded.
+const SPARE: &str = "spare";
+/// Enough for thousands of entries.
+const SPARE_BYTES: u64 = 4 * 1024 * 1024;
 
 /// The folder in which the audit of this server lies at the moment.
 ///
@@ -50,6 +56,27 @@ pub(crate) fn switch(home: &Path, to: &Path) -> Result<(), Failure> {
         return Ok(());
     }
     stored.or_fail(ErrorCode::Unavailable, "cannot note the new place")
+}
+
+/// Sets some room aside, as long as there is plenty.
+pub(crate) fn save_room(folder: &Path) {
+    let path = folder.join(SPARE);
+    let plenty =
+        statvfs(folder).is_ok_and(|disk| disk.f_bavail * disk.f_frsize > 64 * SPARE_BYTES);
+    if path.exists() || !plenty {
+        return;
+    }
+    let made = File::create_new(&path).and_then(|file| {
+        fallocate(&file, FallocateFlags::empty(), 0, SPARE_BYTES).map_err(io::Error::from)
+    });
+    if made.is_err() {
+        let _ = fs::remove_file(path);
+    }
+}
+
+/// Gives the room free. Returns whether there was any.
+pub(crate) fn use_room(folder: &Path) -> bool {
+    fs::remove_file(folder.join(SPARE)).is_ok()
 }
 
 /// A copy that is being made.

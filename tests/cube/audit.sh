@@ -16,7 +16,19 @@ check "a Cube is running" shell quiet 'trap "exit 0" TERM; while :; do sleep 1; 
 sleep 1
 qf role activate connections >/dev/null
 check "a connection is allowed" qf connection allow --from quiet --to another --port 80
-dd if=/dev/zero of="$audit/filler" bs=4096 2>/dev/null
+stuff() { dd if=/dev/zero bs=4096 oflag=append conv=notrunc of="$audit/filler" 2>/dev/null; }
+stuff
+check "people can still sign in" login
+for role in connections image-trust forced-end; do qf role activate "$role" >/dev/null 2>&1; done
+use_spare() { # writes until the room kept for this is given up
+    for _ in $(seq 40); do
+        qf role activate operation >/dev/null 2>&1 || return 1
+        [ -e "$audit/spare" ] || return 0
+    done
+    return 1
+}
+check "there is some room kept for them" use_spare
+stuff
 fill() { # uses up what is left of the last block
     for _ in $(seq 40); do qf role activate operation >/dev/null 2>&1 || return 0; done
     return 1

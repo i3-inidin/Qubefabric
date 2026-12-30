@@ -11,7 +11,7 @@ use qf_types::{Failure, Id, now};
 
 use crate::cube::Cube;
 use crate::record::Record;
-use crate::room::{Level, Logs, RESERVE, Room, Samples, halted, set_halted};
+use crate::room::{ENOUGH, Level, Logs, Room, Samples, halted, set_halted};
 use crate::stop::halt;
 
 const INTERVAL: Duration = Duration::from_secs(5);
@@ -56,7 +56,9 @@ impl Guard {
         let now = now();
         let room = Room::of(&*self.logs, now);
         if let Ok(room) = &room {
-            Samples::load(&room.folder).add(now, room.free);
+            if let Some(settled) = room.settled {
+                Samples::load(&room.folder).add(now, settled);
+            }
             self.warn(room);
         }
         if self.looks.is_multiple_of(PROBE_EVERY) || self.failures > 0 {
@@ -73,7 +75,7 @@ impl Guard {
             }
             // Some distance, so that it does not go back and forth.
             (None, Some(_))
-                if room.is_ok_and(|room| room.free >= 2 * RESERVE) && set_halted(None).is_ok() =>
+                if room.is_ok_and(|room| room.free >= ENOUGH) && set_halted(None).is_ok() =>
             {
                 say("Cubes may run again");
                 self.logs

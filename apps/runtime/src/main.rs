@@ -163,6 +163,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["kms-set"] => say(&kms::set(&kms::parse(&input()?)?)?),
         ["log-move", to] => say(&logs::relocate(to)?),
         ["kms"] => say(&kms::status()?),
+        ["kms-access"] => say(&kms::repair()?),
         ["kms-certificate"] => say(&kms::certificate()?),
         ["volumes"] => say(&volumes::list()?),
         ["volume-delete", cube, name] => say(&volumes::remove(cube, name)?),
@@ -174,6 +175,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
 fn stopped(name: &str, force: bool) -> Result<ExitCode, Failure> {
     match stop(&cube(name)?, force)? {
         Stopped::Ended(end) => say(&format!("cube {name} has ended, {end}")),
+        Stopped::NeverRan => say(&format!("cube {name} is not started any more")),
         Stopped::StillRunning { seconds, noticed } => {
             let advice = if noticed {
                 "It was asked to stop. Wait for it, or end it now and lose unsaved work:"

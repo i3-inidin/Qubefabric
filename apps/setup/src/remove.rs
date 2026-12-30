@@ -96,7 +96,7 @@ fn end(confirmed: &[&str]) -> Result<(), Failure> {
     }
     for Running { cube, run } in running {
         // Asks the program first and gives it its time.
-        if !matches!(stop(&cube, true)?, Stopped::Ended(_)) {
+        if matches!(stop(&cube, true)?, Stopped::StillRunning { .. }) {
             let text = format!("{run} does not end");
             return Err(Failure::new(ErrorCode::UnknownOutcome, text));
         }

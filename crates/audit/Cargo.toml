@@ -10,6 +10,7 @@ publish.workspace = true
 qf-crypto.workspace = true
 qf-service.workspace = true
 qf-types.workspace = true
+rustix.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
