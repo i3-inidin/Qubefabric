@@ -128,6 +128,61 @@ cube)
     qf audit >/tmp/output 2>&1
     check "the audit has no gap" names "entries, complete"
     ;;
+update)
+    echo "== A new version of Qubefabric itself"
+    running() { jq -r .phase.pid /var/lib/qubefabric-prototype/cubes/web/state.json; }
+    current() { basename "$(readlink /opt/qubefabric-prototype/current)"; }
+    first=$(current)
+    pid=$(running)
+    answers() { nsenter -t "$pid" -n curl -fsS -o /dev/null http://127.0.0.1:8080/; }
+    # A few more bytes at the end make it another version that works the same.
+    mkdir ../next
+    cp qf qf-* ../next
+    echo next >>../next/qf-api
+    next() { # next <answer> <words...>
+        answer=$1
+        shift
+        echo "$answer" | ../next/qf-setup "$@"
+    }
+    refuses "the installed program cannot replace itself" sh -c "echo yes | /usr/local/sbin/qf-setup update"
+    check "the same version is nothing new" setup yes update
+    check "that is said" names "is installed already"
+    refuses "nothing happens without a confirmation" next no update
+    check "the preview names both versions" names "^Update    Qubefabric prototype from $first to "
+    check "the first one is still in use" test "$(current)" = "$first"
+    check "one command brings the new version" next yes update
+    second=$(current)
+    check "it is another one" test "$second" != "$first"
+    check "all services are running" eventually all_services
+    check "all of them are new" sh -c \
+        "for one in host api audit issuer keys local web; do readlink /proc/\$(pgrep -ox qf-\$one)/exe; done | grep -c /$second/ | grep -qx 7"
+    check "the administrator signs in" login
+    check "the Cube has not noticed" test "$(running)" = "$pid"
+    check "it answers" answers
+    check "it is still watched" missing nobody
+    check "the server names what is still from before" server "Earlier   .*cube web"
+    qf audit >/tmp/output 2>&1
+    check "the audit names the update" names "root  update-qubefabric  version $second  done"
+
+    echo "== A new version that does not work"
+    cp -r ../next ../broken
+    printf '#!/bin/sh\nexit 1\n' >../broken/qf-local
+    refuses "it is reported" sh -c "echo yes | ../broken/qf-setup update"
+    check "its reason is named" names "qf-local is not running"
+    check "everything has returned" names "Everything has returned to version $second"
+    check "the version is the one from before" test "$(current)" = "$second"
+    check "all services are running" eventually all_services
+    check "the administrator signs in" login
+    check "the Cube has not noticed" answers
+
+    echo "== Back to the former version"
+    check "one command returns" sh -c "echo yes | /usr/local/sbin/qf-setup back"
+    check "the first version is in use" test "$(current)" = "$first"
+    check "the broken one is gone" sh -c "ls /opt/qubefabric-prototype/versions | wc -l | grep -qx 2"
+    check "the administrator signs in" login
+    check "the Cube has not noticed" answers
+    rm -r ../next ../broken
+    ;;
 database)
     echo "== A database with a volume"
     qf role activate keys >/dev/null
@@ -156,6 +211,38 @@ continued)
     check "a role is activated" qf role activate operation
     check "it stops" qf cube stop db
     check "its volume is closed" sh -c "! ls /dev/mapper/qubefabric* 2>/dev/null"
+    ;;
+planned)
+    qf role activate internet >/dev/null
+    qf role activate forced-end >/dev/null
+    check "a port leads to the web server" qf port open 8081 --to web:8080
+    here=$(ip -4 -o address show scope global | awk '{ print $4 }' | cut -d/ -f1 | head -n 1)
+    visit() { timeout 5 curl -fsS -o /dev/null "http://$here:8081/"; }
+    check "a visitor gets the page" patiently visit
+    # Asks and then takes its time. nginx waits a minute for more.
+    setsid bash -c "exec 7<>/dev/tcp/$here/8081; sleep 300" >/dev/null 2>&1 </dev/null &
+    sleep 1
+    check "the restart is ordered" qf server restart
+    check "it waits for the visitor" names "cube web still has 1 connection from the internet"
+    refuses "nobody new is let in" visit
+    check "the Cube is still running" says web "State     running"
+    # The answer of this order may get lost together with the server.
+    setsid sh -c '. ./lib.sh; sleep 2; qf update force --server' >/dev/null 2>&1 </dev/null &
+    ;;
+returned)
+    check "all services are running" eventually all_services
+    check "the administrator signs in" login
+    check "the Cube runs again" eventually says web "State     running"
+    check "it is a new run" says web "Instance  web-3"
+    qf cube log web >/tmp/output 2>&1
+    check "its program had finished in order" names "exiting"
+    qf update list >/tmp/output 2>&1
+    check "nothing is under way any more" names "no update is under way"
+    qf audit --last 60 >/tmp/output 2>&1
+    check "the audit names who did not want to wait" names "anna  force-update  restart of the server"
+    check "and that all Cubes had stopped" names "server  restart-server  this server  done"
+    check "a role is activated" qf role activate internet
+    check "the port is closed" qf port close 8081
     ;;
 restarted)
     check "all services are running" eventually all_services

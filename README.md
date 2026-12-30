@@ -27,7 +27,7 @@ six areas. Each one ends with something you can try out.
 | **3 · Lasting operation** | Keep data on encrypted volumes, and find everything running again after a restart | 🟡 In review |
 | **4 · Web interface** | Sign in, create Cubes, allow connections, read logs in the browser | 🟡 In review |
 | **5 · Reachable from outside** | Publish a website, allow or block access to the internet | 🟡 In review |
-| **6 · Updates** | Update Cubes and the server itself | ⚪ Planned |
+| **6 · Updates** | Update Cubes and the server itself | 🟡 In review |
 | **Several servers** | Run everything above across servers and providers | ⚪ After area 6 |
 | **30-day test** | Test the complete system on real machines before any release | ⚪ At the end |
 
@@ -138,7 +138,7 @@ This is the complete picture. The right column shows when a function arrives.
 | Audit | Records who did what. A server that cannot write it stops all Cubes, and warns long before that | 🟡 Area 3 |
 | Web interface | The same functions and the same rules as the command line | 🟡 Area 4 |
 | Passkeys and hardware keys | Signing in without a password | 🟡 Area 4 |
-| Updates without cut connections | Waits until a Cube is idle. An administrator can still decide to go ahead | Area 6 |
+| Updates without cut connections | Waits until a Cube is idle. An administrator can still decide to go ahead | 🟡 Area 6 |
 | Own use or for customers | Run it for yourself, or as a provider with strictly separated tenants | Later |
 | AI assistance | Helps to find causes and prepares changes. It never gets more rights than the person using it | Later |
 

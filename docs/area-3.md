@@ -38,6 +38,4 @@ This is not a release. Use it on machines without real data only.
 
 ## Known limits
 
-- Copies of images that are no longer needed stay on the disk. Cleaning up comes with
-  area 6, together with updates.
 - The size of a volume cannot be changed yet.

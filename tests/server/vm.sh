@@ -40,9 +40,9 @@ boot() {
         -tpmdev emulator,id=chip,chardev=chip -device tpm-crb,tpmdev=chip
     reachable
 }
-restart() { # restarts the machine and proves that it really happened
+restart() { # restart [<part>]: restarts the machine and proves that it really happened
     before=$(vm cat /proc/sys/kernel/random/boot_id)
-    vm sudo systemctl reboot
+    if [ -n "${1:-}" ]; then part "$1"; else vm sudo systemctl reboot; fi
     for _ in $(seq 120); do
         now=$(vm cat /proc/sys/kernel/random/boot_id) && [ -n "$before" ] &&
             [ -n "$now" ] && [ "$now" != "$before" ] && return 0
@@ -88,6 +88,7 @@ tar -C "$work" -cz test | vm 'tar -xz'
 part chip
 part install
 part cube
+part update
 kms_key server
 vm sudo cat server.pem >"$work/server.pem"
 kms_accept "$work/server.pem" server
@@ -99,6 +100,9 @@ restart
 part restarted
 kms_unseal
 part continued
+echo "== The server restarts on order, once nobody is connected any more"
+restart planned
+part returned
 part reset
 part remove
 restart

@@ -29,8 +29,8 @@ An account *holds* roles. Holding one changes nothing until it is activated, for
 
 | Role | Allows | Fresh proof |
 |---|---|---|
-| `operation` | Start a Cube, ask it to stop | no |
-| `forced-end` | End a Cube that does not stop in time, unsaved work is lost | yes |
+| `operation` | Start, [update](updates.md) or ask a Cube to stop, restart the server | no |
+| `forced-end` | End a Cube that does not stop in time, cut off connections for an update | yes |
 | `image-trust` | Decide whose signatures count for images | yes, for a new key |
 | `connections` | Decide which Cubes may reach each other | yes, for a new permission |
 | `internet` | Decide what Cubes may reach on the internet, and what can be reached from there | yes, for anything new |

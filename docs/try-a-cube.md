@@ -74,6 +74,7 @@ EOF
 | `volumes` | Optional. Folders whose content is kept, encrypted. They need a key management service, see [volumes](volumes.md). |
 | `stopTimeoutSeconds` | How long `qf cube stop` waits. Afterwards the Cube keeps running. |
 | `restart` | Optional. With `false`, the Cube is not started again by itself. |
+| `needs` | Optional. Names of Cubes that start before this one and stop after it, see [updates](updates.md#restart-of-the-server). |
 
 ## 5. Start, look, stop
 
@@ -99,7 +100,8 @@ it is started again until you stop it. If that does not work, `qf cube status we
 why. The server keeps a copy of the image for this.
 
 All of this is possible in the browser as well, see [web interface](web.md). To let two
-Cubes talk to each other, continue with [connections](connections.md).
+Cubes talk to each other, continue with [connections](connections.md). How to bring a new
+version is explained in [updates](updates.md).
 
 ## Run all tests
 

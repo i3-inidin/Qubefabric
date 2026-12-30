@@ -83,6 +83,6 @@ in [connections](connections.md).
 
 | Missing | Planned with |
 |---|---|
-| Withdrawing a single identity while its Cube runs. Today the Cube is stopped or its connections are withdrawn | area 6 |
-| Looking for new weaknesses of images in use | area 6 |
-| Proof of origin by the maker of an image, more than one database for weaknesses | area 6 |
+| Withdrawing a single identity while its Cube runs. Today the Cube is stopped or its connections are withdrawn | after the prototype |
+| Looking for new weaknesses of images in use | after the prototype |
+| Proof of origin by the maker of an image, more than one database for weaknesses | after the prototype |

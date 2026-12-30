@@ -13,7 +13,7 @@
 //! known weaknesses.
 //!
 //! **Not covered yet:** proof of origin by the maker of an image, and looking for
-//! new weaknesses of images that are already in use (area 6).
+//! new weaknesses of images that are already in use (after the prototype).
 
 mod acceptance;
 mod checked;

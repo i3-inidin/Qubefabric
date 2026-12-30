@@ -45,7 +45,7 @@ qf server
 
 | Place | Content |
 |---|---|
-| `/opt/qubefabric-prototype` | The programs |
+| `/opt/qubefabric-prototype` | The programs, the present version and the one before |
 | `/usr/local/bin/qf`, `/usr/local/sbin/qf-setup` | Links to two of them |
 | `/etc/systemd/system/qubefabric-prototype.service` | The only entry in systemd |
 | `/var/lib/qubefabric-prototype` | Accounts, trusted keys, permitted connections, audit, images, volumes and Cubes |
@@ -125,6 +125,11 @@ valid for five minutes, counted from the start of the server and not by the cloc
 | Epoch | the authority starts over |
 | Revision | an account, a trusted key or a permitted connection changes |
 
+## A newer version
+
+`qf-setup update` replaces the programs while all Cubes keep running, and
+`qf-setup back` returns, see [updates](updates.md#a-new-version-of-qubefabric).
+
 ## Remove
 
 ```sh
@@ -155,7 +160,7 @@ recognizes what is left and removes it. The link may be gone already, so use the
 path:
 
 ```sh
-sudo /opt/qubefabric-prototype/qf-setup remove
+sudo /opt/qubefabric-prototype/current/qf-setup remove
 ```
 
 If this file is gone as well, use the `qf-setup` you have built.
@@ -164,7 +169,6 @@ If this file is gone as well, use the `qf-setup` you have built.
 
 | Missing | Planned with |
 |---|---|
-| Finished packages for download | area 6 |
-| Replacing a version by a newer one, with a way back | area 6 |
-| Hardening a server that is exposed to the internet | area 5 |
-| The sign-in as a service of its own (`qf-login`) | area 4 |
+| Finished, signed packages for download | before the 30-day test |
+| Hardening a server that is exposed to the internet | several servers |
+| The sign-in as a service of its own (`qf-login`) | several servers |
