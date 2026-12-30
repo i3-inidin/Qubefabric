@@ -61,8 +61,7 @@ pub(crate) fn switch(home: &Path, to: &Path) -> Result<(), Failure> {
 /// Sets some room aside, as long as there is plenty.
 pub(crate) fn save_room(folder: &Path) {
     let path = folder.join(SPARE);
-    let plenty =
-        statvfs(folder).is_ok_and(|disk| disk.f_bavail * disk.f_frsize > 64 * SPARE_BYTES);
+    let plenty = statvfs(folder).is_ok_and(|disk| disk.f_bavail * disk.f_frsize > 64 * SPARE_BYTES);
     if path.exists() || !plenty {
         return;
     }
