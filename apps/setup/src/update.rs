@@ -105,7 +105,10 @@ fn exchange(from: &Version, to: &Version) -> Result<(), Failure> {
                 Ok(()) => Ok(()),
                 Err(_) => record(Step::Confirmed, from, to, "the former version did not work"),
             };
-            if late.and_then(|()| record(Step::Done, from, to, "")).is_err() {
+            if late
+                .and_then(|()| record(Step::Done, from, to, ""))
+                .is_err()
+            {
                 say("WARNING: the result could not be recorded in the audit");
             }
             // It costs only space.

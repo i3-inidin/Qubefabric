@@ -21,8 +21,8 @@ use crate::room::halted;
 use crate::status::{Observed, observe_alone, unclear};
 use crate::supervise::STARTED;
 use crate::update::{Job, held, refuse_held};
-use crate::watch::is_closing;
 use crate::wanted::{self, Before};
+use crate::watch::is_closing;
 use crate::{network, runc, stock};
 
 /// Starts the Cube with an image from the given folder and returns the name of

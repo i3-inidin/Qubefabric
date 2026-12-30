@@ -17,8 +17,8 @@ use crate::door::{describe, open_door};
 use crate::manifest::Manifest;
 use crate::record::{End, Record};
 use crate::status::{Observed, observe};
-use crate::watch::start_with;
 use crate::wanted::{self, Before};
+use crate::watch::start_with;
 use crate::{start, stock};
 
 /// A program that ends within this time has not really started.
