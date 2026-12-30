@@ -11,21 +11,26 @@
 //! A book is renewed every minute. What it no longer permits ends at once, also
 //! if it is running. A book nobody renews expires and then permits nothing.
 //!
+//! The way to the internet leads through a gateway. It is an endpoint like the
+//! others and is told inside of the channel where to [go](gate).
+//!
 //! **Not covered yet:** UDP, several servers, looking into the content.
 
 mod book;
 mod carry;
 mod dial;
 pub mod dns;
+pub mod gate;
 pub mod greeting;
+mod line;
 pub mod link;
 mod names;
 mod rights;
 mod stop;
 
-pub use book::{Book, Direction, MOST, PER_SERVICE, Ticket};
-pub use carry::{Amount, carry};
-pub use dial::{dial, doubt, knock};
+pub use book::{Book, Direction, MOST, Outside, PER_SERVICE, Ticket, WITH_INTERNET};
+pub use carry::{Amount, carry, carry_after};
+pub use dial::{dial, dial_out, doubt, keep_alive, knock};
 pub use names::{Names, OWN_ADDRESS, RESOLVER, SERVICES};
 pub use rights::Rights;
 pub use stop::Stop;

@@ -21,13 +21,39 @@ pub struct Connection {
     pub port: NonZeroU16,
 }
 
+/// There is only one way to the internet. It has no ports of its own.
+const OUTWARD: NonZeroU16 = NonZeroU16::MIN;
+
 impl Connection {
+    /// The way of a Cube to the internet gateway. Where it may go from there, an
+    /// [`Exit`](crate::Exit) says.
+    #[must_use]
+    pub fn outward(from: Id) -> Self {
+        Self {
+            from,
+            to: Id::internet(),
+            port: OUTWARD,
+        }
+    }
+
+    /// The way of visitors from the internet to a Cube. An
+    /// [`Entry`](crate::Entry) says through which port they come.
+    #[must_use]
+    pub fn inward(to: Id, port: NonZeroU16) -> Self {
+        Self {
+            from: Id::internet(),
+            to,
+            port,
+        }
+    }
+
     /// Reads a rule from its parts.
     ///
     /// # Errors
     ///
     /// Fails for wrong names or ports, and if a service would reach itself:
-    /// inside of a Cube no permission is needed.
+    /// inside of a Cube no permission is needed. The internet has rules of its
+    /// own.
     pub fn parse(from: &str, to: &str, port: &str) -> Result<Self, Failure> {
         let connection = Self {
             from: Id::parse(from).or_fail(ErrorCode::Invalid, "invalid Cube name")?,
@@ -37,6 +63,10 @@ impl Connection {
                 "the port must be a number from 1 to 65535",
             )?,
         };
+        if connection.from.is_internet() || connection.to.is_internet() {
+            let text = "the internet is no Cube, see: qf internet allow, qf port open";
+            return Err(Failure::new(ErrorCode::Invalid, text));
+        }
         if connection.from == connection.to {
             let text = "a Cube needs no permission to reach itself";
             return Err(Failure::new(ErrorCode::Invalid, text));
@@ -47,6 +77,9 @@ impl Connection {
 
 impl fmt::Display for Connection {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.to.is_internet() {
+            return write!(f, "{} -> internet", self.from);
+        }
         write!(f, "{} -> {}:{}", self.from, self.to, self.port)
     }
 }
@@ -66,6 +99,8 @@ mod tests {
             ("app", "db", ""),
             ("app", "*", "5432"),
             ("", "db", "5432"),
+            ("app", "internet", "443"),
+            ("internet", "app", "443"),
         ] {
             assert!(
                 Connection::parse(from, to, port).is_err(),

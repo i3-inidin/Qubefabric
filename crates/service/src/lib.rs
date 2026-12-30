@@ -18,7 +18,7 @@ pub use clock::{boot, uptime};
 pub use disk::store;
 pub use own::{claim, discard, is_own};
 pub use place::{
-    CUBE_LIMIT, CUBE_USERS, DATA, ENDPOINTS, FIRST_CUBE_USER, RUN, Service, closing, endpoint_user,
+    CUBE_LIMIT, CUBE_USERS, DATA, ENDPOINTS, FIRST_CUBE_USER, GATEWAY, RUN, Service, closing, endpoint_user,
     is_endpoint, meeting_place, meeting_places, supervisors,
 };
 pub use process::enter;

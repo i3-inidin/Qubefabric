@@ -25,6 +25,9 @@ const FIRST_ENDPOINT: u32 = FIRST_USER + 0x1000;
 /// Group of all endpoints. It opens their meeting places and nothing else.
 pub const ENDPOINTS: u32 = FIRST_ENDPOINT - 1;
 
+/// User number of the gateway to the internet. For others it is an endpoint.
+pub const GATEWAY: u32 = FIRST_ENDPOINT + CUBE_LIMIT;
+
 /// User number for the endpoint of the Cube whose own numbers begin here.
 #[must_use]
 pub const fn endpoint_user(first_user: u32) -> u32 {
@@ -34,7 +37,7 @@ pub const fn endpoint_user(first_user: u32) -> u32 {
 /// Whether a user number belongs to an endpoint.
 #[must_use]
 pub const fn is_endpoint(user: u32) -> bool {
-    user >= FIRST_ENDPOINT && user < FIRST_ENDPOINT + CUBE_LIMIT
+    user >= FIRST_ENDPOINT && user <= GATEWAY
 }
 
 /// This file exists once the server is shutting down.
@@ -160,6 +163,7 @@ mod tests {
         let last = FIRST_CUBE_USER + (CUBE_LIMIT - 1) * CUBE_USERS;
         let (one, two) = (endpoint_user(FIRST_CUBE_USER), endpoint_user(last));
         assert!(one != two && is_endpoint(one) && is_endpoint(two));
+        assert!(is_endpoint(GATEWAY) && two < GATEWAY);
         assert!(last + CUBE_USERS <= FIRST_USER);
         for user in [0, FIRST_CUBE_USER, last, ENDPOINTS, FIRST_USER] {
             assert!(!is_endpoint(user));

@@ -1,52 +1,136 @@
 //! Answers questions for names in the form every program understands (DNS).
 //!
 //! A Cube only gets to know the names of services it may reach. For all others
-//! the answer is "does not exist", without saying whether they do.
+//! the answer is "does not exist", without saying whether they do. Names on the
+//! internet are a matter of the [gateway](crate::gate).
 
 use std::net::Ipv4Addr;
 
 /// Longest question. A name has at most 255 bytes.
-pub const LIMIT: usize = 512;
+pub const LIMIT: usize = 1232;
 
 const HEADER: usize = 12;
-/// Kind of a question: an IPv4 address.
+/// Kinds of a question: an IPv4 address, an IPv6 address, and two that contain
+/// addresses besides other things.
 const ADDRESS: u16 = 1;
+const LONG_ADDRESS: u16 = 28;
+const SERVICE: u16 = 64;
+const WEBSITE: u16 = 65;
 /// Class of a question: the internet.
 const INTERNET: u16 = 1;
 /// How long a program may remember the answer, in seconds.
 const REMEMBER: u32 = 5;
+/// Longest answer in one packet for a program that does not ask for more.
+const PACKET: usize = 512;
 
 const FORMAT_ERROR: u8 = 1;
+const FAILED: u8 = 2;
 const NO_SUCH_NAME: u8 = 3;
 const NOT_SUPPORTED: u8 = 4;
 
-/// Answers one question. `find` knows the addresses. `None` means that this was
-/// no question at all.
-pub fn answer(question: &[u8], find: impl FnOnce(&str) -> Option<Ipv4Addr>) -> Option<Vec<u8>> {
-    let header: &[u8; HEADER] = question.first_chunk()?;
+/// One question for a name.
+pub struct Question<'a> {
+    /// The question as received, up to its end.
+    message: &'a [u8],
+    /// The name in small letters.
+    pub name: String,
+    kind: u16,
+    class: u16,
+    room: usize,
+}
+
+/// Reads a question. `None` means that this is none at all and must not be
+/// answered.
+///
+/// # Errors
+///
+/// If it cannot be understood, the error is the answer to it.
+#[must_use]
+pub fn read(message: &[u8]) -> Option<Result<Question<'_>, Vec<u8>>> {
+    let header: &[u8; HEADER] = message.first_chunk()?;
     if header[2] & 0x80 != 0 {
         return None; // an answer
     }
     let operation = (header[2] >> 3) & 0x0F;
+    if operation != 0 {
+        return Some(Err(reply(header, &[], NOT_SUPPORTED, None)));
+    }
     let count = u16::from_be_bytes([header[4], header[5]]);
-    let parsed = (operation == 0 && count == 1)
-        .then(|| read(question))
-        .flatten();
-    let (code, body, address) = match parsed {
-        _ if operation != 0 => (NOT_SUPPORTED, &[][..], None),
-        None => (FORMAT_ERROR, &[][..], None),
-        Some((name, kind, class, end)) => {
-            let body = &question[HEADER..end];
-            match find(&name) {
-                None => (NO_SUCH_NAME, body, None),
-                // The name exists, but there is nothing of any other kind.
-                Some(address) => {
-                    let wanted = (kind, class) == (ADDRESS, INTERNET);
-                    (0, body, wanted.then_some(address))
-                }
-            }
-        }
+    let parsed = (count == 1).then(|| parse(message)).flatten();
+    let Some((name, kind, class, end)) = parsed else {
+        return Some(Err(reply(header, &[], FORMAT_ERROR, None)));
     };
+    // Whoever adds something says with it that longer answers are welcome.
+    let extended = header[10..] != [0, 0];
+    Some(Ok(Question {
+        message: &message[..end],
+        name,
+        kind,
+        class,
+        room: if extended { LIMIT } else { PACKET },
+    }))
+}
+
+impl Question<'_> {
+    /// The name belongs to this address.
+    #[must_use]
+    pub fn address(&self, address: Ipv4Addr) -> Vec<u8> {
+        let wanted = (self.kind, self.class) == (ADDRESS, INTERNET);
+        self.reply(0, wanted.then_some(address))
+    }
+
+    /// The name exists, but there is nothing of the wanted kind.
+    #[must_use]
+    pub fn nothing(&self) -> Vec<u8> {
+        self.reply(0, None)
+    }
+
+    /// The name does not exist.
+    #[must_use]
+    pub fn unknown(&self) -> Vec<u8> {
+        self.reply(NO_SUCH_NAME, None)
+    }
+
+    /// Nobody could be asked.
+    #[must_use]
+    pub fn failed(&self) -> Vec<u8> {
+        self.reply(FAILED, None)
+    }
+
+    /// Whether the answer would be an address that a Cube cannot use: only IPv4
+    /// leads out of it.
+    #[must_use]
+    pub const fn is_useless(&self) -> bool {
+        matches!(self.kind, LONG_ADDRESS | SERVICE | WEBSITE)
+    }
+
+    /// The question for a server on the internet, with nothing but what is needed.
+    #[must_use]
+    pub fn plain(&self) -> Vec<u8> {
+        // "Recursion wanted", one question.
+        let mut message = [&self.message[..2], &[1, 0, 0, 1, 0, 0, 0, 0, 0, 0]].concat();
+        message.extend(&self.message[HEADER..]);
+        message
+    }
+
+    /// Cuts an answer that does not fit into one packet. The program then asks
+    /// again over TCP.
+    #[must_use]
+    pub fn fit(&self, answer: Vec<u8>) -> Vec<u8> {
+        if answer.len() <= self.room {
+            return answer;
+        }
+        let mut short = self.nothing();
+        short[2] |= 0x02;
+        short
+    }
+
+    fn reply(&self, code: u8, address: Option<Ipv4Addr>) -> Vec<u8> {
+        reply(self.message, &self.message[HEADER..], code, address)
+    }
+}
+
+fn reply(header: &[u8], body: &[u8], code: u8, address: Option<Ipv4Addr>) -> Vec<u8> {
     let mut reply = header[..2].to_vec();
     // Answer, authoritative, "recursion wanted" as asked, recursion available.
     reply.push(0x84 | (header[2] & 0x01));
@@ -68,11 +152,11 @@ pub fn answer(question: &[u8], find: impl FnOnce(&str) -> Option<Ipv4Addr>) -> O
         reply.extend(4_u16.to_be_bytes());
         reply.extend(address.octets());
     }
-    Some(reply)
+    reply
 }
 
 /// Reads name, kind, class and the end of the question.
-fn read(question: &[u8]) -> Option<(String, u16, u16, usize)> {
+fn parse(question: &[u8]) -> Option<(String, u16, u16, usize)> {
     let mut name = String::new();
     let mut place = HEADER;
     loop {
@@ -101,6 +185,43 @@ fn read(question: &[u8]) -> Option<(String, u16, u16, usize)> {
     Some((name, kind, class, place + 4))
 }
 
+/// The addresses an answer contains. Its other parts are not looked at.
+#[must_use]
+pub fn addresses(answer: &[u8]) -> Vec<Ipv4Addr> {
+    collect(answer).unwrap_or_default()
+}
+
+fn collect(answer: &[u8]) -> Option<Vec<Ipv4Addr>> {
+    let mut place = parse(answer)?.3;
+    let count = u16::from_be_bytes([*answer.get(6)?, *answer.get(7)?]);
+    let mut found = Vec::new();
+    for _ in 0..count {
+        place = skip_name(answer, place)?;
+        let [a, b, c, d, _, _, _, _, e, f] = *answer.get(place..)?.first_chunk()?;
+        let data = place + 10;
+        let length = usize::from(u16::from_be_bytes([e, f]));
+        let content = answer.get(data..data + length)?;
+        let kind = (u16::from_be_bytes([a, b]), u16::from_be_bytes([c, d]));
+        if let (true, Ok(address)) = (kind == (ADDRESS, INTERNET), <[u8; 4]>::try_from(content)) {
+            found.push(Ipv4Addr::from(address));
+        }
+        place = data + length;
+    }
+    Some(found)
+}
+
+/// The end of a name. A reference to an earlier place ends it.
+fn skip_name(message: &[u8], mut place: usize) -> Option<usize> {
+    loop {
+        match *message.get(place)? {
+            0 => return Some(place + 1),
+            length @ 1..=63 => place += 1 + usize::from(length),
+            0xC0.. => return Some(place + 2),
+            _ => return None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -120,7 +241,11 @@ mod tests {
     }
 
     fn ask(question: &[u8]) -> Option<Vec<u8>> {
-        answer(question, |name| (name == "db").then_some(DB))
+        Some(match read(question)? {
+            Ok(question) if question.name == "db" => question.address(DB),
+            Ok(question) => question.unknown(),
+            Err(reply) => reply,
+        })
     }
 
     #[test]
@@ -162,5 +287,41 @@ mod tests {
         // An answer is never answered, or two servers could talk forever.
         let reply = ask(&whole).unwrap();
         assert!(ask(&reply).is_none());
+    }
+
+    #[test]
+    fn a_question_for_the_internet_contains_nothing_else() {
+        let mut message = question("Example.org", 1);
+        let plain = message.clone();
+        message[11] = 1;
+        message.extend([0, 0, 41, 16, 0, 0, 0, 0, 0, 0, 0]);
+        let question = read(&message).unwrap().unwrap();
+        assert_eq!(question.name, "example.org");
+        assert_eq!(question.plain(), plain);
+        assert_eq!(question.fit(vec![0; 1000]).len(), 1000);
+    }
+
+    #[test]
+    fn a_long_answer_is_cut_and_says_so() {
+        let message = question("example.org", 16);
+        let question = read(&message).unwrap().unwrap();
+        let cut = question.fit(vec![0; 1000]);
+        assert_eq!((cut[2] & 0x02, cut.len()), (2, message.len()));
+    }
+
+    #[test]
+    fn all_addresses_of_an_answer_are_found() {
+        let mut answer = question("www.example.org", 1);
+        (answer[2], answer[7]) = (0x81, 3);
+        // It is another name for example.org, which has two addresses.
+        answer.extend([0xC0, 12, 0, 5, 0, 1, 0, 0, 0, 9, 0, 2, 0xC0, 16]);
+        for last in [1, 2] {
+            answer.extend([0xC0, 16, 0, 1, 0, 1, 0, 0, 0, 9, 0, 4, 192, 0, 2, last]);
+        }
+        let expected = [Ipv4Addr::new(192, 0, 2, 1), Ipv4Addr::new(192, 0, 2, 2)];
+        assert_eq!(addresses(&answer), expected);
+        for length in 0..answer.len() {
+            assert!(addresses(&answer[..length]).is_empty(), "{length}");
+        }
     }
 }

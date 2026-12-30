@@ -113,11 +113,12 @@ impl Authority {
         let key = SigningKey::from_pem(stored.key.as_bytes())?;
         let authority = String::from_utf8(key.public()?.to_pem()?);
         let now = uptime()?;
-        let rules = state.connections.iter();
-        let outgoing = rules
-            .clone()
+        let ways = state.ways();
+        let outgoing = ways
+            .iter()
             .filter(|rule| rule.from == *service)
             .map(|rule| Grant::sign(rule, identity, state.revision, now, &key));
+        let gateway = service.is_internet();
         Ok(Sheet {
             host: state.host.clone(),
             epoch: state.epoch,
@@ -125,7 +126,13 @@ impl Authority {
             revision: state.revision,
             until: now + LIFETIME,
             outgoing: outgoing.collect::<Result<_, _>>()?,
-            incoming: rules.filter(|rule| rule.to == *service).cloned().collect(),
+            incoming: ways
+                .iter()
+                .filter(|rule| rule.to == *service)
+                .cloned()
+                .collect(),
+            exits: gateway.then(|| state.exits.clone()).unwrap_or_default(),
+            entries: gateway.then(|| state.doors()).unwrap_or_default(),
         })
     }
 

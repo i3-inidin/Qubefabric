@@ -21,6 +21,7 @@ mod remote;
 mod standing;
 mod state;
 mod tpm;
+mod ways;
 
 pub use authority::{Authority, Counter, relies_on_counter};
 pub use remote::{Question, Registry, Reply, change, read, sheet, standing};

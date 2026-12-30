@@ -1,6 +1,8 @@
 //! What is confirmed, and how it may change.
 
-use qf_capability::Connection;
+use std::num::NonZeroU16;
+
+use qf_capability::{Connection, Entry, Exit, Site};
 use qf_crypto::{Fingerprint, PublicKey};
 use qf_login::{ADMINISTERING, AccountRecord, Passkey};
 use qf_types::{ErrorCode, Failure};
@@ -26,13 +28,22 @@ pub struct State {
     pub image_keys: Vec<String>,
     /// Who may reach whom. Everything else is refused.
     pub connections: Vec<Connection>,
+    /// Which Cubes may go where on the internet.
+    #[serde(default)]
+    pub exits: Vec<Exit>,
+    /// Which ports of the server lead to a Cube.
+    #[serde(default)]
+    pub entries: Vec<Entry>,
+    /// The websites of this server.
+    #[serde(default)]
+    pub sites: Vec<Site>,
 }
 
 /// A change of the state. Nothing else can be changed.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub enum Change {
-    /// Forgets all accounts, keys and connections. This account is the only one from now on.
+    /// Forgets all accounts, keys, connections and websites. This account is the only one from now on.
     StartOver(AccountRecord),
     /// Accepts images signed with this key, given as PEM.
     TrustKey(String),
@@ -42,6 +53,18 @@ pub enum Change {
     Allow(Connection),
     /// No longer permits it.
     Withdraw(Connection),
+    /// Lets a Cube go somewhere on the internet.
+    AllowExit(Exit),
+    /// No longer lets it.
+    WithdrawExit(Exit),
+    /// Opens a port of the server to the internet.
+    Open(Entry),
+    /// Closes it.
+    Close(NonZeroU16),
+    /// Publishes a website.
+    AddSite(Site),
+    /// Takes the website of this name down.
+    RemoveSite(String),
     /// Lets a further person sign in.
     AddAccount(AccountRecord),
     /// No longer lets this account sign in.
@@ -72,6 +95,9 @@ impl State {
                 next.accounts = vec![account];
                 next.image_keys.clear();
                 next.connections.clear();
+                next.exits.clear();
+                next.entries.clear();
+                next.sites.clear();
                 next.epoch += 1;
             }
             Change::TrustKey(pem) => {
@@ -98,6 +124,12 @@ impl State {
                 next.connections.push(connection);
                 next.connections.sort();
             }
+            Change::AllowExit(exit) => next.allow_exit(exit)?,
+            Change::WithdrawExit(exit) => next.withdraw_exit(&exit)?,
+            Change::Open(entry) => next.open(entry)?,
+            Change::Close(port) => next.close(port)?,
+            Change::AddSite(site) => next.add_site(site)?,
+            Change::RemoveSite(name) => next.remove_site(&name)?,
             Change::AddAccount(account) => {
                 if self.accounts.iter().any(|one| one.name() == account.name()) {
                     let text = format!("there is an account {} already", account.name());

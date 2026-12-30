@@ -48,6 +48,8 @@ pub enum Event {
         revision: u64,
         /// Connections that had to end. None of them exists any more.
         ended: usize,
+        /// What does not work although it is permitted.
+        problems: Vec<String>,
     },
     /// The new permissions cannot be used. The endpoint does not continue.
     Rejected(String),

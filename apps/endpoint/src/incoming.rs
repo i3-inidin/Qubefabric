@@ -1,48 +1,18 @@
-//! Connections that other Cubes open.
+//! Connections that others open, other Cubes or visitors from the internet.
 
 use std::net::SocketAddrV4;
 use std::os::unix::net::UnixStream;
 
-use qf_flow::greeting::{Guest, Refusal};
-use qf_flow::{OWN_ADDRESS, carry, dial, greeting};
-use qf_service::{is_endpoint, uptime};
-use qf_types::{ErrorCode, Failure, OrFail};
-use rustix::net::sockopt::socket_peercred;
-
-use crate::desk::Desk;
+use qf_desk::Desk;
+use qf_flow::greeting::Guest;
+use qf_flow::{OWN_ADDRESS, carry, dial};
+use qf_types::{ErrorCode, Failure};
 
 /// Checks who is calling, and only then opens a connection to the program in
 /// the Cube.
 pub fn receive(desk: &Desk, socket: UnixStream) {
-    let guest = check(desk, socket);
-    match guest {
-        Ok(guest) => admit(desk, guest),
-        Err(Refusal { connection, reason }) => {
-            let wanted = connection.map_or_else(
-                || "a caller without proof".to_owned(),
-                |connection| connection.to_string(),
-            );
-            desk.refused(format!("refused  {wanted}: {reason}"));
-        }
-    }
-}
-
-fn check(desk: &Desk, socket: UnixStream) -> Result<Guest, Refusal> {
-    let known = socket_peercred(&socket)
-        .or_fail(ErrorCode::Unavailable, "caller")
-        .and_then(|peer| {
-            if is_endpoint(peer.uid.as_raw()) {
-                return uptime();
-            }
-            let text = "this is no endpoint of a Cube";
-            Err(Failure::new(ErrorCode::Denied, text))
-        });
-    match known {
-        Ok(now) => greeting::receive(socket, &desk.key, &desk.book, now),
-        Err(reason) => Err(Refusal {
-            connection: None,
-            reason,
-        }),
+    if let Some(guest) = qf_desk::receive(desk, socket) {
+        admit(desk, guest);
     }
 }
 
@@ -71,5 +41,5 @@ fn admit(desk: &Desk, guest: Guest) {
     ));
     let (amount, result) = carry(app, channel, &stop);
     drop(ticket);
-    desk.note_end(&connection, amount, result);
+    desk.note_end(&connection.to_string(), amount, result);
 }

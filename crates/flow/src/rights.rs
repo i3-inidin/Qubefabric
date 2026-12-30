@@ -2,10 +2,12 @@
 
 use std::num::NonZeroU16;
 
-use qf_capability::{Grant, Pass, Passport};
+use qf_capability::{Connection, Entry, Exit, Grant, Pass, Passport};
 use qf_crypto::PublicKey;
 use qf_identity::{Domain, Identity};
 use qf_types::{ErrorCode, Failure, Id};
+
+use crate::Outside;
 
 /// Everything the endpoint got from its supervisor, checked once.
 pub struct Rights {
@@ -15,6 +17,8 @@ pub struct Rights {
     pub(crate) own: Identity,
     outgoing: Vec<Grant>,
     incoming: Vec<(Id, NonZeroU16)>,
+    exits: Vec<Exit>,
+    entries: Vec<Entry>,
     revision: u64,
     until: u64,
 }
@@ -49,6 +53,8 @@ impl Rights {
                 .map(|rule| (rule.from, rule.port))
                 .collect(),
             outgoing: sheet.outgoing,
+            exits: sheet.exits,
+            entries: sheet.entries,
             authority: PublicKey::from_pem(sheet.authority.as_bytes())?,
             revision: sheet.revision,
             until: sheet.until.min(pass.until()),
@@ -88,7 +94,41 @@ impl Rights {
     /// Whether any port of this service may be reached.
     pub(crate) fn knows(&self, to: &str) -> Option<&Id> {
         let mut services = self.outgoing.iter().map(|grant| &grant.connection.to);
-        services.find(|service| service.as_str() == to)
+        services.find(|service| service.as_str() == to && !service.is_internet())
+    }
+
+    /// Whether the own service may go to the internet at all.
+    #[must_use]
+    pub fn goes_out(&self) -> bool {
+        self.outgoing
+            .iter()
+            .any(|grant| grant.connection.to.is_internet())
+    }
+
+    /// The ports of the server that are open. Only the gateway knows them.
+    #[must_use]
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    /// Whether a Cube needs the address of this name to go where it may go.
+    #[must_use]
+    pub fn may_ask(&self, from: &Id, name: &str) -> bool {
+        let mut exits = self.exits.iter();
+        exits.any(|exit| exit.from == *from && exit.to.names(name))
+    }
+
+    pub(crate) fn permits(&self, connection: &Connection, outside: &Outside) -> bool {
+        match outside {
+            Outside::To(place, names) => self.exits.iter().any(|exit| {
+                let port = NonZeroU16::new(place.port());
+                exit.from == connection.from
+                    && port.is_some_and(|port| exit.to.covers(*place.ip(), port, names))
+            }),
+            Outside::Through(port) => self.entries.iter().any(|entry| {
+                (entry.port, &entry.cube, entry.at) == (*port, &connection.to, connection.port)
+            }),
+        }
     }
 
     /// Whether a service may come in on this port.

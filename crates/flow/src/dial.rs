@@ -1,6 +1,7 @@
 //! Opens connections, to the own application and to other endpoints.
 
 use std::net::{SocketAddrV4, TcpStream};
+use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -47,6 +48,43 @@ pub fn dial(from: SocketAddrV4, to: SocketAddrV4, stop: &Stop) -> Result<TcpStre
     let socket = socket_with(AddressFamily::INET, SocketType::STREAM, FLAGS, None)
         .or_fail(ErrorCode::Unavailable, what)?;
     bind(&socket, &from).or_fail(ErrorCode::Unavailable, what)?;
+    finish(socket, to, stop, what)
+}
+
+/// Connects to an address on the internet.
+///
+/// # Errors
+///
+/// Fails if nobody answers there.
+pub fn dial_out(to: SocketAddrV4, stop: &Stop) -> Result<TcpStream, Failure> {
+    let what = "no connection to this address";
+    let socket = socket_with(AddressFamily::INET, SocketType::STREAM, FLAGS, None)
+        .or_fail(ErrorCode::Unavailable, what)?;
+    let stream = finish(socket, to, stop, what)?;
+    keep_alive(&stream)?;
+    Ok(stream)
+}
+
+/// Lets the system notice that the other side has vanished without a word.
+/// Nobody would ever free its place otherwise.
+///
+/// # Errors
+///
+/// Fails only if the connection does not exist any more.
+pub fn keep_alive(stream: &TcpStream) -> Result<(), Failure> {
+    sockopt::set_socket_keepalive(stream, true)
+        .and_then(|()| sockopt::set_tcp_keepidle(stream, Duration::from_secs(60)))
+        .and_then(|()| sockopt::set_tcp_keepintvl(stream, Duration::from_secs(15)))
+        .and_then(|()| sockopt::set_tcp_keepcnt(stream, 4))
+        .or_fail(ErrorCode::Unavailable, "connection")
+}
+
+fn finish(
+    socket: OwnedFd,
+    to: SocketAddrV4,
+    stop: &Stop,
+    what: &str,
+) -> Result<TcpStream, Failure> {
     match connect(&socket, &to) {
         Ok(()) => {}
         Err(Errno::INPROGRESS) => {

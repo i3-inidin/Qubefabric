@@ -1,65 +1,102 @@
 //! Connections that the program in the Cube opens.
 
-use std::net::TcpStream;
+use std::net::{SocketAddrV4, TcpStream};
 use std::num::NonZeroU16;
 use std::sync::Arc;
 
 use qf_capability::Connection;
 use qf_crypto::Channel;
-use qf_flow::{Direction, Stop, Ticket, carry, greeting, knock};
+use qf_desk::Desk;
+use qf_flow::{Direction, RESOLVER, Rights, SERVICES, Stop, Ticket, carry, greeting, knock};
 use qf_service::{meeting_place, uptime};
-use qf_types::{ErrorCode, Failure, Id};
+use qf_types::{ErrorCode, Failure};
 use rustix::net::sockopt::ip_original_dst;
 
-use crate::desk::Desk;
+use crate::internet;
+use crate::names::Names;
+
+/// An open channel to another endpoint.
+pub struct Reached {
+    pub channel: Channel,
+    pub ticket: Ticket,
+    pub stop: Arc<Stop>,
+    /// Number of the run at the other end.
+    pub run: u64,
+}
 
 /// Finds out where the program wants to go and takes its data there. If that is
 /// not possible, the program gets an error.
-pub fn open(desk: &Desk, app: TcpStream) {
-    let Some((to, port)) = target(desk, &app) else {
-        // An address nobody asked the name of. It leads nowhere.
-        desk.refused("refused  a connection to an unknown address".to_owned());
-        return;
+pub fn open(desk: &Desk, names: &Names, app: TcpStream) {
+    // The kernel remembers the address the program really used.
+    let Ok(wanted) = ip_original_dst(&app) else {
+        return desk.refused("refused  a connection to an unknown address".to_owned());
     };
-    let from = match uptime().and_then(|now| desk.book.rights(now)) {
-        Ok(rights) => rights.service().clone(),
-        Err(failure) => {
-            desk.refused(format!("refused  a connection to {to}:{port}: {failure}"));
-            return;
-        }
-    };
-    let connection = Connection { from, to, port };
-    match reach(desk, &connection) {
-        Ok((channel, ticket, stop)) => {
-            let (amount, result) = carry(app, channel, &stop);
-            drop(ticket);
-            desk.note_end(&connection, amount, result);
-        }
-        Err(failure) => desk.refused(format!("refused  {connection}: {failure}")),
+    if wanted == SocketAddrV4::new(RESOLVER, 53) {
+        // It ends when the program has no more questions.
+        let _ = names.converse(app);
+    } else if wanted.ip().octets()[..2] == SERVICES.octets()[..2] {
+        to_cube(desk, app, wanted);
+    } else {
+        internet::open(desk, app, wanted);
     }
 }
 
+fn to_cube(desk: &Desk, app: TcpStream, wanted: SocketAddrV4) {
+    let to = desk.names().name(*wanted.ip()).cloned();
+    let (Some(to), Some(port)) = (to, NonZeroU16::new(wanted.port())) else {
+        // An address nobody asked the name of. It leads nowhere.
+        return desk.refused("refused  a connection to an unknown address".to_owned());
+    };
+    let from = match rights(desk) {
+        Ok(rights) => rights.service().clone(),
+        Err(failure) => {
+            return desk.refused(format!("refused  a connection to {to}:{port}: {failure}"));
+        }
+    };
+    let connection = Connection { from, to, port };
+    let text = connection.to_string();
+    match reach(desk, &connection) {
+        Ok(Reached {
+            channel,
+            ticket,
+            stop,
+            run,
+        }) => {
+            desk.note(format!(
+                "opened   {text}, encrypted to run {run} of {}",
+                connection.to
+            ));
+            let (amount, result) = carry(app, channel, &stop);
+            drop(ticket);
+            desk.note_end(&text, amount, result);
+        }
+        Err(failure) => desk.refused(format!("refused  {text}: {failure}")),
+    }
+}
+
+/// The permissions in force.
+pub fn rights(desk: &Desk) -> Result<Arc<Rights>, Failure> {
+    uptime().and_then(|now| desk.book.rights(now))
+}
+
 /// Opens a protected channel to the other endpoint.
-fn reach(desk: &Desk, connection: &Connection) -> Result<(Channel, Ticket, Arc<Stop>), Failure> {
+pub fn reach(desk: &Desk, connection: &Connection) -> Result<Reached, Failure> {
     let stop = Arc::new(Stop::new()?);
     let now = uptime()?;
     let ticket = desk.book.enter(connection, Direction::Out, &stop, now)?;
     let rights = desk.book.rights(now)?;
-    let text = format!("{} is not running", connection.to);
+    let text = if connection.to.is_internet() {
+        "the gateway to the internet is not running".to_owned()
+    } else {
+        format!("{} is not running", connection.to)
+    };
     let socket = knock(&meeting_place(&connection.to))
         .map_err(|_| Failure::new(ErrorCode::Unavailable, text))?;
     let (channel, peer) = greeting::call(socket, &desk.key, &rights, connection, &stop, now)?;
-    let run = peer.binding().generation.get();
-    desk.note(format!(
-        "opened   {connection}, encrypted to run {run} of {}",
-        connection.to
-    ));
-    Ok((channel, ticket, stop))
-}
-
-/// The kernel remembers the address the program really used.
-fn target(desk: &Desk, app: &TcpStream) -> Option<(Id, NonZeroU16)> {
-    let wanted = ip_original_dst(app).ok()?;
-    let name = desk.names().name(*wanted.ip()).cloned()?;
-    Some((name, NonZeroU16::new(wanted.port())?))
+    Ok(Reached {
+        channel,
+        ticket,
+        stop,
+        run: peer.binding().generation.get(),
+    })
 }

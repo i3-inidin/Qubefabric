@@ -1,6 +1,8 @@
 //! What is permitted now, and what is open because of it.
 
 use std::collections::BTreeMap;
+use std::net::SocketAddrV4;
+use std::num::NonZeroU16;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -14,6 +16,8 @@ pub const MOST: usize = 1024;
 /// Most of them with one other service in one direction, so that nobody can use
 /// up all places alone.
 pub const PER_SERVICE: usize = 256;
+/// The same if the other service is the internet, where many hide behind one name.
+pub const WITH_INTERNET: usize = 768;
 /// How long to wait until ended connections are really gone.
 const PATIENCE: Duration = Duration::from_secs(3);
 
@@ -26,11 +30,22 @@ pub enum Direction {
     In,
 }
 
+/// The end of a connection that lies outside of this platform. Only the gateway
+/// has such connections.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outside {
+    /// A Cube goes to this address. It was told the address for these names.
+    To(SocketAddrV4, Vec<String>),
+    /// A visitor has come through this port of the server.
+    Through(NonZeroU16),
+}
+
 /// Decides about every connection of one endpoint.
 ///
 /// It starts empty and then permits nothing.
-#[derive(Default)]
 pub struct Book {
+    most: usize,
+    share: usize,
     pages: Mutex<Pages>,
     changed: Condvar,
 }
@@ -45,6 +60,7 @@ struct Pages {
 struct Open {
     connection: Connection,
     direction: Direction,
+    outside: Option<Outside>,
     stop: Arc<Stop>,
 }
 
@@ -54,7 +70,26 @@ pub struct Ticket {
     number: u64,
 }
 
+impl Default for Book {
+    /// The book of a Cube.
+    fn default() -> Self {
+        Self::new(MOST, PER_SERVICE)
+    }
+}
+
 impl Book {
+    /// An empty book for at most this many connections, and so many of them with
+    /// one other service in one direction.
+    #[must_use]
+    pub fn new(most: usize, share: usize) -> Self {
+        Self {
+            most,
+            share,
+            pages: Mutex::default(),
+            changed: Condvar::new(),
+        }
+    }
+
     /// Replaces the rights and ends all connections they do not cover. Returns
     /// how many that were, once they are gone.
     ///
@@ -84,7 +119,11 @@ impl Book {
         let rights = pages.rights.clone();
         let covered = |open: &Open| {
             let rights = rights.as_deref();
-            rights.is_some_and(|rights| covers(rights, &open.connection, open.direction))
+            rights.is_some_and(|rights| {
+                let outside = open.outside.as_ref();
+                covers(rights, &open.connection, open.direction)
+                    && outside.is_none_or(|outside| rights.permits(&open.connection, outside))
+            })
         };
         let affected: Vec<u64> = pages
             .open
@@ -148,8 +187,9 @@ impl Book {
         if !permitted {
             return Err(Failure::new(ErrorCode::Denied, "not allowed"));
         }
-        if pages.open.len() >= MOST {
-            let text = format!("more than {MOST} connections at once");
+        let most = self.most;
+        if pages.open.len() >= most {
+            let text = format!("more than {most} connections at once");
             return Err(Failure::new(ErrorCode::Exhausted, text));
         }
         let same = |open: &&Open| {
@@ -157,8 +197,14 @@ impl Book {
                 && open.connection.from == connection.from
                 && open.connection.to == connection.to
         };
-        if pages.open.values().filter(same).count() >= PER_SERVICE {
-            let text = format!("more than {PER_SERVICE} connections between the two at once");
+        let internet = connection.from.is_internet() || connection.to.is_internet();
+        let share = if internet {
+            self.share.max(WITH_INTERNET)
+        } else {
+            self.share
+        };
+        if pages.open.values().filter(same).count() >= share {
+            let text = format!("more than {share} connections between the two at once");
             return Err(Failure::new(ErrorCode::Exhausted, text));
         }
         let number = pages.next;
@@ -166,6 +212,7 @@ impl Book {
         let open = Open {
             connection: connection.clone(),
             direction,
+            outside: None,
             stop: Arc::clone(stop),
         };
         pages.open.insert(number, open);
@@ -193,6 +240,27 @@ fn covers(rights: &Rights, connection: &Connection, direction: Direction) -> boo
             connection.from == *own && rights.grant(&connection.to, connection.port).is_some()
         }
         Direction::In => connection.to == *own && rights.admits(&connection.from, connection.port),
+    }
+}
+
+impl Ticket {
+    /// Says where the connection leads outside of this platform. From here on it
+    /// ends as soon as that is no longer permitted.
+    ///
+    /// # Errors
+    ///
+    /// `Denied` if it is not permitted now.
+    pub fn leads(&self, outside: Outside) -> Result<(), Failure> {
+        let mut pages = self.book.pages();
+        let rights = pages.rights.clone();
+        let open = pages.open.get_mut(&self.number);
+        let permitted = open.filter(|open| {
+            let rights = rights.as_deref();
+            rights.is_some_and(|rights| rights.permits(&open.connection, &outside))
+        });
+        let open = permitted.ok_or_else(|| Failure::new(ErrorCode::Denied, "not allowed"))?;
+        open.outside = Some(outside);
+        Ok(())
     }
 }
 

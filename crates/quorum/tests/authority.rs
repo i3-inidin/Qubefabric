@@ -2,10 +2,11 @@
 #![allow(clippy::unwrap_used)] // Helpers here are used by tests only.
 
 use std::fs;
+use std::num::NonZeroU16;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use qf_capability::Connection;
+use qf_capability::{Connection, Entry, Exit, Site, Target};
 use qf_crypto::SigningKey;
 use qf_login::{ADMINISTERING, Account, AccountRecord};
 use qf_quorum::{Authority, Change, Counter, Standing};
@@ -256,4 +257,57 @@ fn a_connection_counts_from_its_permission_to_its_withdrawal() {
     assert_eq!(old.unwrap_err().code(), ErrorCode::Stale);
     authority.change(start_over("admin")).unwrap();
     assert!(authority.state().unwrap().connections.is_empty());
+}
+
+#[test]
+fn only_the_gateway_learns_the_way_to_the_internet() {
+    let server = Server::new("internet");
+    let mut authority = server.authority();
+    authority.change(start_over("admin")).unwrap();
+    let (app, web) = (Id::parse("app").unwrap(), Id::parse("web").unwrap());
+    let exit = |target: &str| Exit {
+        from: app.clone(),
+        to: Target::parse(target).unwrap(),
+    };
+    for target in ["example.org:443", "192.0.2.1"] {
+        authority.change(Change::AllowExit(exit(target))).unwrap();
+    }
+    let site = Site::parse("www.example.org", "web", "8080").unwrap();
+    authority.change(Change::AddSite(site.clone())).unwrap();
+
+    // Two targets, but only one way there.
+    let sheet = authority.sheet(&app, "run").unwrap();
+    assert_eq!(sheet.outgoing.len(), 1);
+    assert_eq!(sheet.outgoing[0].connection, Connection::outward(app.clone()));
+    assert!(sheet.exits.is_empty() && sheet.entries.is_empty());
+    let gateway = authority.sheet(&Id::internet(), "run").unwrap();
+    assert_eq!((gateway.exits.len(), gateway.entries.len()), (2, 2));
+    assert_eq!(gateway.incoming, [Connection::outward(app.clone())]);
+    assert_eq!(gateway.outgoing.len(), 2);
+    let ingress = authority.sheet(&Id::ingress(), "run").unwrap();
+    assert_eq!(ingress.outgoing[0].connection, site.inward());
+    assert_eq!(authority.sheet(&web, "run").unwrap().incoming, [site.inward()]);
+
+    // The ports of the websites are taken as long as there is one.
+    let port = NonZeroU16::new(443).unwrap();
+    let entry = Entry {
+        port,
+        cube: web,
+        at: port,
+        proxy_protocol: false,
+    };
+    let taken = authority.change(Change::Open(entry.clone()));
+    assert_eq!(taken.unwrap_err().code(), ErrorCode::Conflict);
+    assert!(authority.change(Change::Close(port)).is_err());
+    assert!(authority.change(Change::AddSite(site.clone())).is_err());
+    authority.change(Change::RemoveSite(site.name)).unwrap();
+    authority.change(Change::Open(entry.clone())).unwrap();
+    assert!(authority.change(Change::Open(entry)).is_err());
+    authority.change(Change::Close(port)).unwrap();
+
+    let last = exit("192.0.2.1");
+    authority.change(Change::WithdrawExit(last.clone())).unwrap();
+    assert!(authority.change(Change::WithdrawExit(last)).is_err());
+    let gateway = authority.sheet(&Id::internet(), "run").unwrap();
+    assert_eq!((gateway.exits.len(), gateway.entries.len()), (1, 0));
 }

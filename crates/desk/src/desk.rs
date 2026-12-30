@@ -1,10 +1,9 @@
-//! What all threads of an endpoint share.
+//! What all threads share.
 
 use std::os::unix::net::UnixStream;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use qf_capability::Connection;
 use qf_crypto::ChannelKey;
 use qf_flow::link::{Event, say};
 use qf_flow::{Amount, Book, Names};
@@ -35,10 +34,11 @@ struct Refusals {
 
 impl Desk {
     /// Begins without any permission.
-    pub fn new(key: ChannelKey, link: UnixStream) -> Self {
+    #[must_use]
+    pub fn new(key: ChannelKey, link: UnixStream, book: Arc<Book>) -> Self {
         Self {
             key,
-            book: Arc::default(),
+            book,
             names: Mutex::default(),
             link: Mutex::new(link),
             refusals: Mutex::new(Refusals {
@@ -55,6 +55,10 @@ impl Desk {
     }
 
     /// Tells the supervisor something.
+    ///
+    /// # Errors
+    ///
+    /// Fails if it has gone.
     pub fn tell(&self, event: &Event) -> Result<(), Failure> {
         let link = self.link.lock().unwrap_or_else(PoisonError::into_inner);
         say(&link, event, None)
@@ -102,7 +106,7 @@ impl Desk {
     }
 
     /// Notes that a connection is over, and why.
-    pub fn note_end(&self, connection: &Connection, amount: Amount, result: Result<(), Failure>) {
+    pub fn note_end(&self, connection: &str, amount: Amount, result: Result<(), Failure>) {
         let Amount { sent, received } = amount;
         let why = match result {
             Ok(()) => String::new(),

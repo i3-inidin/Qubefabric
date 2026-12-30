@@ -50,6 +50,25 @@ impl Id {
         Ok(Self(text.to_owned()))
     }
 
+    /// The reserved name of everything outside of this platform. No Cube can
+    /// have it.
+    #[must_use]
+    pub fn internet() -> Self {
+        Self("internet".to_owned())
+    }
+
+    /// The name of the one Cube that receives the visitors of all websites.
+    #[must_use]
+    pub fn ingress() -> Self {
+        Self("ingress".to_owned())
+    }
+
+    /// Whether this is the reserved name of the internet.
+    #[must_use]
+    pub fn is_internet(&self) -> bool {
+        self.0 == "internet"
+    }
+
     /// The identifier as text.
     #[must_use]
     pub fn as_str(&self) -> &str {

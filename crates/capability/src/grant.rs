@@ -5,7 +5,7 @@ use qf_identity::Identity;
 use qf_types::{ErrorCode, Failure};
 use serde::{Deserialize, Serialize};
 
-use crate::{Connection, LIFETIME};
+use crate::{Connection, Entry, Exit, LIFETIME};
 
 /// The local authority confirms that one run may open one kind of connection.
 ///
@@ -113,4 +113,8 @@ pub struct Sheet {
     pub outgoing: Vec<Grant>,
     /// What the run has to accept.
     pub incoming: Vec<Connection>,
+    /// Where Cubes may go on the internet. Only the gateway gets to know that.
+    pub exits: Vec<Exit>,
+    /// Which ports of the server are open to the internet. The same.
+    pub entries: Vec<Entry>,
 }

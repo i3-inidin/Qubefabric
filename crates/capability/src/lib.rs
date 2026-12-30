@@ -6,6 +6,9 @@
 //! - A [`Pass`] says who somebody is: the identity of a run, and the key of its
 //!   endpoint that the run vouches for.
 //!
+//! - An [`Exit`] says where a Cube may go on the internet, an [`Entry`] which
+//!   port of the server leads to a Cube. A [`Site`] is a website.
+//!
 //! A grant is worthless without the pass of the same run, and a pass is
 //! worthless without the key that the [channel](qf_crypto::Channel) has proven.
 //! Copying either of them gains nothing.
@@ -13,12 +16,20 @@
 //! What the application may do with the other service is not decided here.
 
 mod connection;
+mod entry;
+mod exit;
 mod grant;
 mod pass;
+mod site;
+mod target;
 
 pub use connection::Connection;
+pub use entry::Entry;
+pub use exit::Exit;
 pub use grant::{Grant, Sheet};
 pub use pass::{Pass, Passport};
+pub use site::Site;
+pub use target::{Target, is_public};
 
 /// How long a grant or a pass is good for, in seconds. If nobody can renew
 /// them, connections end after this time.

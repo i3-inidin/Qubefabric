@@ -69,7 +69,13 @@ impl Lane {
 /// The result is `Denied` if the permission ended, and another failure if one
 /// side broke off. The application then gets an error and cannot mistake the abort
 /// for a regular end, see [`doubt`].
-pub fn carry(
+pub fn carry(app: TcpStream, channel: Channel, stop: &Stop) -> (Amount, Result<(), Failure>) {
+    carry_after(&[], app, channel, stop)
+}
+
+/// The same, but these words go into the channel before anything else.
+pub fn carry_after(
+    first: &[u8],
     mut app: TcpStream,
     mut channel: Channel,
     stop: &Stop,
@@ -80,18 +86,22 @@ pub fn carry(
             app.set_nonblocking(true)
                 .or_fail(ErrorCode::Unavailable, "application")
         })
-        .and_then(|()| exchange(&mut app, &mut channel, stop, &mut amount))
+        .and_then(|()| exchange(first, &mut app, &mut channel, stop, &mut amount))
         .and_then(|()| trust(&app));
     (amount, result)
 }
 
 fn exchange(
+    first: &[u8],
     app: &mut TcpStream,
     channel: &mut Channel,
     stop: &Stop,
     amount: &mut Amount,
 ) -> Result<(), Failure> {
     let (mut out, mut back) = (Lane::new(), Lane::new());
+    let first = &first[..first.len().min(PART)];
+    out.buffer[..first.len()].copy_from_slice(first);
+    out.filled(first.len());
     while !(out.passed_on && back.passed_on) {
         if stop.is_given() {
             return Err(Failure::new(ErrorCode::Denied, "the permission has ended"));
