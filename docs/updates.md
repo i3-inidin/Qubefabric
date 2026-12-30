@@ -84,8 +84,8 @@ this command goes through the Cubes one after the other, from outside to inside:
 those that others do not depend on. Each one lets nobody new in, waits for its
 connections and stops. Then the server restarts and starts all Cubes again.
 
-What depends on what is known from the connections that are allowed. In addition, a
-manifest can name it:
+Who depends on whom is taken from the open connections. In addition, a manifest can name
+it:
 
 ```json
 "needs": ["db"]
