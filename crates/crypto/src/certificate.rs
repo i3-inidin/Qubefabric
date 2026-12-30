@@ -93,7 +93,7 @@ impl Certificate {
     pub fn issuer(&self) -> String {
         let name = self.chain[0].issuer_name();
         let words = name.entries().filter_map(|entry| entry.data().as_utf8().ok());
-        let words = words.map(|word| word.to_string();
+        let words = words.map(|word| word.to_string());
         words.collect::<Vec<_>>().join(", ")
     }
 }
