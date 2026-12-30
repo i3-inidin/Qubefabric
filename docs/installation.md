@@ -12,7 +12,7 @@ removes it again. Both show first what they would do and wait for your `yes`.
 | The packages `iproute2` and `nftables` | Lead the connections of a Cube to its endpoint |
 | The program `setpriv`, part of every Debian | Starts the gateway to the internet with a single right |
 | The packages `cryptsetup-bin` and `e2fsprogs` | Create and open encrypted [volumes](volumes.md) |
-| Rust, `gcc`, `libssl-dev`, `pkg-config` | Only for building. There are no finished packages yet |
+| The packages `rustup`, `gcc`, `libssl-dev`, `pkg-config` | Only for building. There are no finished packages yet. The first `cargo build` fetches the right version of Rust by itself |
 | A security chip (TPM 2.0) | Notices when the server is reset to an older state. Without one you have to say so, see below |
 
 ## Install

@@ -1,17 +1,26 @@
 # Try a Cube
 
-**Only on a machine without real data.** You need Debian 13 with root rights. A
-virtual machine is fine. The first two steps are explained in
+**Only on a machine without real data.** You need Debian 13 on a 64-bit PC processor.
+A virtual machine is fine, a rented one as well. A container, such as LXC, is not enough.
+Sign in as an ordinary user who may use `sudo`. The first two steps are explained in
 [installation](installation.md).
 
 ## 1. Build and install
 
 ```sh
-sudo apt install runc nftables cryptsetup-bin skopeo jq curl gcc git libssl-dev pkg-config
+sudo apt update
+sudo apt install git rustup gcc libssl-dev pkg-config \
+    runc iproute2 nftables cryptsetup-bin e2fsprogs skopeo jq curl
+git clone --branch area-6 https://github.com/i3-inidin/Qubefabric.git
+cd Qubefabric
 cargo build --workspace --release
 target/release/qf account key admin.key
 sudo target/release/qf-setup install admin admin.pub.pem
 ```
+
+Most rented servers have no security chip. The last command then says so and asks you to
+add `--without-chip`. What is missing without it is explained in
+[installation](installation.md#protection-against-an-older-state).
 
 ## 2. Fetch an image and sign in
 
@@ -95,13 +104,62 @@ process number from the status:
 sudo nsenter -t <process> -n curl http://127.0.0.1:8080/
 ```
 
+To see it in a browser, open a port of the server for it. **Everybody who reaches the
+server can then reach this Cube**, without encryption, so close the port afterwards:
+
+```sh
+qf role activate internet
+qf port open 8080 --to web:8080
+```
+
+The page is at `http://<server>:8080`. If it does not answer, look at the firewall of
+your provider. For a real website with a certificate, see
+[internet](internet.md#publishing-a-website).
+
+```sh
+qf port close 8080
+```
+
 From now on, the Cube is supposed to run. If its program ends or the server restarts,
 it is started again until you stop it. If that does not work, `qf cube status web` says
 why. The server keeps a copy of the image for this.
 
-All of this is possible in the browser as well, see [web interface](web.md). To let two
-Cubes talk to each other, continue with [connections](connections.md). How to bring a new
-version is explained in [updates](updates.md).
+All of this is possible in the browser as well, see [web interface](web.md). How to bring
+a new version is explained in [updates](updates.md).
+
+## 6. Let a second Cube visit the first one
+
+This one asks for the page every five seconds and writes down what it gets:
+
+```sh
+qf image sign images/box --key operator.pem --source docker.io/library/busybox
+digest=$(jq -r '.manifests[0].digest' images/box/index.json)
+cat > guest.json <<EOF
+{
+  "version": 1,
+  "label": "L1",
+  "image": "$digest",
+  "command": ["/bin/sh", "-c",
+    "while true; do wget -T 3 -qO- http://web:8080/ | grep title || echo no answer; sleep 5; done"],
+  "memoryMib": 32,
+  "cpuPercent": 50,
+  "processes": 16,
+  "stopTimeoutSeconds": 5
+}
+EOF
+qf cube start guest --manifest guest.json --images images/box
+qf cube log guest
+```
+
+It gets no answer, because nobody has allowed it. Allow it, wait a moment and look again:
+
+```sh
+qf role activate connections
+qf connection allow --from guest --to web --port 8080
+qf cube log guest
+```
+
+More about this is explained in [connections](connections.md).
 
 ## Run all tests
 
@@ -109,7 +167,7 @@ version is explained in [updates](updates.md).
 sudo env QF_THROWAWAY_MACHINE=yes sh tests/cube/run.sh target/release images
 ```
 
-## 6. Remove everything
+## 7. Remove everything
 
 ```sh
 sudo qf-setup remove

@@ -1,0 +1,31 @@
+# Follows the guide "Try a Cube" word by word on a fresh Debian 13.
+name: guide
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["first-server"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guide-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guide:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            cloud-image-utils qemu-system-x86 qemu-utils >/dev/null
+          sudo chmod 666 /dev/kvm
+      - name: Follow the guide
+        run: sh tests/guide/vm.sh "$GITHUB_REF_NAME"

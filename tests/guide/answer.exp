@@ -1,0 +1,16 @@
+#!/usr/bin/expect -f
+# Runs a command at a real terminal and answers like a person would.
+set timeout 60
+set passphrase "a passphrase for tests"
+spawn -noecho {*}$argv
+expect {
+    -re {(passphrase[^\n]*|Passphrase[^\n]*|The same again): $} {
+        after 200
+        send "$passphrase\r"
+        exp_continue
+    }
+    "Type yes: " { send "yes\r"; exp_continue }
+    timeout { puts "\nno end after a minute"; exit 99 }
+    eof
+}
+exit [lindex [wait] 3]
