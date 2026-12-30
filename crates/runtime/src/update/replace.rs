@@ -10,6 +10,7 @@ use qf_types::{ErrorCode, Failure};
 use qf_volume::Keys;
 
 use super::job::{Job, Phase, Target, change, expect};
+use super::report::note;
 use super::steps::{Next, close, end, go};
 use crate::cube::{Cube, Lock};
 use crate::door::{describe, open_door};
@@ -39,6 +40,7 @@ pub(super) fn step(job: &Job, cube: &Cube) -> Result<Next, Failure> {
             }
             // Noted first: from here on nobody starts it again by mistake.
             let next = change(job, |job| job.phase = Phase::Stopping(since))?;
+            note(job, "nobody is connected, its program was asked to stop");
             Ok(go(next))
         }
         Phase::Stopping(_) => {

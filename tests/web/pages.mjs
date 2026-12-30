@@ -55,6 +55,7 @@ await step("a Cube is described", async () => {
   await page.fill("Name", "page");
   await page.fill("Image folder on the server", images);
   await page.fill("Command", JSON.stringify(["/bin/sh", "-c", 'echo "hello page"; exec sleep 1000']));
+  await page.fill("Seconds for an orderly stop", "2");
   await page.press("Look at the image");
   await page.sees("Origin");
   await page.press("Look at what will happen");

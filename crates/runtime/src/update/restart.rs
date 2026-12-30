@@ -8,6 +8,7 @@ use qf_flow::{Door, Opening};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
 use super::job::{Job, Phase, change};
+use super::report::note;
 use super::sequence::next;
 use super::steps::{Next, close, end, go};
 use crate::cube::Cube;
@@ -61,6 +62,14 @@ pub(super) fn step(job: &Job, logs: &dyn Logs) -> Result<Next, Failure> {
         } else {
             waits.push(format!("cube {name} still has {}", describe(&left)));
         }
+    }
+    let asked: Vec<&str> = ready
+        .iter()
+        .filter(|name| !job.stopped.contains(*name))
+        .map(Id::as_str)
+        .collect();
+    if !asked.is_empty() {
+        note(job, &format!("asked to stop: {}", asked.join(", ")));
     }
     // Noted first, so that nobody starts them again.
     let Some(job) = change(job, |job| job.stopped.extend(ready.iter().cloned()))? else {
