@@ -34,6 +34,18 @@ impl Logs for Disk {
             detail: detail.to_owned(),
         });
     }
+
+    fn changed(&self, action: &str, target: &str, success: bool, detail: &str) {
+        // The state of the server itself shows it as well.
+        let _ = Writer.record(Entry {
+            actor: "server".to_owned(),
+            action: action.to_owned(),
+            target: target.to_owned(),
+            order: String::new(),
+            step: if success { Step::Done } else { Step::Failed },
+            detail: detail.to_owned(),
+        });
+    }
 }
 
 /// Lines about the logs, for the state of the server.

@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use qf_capability::{Connection, Grant, LIFETIME, Pass, Passport, Sheet};
 use qf_crypto::{ChannelKey, SigningKey, Step, digest};
 use qf_flow::greeting::{Refusal, call, receive};
-use qf_flow::{Amount, Book, Direction, PER_SERVICE, Rights, Stop, carry, dial};
+use qf_flow::{Amount, Book, Caller, Direction, Door, Opening, PER_SERVICE, Rights, Stop, carry, dial};
 use qf_identity::{Binding, Domain, Identity, Issuer, Request};
 use qf_types::{ErrorCode, Failure, Generation, Id};
 
@@ -97,8 +97,22 @@ impl Server {
         epoch: u64,
     ) -> Result<usize, Failure> {
         let key = endpoint.key.public();
+        let passport = self.passport(endpoint, outgoing, incoming, epoch);
+        endpoint
+            .book
+            .renew(Rights::read(passport, key, NOW)?, Door::default(), NOW)
+    }
+
+    fn passport(
+        &self,
+        endpoint: &Endpoint,
+        outgoing: Vec<Grant>,
+        incoming: Vec<Connection>,
+        epoch: u64,
+    ) -> Passport {
+        let key = endpoint.key.public();
         let pem = |key: &qf_crypto::PublicKey| String::from_utf8(key.to_pem().unwrap()).unwrap();
-        let passport = Passport {
+        Passport {
             pass: Pass::new(&endpoint.identity, &endpoint.run, key, NOW).unwrap(),
             issuer: pem(self.issuer.public()),
             sheet: Sheet {
@@ -112,9 +126,16 @@ impl Server {
                 exits: Vec::new(),
                 entries: Vec::new(),
             },
-        };
-        endpoint.book.renew(Rights::read(passport, key, NOW)?, NOW)
+        }
     }
+}
+
+/// Puts a door in force for the only connection in `rules`.
+fn shut(server: &Server, endpoint: &Endpoint, rules: &[Connection], door: Door) -> usize {
+    let key = endpoint.key.public();
+    let passport = server.passport(endpoint, Vec::new(), rules.to_vec(), 1);
+    let rights = Rights::read(passport, key, NOW).unwrap();
+    endpoint.book.renew(rights, door, NOW).unwrap()
 }
 
 fn rule(from: &str, to: &str, port: u16) -> Connection {
@@ -217,6 +238,55 @@ fn data_flows_in_both_directions_and_each_ends_on_its_own() {
     assert_eq!((amount.sent, amount.received), (size, size));
     accepted.unwrap().join().unwrap().1.unwrap();
     assert!(app.book.is_empty() && db.book.is_empty());
+}
+
+#[test]
+fn a_closed_door_lets_nobody_in_but_disturbs_nobody_inside() {
+    let server = Server::new("door");
+    let database = TcpListener::bind("127.0.0.1:0").unwrap();
+    let wanted = rule("app", "db", database.local_addr().unwrap().port());
+    let rules = [wanted.clone()];
+    let (app, db) = (
+        server.endpoint("app", &rules),
+        server.endpoint("db", &rules),
+    );
+    let (opened, accepted) = meet(&app, &db, &wanted);
+    let (mut stream, here) = opened.unwrap();
+    let mut served = database.accept().unwrap().0;
+    let closed = |cut| Door {
+        opening: Opening::Nobody,
+        cut,
+    };
+
+    assert_eq!(shut(&server, &db, &rules, closed(Vec::new())), 0);
+    stream.write_all(b"x").unwrap();
+    served.read_exact(&mut [0]).unwrap();
+    assert!(meet(&app, &db, &wanted).0.is_err());
+    let callers = db.book.callers();
+    let [Caller { from, numbers }] = callers.as_slice() else {
+        unreachable!("one caller is there, not {callers:?}");
+    };
+    assert_eq!((from, numbers.len()), (&wanted.from, 1));
+    // The caller itself is called by nobody.
+    assert!(app.book.callers().is_empty());
+
+    // Another number does not concern it, its own one does.
+    assert_eq!(shut(&server, &db, &rules, closed(vec![numbers[0] + 1])), 0);
+    assert_eq!(shut(&server, &db, &rules, closed(numbers.clone())), 1);
+    assert!(db.book.callers().is_empty());
+    assert!(here.join().unwrap().1.is_err());
+    assert!(accepted.unwrap().join().unwrap().1.is_err());
+
+    // Between Cubes it can stay open while it is closed to the internet.
+    let inside = Door {
+        opening: Opening::Inside,
+        cut: Vec::new(),
+    };
+    shut(&server, &db, &rules, inside);
+    let (opened, accepted) = meet(&app, &db, &wanted);
+    drop(opened.unwrap());
+    drop(database.accept().unwrap());
+    accepted.unwrap().join().unwrap().1.unwrap();
 }
 
 #[test]

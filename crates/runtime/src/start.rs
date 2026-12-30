@@ -20,8 +20,9 @@ use crate::record::{End, Phase, Record};
 use crate::room::halted;
 use crate::status::{Observed, observe_alone, unclear};
 use crate::supervise::STARTED;
+use crate::update::{held, refuse_held};
 use crate::watch::is_closing;
-use crate::{network, runc, wanted};
+use crate::{network, runc, stock, wanted};
 
 /// Starts the Cube with an image from the given folder and returns the name of
 /// the new run. On return the program is running. The image must be signed by a
@@ -41,9 +42,22 @@ pub fn start(
     trust: &Trust,
     keys: &dyn Keys,
 ) -> Result<String, Failure> {
+    refuse_held(cube.name())?;
+    replace(cube, manifest, images, trust, keys)
+}
+
+/// The same for a Cube that was stopped for an update.
+pub(crate) fn replace(
+    cube: &Cube,
+    manifest: &Manifest,
+    images: &Path,
+    trust: &Trust,
+    keys: &dyn Keys,
+) -> Result<String, Failure> {
     check_server()?;
-    let approval = trust.approve(images, &manifest.image)?;
-    Image::open(images, &approval)?.keep(Path::new(STOCK), &approval)?;
+    // Until the run is noted, nobody else knows that the image is needed.
+    let _using = stock::using()?;
+    stock::keep(images, &manifest.image, trust)?;
     cube.create_folder()?;
     let _lock = cube.lock(Lock::Start)?;
     let previous = previous(cube)?;
@@ -87,6 +101,7 @@ pub fn resume(
         let text = "the server is shutting down";
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
+    refuse_held(cube.name())?;
     let manifest = wanted::manifest(cube)?;
     let previous = previous(cube)?;
     run(
@@ -97,7 +112,7 @@ pub fn resume(
         previous.as_ref(),
         |instance| {
             // Opening the volumes can take a while.
-            if is_closing() || !cube.is_wanted() {
+            if is_closing() || !cube.is_wanted() || held(cube.name())? {
                 let text = "it was stopped before its program ran";
                 return Err(Failure::new(ErrorCode::Conflict, text));
             }
@@ -137,6 +152,7 @@ fn run(
         }
     };
     let instance = cube.instance(record.generation);
+    wanted::begin(cube, manifest)?;
 
     let first_user = record.first_user;
     let result = bundle::build(cube, &instance, &image, manifest, &volumes, first_user)

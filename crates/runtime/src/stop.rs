@@ -9,7 +9,7 @@ use crate::cube::{Cube, Lock, create_private};
 use crate::process::Process;
 use crate::record::{End, Record};
 use crate::status::{Observed, observe, observe_alone, unclear};
-use crate::wanted;
+use crate::{update, wanted};
 
 /// How long to wait for a start that is under way. Opening its volumes takes the
 /// longest.
@@ -55,6 +55,8 @@ pub fn stop(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
         return Err(Failure::new(ErrorCode::Invalid, text));
     }
     wanted::forget(cube)?;
+    // Whoever stops a Cube does not want it to come back with a new version.
+    update::abandon(cube)?;
     halt(cube, force)
 }
 
@@ -100,6 +102,13 @@ pub(crate) fn halt(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
         Observed::Remains if !force => Err(unclear(cube)),
         Observed::Remains | Observed::Gone => finish(cube, record, false),
     }
+}
+
+/// Whether the program was asked to stop and has used up its time.
+pub(crate) fn is_overdue(cube: &Cube, record: &Record) -> bool {
+    let asked = cube.asked_file().metadata().and_then(|note| note.modified());
+    let waited = asked.ok().and_then(|at| at.elapsed().ok());
+    waited.is_some_and(|waited| waited.as_secs() >= record.stop_timeout_seconds.into())
 }
 
 /// Sends the stop signal and waits until the program has ended or the time is

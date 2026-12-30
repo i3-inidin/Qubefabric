@@ -44,7 +44,9 @@ impl<E: Executor, J: Journal> Control<E, J> {
             Found::Open(shown) => shown,
             Found::Finished(reply) => return Ok(reply),
         };
-        let checked = Checked::new(order, caller.account.name.as_str())?;
+        let mut checked = Checked::new(order, caller.account.name.as_str())?;
+        checked.bind(&shown.base);
+        let checked = checked;
         let (action, target) = (checked.action, checked.target.as_str());
         let entry = |step, detail: &str| Entry {
             order: preview.to_owned(),
@@ -120,6 +122,9 @@ impl<E: Executor, J: Journal> Control<E, J> {
 
     /// Makes sure that the order still means what the person has seen.
     fn compare(&self, checked: &Checked<'_>, shown: &Preview) -> Result<(), Failure> {
+        if checked.is_compared_by_helper() {
+            return Ok(());
+        }
         let Described { base, text } = checked.describe(&self.executor)?;
         // The same effects are not enough: a right may have been withdrawn and
         // granted again in between.

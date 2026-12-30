@@ -6,7 +6,7 @@ use qf_quorum::read;
 use qf_runtime::{Cube, State, has_gateway, status};
 use qf_types::{ErrorCode, Failure, OrFail};
 
-use crate::{logs, sites};
+use crate::{logs, sites, updates};
 
 /// What an administrator should know about this server.
 pub fn describe() -> Result<String, Failure> {
@@ -29,6 +29,7 @@ pub fn describe() -> Result<String, Failure> {
     lines.push(format!("Internet  {gateway}"));
     lines.extend(sites::warnings(&state));
     lines.extend(logs::about());
+    lines.extend(updates::about()?);
     for cube in Cube::all()? {
         let report = status(&cube);
         let waits = matches!(&report, Ok(report) if report.waiting.is_some());

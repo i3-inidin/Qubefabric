@@ -23,6 +23,7 @@ mod image;
 mod inspect;
 mod places;
 mod stock;
+mod sweep;
 mod trust;
 
 pub use acceptance::{Acceptance, Weakness, Weaknesses};
@@ -30,4 +31,5 @@ pub use checked::LayerReader;
 pub use components::{Component, Contents, System};
 pub use image::{Defaults, Image};
 pub use inspect::{Inspected, inspect};
+pub use sweep::sweep;
 pub use trust::{Approval, Trust};

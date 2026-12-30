@@ -9,6 +9,7 @@ mod network;
 mod server;
 mod session;
 mod terminal;
+mod upkeep;
 
 use std::path::Path;
 use std::process::{Command, ExitCode};
@@ -62,6 +63,16 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
                 images,
             }
         }
+        Draft::Update {
+            cube,
+            manifest,
+            images,
+        } => Order::UpdateCube {
+            cube,
+            manifest: read(&manifest, "Cube manifest")?,
+            images: full_path(&images, "image folder")?,
+        },
+        Draft::Plain(order) => order,
         Draft::Stop { cube } => Order::StopCube { cube },
         Draft::ForceEnd { cube } => Order::ForceEnd { cube },
         Draft::Trust { file } => Order::TrustKey {

@@ -146,6 +146,8 @@ pub enum Command {
     KmsCertificate,
     /// Lists all volumes.
     Volumes,
+    /// Lists updates that are not over, and the maintenance window.
+    Updates,
     /// Shows how the server itself is doing.
     Server,
     /// Everything a user interface shows at a glance, as data.
@@ -216,6 +218,46 @@ pub enum Order {
         /// Name of the Cube.
         cube: String,
     },
+    /// Replaces a running Cube by a new version, once nobody is connected to it.
+    UpdateCube {
+        /// Name of the Cube.
+        cube: String,
+        /// Its new manifest, as written.
+        manifest: String,
+        /// Absolute path of the image folder on the server.
+        images: String,
+    },
+    /// Replaces it by its former version in the same way.
+    RevertCube {
+        /// Name of the Cube.
+        cube: String,
+    },
+    /// Stops all Cubes in an orderly way and restarts the server.
+    RestartServer,
+    /// Does not wait any longer, but cuts off exactly what the preview named.
+    ForceUpdate {
+        /// Name of the Cube, or nothing for the restart of the server.
+        cube: Option<String>,
+    },
+    /// Breaks an update off and lets everybody in again.
+    CancelUpdate {
+        /// The same.
+        cube: Option<String>,
+    },
+    /// Lets an update continue after the end of the maintenance window.
+    ContinueUpdate {
+        /// The same.
+        cube: Option<String>,
+    },
+    /// Updates only begin at this time of day.
+    SetWindow {
+        /// For example `22:00-04:00`, by the clock of the server.
+        times: String,
+        /// Whether a person decides at its end about updates that still wait.
+        ask: bool,
+    },
+    /// Updates may begin at any time.
+    ClearWindow,
     /// Accepts images signed with this key.
     TrustKey {
         /// The public key in PEM form.

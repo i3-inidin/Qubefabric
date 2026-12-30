@@ -78,6 +78,20 @@ pub enum Action {
     StopCube,
     /// End a Cube that does not stop in time.
     ForceEnd,
+    /// Replace a Cube by a new version once nobody is connected to it any more.
+    UpdateCube,
+    /// Replace it by its former version in the same way.
+    RevertCube,
+    /// Restart the server once all Cubes have stopped in an orderly way.
+    RestartServer,
+    /// Not wait for that, cut connections off and end programs.
+    ForceUpdate,
+    /// Break an update off.
+    CancelUpdate,
+    /// Let it continue after the maintenance window.
+    ContinueUpdate,
+    /// Decide when updates may begin.
+    SetWindow,
     /// Accept images signed with a further key.
     TrustKey,
     /// No longer accept images signed with a key.
@@ -133,9 +147,14 @@ impl Action {
     #[must_use]
     pub const fn rule(self) -> Rule {
         let (role, fresh_proof, protective) = match self {
-            Self::StartCube => (Role::Operation, false, false),
-            Self::StopCube => (Role::Operation, false, true),
-            Self::ForceEnd => (Role::ForcedEnd, true, false),
+            Self::StartCube
+            | Self::UpdateCube
+            | Self::RevertCube
+            | Self::RestartServer
+            | Self::ContinueUpdate
+            | Self::SetWindow => (Role::Operation, false, false),
+            Self::StopCube | Self::CancelUpdate => (Role::Operation, false, true),
+            Self::ForceEnd | Self::ForceUpdate => (Role::ForcedEnd, true, false),
             Self::TrustKey => (Role::ImageTrust, true, false),
             Self::DistrustKey => (Role::ImageTrust, false, true),
             Self::Allow => (Role::Connections, true, false),
@@ -167,6 +186,13 @@ impl Action {
             Self::StartCube => "start-cube",
             Self::StopCube => "stop-cube",
             Self::ForceEnd => "force-end",
+            Self::UpdateCube => "update-cube",
+            Self::RevertCube => "revert-cube",
+            Self::RestartServer => "restart-server",
+            Self::ForceUpdate => "force-update",
+            Self::CancelUpdate => "cancel-update",
+            Self::ContinueUpdate => "continue-update",
+            Self::SetWindow => "set-window",
             Self::TrustKey => "trust-key",
             Self::DistrustKey => "distrust-key",
             Self::Allow => "allow-connection",
@@ -217,6 +243,13 @@ mod tests {
             Action::StartCube,
             Action::StopCube,
             Action::ForceEnd,
+            Action::UpdateCube,
+            Action::RevertCube,
+            Action::RestartServer,
+            Action::ForceUpdate,
+            Action::CancelUpdate,
+            Action::ContinueUpdate,
+            Action::SetWindow,
             Action::TrustKey,
             Action::DistrustKey,
             Action::Allow,
@@ -246,7 +279,12 @@ mod tests {
 
     #[test]
     fn losing_data_and_widening_trust_need_a_fresh_proof() {
-        for action in [Action::ForceEnd, Action::TrustKey, Action::Allow] {
+        for action in [
+            Action::ForceEnd,
+            Action::ForceUpdate,
+            Action::TrustKey,
+            Action::Allow,
+        ] {
             let failure = authorize(action, &Role::ALL, false).unwrap_err();
             assert_eq!(failure.code(), ErrorCode::MissingProof);
             assert!(!action.rule().protective);

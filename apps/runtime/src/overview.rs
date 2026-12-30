@@ -9,7 +9,7 @@ use qf_types::{ErrorCode, Failure, now};
 use qf_volume::Volume;
 use serde_json::{Value, json};
 
-use crate::{kms, logs, sites};
+use crate::{kms, logs, sites, updates};
 
 /// Describes everything.
 pub fn describe() -> Result<String, Failure> {
@@ -49,6 +49,7 @@ pub fn describe() -> Result<String, Failure> {
             })
         })
         .collect();
+    let [updates, window] = updates::data()?;
     let data = json!({
         "protected": confirmed.protected,
         "revision": confirmed.revision,
@@ -64,6 +65,8 @@ pub fn describe() -> Result<String, Failure> {
         "accounts": accounts(&confirmed),
         "kms": kms::connection()?,
         "logs": room(),
+        "updates": updates,
+        "window": window,
     });
     Ok(data.to_string())
 }

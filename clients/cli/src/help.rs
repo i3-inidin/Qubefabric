@@ -14,6 +14,8 @@ Sign in:
 
 Look, always possible:
   qf server                       show the server and its protection
+  qf update list                  show which updates are under way and what they
+                                  wait for
   qf cube status <name>           show what the Cube is really doing
   qf cube log <name> [--last <number>]
                                   show what the Cube has written, 100 lines
@@ -39,6 +41,28 @@ Change, after a preview and your confirmation:
   qf cube stop <name> --force     ask it, and end it when its time is up. Unsaved
                                   work is lost then,
                                   role forced-end
+  qf cube update <name> --manifest <file> --images <folder>
+                                  replace a running Cube by a new version. Nobody
+                                  is cut off, role operation
+  qf cube back <name>             return to the former version in the same way,
+                                  role operation
+  qf server restart               stop all Cubes one after the other without
+                                  cutting anybody off, and restart the server,
+                                  role operation
+  qf update cancel <cube>|--server
+                                  break an update or the restart off,
+                                  role operation
+  qf update force <cube>|--server do not wait, but cut off who is still connected,
+                                  role forced-end
+  qf update continue <cube>|--server
+                                  let it continue after the maintenance window,
+                                  role operation
+  qf window set <from>-<to> [--ask-at-end]
+                                  let updates begin only at this time of day, for
+                                  example 22:00-04:00. What has begun continues
+                                  after that, unless you want to be asked,
+                                  role operation
+  qf window clear                 let them begin at any time, role operation
   qf image trust <public key>     accept images signed with this key,
                                   role image-trust
   qf image distrust <key name>    no longer accept them, role image-trust

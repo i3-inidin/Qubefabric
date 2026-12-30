@@ -15,6 +15,9 @@
 //! A Cube that is supposed to run is started again when its program has ended and
 //! when the server was restarted, see [`watch()`].
 //!
+//! A new version replaces a running Cube once nobody is connected to it any more,
+//! see [`order_update()`].
+//!
 //! While the logs cannot be written, no Cube runs, see [`Logs`].
 //!
 //! Folders of a Cube are lost when it ends, except for its volumes, see
@@ -27,6 +30,7 @@ mod admission;
 mod bundle;
 mod cleanup;
 mod cube;
+mod door;
 mod endpoint;
 mod gateway;
 mod group;
@@ -47,9 +51,11 @@ mod settings;
 mod spec;
 mod start;
 mod status;
+mod stock;
 mod stop;
 mod supervise;
 mod unpack;
+mod update;
 mod user;
 mod wanted;
 mod watch;
@@ -66,5 +72,11 @@ pub use start::{resume, start};
 pub use status::{Report, State, status};
 pub use stop::{Stopped, stop};
 pub use supervise::supervise;
+pub use update::{
+    Pending, Target, Window, cancel, clear_window, describe as describe_updates, force,
+    job_revision, order_back, order_restart, order_update, pending, preview_back, preview_cancel,
+    preview_force, preview_prolong, preview_restart, preview_update, preview_window, prolong, renew,
+    set_window, window,
+};
 pub use wanted::output;
 pub use watch::{shut_down, watch};

@@ -11,7 +11,7 @@ use qf_types::{ErrorCode, Failure, OrFail};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::Names;
+use crate::{Caller, Door, Names};
 
 /// Longest document from the supervisor. All permissions of a Cube must fit.
 pub const ORDERS: u64 = 16 * 1024 * 1024;
@@ -31,6 +31,8 @@ pub enum Order {
         passport: Box<Passport>,
         /// The addresses of all services this run ever had to do with.
         names: Names,
+        /// Who may still come in.
+        door: Door,
     },
     /// The program in the Cube has ended. Deliver what is still on its way.
     Finish,
@@ -50,6 +52,8 @@ pub enum Event {
         ended: usize,
         /// What does not work although it is permitted.
         problems: Vec<String>,
+        /// Who has open connections to this service.
+        callers: Vec<Caller>,
     },
     /// The new permissions cannot be used. The endpoint does not continue.
     Rejected(String),

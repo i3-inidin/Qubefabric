@@ -31,6 +31,9 @@ pub trait Logs: Send + Sync {
 
     /// Records that the server itself did something.
     fn record(&self, action: &str, detail: &str);
+
+    /// Records how something ended that a person had ordered earlier.
+    fn changed(&self, action: &str, target: &str, success: bool, detail: &str);
 }
 
 const MIB: u64 = 1024 * 1024;

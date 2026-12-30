@@ -17,6 +17,7 @@ use qf_protocol::send;
 use qf_types::{ErrorCode, Failure, OrFail, date, printable};
 
 use crate::admission::Papers;
+use crate::door::door;
 use crate::endpoint::{Endpoint, open_place};
 use crate::log::Log;
 use crate::network;
@@ -201,7 +202,7 @@ impl Work {
     /// Puts changed permissions in force and says how that went.
     fn refresh(&mut self, stream: &UnixStream) -> Duration {
         let refreshed = match self.renew() {
-            Ok((ended, problems)) => Refreshed::InForce { ended, problems },
+            Ok(refreshed) => refreshed,
             Err(failure) => {
                 // Somebody has just changed something. Without knowing what,
                 // nothing may continue.
@@ -235,11 +236,10 @@ impl Work {
         renewed.map(|_| ())
     }
 
-    /// Fetches the current permissions and puts them in force. Returns how many
-    /// connections had to end and what does not work.
-    fn renew(&mut self) -> Result<(usize, Vec<String>), Failure> {
+    /// Fetches the current permissions and puts them in force.
+    fn renew(&mut self) -> Result<Refreshed, Failure> {
         let Some((endpoint, key)) = &self.endpoint else {
-            return Ok((0, Vec::new()));
+            return Ok(Refreshed::nothing());
         };
         let passport = self.papers.passport(key)?;
         let sheet = &passport.sheet;
@@ -252,6 +252,7 @@ impl Work {
         let order = Order::Renew {
             names: self.names.clone(),
             passport: Box::new(passport),
+            door: door(&self.post.service)?,
         };
         let deadline = Instant::now() + PATIENCE;
         let told = endpoint.tell(&order, deadline);
@@ -261,6 +262,7 @@ impl Work {
                 revision,
                 ended,
                 problems,
+                callers,
             }) if revision == wanted => {
                 if problems.is_empty() {
                     self.problem = None;
@@ -268,7 +270,11 @@ impl Work {
                     let text = problems.join(", ");
                     self.report(&Failure::new(ErrorCode::Unavailable, text));
                 }
-                Ok((ended, problems))
+                Ok(Refreshed::InForce {
+                    ended,
+                    problems,
+                    callers,
+                })
             }
             Ok(Event::Rejected(reason)) => Err(Failure::new(ErrorCode::Denied, reason)),
             // Whatever it is doing, it does not do what it was told.

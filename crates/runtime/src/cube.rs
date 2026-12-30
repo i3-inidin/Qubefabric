@@ -59,6 +59,16 @@ impl Cube {
         self.folder.join("wanted.json")
     }
 
+    /// The manifest of the latest run.
+    pub(crate) fn current_file(&self) -> PathBuf {
+        self.folder.join("current.json")
+    }
+
+    /// The manifest of the version before the latest update.
+    pub(crate) fn former_file(&self) -> PathBuf {
+        self.folder.join("former.json")
+    }
+
     /// Whether it is supposed to run, even if it does not at the moment.
     #[must_use]
     pub fn is_wanted(&self) -> bool {

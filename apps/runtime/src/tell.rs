@@ -21,7 +21,9 @@ pub fn tell(names: &[&Id]) -> Told {
     for name in names {
         match refresh(name) {
             // Both sides count the same connections.
-            Ok(Some(Refreshed::InForce { ended, problems })) => {
+            Ok(Some(Refreshed::InForce {
+                ended, problems, ..
+            })) => {
                 told.ended = told.ended.max(ended);
                 told.problems.extend(problems);
             }

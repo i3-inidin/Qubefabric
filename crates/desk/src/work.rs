@@ -38,7 +38,9 @@ pub fn open(most: usize, share: usize) -> Result<Place, Failure> {
     let link = link()?;
     limit(most)?;
     let ear = link.try_clone().or_fail(ErrorCode::Unavailable, "link")?;
-    let book = Arc::new(Book::new(most, share));
+    // More than a million connections would have to follow each other in every
+    // second for a number to come back.
+    let book = Arc::new(Book::new(most, share).counting_from(uptime()? << 20));
     Ok(Place {
         desk: Arc::new(Desk::new(ChannelKey::generate()?, link, book)),
         guests,
@@ -99,16 +101,21 @@ pub fn obey(
 ) -> Result<(), Failure> {
     loop {
         match ear.hear()? {
-            Order::Renew { passport, names } => {
+            Order::Renew {
+                passport,
+                names,
+                door,
+            } => {
                 let now = uptime()?;
                 *desk.names() = names;
                 let renewed = Rights::read(*passport, desk.key.public(), now).and_then(|rights| {
                     let revision = rights.revision();
-                    let ended = desk.book.renew(rights, now)?;
+                    let ended = desk.book.renew(rights, door, now)?;
                     Ok(Event::Renewed {
                         revision,
                         ended,
                         problems: settle(&*desk.book.rights(now)?),
+                        callers: desk.book.callers(),
                     })
                 });
                 match renewed {

@@ -68,6 +68,35 @@ pub(crate) fn manifest(cube: &Cube) -> Result<Manifest, Failure> {
     }
 }
 
+/// The manifest of the latest run, if there was one.
+pub(crate) fn latest(cube: &Cube) -> Option<Manifest> {
+    Manifest::parse(&fs::read(cube.current_file()).ok()?).ok()
+}
+
+/// Notes the manifest of the run that is about to begin.
+pub(crate) fn begin(cube: &Cube, manifest: &Manifest) -> Result<(), Failure> {
+    let what = "cannot keep the Cube manifest";
+    store(&cube.current_file(), &manifest.source).or_fail(ErrorCode::Unavailable, what)
+}
+
+/// The manifest from before the latest update, for the way back.
+pub(crate) fn former(cube: &Cube) -> Result<Manifest, Failure> {
+    let data = fs::read(cube.former_file()).map_err(|_| {
+        let text = format!("cube {} has no former version on this server", cube.name());
+        Failure::new(ErrorCode::Invalid, text)
+    })?;
+    Manifest::parse(&data)
+}
+
+/// An update has taken place.
+pub(crate) fn succeed(cube: &Cube, former: Option<&str>) -> Result<(), Failure> {
+    let Some(former) = former else {
+        return Ok(());
+    };
+    let what = "cannot keep the former Cube manifest";
+    store(&cube.former_file(), former.as_bytes()).or_fail(ErrorCode::Unavailable, what)
+}
+
 /// Notes why a Cube is not running although it is supposed to, or that this is
 /// over. Only for display, so a failure changes nothing.
 pub(crate) fn note(cube: &Cube, reason: Option<&str>) {

@@ -29,6 +29,9 @@ pub struct Manifest {
     /// Whether the Cube is started again by itself after its program has ended
     /// and after a restart of the server.
     pub restart: bool,
+    /// Cubes this one cannot work without. They are started before it and
+    /// stopped after it.
+    pub needs: Vec<Id>,
     /// The manifest as written.
     pub source: Vec<u8>,
 }
@@ -67,6 +70,8 @@ struct Document {
     stop_timeout_seconds: u32,
     #[serde(default = "yes")]
     restart: bool,
+    #[serde(default)]
+    needs: Vec<String>,
 }
 
 const fn yes() -> bool {
@@ -122,6 +127,8 @@ impl Manifest {
             // The encryption needs 16 MiB for itself.
             within("volume sizeMib", volume.size_mib, 64, 16 * 1024 * 1024)?;
         }
+        let needs = document.needs.iter().map(|name| Id::parse(name));
+        let needs: Result<Vec<Id>, _> = needs.collect();
         Ok(Self {
             image: Digest::parse(&document.image).or_fail(ErrorCode::Invalid, "image")?,
             command: document.command,
@@ -133,6 +140,7 @@ impl Manifest {
             volumes: document.volumes,
             stop_timeout_seconds: seconds,
             restart: document.restart,
+            needs: needs.or_fail(ErrorCode::Invalid, "name of a needed Cube")?,
             source: data.to_vec(),
         })
     }

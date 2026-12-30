@@ -19,6 +19,7 @@ mod ports;
 mod server;
 mod sites;
 mod tell;
+mod updates;
 mod volumes;
 
 use std::io::{Read, Write};
@@ -54,6 +55,7 @@ fn main() -> ExitCode {
         .collect();
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
     let result = match words.as_slice() {
+        ["check", "update-force", whom] => updates::check_force(whom).and_then(|text| say(&text)),
         ["check", order @ ..] => base(order)
             .and_then(|base| Ok((base, check(order)?)))
             .and_then(|(base, text)| say(&format!("{base}\n{text}"))),
@@ -89,7 +91,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
             "account-add" | "account-remove" | "passkey-invite" | "passkey-remove",
             ..,
         ] => server(),
-        _ => Err(unknown()),
+        words => updates::base(words),
     }
 }
 
@@ -137,7 +139,7 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["account-remove", name] => accounts::preview_remove(name),
         ["passkey-invite", account, name] => accounts::preview_invite(account, name),
         ["passkey-remove", account, name] => accounts::preview_remove_passkey(account, name),
-        _ => Err(unknown()),
+        words => updates::check(words),
     }
 }
 
@@ -235,7 +237,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["account-remove", name] => say(&accounts::remove(name)?),
         ["passkey-add", account] => say(&accounts::add_passkey(account, &input()?)?),
         ["passkey-remove", account, name] => say(&accounts::remove_passkey(account, name)?),
-        _ => Err(unknown()),
+        words => say(&updates::run(words)?),
     }
 }
 

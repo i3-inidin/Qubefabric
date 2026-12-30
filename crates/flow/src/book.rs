@@ -9,7 +9,7 @@ use std::time::Duration;
 use qf_capability::Connection;
 use qf_types::{ErrorCode, Failure, Id};
 
-use crate::{Rights, Stop};
+use crate::{Caller, Door, Rights, Stop};
 
 /// Most connections of one endpoint, in both directions together.
 pub const MOST: usize = 1024;
@@ -54,6 +54,7 @@ pub struct Book {
 #[derive(Default)]
 struct Pages {
     rights: Option<Arc<Rights>>,
+    door: Door,
     open: BTreeMap<u64, Open>,
     next: u64,
 }
@@ -91,17 +92,51 @@ impl Book {
         }
     }
 
-    /// Replaces the rights and ends all connections they do not cover. Returns
-    /// how many that were, once they are gone.
+    /// Continues with this number. An endpoint that replaces another one must
+    /// not use its numbers again.
+    #[must_use]
+    pub fn counting_from(self, number: u64) -> Self {
+        self.pages().next = number;
+        self
+    }
+
+    /// Replaces the rights and ends all connections they do not cover, and those
+    /// the door names. Returns how many that were, once they are gone.
     ///
     /// # Errors
     ///
     /// `UnknownOutcome` if one of them does not go away. The caller then has to
     /// end the whole endpoint.
-    pub fn renew(&self, rights: Rights, now: u64) -> Result<usize, Failure> {
+    pub fn renew(&self, rights: Rights, door: Door, now: u64) -> Result<usize, Failure> {
         let mut pages = self.pages();
         pages.rights = Some(Arc::new(rights));
+        pages.door = door;
         self.settle(pages, now)
+    }
+
+    /// Who has open connections to this service. The gateway to the internet
+    /// names everybody it carries something for.
+    #[must_use]
+    pub fn callers(&self) -> Vec<Caller> {
+        let pages = self.pages();
+        let own = pages.rights.as_ref().map(|rights| rights.service().clone());
+        let gateway = own.is_some_and(|own| own.is_internet());
+        let mut callers: BTreeMap<&Id, Vec<u64>> = BTreeMap::new();
+        for (number, open) in &pages.open {
+            let from = match open.direction {
+                Direction::In => &open.connection.from,
+                Direction::Out if gateway => &open.connection.to,
+                Direction::Out => continue,
+            };
+            callers.entry(from).or_default().push(*number);
+        }
+        let callers = callers.into_iter();
+        callers
+            .map(|(from, numbers)| Caller {
+                from: from.clone(),
+                numbers,
+            })
+            .collect()
     }
 
     /// Ends everything if the time of the rights is over.
@@ -118,8 +153,9 @@ impl Book {
     fn settle(&self, mut pages: MutexGuard<'_, Pages>, now: u64) -> Result<usize, Failure> {
         pages.rights = pages.rights.take().filter(|rights| !rights.is_over(now));
         let rights = pages.rights.clone();
-        let covered = |open: &Open| {
-            let rights = rights.as_deref();
+        let cut = std::mem::take(&mut pages.door.cut);
+        let covered = |number: &u64, open: &Open| {
+            let rights = rights.as_deref().filter(|_| !cut.contains(number));
             rights.is_some_and(|rights| {
                 let outside = open.outside.as_ref();
                 covers(rights, &open.connection, open.direction)
@@ -129,7 +165,7 @@ impl Book {
         let affected: Vec<u64> = pages
             .open
             .iter()
-            .filter(|(_, open)| !covered(open))
+            .filter(|(number, open)| !covered(number, open))
             .map(|(number, open)| {
                 open.stop.give();
                 *number
@@ -187,6 +223,10 @@ impl Book {
             .is_some_and(|rights| !rights.is_over(now) && covers(rights, connection, direction));
         if !permitted {
             return Err(Failure::new(ErrorCode::Denied, "not allowed"));
+        }
+        if direction == Direction::In && !pages.door.admits(&connection.from) {
+            let text = "it is about to be stopped and takes no new connections";
+            return Err(Failure::new(ErrorCode::Denied, text));
         }
         let most = self.most;
         if pages.open.len() >= most {

@@ -1,12 +1,14 @@
 //! Reads the command and decides what to do.
 
-use qf_protocol::Command;
+use qf_protocol::{Command, Order};
 use qf_types::Id;
 
 use crate::help::HELP;
 use crate::network::{connection, internet, port, site};
+use crate::upkeep::{plain, update, window};
 
 const START_EXAMPLE: &str = "qf cube start web --manifest web.json --images images/web";
+const UPDATE_EXAMPLE: &str = "qf cube update web --manifest web.json --images images/web-2";
 const SIGN_EXAMPLE: &str =
     "qf image sign images/web --key operator.pem --source docker.io/library/nginx:1.29";
 
@@ -53,6 +55,17 @@ pub enum Draft {
         /// Folder with the image.
         images: String,
     },
+    /// Replace a Cube by a new version.
+    Update {
+        /// Name of the Cube.
+        cube: String,
+        /// File with the manifest.
+        manifest: String,
+        /// Folder with the image.
+        images: String,
+    },
+    /// An order without any files.
+    Plain(Order),
     /// Ask a Cube to stop.
     Stop {
         /// Name of the Cube.
@@ -159,6 +172,9 @@ pub fn decide(arguments: &[String]) -> Action {
         ["role", "activate", role] => activate(role, "60"),
         ["role", "activate", role, "--minutes", minutes] => activate(role, minutes),
         ["server"] => Action::Ask(Command::Server),
+        ["server", "restart"] => plain(Order::RestartServer),
+        ["update", rest @ ..] => update(rest),
+        ["window", rest @ ..] => window(rest),
         ["order", name] => Action::Ask(Command::Order {
             order: (*name).to_owned(),
         }),
@@ -205,6 +221,24 @@ fn cube(words: &[&str]) -> Action {
                 images,
             };
             (name, Action::Change(draft))
+        }
+        ["update", name, rest @ ..] => {
+            let [manifest, images] = match options(rest, ["--manifest", "--images"], UPDATE_EXAMPLE)
+            {
+                Ok(values) => values,
+                Err(text) => return Action::Refuse(text),
+            };
+            let cube = (*name).to_owned();
+            let draft = Draft::Update {
+                cube,
+                manifest,
+                images,
+            };
+            (name, Action::Change(draft))
+        }
+        ["back", name] => {
+            let cube = (*name).to_owned();
+            (name, plain(Order::RevertCube { cube }))
         }
         ["status", name] => {
             let cube = (*name).to_owned();
@@ -339,6 +373,7 @@ mod tests {
         for line in [
             "whoami",
             "server",
+            "update list",
             "audit",
             "order abc",
             "audit --last 5",
@@ -366,6 +401,16 @@ mod tests {
             "cube start web --images img --manifest m.json",
             "cube stop web",
             "cube stop web --force",
+            "cube update web --manifest m.json --images img",
+            "cube back web",
+            "server restart",
+            "update force web",
+            "update force --server",
+            "update cancel web",
+            "update continue --server",
+            "window set 22:00-04:00",
+            "window set 22:00-04:00 --ask-at-end",
+            "window clear",
             "image trust k.pub.pem",
             "image distrust abc",
             "kms set --address https://k --certificate k.pem --key one",
@@ -430,6 +475,11 @@ mod tests {
             "cube start web --manifest m.json",
             "cube stop web --now",
             "cube stop ../x",
+            "cube update web --manifest m.json",
+            "cube back",
+            "update force",
+            "update force ../x",
+            "window set",
             "cube status --force",
             "image sign img",
             "image sign img --key k.pem",

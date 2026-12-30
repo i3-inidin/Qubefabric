@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use qf_supply::{Image, Trust};
+use qf_supply::{Approval, Image, Trust};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 use qf_volume::Volume;
 
@@ -59,19 +59,30 @@ pub fn preview_start(
         }
     }
     let next = previous.map_or(1, |record| record.generation + 1);
+    Ok(format!(
+        "Start     cube {} as {}\n{}",
+        cube.name(),
+        cube.instance(next),
+        contents(cube, manifest, &approval)?
+    ))
+}
+
+/// Everything a manifest says, for people.
+pub(crate) fn contents(
+    cube: &Cube,
+    manifest: &Manifest,
+    approval: &Approval,
+) -> Result<String, Failure> {
     let program = manifest.command.as_ref().map_or_else(
         || "as set in the image".to_owned(),
         |command| format!("{command:?}"),
     );
     let mut text = format!(
-        "Start     cube {} as {}\n\
-         Image     {}\n\
+        "Image     {}\n\
          Signed by {}\n\
          {}\n\
          Program   {program}\n\
          Limits    {} MiB memory, {} % of one processor core, {} processes",
-        cube.name(),
-        cube.instance(next),
         approval.digest(),
         approval.signer(),
         approval.acceptance(),
@@ -87,6 +98,13 @@ pub fn preview_start(
     text = format!("{text}\nAgain     {again}");
     if let Some(user) = &manifest.user {
         text = format!("{text}\nUser      {user:?}");
+    }
+    if !manifest.needs.is_empty() {
+        let needs: Vec<&str> = manifest.needs.iter().map(Id::as_str).collect();
+        text = format!(
+            "{text}\nNeeds     {}, started before it and stopped after it",
+            needs.join(", ")
+        );
     }
     for folder in &manifest.writable {
         let line = format!(

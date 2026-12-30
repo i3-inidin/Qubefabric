@@ -21,13 +21,17 @@ use crate::record::{End, Record};
 use crate::room::{Logs, halted};
 use crate::status::{Observed, observe, unclear};
 use crate::stop::{Stopped, halt};
+use crate::update::{Upkeep, held};
 use crate::wanted::note;
+use crate::{stock, wanted};
 
 /// How often to look.
 const INTERVAL: Duration = Duration::from_secs(1);
 /// Longest pause between two attempts, and how long a Cube has to run until
 /// earlier failures are forgotten. In seconds.
 const LONGEST: u64 = 60;
+/// How often images that nobody needs any more are removed, in seconds.
+const TIDY: u64 = 600;
 
 /// Attempts to start one Cube.
 #[derive(Default)]
@@ -51,11 +55,13 @@ pub fn watch(logs: Arc<dyn Logs>) -> Result<(), Failure> {
     let what = "cannot watch over the Cubes";
     // Ends together with `qf-host`, which starts it again.
     set_parent_process_death_signal(Some(Signal::TERM)).or_fail(ErrorCode::Unavailable, what)?;
+    let mut upkeep = Upkeep::new(Arc::clone(&logs));
     let mut guard = Guard::new(logs);
     // Before the first Cube is started.
     guard.look();
     let guard = guard.run();
     let mut all: HashMap<Id, Attempts> = HashMap::new();
+    let mut tidied = uptime()?;
     loop {
         if guard.is_finished() {
             // Nobody watches over the logs any more. `qf-host` starts all anew.
@@ -65,6 +71,11 @@ pub fn watch(logs: Arc<dyn Logs>) -> Result<(), Failure> {
         if let (Ok(cubes), Ok(now), false) = (Cube::all(), uptime(), is_closing()) {
             for cube in cubes {
                 look(&cube, now, &mut all);
+            }
+            upkeep.look();
+            if now.saturating_sub(tidied) >= TIDY {
+                tidied = now;
+                stock::tidy();
             }
         }
         sleep(INTERVAL);
@@ -90,6 +101,12 @@ fn look(cube: &Cube, now: u64, all: &mut HashMap<Id, Attempts>) {
     if attempts.current.is_some() {
         return;
     }
+    if held(cube.name()).unwrap_or(true) {
+        // Its end is part of an update, which also brings it back.
+        *attempts = Attempts::default();
+        note(cube, Some("it is stopped for an update, see: qf update list"));
+        return;
+    }
     match missing(cube) {
         Ok(None) => {
             let since = *attempts.running_since.get_or_insert(now);
@@ -104,9 +121,12 @@ fn look(cube: &Cube, now: u64, all: &mut HashMap<Id, Attempts>) {
             }
             if halted().is_some() {
                 note(cube, Some("the logs cannot be written, see: qf server"));
+            } else if let Some(needed) = still_needed(cube) {
+                let text = format!("it needs cube {needed}, which is not running yet");
+                note(cube, Some(&text));
             } else if now >= attempts.next {
                 let cube = cube.clone();
-                attempts.current = Some(spawn(move || start(&cube)));
+                attempts.current = Some(spawn(move || start_with("resume", &cube)));
             }
         }
         Err(failure) => note(cube, Some(&failure.to_string())),
@@ -134,12 +154,41 @@ fn missing(cube: &Cube) -> Result<Option<String>, Failure> {
     )))
 }
 
+/// A Cube that has to run before this one, but does not yet.
+fn still_needed(cube: &Cube) -> Option<Id> {
+    let needs = |cube: &Cube| wanted::manifest(cube).map_or_else(|_| Vec::new(), |one| one.needs);
+    // Two that need each other start in any order.
+    let mutual = |other: &Cube| {
+        let mut seen: Vec<Id> = Vec::new();
+        let mut open = needs(other);
+        while let Some(next) = open.pop() {
+            if next == *cube.name() {
+                return true;
+            }
+            if !seen.contains(&next) {
+                open.extend(needs(&Cube::new(next.clone())));
+                seen.push(next);
+            }
+        }
+        false
+    };
+    let runs = |other: &Cube| {
+        let record = Record::load(other).ok().flatten();
+        let observed = record.and_then(|record| observe(other, &record).ok());
+        matches!(observed, Some(Observed::Alive { .. }))
+    };
+    let mut needs = needs(cube).into_iter().map(Cube::new);
+    // One that nobody wants to run would never come.
+    let missing = needs.find(|other| other.is_wanted() && !runs(other) && !mutual(other));
+    missing.map(|other| other.name().clone())
+}
+
 /// Lets a helper start the Cube. That way the supervisor of the Cube does not
 /// become a child of this process.
-fn start(cube: &Cube) -> Result<(), String> {
+pub(crate) fn start_with(word: &str, cube: &Cube) -> Result<(), String> {
     let program = std::env::current_exe().map_err(|error| error.to_string())?;
     let output = Command::new(program)
-        .args(["resume", cube.name().as_str()])
+        .args([word, cube.name().as_str()])
         .current_dir("/")
         .stdin(Stdio::null())
         .stdout(Stdio::null())

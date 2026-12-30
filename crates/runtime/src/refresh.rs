@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use qf_flow::Caller;
 use qf_protocol::receive;
 use qf_service::{meeting_place, supervisors};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
@@ -27,10 +28,24 @@ pub enum Refreshed {
         ended: usize,
         /// What does not work although it is permitted.
         problems: Vec<String>,
+        /// Who has open connections to it, seen from the gateway in both
+        /// directions.
+        callers: Vec<Caller>,
     },
     /// They could not be put in force. All connections of the Cube were ended
     /// instead, for this reason.
     AllEnded(String),
+}
+
+impl Refreshed {
+    /// There are no connections, and so nothing had to change.
+    pub(crate) const fn nothing() -> Self {
+        Self::InForce {
+            ended: 0,
+            problems: Vec::new(),
+            callers: Vec::new(),
+        }
+    }
 }
 
 /// Puts the current permissions in force in a running Cube, or in the gateway to

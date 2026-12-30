@@ -88,7 +88,7 @@ impl Image {
         parse(only)
     }
 
-    fn read(folder: &Path, digest: &Digest) -> Result<Self, Failure> {
+    pub(crate) fn read(folder: &Path, digest: &Digest) -> Result<Self, Failure> {
         let manifest: ManifestDocument = read_document(folder, digest, None, "image manifest")?;
         if manifest.schema_version != 2 {
             return Err(invalid("image manifest has an unknown version"));

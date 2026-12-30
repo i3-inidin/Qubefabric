@@ -57,15 +57,48 @@ impl<'a> Checked<'a> {
                 manifest,
                 images,
             } => {
-                if !Path::new(images).is_absolute() {
-                    let text = "the image folder must be an absolute path";
-                    return Err(Failure::new(ErrorCode::Invalid, text));
-                }
-                let words = vec!["start", name(cube)?, images];
+                let words = vec!["start", name(cube)?, absolute(images)?];
                 (Action::StartCube, cube, words, manifest.as_bytes())
             }
             Order::StopCube { cube } => {
                 (Action::StopCube, cube, vec!["stop", name(cube)?], &[][..])
+            }
+            Order::UpdateCube {
+                cube,
+                manifest,
+                images,
+            } => {
+                let words = vec!["cube-update", name(cube)?, absolute(images)?];
+                (Action::UpdateCube, cube, words, manifest.as_bytes())
+            }
+            Order::RevertCube { cube } => {
+                let words = vec!["cube-back", name(cube)?];
+                (Action::RevertCube, cube, words, &[][..])
+            }
+            Order::RestartServer => {
+                return Ok(Self::plain(
+                    Action::RestartServer,
+                    "server",
+                    vec!["server-restart"],
+                ));
+            }
+            Order::ForceUpdate { cube } => {
+                return Self::update(Action::ForceUpdate, "update-force", cube.as_deref());
+            }
+            Order::CancelUpdate { cube } => {
+                return Self::update(Action::CancelUpdate, "update-cancel", cube.as_deref());
+            }
+            Order::ContinueUpdate { cube } => {
+                return Self::update(Action::ContinueUpdate, "update-continue", cube.as_deref());
+            }
+            Order::SetWindow { times, ask } => {
+                let end = if *ask { "ask" } else { "continue" };
+                let words = vec!["window-set", times, end];
+                return Ok(Self::plain(Action::SetWindow, "maintenance window", words));
+            }
+            Order::ClearWindow => {
+                let words = vec!["window-clear"];
+                return Ok(Self::plain(Action::SetWindow, "maintenance window", words));
             }
             Order::ForceEnd { cube } => {
                 let words = vec!["force-end", name(cube)?];
@@ -178,12 +211,7 @@ impl<'a> Checked<'a> {
                 ));
             }
             Order::MoveLogs { to } => {
-                return Ok(Self {
-                    action: Action::MoveLogs,
-                    target: "logs".to_owned(),
-                    words: vec!["log-move", to],
-                    input: Cow::default(),
-                });
+                return Ok(Self::plain(Action::MoveLogs, "logs", vec!["log-move", to]));
             }
             Order::DeleteVolume { cube, volume } => {
                 // The same target as for a start: both never happen together.
@@ -197,6 +225,25 @@ impl<'a> Checked<'a> {
             words,
             input: input.into(),
         })
+    }
+
+    fn plain(action: Action, target: &str, words: Vec<&'a str>) -> Self {
+        Self {
+            action,
+            target: target.to_owned(),
+            words,
+            input: Cow::default(),
+        }
+    }
+
+    /// A decision about an update that was ordered earlier. Whoever has ordered
+    /// it may still be waiting for its end, so the target is another one.
+    fn update(action: Action, word: &'a str, cube: Option<&'a str>) -> Result<Self, Failure> {
+        let (whom, target) = match cube {
+            Some(cube) => (name(cube)?, format!("update of cube {cube}")),
+            None => ("--server", "restart of the server".to_owned()),
+        };
+        Ok(Self::plain(action, &target, vec![word, whom]))
     }
 
     fn keys(action: Action, words: Vec<&'a str>, input: &'a [u8]) -> Self {
@@ -289,10 +336,31 @@ impl<'a> Checked<'a> {
         }
     }
 
+    /// Whether the helper itself compares what was shown with what is the case.
+    /// It then also accepts that somebody has left in the meantime.
+    pub fn is_compared_by_helper(&self) -> bool {
+        self.action == Action::ForceUpdate
+    }
+
+    /// Hands what was shown to the helper, if it compares that itself.
+    pub fn bind(&mut self, shown: &'a str) {
+        if self.is_compared_by_helper() {
+            self.input = shown.as_bytes().into();
+        }
+    }
+
     /// Carries the order out.
     pub fn run(&self, executor: &impl Executor) -> Result<Outcome, Failure> {
         executor.run(&self.words, &self.input)
     }
+}
+
+fn absolute(folder: &str) -> Result<&str, Failure> {
+    if Path::new(folder).is_absolute() {
+        return Ok(folder);
+    }
+    let text = "the image folder must be an absolute path";
+    Err(Failure::new(ErrorCode::Invalid, text))
 }
 
 /// Checks the name of a Cube or volume.
