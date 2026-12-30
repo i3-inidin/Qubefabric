@@ -43,8 +43,9 @@ refuses "a key that does not belong to it as well" 1 qf site add www.example.org
     --certificate "$work/www.pem" --key "$work/blog.key"
 check "it is published" qf site add www.example.org --to web:8080 \
     --certificate "$work/www.pem" --key "$work/www.key"
-check "the preview names the authority" grep -q "certificate from Authority for tests, valid for 79 more days" "$work/check"
-check "that nobody receives the visitors yet is said" grep -q "the Cube ingress is not running" "$work/check"
+cp "$work/check" "$work/shown"
+check "the preview names the authority" grep -q "certificate from Authority for tests, valid for 79 more days" "$work/shown"
+check "that nobody receives the visitors yet is said" grep -q "a Cube with the name ingress, which receives the visitors" "$work/shown"
 check "the Cube that receives them starts" qf cube start ingress --manifest "$work/ingress.json" --images "$images/envoy"
 check "a visitor gets the pages" patiently serves www.example.org nginx
 check "over HTTP/2" test "$(site www.example.org -o /dev/null -w '%{http_version}' https://www.example.org/)" = 2
@@ -64,7 +65,7 @@ check "it is listed" sites "https://www.example.org -> web:8080  certificate val
 check "the status names it" says web "shows https://www.example.org, reachable for ingress on port 8080"
 
 echo "Changes without an interruption"
-check "a second website starts" shell box "mkdir /tmp/pages; echo another page >/tmp/pages/index.html; exec httpd -f -p 8000 -h /tmp/pages"
+check "a second website starts" shell box "mkdir /tmp/pages; echo another page >/tmp/pages/index.html; httpd -p 8000 -h /tmp/pages; trap 'exit 0' TERM; while :; do sleep 1; done"
 outside curl -s --cacert "$work/ca.pem" --resolve "www.example.org:443:$here_is" --max-time 60 \
     --limit-rate 20k -o "$work/large" "https://www.example.org/?[1-400]" &
 visitor=$!

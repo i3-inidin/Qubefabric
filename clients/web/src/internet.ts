@@ -146,7 +146,7 @@ function ports({ server }: Overview, names: string[], change: Change): HTMLEleme
   ]);
   const port = number("Port of this server");
   const cube = chooser("Leads to the Cube", names);
-  const at = number("Its port");
+  const at = number("Port of the Cube");
   const introduce = element("input", { type: "checkbox" });
   const open = () => {
     const order = {
