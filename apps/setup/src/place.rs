@@ -33,10 +33,10 @@ pub const NAMES: [&str; 13] = [
 
 /// Links that make programs available without their folder.
 pub const LINKS: [(&str, &str); 2] = [
-    ("/usr/local/bin/qf", "/opt/qubefabric-prototype/qf"),
+    ("/usr/local/bin/qf", "/opt/qubefabric-prototype/current/qf"),
     (
         "/usr/local/sbin/qf-setup",
-        "/opt/qubefabric-prototype/qf-setup",
+        "/opt/qubefabric-prototype/current/qf-setup",
     ),
 ];
 
@@ -63,8 +63,8 @@ Description=Qubefabric prototype
 After=local-fs.target network.target
 
 [Service]
-ExecStart=/opt/qubefabric-prototype/qf-host
-ExecStop=/opt/qubefabric-prototype/qf-runtime shutdown
+ExecStart=/opt/qubefabric-prototype/current/qf-host
+ExecStop=/opt/qubefabric-prototype/current/qf-runtime shutdown
 TimeoutStopSec=3700
 KillMode=process
 Restart=always
@@ -74,16 +74,24 @@ RestartSec=1
 WantedBy=multi-user.target
 ";
 
+/// Tells `qf-host` not to use the security chip.
+const WITHOUT_CHIP: &str = "--without-chip";
+
 /// The unit file. Without a chip, `qf-host` does not touch the one that may
 /// still be there.
 pub fn unit(chip: bool) -> String {
-    let start = "ExecStart=/opt/qubefabric-prototype/qf-host";
+    let start = "ExecStart=/opt/qubefabric-prototype/current/qf-host";
     let text = if chip {
         UNIT_TEXT.to_owned()
     } else {
-        UNIT_TEXT.replace(start, &format!("{start} --without-chip"))
+        UNIT_TEXT.replace(start, &format!("{start} {WITHOUT_CHIP}"))
     };
     format!("{UNIT_MARK}\n{text}")
+}
+
+/// Whether the installation uses the security chip.
+pub fn relies_on_chip() -> bool {
+    !fs::read_to_string(UNIT_FILE).is_ok_and(|text| text.contains(WITHOUT_CHIP))
 }
 
 /// Whether the unit file is the one from this program.

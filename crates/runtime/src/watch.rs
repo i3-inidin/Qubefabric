@@ -22,6 +22,7 @@ use crate::room::{Logs, halted};
 use crate::status::{Observed, observe, unclear};
 use crate::stop::{Stopped, halt};
 use crate::update::{Upkeep, held};
+use crate::version::renew_gateway;
 use crate::wanted::note;
 use crate::{stock, wanted};
 
@@ -30,8 +31,9 @@ const INTERVAL: Duration = Duration::from_secs(1);
 /// Longest pause between two attempts, and how long a Cube has to run until
 /// earlier failures are forgotten. In seconds.
 const LONGEST: u64 = 60;
-/// How often images that nobody needs any more are removed, in seconds.
-const TIDY: u64 = 600;
+/// How often to look for images that nobody needs any more, and for a gateway of
+/// an earlier version. In seconds.
+const TIDY: u64 = 60;
 
 /// Attempts to start one Cube.
 #[derive(Default)]
@@ -76,6 +78,7 @@ pub fn watch(logs: Arc<dyn Logs>) -> Result<(), Failure> {
             if now.saturating_sub(tidied) >= TIDY {
                 tidied = now;
                 stock::tidy();
+                renew_gateway();
             }
         }
         sleep(INTERVAL);

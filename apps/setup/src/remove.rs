@@ -1,7 +1,7 @@
 //! Removes Qubefabric without leaving a trace, and nothing else.
 
 use std::fs;
-use std::io::{self, ErrorKind};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use qf_audit::location;
@@ -12,6 +12,7 @@ use qf_service::{DATA, RUN, Service, discard, is_own};
 use qf_types::{ErrorCode, Failure, OrFail};
 
 use crate::place::{GROUPS, LINKS, MARK, PROGRAMS, UNIT, UNIT_FILE};
+use crate::version::{gone, remove_all};
 use crate::{confirm, place, say, system};
 
 const WHAT: &str = "cannot remove everything";
@@ -158,10 +159,7 @@ fn delete() -> Result<Vec<String>, Failure> {
     if place::is_installed() {
         // The kernel only removes an empty group.
         gone(fs::remove_dir(GROUPS)).or_fail(ErrorCode::Unavailable, WHAT)?;
-        for name in place::NAMES {
-            gone(fs::remove_file(Path::new(PROGRAMS).join(name)))
-                .or_fail(ErrorCode::Unavailable, WHAT)?;
-        }
+        remove_all().or_fail(ErrorCode::Unavailable, WHAT)?;
         fs::remove_file(MARK).or_fail(ErrorCode::Unavailable, WHAT)?;
         match fs::remove_dir(PROGRAMS) {
             Err(error) if error.kind() == ErrorKind::DirectoryNotEmpty => {
@@ -226,12 +224,4 @@ fn running() -> Result<Vec<Running>, Failure> {
         found.push(Running { cube, run });
     }
     Ok(found)
-}
-
-/// Something that is not there does not have to be removed.
-fn gone(result: io::Result<()>) -> io::Result<()> {
-    match result {
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
-        result => result,
-    }
 }

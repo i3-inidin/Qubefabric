@@ -57,6 +57,7 @@ mod supervise;
 mod unpack;
 mod update;
 mod user;
+mod version;
 mod wanted;
 mod watch;
 
@@ -78,5 +79,6 @@ pub use update::{
     preview_force, preview_prolong, preview_restart, preview_update, preview_window, prolong, renew,
     set_window, window,
 };
+pub use version::outdated;
 pub use wanted::{manifest_of as manifest, output};
 pub use watch::{shut_down, watch};

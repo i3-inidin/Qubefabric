@@ -102,7 +102,7 @@ pub fn start_over(name: &str, key: &Path) -> Result<(), Failure> {
 
 /// The access to the KMS may have been bound to a security chip that is gone.
 fn repair_access() {
-    let mut helper = Command::new(Path::new(PROGRAMS).join("qf-runtime"));
+    let mut helper = Command::new(Path::new(PROGRAMS).join("current/qf-runtime"));
     let text = match helper.arg("kms-access").stdin(Stdio::null()).output() {
         Ok(output) if output.status.success() => output.stdout,
         Ok(output) => output.stderr,

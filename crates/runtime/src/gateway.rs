@@ -106,6 +106,12 @@ pub fn has_gateway() -> bool {
     File::open(folder().join("lock")).is_ok_and(|lock| lock.try_lock_shared().is_err())
 }
 
+/// The process that keeps the gateway running.
+pub(crate) fn gateway_process() -> Option<i32> {
+    let number = fs::read_to_string(process_file()).ok();
+    number.filter(|_| has_gateway())?.trim().parse().ok()
+}
+
 /// Ends the gateway with all its connections. If `qf-host` is running, the next
 /// one starts at once.
 ///
@@ -115,8 +121,7 @@ pub fn has_gateway() -> bool {
 pub fn end_gateway() -> Result<(), Failure> {
     let what = "cannot end the gateway to the internet";
     if has_gateway() {
-        let number = fs::read_to_string(process_file()).or_fail(ErrorCode::UnknownOutcome, what)?;
-        let number = number.trim().parse().ok().and_then(Pid::from_raw);
+        let number = gateway_process().and_then(Pid::from_raw);
         let number = number.ok_or_else(|| Failure::new(ErrorCode::UnknownOutcome, what))?;
         match kill_process(number, Signal::KILL) {
             // It has just ended by itself.

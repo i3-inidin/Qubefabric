@@ -3,7 +3,7 @@
 use std::process::{Command, Stdio};
 
 use qf_quorum::read;
-use qf_runtime::{Cube, State, has_gateway, status};
+use qf_runtime::{Cube, State, has_gateway, outdated, status};
 use qf_types::{ErrorCode, Failure, OrFail};
 
 use crate::{logs, sites, updates};
@@ -30,6 +30,15 @@ pub fn describe() -> Result<String, Failure> {
     lines.extend(sites::warnings(&state));
     lines.extend(logs::about());
     lines.extend(updates::about()?);
+    let outdated = outdated()?;
+    if !outdated.is_empty() {
+        lines.push(format!(
+            "Earlier   {}\n\
+             \u{20}         Around them, Qubefabric still runs in its former version. That ends with\n\
+             \u{20}         their next start, or for the gateway as soon as nobody uses it",
+            outdated.join(", ")
+        ));
+    }
     for cube in Cube::all()? {
         let report = status(&cube);
         let waits = matches!(&report, Ok(report) if report.waiting.is_some());

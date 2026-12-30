@@ -9,6 +9,8 @@ mod place;
 mod remove;
 mod start_over;
 mod system;
+mod update;
+mod version;
 
 use std::io::{Write, stdin, stdout};
 use std::path::Path;
@@ -24,6 +26,11 @@ Qubefabric prototype. Not released for operation, do not use real data.
   qf-setup start-over <account> <public key>
         forget all accounts and trusted keys, for example after a lost key.
         This person becomes the only administrator. Cubes keep running
+  qf-setup update
+        replace the installed version by the one in the folder of this program.
+        Call the new qf-setup for that, not the installed one. Cubes keep running
+  qf-setup back
+        return to the version before
   qf-setup remove
         end all Cubes and remove Qubefabric with all its data
 
@@ -39,6 +46,8 @@ fn main() -> ExitCode {
         ["install", name, key] => install::install(name, Path::new(key), true),
         ["install", name, key, "--without-chip"] => install::install(name, Path::new(key), false),
         ["start-over", name, key] => start_over::start_over(name, Path::new(key)),
+        ["update"] => update::update(),
+        ["back"] => update::back(),
         ["remove"] => remove::remove(),
         _ => {
             let _ = writeln!(std::io::stderr(), "{HELP}");

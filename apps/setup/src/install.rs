@@ -3,7 +3,7 @@
 use std::fs::{self, DirBuilder, File, Permissions};
 use std::io::{self, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt, symlink};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use qf_chip::{Chip, DEVICE};
@@ -12,9 +12,10 @@ use qf_quorum::TpmCounter;
 use qf_service::DATA;
 use qf_types::{ErrorCode, Failure, OrFail};
 
-use crate::place::{LINKS, MARK, NAMES, PROGRAMS, UNIT, UNIT_FILE};
+use crate::place::{LINKS, MARK, PROGRAMS, UNIT};
 use crate::remove::clean;
 use crate::start_over::{administrator, apply};
+use crate::version::Version;
 use crate::{confirm, place, say, system};
 
 /// How long the services may take to answer for the first time.
@@ -24,7 +25,7 @@ const PATIENCE: Duration = Duration::from_secs(10);
 pub fn install(name: &str, key: &Path, chip: bool) -> Result<(), Failure> {
     system::as_root()?;
     let account = administrator(name, key)?;
-    let programs = check()?;
+    let version = check()?;
     if chip && !Path::new(DEVICE).exists() {
         let text = "this server has no usable security chip (TPM 2.0). Without one, nobody \
                     notices when an older state is brought back. After restoring a backup, \
@@ -58,11 +59,11 @@ pub fn install(name: &str, key: &Path, chip: bool) -> Result<(), Failure> {
         account.key.fingerprint(),
     ))?;
     // Time has passed while the person was reading.
-    if check()? != programs {
+    if check()? != version {
         let text = "the server has changed, please look again";
         return Err(Failure::new(ErrorCode::Stale, text));
     }
-    let done = copy(&programs, chip)
+    let done = copy(&version, chip)
         .or_fail(ErrorCode::Unavailable, "cannot copy the programs")
         .and_then(|()| if chip { create_counter() } else { Ok(()) })
         .and_then(|()| start())
@@ -94,8 +95,8 @@ pub fn install(name: &str, key: &Path, chip: bool) -> Result<(), Failure> {
 }
 
 /// Makes sure that the installation can succeed. Writes nothing. Returns the
-/// programs to be copied.
-fn check() -> Result<Vec<PathBuf>, Failure> {
+/// version to be installed.
+fn check() -> Result<Version, Failure> {
     let foreign = place::foreign();
     if !foreign.is_empty() {
         let text = format!(
@@ -114,19 +115,10 @@ fn check() -> Result<Vec<PathBuf>, Failure> {
         let text = format!("this server lacks {}", missing.join(", "));
         return Err(Failure::new(ErrorCode::Unavailable, text));
     }
-    let what = "cannot find the programs";
-    let own = std::env::current_exe().or_fail(ErrorCode::Unavailable, what)?;
-    let programs: Vec<PathBuf> = NAMES.iter().map(|name| own.with_file_name(name)).collect();
-    match programs.iter().find(|path| !path.is_file()) {
-        None => Ok(programs),
-        Some(path) => {
-            let text = format!("the program {} is missing", path.display());
-            Err(Failure::new(ErrorCode::Unavailable, text))
-        }
-    }
+    Version::own()
 }
 
-fn copy(programs: &[PathBuf], chip: bool) -> io::Result<()> {
+fn copy(version: &Version, chip: bool) -> io::Result<()> {
     let folder = Path::new(PROGRAMS);
     DirBuilder::new()
         .recursive(true)
@@ -138,20 +130,14 @@ fn copy(programs: &[PathBuf], chip: bool) -> io::Result<()> {
         let _ = fs::remove_dir(folder);
         return Err(error);
     }
-    for program in programs {
-        let target = folder.join(program.file_name().unwrap_or_default());
-        fs::copy(program, &target)?;
-        fs::set_permissions(&target, Permissions::from_mode(0o755))?;
-        File::open(&target)?.sync_all()?;
-    }
+    version.install(&place::unit(chip))?.choose(None)?;
     for (link, target) in LINKS {
         if let Some(folder) = Path::new(link).parent() {
             fs::create_dir_all(folder)?;
         }
         symlink(target, link)?;
     }
-    create(UNIT_FILE, &place::unit(chip))?;
-    fs::set_permissions(UNIT_FILE, Permissions::from_mode(0o644))
+    Ok(())
 }
 
 /// Creates a file completely or not at all: on a full disk, half a file would

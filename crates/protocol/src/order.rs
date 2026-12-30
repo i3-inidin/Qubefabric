@@ -240,6 +240,7 @@ impl Preview {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Command;
 
     #[test]
     fn an_order_survives_the_trip_and_unknown_fields_do_not() {

@@ -11,7 +11,7 @@
 //! It also keeps two helpers running: one starts Cubes again, the other one runs
 //! the gateway to the internet. The latter survives a restart of the services.
 //!
-//! **Not covered yet:** replacing itself with a newer version (area 6).
+//! A newer version takes its place with `qf-setup update`.
 
 mod helper;
 mod place;
