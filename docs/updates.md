@@ -94,7 +94,9 @@ it:
 A Cube with this line starts after `db` and stops before it. Cubes that need each other
 in a circle stop together.
 
-If the restart is broken off, Cubes that were stopped for it start again.
+If the restart is broken off, Cubes that were stopped for it start again. Those whose
+manifest says that they are not started by themselves stay stopped. The answer names
+them.
 
 A plain `reboot` still works. Every program is asked to stop then, but nobody waits for
 open connections.

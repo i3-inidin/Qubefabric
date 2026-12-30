@@ -102,16 +102,18 @@ pub fn start_over(name: &str, key: &Path) -> Result<(), Failure> {
 }
 
 /// The access to the KMS may have been bound to a security chip that is gone.
-fn repair_access() {
-    let mut helper = Command::new(Path::new(PROGRAMS).join("current/qf-runtime"));
-    let text = match helper.arg("kms-access").stdin(Stdio::null()).output() {
-        Ok(output) if output.status.success() => output.stdout,
-        Ok(output) => output.stderr,
-        Err(error) => error.to_string().into_bytes(),
-    };
-    let text = String::from_utf8_lossy(&text);
-    if !text.trim().is_empty() {
-        say(&format!("WARNING: {}", text.trim()));
+/// The websites are gone, and so must be their private keys.
+fn repair() {
+    for order in ["kms-access", "sites-anew"] {
+        let mut helper = Command::new(Path::new(PROGRAMS).join("current/qf-runtime"));
+        let text = match helper.arg(order).stdin(Stdio::null()).output() {
+            Ok(output) => [output.stdout, output.stderr].concat(),
+            Err(error) => error.to_string().into_bytes(),
+        };
+        let text = String::from_utf8_lossy(&text);
+        if !text.trim().is_empty() {
+            say(&format!("WARNING: {}", text.trim()));
+        }
     }
 }
 

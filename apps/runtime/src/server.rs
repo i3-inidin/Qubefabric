@@ -3,7 +3,7 @@
 use std::process::{Command, Stdio};
 
 use qf_quorum::read;
-use qf_runtime::{Cube, State, has_gateway, outdated, status};
+use qf_runtime::{Cube, State, gateway_problem, has_gateway, outdated, status};
 use qf_types::{ErrorCode, Failure, OrFail};
 
 use crate::{logs, sites, updates};

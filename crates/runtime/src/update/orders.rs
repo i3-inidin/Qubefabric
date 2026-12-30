@@ -9,7 +9,7 @@ use qf_crypto::random_name;
 use qf_flow::{Door, Opening};
 use qf_service::{boot, uptime};
 use qf_supply::Trust;
-use qf_types::{ErrorCode, Failure, Id, OrFail};
+use qf_types::{ErrorCode, Failure, OrFail};
 
 use super::job::{Job, Phase, Target, all, expect, load, lock};
 use super::previews::{Seen, check_update, staying};
