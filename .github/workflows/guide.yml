@@ -4,7 +4,7 @@ name: guide
 on:
   workflow_dispatch:
   push:
-    branches: ["first-server"]
+    branches: ["area-*"]
 
 permissions:
   contents: read

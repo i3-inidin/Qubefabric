@@ -140,18 +140,22 @@ cat > guest.json <<EOF
   "label": "L1",
   "image": "$digest",
   "command": ["/bin/sh", "-c",
-    "while true; do wget -T 3 -qO- http://web:8080/ | grep title || echo no answer; sleep 5; done"],
+    "trap exit TERM; while true; do wget -T 3 -qO- http://web:8080/ | grep title || echo no answer; sleep 5; done"],
   "memoryMib": 32,
   "cpuPercent": 50,
   "processes": 16,
-  "stopTimeoutSeconds": 5
+  "stopTimeoutSeconds": 15
 }
 EOF
 qf cube start guest --manifest guest.json --images images/box
 qf cube log guest
 ```
 
-It gets no answer, because nobody has allowed it. Allow it, wait a moment and look again:
+`trap exit TERM` lets the script end when it is asked to. A program that ignores this
+keeps running after `qf cube stop`, and delays a restart of the server by a minute and a
+half.
+
+The guest gets no answer, because nobody has allowed it. Allow it, wait a moment and look again:
 
 ```sh
 qf role activate connections

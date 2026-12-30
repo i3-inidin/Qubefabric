@@ -110,6 +110,8 @@ after)
     step "guest runs" shows "running" qf cube status guest
     step "ingress runs" shows "running" qf cube status ingress
     step "audit" qf audit
+    step "sign in to change something" answer qf role activate operation
+    step "guest ends when asked" answer qf cube stop guest
     ;;
 remove)
     cd "$HOME/Qubefabric" || exit 1

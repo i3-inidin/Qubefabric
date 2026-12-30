@@ -75,12 +75,16 @@ ssh -q -i "$work/key" -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=
 echo $! >"$work/tunnel.pid"
 visit "the web interface is there through a tunnel" "Qubefabric" http://localhost:7480/
 echo "== The server restarts"
+begin=$(date +%s)
 before=$(vm cat /proc/sys/kernel/random/boot_id)
 vm sudo systemctl reboot
 for _ in $(seq 120); do
     now=$(vm cat /proc/sys/kernel/random/boot_id) && [ -n "$now" ] && [ "$now" != "$before" ] && break
     sleep 1
 done
+took=$(($(date +%s) - begin))
+echo "  the restart took $took seconds"
+[ "$took" -lt 60 ] || failed=1
 part after
 visit "the website is there again" "Welcome to nginx" -k \
     --resolve www.example.org:18443:127.0.0.1 https://www.example.org:18443/
