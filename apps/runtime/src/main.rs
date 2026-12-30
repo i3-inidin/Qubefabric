@@ -29,7 +29,6 @@ use std::sync::Arc;
 use admission::{Desk, admit_gateway};
 use keys::trust;
 use kms::Vault;
-use sites::Proof;
 use qf_audit::{Entry, Journal, Step, Writer};
 use qf_capability::{Connection, Entry as Door, Exit, Site};
 use qf_crypto::{Fingerprint, PublicKey};
@@ -38,6 +37,7 @@ use qf_runtime::{
     shut_down, start, status, stop, supervise, watch,
 };
 use qf_types::{ErrorCode, Failure, Id, OrFail};
+use sites::Proof;
 
 /// Exit codes that `qf` passes on.
 const FAILED: u8 = 1;

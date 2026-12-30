@@ -144,7 +144,12 @@ fn plain(sites: &[Ready]) -> Value {
         }]
     }]);
     let [entry, _] = Site::entries();
-    listener("plain", entry.at.get(), false, &json!([{ "filters": [pages("plain", &hosts)] }]))
+    listener(
+        "plain",
+        entry.at.get(),
+        false,
+        &json!([{ "filters": [pages("plain", &hosts)] }]),
+    )
 }
 
 /// Each name proves itself with its own certificate. Whoever asks for another
@@ -272,7 +277,10 @@ mod tests {
         assert_eq!(secure["address"]["socket_address"]["port_value"], 8443);
         let chains = secure["filter_chains"].as_array().unwrap();
         assert_eq!(chains.len(), 2);
-        assert_eq!(chains[1]["filter_chain_match"]["server_names"][0], "b.example.org");
+        assert_eq!(
+            chains[1]["filter_chain_match"]["server_names"][0],
+            "b.example.org"
+        );
         assert!(chains[1].to_string().contains("key of b.example.org"));
         assert!(!chains[1].to_string().contains("a.example.org"));
         let clusters = file(&sites, "clusters.json");

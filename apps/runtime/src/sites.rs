@@ -41,7 +41,8 @@ struct Stored {
 impl Proof {
     /// Reads and checks it for the website with this name.
     pub fn parse(data: &[u8], name: &str) -> Result<Self, Failure> {
-        let proof: Self = serde_json::from_slice(data).or_fail(ErrorCode::Invalid, "certificate")?;
+        let proof: Self =
+            serde_json::from_slice(data).or_fail(ErrorCode::Invalid, "certificate")?;
         let certificate = Certificate::from_pem(proof.certificate.as_bytes())?;
         certificate.check_key(proof.key.as_bytes())?;
         if !certificate.covers(name) {
@@ -50,7 +51,10 @@ impl Proof {
         }
         match certificate.days_left()? {
             Some(0..) => Ok(proof),
-            Some(_) => Err(Failure::new(ErrorCode::Invalid, "the certificate has expired")),
+            Some(_) => Err(Failure::new(
+                ErrorCode::Invalid,
+                "the certificate has expired",
+            )),
             None => Err(Failure::new(
                 ErrorCode::Invalid,
                 "the certificate is not valid yet",
@@ -97,7 +101,10 @@ fn load(name: &str) -> Result<Stored, Failure> {
 /// Only one process at a time changes certificates and settings.
 fn alone() -> Result<File, Failure> {
     let what = "cannot change the websites";
-    let created = DirBuilder::new().recursive(true).mode(0o700).create(folder());
+    let created = DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(folder());
     let lock = created.and_then(|()| File::create(folder().join("lock")));
     let lock = lock.or_fail(ErrorCode::Unavailable, what)?;
     lock.lock().or_fail(ErrorCode::Unavailable, what)?;
@@ -105,10 +112,14 @@ fn alone() -> Result<File, Failure> {
 }
 
 fn find<'a>(state: &'a State, name: &str) -> Result<&'a Site, Failure> {
-    state.sites.iter().find(|site| site.name == name).ok_or_else(|| {
-        let text = format!("there is no website {name}");
-        Failure::new(ErrorCode::Invalid, text)
-    })
+    state
+        .sites
+        .iter()
+        .find(|site| site.name == name)
+        .ok_or_else(|| {
+            let text = format!("there is no website {name}");
+            Failure::new(ErrorCode::Invalid, text)
+        })
 }
 
 /// Says what a new website means.

@@ -25,7 +25,10 @@ const WHAT: &str = "cannot write the settings of the Cube";
 pub fn write_settings(cube: &Id, files: &[(&str, Vec<u8>)]) -> Result<(), Failure> {
     let folder = folder(cube);
     let write = || {
-        let created = DirBuilder::new().recursive(true).mode(0o755).create(&folder);
+        let created = DirBuilder::new()
+            .recursive(true)
+            .mode(0o755)
+            .create(&folder);
         created?;
         fs::set_permissions(&folder, Permissions::from_mode(0o750))?;
         let group = folder.metadata()?.gid();

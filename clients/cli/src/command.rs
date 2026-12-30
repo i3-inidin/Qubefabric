@@ -10,8 +10,6 @@ const START_EXAMPLE: &str = "qf cube start web --manifest web.json --images imag
 const SIGN_EXAMPLE: &str =
     "qf image sign images/web --key operator.pem --source docker.io/library/nginx:1.29";
 
-
-
 const ACCOUNT_EXAMPLE: &str = "qf account add kim --key kim.pub.pem --roles operation,logs";
 
 const KMS_EXAMPLE: &str =

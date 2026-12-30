@@ -140,8 +140,12 @@ impl Action {
             Self::DistrustKey => (Role::ImageTrust, false, true),
             Self::Allow => (Role::Connections, true, false),
             Self::Withdraw => (Role::Connections, false, true),
-            Self::AllowExit | Self::OpenPort | Self::AddSite | Self::SetCertificate => (Role::Internet, true, false),
-            Self::WithdrawExit | Self::ClosePort | Self::RemoveSite => (Role::Internet, false, true),
+            Self::AllowExit | Self::OpenPort | Self::AddSite | Self::SetCertificate => {
+                (Role::Internet, true, false)
+            }
+            Self::WithdrawExit | Self::ClosePort | Self::RemoveSite => {
+                (Role::Internet, false, true)
+            }
             Self::SetKms => (Role::Keys, true, false),
             Self::DeleteVolume => (Role::DataDeletion, true, false),
             // Solves the very problem that nothing can be recorded.

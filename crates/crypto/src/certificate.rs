@@ -4,7 +4,7 @@
 use openssl::asn1::Asn1Time;
 use openssl::pkey::{Id, PKey, Private};
 use openssl::x509::X509;
-use qf_types::{ErrorCode, Failure, OrFail};
+use qf_types::{ErrorCode, Failure, OrFail, printable};
 
 const DAY: i64 = 24 * 60 * 60;
 
@@ -79,9 +79,8 @@ impl Certificate {
             let now = Asn1Time::days_from_now(0)?;
             let begins = now.diff(self.chain[0].not_before())?;
             let left = now.diff(self.chain[0].not_after())?;
-            let seconds = |diff: &openssl::asn1::TimeDiff| {
-                i64::from(diff.days) * DAY + i64::from(diff.secs)
-            };
+            let seconds =
+                |diff: &openssl::asn1::TimeDiff| i64::from(diff.days) * DAY + i64::from(diff.secs);
             Ok::<_, openssl::error::ErrorStack>((seconds(&begins), seconds(&left)))
         };
         let (begins, left) = dates().or_fail(ErrorCode::Invalid, what)?;
@@ -91,10 +90,10 @@ impl Certificate {
     /// Who has issued it, for people.
     #[must_use]
     pub fn issuer(&self) -> String {
-        let name = self.chain[0].issuer_name();
-        let words = name.entries().filter_map(|entry| entry.data().as_utf8().ok());
-        let words = words.map(|word| word.to_string());
-        words.collect::<Vec<_>>().join(", ")
+        let entries = self.chain[0].issuer_name().entries();
+        let words = entries.filter_map(|entry| entry.data().to_string().ok());
+        // The words come from a stranger and are shown to a person.
+        printable(&words.collect::<Vec<_>>().join(", ")).replace('\n', " ")
     }
 }
 
@@ -120,8 +119,10 @@ mod tests {
         new.set_version(2).unwrap();
         new.set_issuer_name(&name).unwrap();
         new.set_pubkey(key).unwrap();
-        new.set_not_before(&Asn1Time::days_from_now(0).unwrap()).unwrap();
-        new.set_not_after(&Asn1Time::days_from_now(days).unwrap()).unwrap();
+        new.set_not_before(&Asn1Time::days_from_now(0).unwrap())
+            .unwrap();
+        new.set_not_after(&Asn1Time::days_from_now(days).unwrap())
+            .unwrap();
         let mut names = SubjectAlternativeName::new();
         names.dns("www.example.org").dns("*.shop.example.org");
         let names = names.build(&new.x509v3_context(None, None)).unwrap();
