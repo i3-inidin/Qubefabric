@@ -33,6 +33,7 @@ An account *holds* roles. Holding one changes nothing until it is activated, for
 | `forced-end` | End a Cube that does not stop in time, unsaved work is lost | yes |
 | `image-trust` | Decide whose signatures count for images | yes, for a new key |
 | `connections` | Decide which Cubes may reach each other | yes, for a new permission |
+| `internet` | Decide what Cubes may reach on the internet, and what can be reached from there | yes, for anything new |
 | `keys` | Connect the server to a key management service | yes |
 | `data-deletion` | Delete a volume with its data for good | yes |
 | `logs` | Move the logs to another disk | yes |

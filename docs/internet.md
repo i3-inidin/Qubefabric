@@ -1,0 +1,156 @@
+# To and from the internet
+
+No Cube reaches the internet, and none is reached from there, until you allow it.
+Everything below needs the role `internet`. Permitting needs a fresh proof as well,
+withdrawing does not. The page **Internet** of the web interface offers the same.
+
+```
+qf role activate internet
+qf internet list
+```
+
+## Letting a Cube out
+
+```
+qf internet allow app
+qf internet allow app --to api.example.org:443
+qf internet withdraw app
+```
+
+Without a target, the Cube may reach everything on the internet. If you want it
+narrower, name one or more targets:
+
+| Target | Meaning |
+|---|---|
+| `*` | everything, the same as no target |
+| `example.org` | this name |
+| `*.example.org` | all names below it, not the name itself |
+| `192.0.2.1`, `192.0.2.0/24` | one address, or a range of them |
+| any of these with `:443` | the same, but only this port |
+
+What a program sends to the internet, and whether it encrypts it, is up to the
+program. The gateway carries the data without looking into it.
+
+**Names go by their address.** A program asks for a name, gets an address and connects
+to it. The gateway remembers which Cube got which address for which name. If a provider
+serves other names at the same address, the Cube can reach these as well. The preview
+says so.
+
+**Never reached**, whatever is allowed: private networks, the server itself except for
+its open ports, and the addresses at which clouds hand out secrets.
+
+## Publishing a website
+
+A website needs three things: a name that leads to this server, a certificate for it,
+and one Cube that receives the visitors.
+
+**1. Start the Cube `ingress`.** It is an ordinary Cube with this reserved name. The
+program is [Envoy](https://www.envoyproxy.io). Fetch the image `envoyproxy/envoy` in its
+variant `distroless`, look at it, accept it and start it like
+[any other one](try-a-cube.md), for example with this manifest:
+
+```json
+{
+  "version": 1,
+  "label": "L1",
+  "image": "sha256:...",
+  "memoryMib": 256,
+  "cpuPercent": 200,
+  "processes": 64,
+  "stopTimeoutSeconds": 30
+}
+```
+
+It needs no further settings. Qubefabric writes them: names, certificates and where the
+pages come from.
+
+**2. Publish the website.**
+
+```
+qf site add www.example.org --to web:8080 --certificate www.pem --key www.key
+```
+
+`web` is the Cube with the pages, `8080` the port at which it listens, without
+encryption of its own. The certificate file contains the certificate first and then
+those that vouch for it, as authorities deliver it. The ports 80 and 443 of the server
+open with the first website and close with the last one.
+
+**3. Replace the certificate in time.** From 14 days before its end, `qf server` and the
+web interface warn. Nobody is interrupted by the change.
+
+```
+qf site list
+qf site certificate www.example.org --certificate new.pem --key new.key
+```
+
+### What a visitor gets
+
+- TLS 1.3 only, with HTTP/2 or HTTP/1.1. Port 80 only sends them on to port 443.
+- A key exchange that withstands quantum computers (X25519MLKEM768). Browsers that do
+  not know it yet use X25519. The certificate itself does not withstand them, no
+  authority issues such ones for browsers yet.
+- Whoever asks for a name that is not published gets no answer.
+
+The pages learn the address of the visitor from the header `X-Forwarded-For`. Visits are
+in `qf cube log ingress`.
+
+## Opening a port for something else
+
+For everything that is no website, a port of the server leads directly to a Cube:
+
+```
+qf port open 25 --to mail:2525
+qf port close 25
+```
+
+Whoever connects talks to the program itself, so it has to encrypt and to ask who is
+there. It does not see the address of the visitor. If it needs that and understands the
+PROXY protocol, version 2, add `--proxy-protocol`.
+
+## What happened
+
+```
+qf internet log
+```
+
+It shows what was opened, ended and refused, in both directions.
+
+## How it works
+
+```mermaid
+flowchart LR
+    V[Visitor] --> G[Gateway]
+    subgraph S[Server]
+        G ==>|encrypted| I[Cube ingress]
+        I ==>|encrypted| W[Cube web]
+        A[Cube app] ==>|encrypted| G
+    end
+    G --> T[api.example.org]
+```
+
+The *gateway* is a program of Qubefabric in the network of the server. It has a user
+number of its own and one single right, to open low ports. For Cubes it is a service
+like any other: it has an identity, and each connection is encrypted and checked on both
+sides, see [Connections between Cubes](connections.md).
+
+Inside of a Cube the kernel leads every TCP connection and every question for a name to
+the endpoint. Everything else that would leave the Cube is refused at once, so that no
+program waits in vain.
+
+| Event | Effect |
+|---|---|
+| A permission is withdrawn, a port is closed | Its open connections are cut off, then success is reported |
+| The services of Qubefabric restart | Nobody notices |
+| The gateway ends | All connections with the internet are cut off, a new one starts by itself |
+| The local authority does not answer | Open connections continue for five minutes at most |
+
+## Limits
+
+- TCP only, so no HTTP/3 and no other protocol over UDP. Questions for names work.
+- Cubes reach IPv4 addresses only. Visitors can come with IPv4 and IPv6.
+- Services in your own network cannot be reached yet.
+- Certificates are not fetched automatically yet.
+- At most 2048 connections in each direction, 768 of them for one Cube, and 512 visitors
+  from one address. The Cube `ingress` receives up to 450 visitors at once.
+- The firewall in front of this server remains your matter, and so are the name servers
+  that the server uses.

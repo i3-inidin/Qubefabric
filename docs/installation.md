@@ -10,6 +10,7 @@ removes it again. Both show first what they would do and wait for your `yes`.
 | Debian 13 with systemd | The only system this is tested on |
 | The package `runc` | Creates the isolated processes |
 | The packages `iproute2` and `nftables` | Lead the connections of a Cube to its endpoint |
+| The program `setpriv`, part of every Debian | Starts the gateway to the internet with a single right |
 | The packages `cryptsetup-bin` and `e2fsprogs` | Create and open encrypted [volumes](volumes.md) |
 | Rust, `gcc`, `libssl-dev`, `pkg-config` | Only for building. There are no finished packages yet |
 | A security chip (TPM 2.0) | Notices when the server is reset to an older state. Without one you have to say so, see below |

@@ -47,6 +47,7 @@ Packages for Windows appear in `Cargo.lock` but are never built.
 | `runc` | Apache-2.0 | Creates the isolated process. Taken from the distribution. |
 | `ip` (iproute2) | GPL-2.0-or-later | Gives a Cube its internal addresses. Taken from the distribution, called as a program. |
 | `nft` (nftables) | GPL-2.0-only | Leads connections of a Cube to its endpoint. Taken from the distribution, called as a program. |
+| `setpriv` (util-linux) | GPL-2.0-or-later | Starts the gateway to the internet with the single right to open low ports. Taken from the distribution, called as a program. |
 | `cryptsetup` | GPL-2.0-or-later WITH cryptsetup-OpenSSL-exception | Encrypts volumes. Taken from the distribution, called as a program. |
 | `mkfs.ext4` (e2fsprogs) | GPL-2.0-only | Creates the file system of a volume. Taken from the distribution, called as a program. |
 | `curl` | curl | Asks osv.dev for known weaknesses when an image is accepted. Taken from the distribution, only needed there. |
@@ -56,6 +57,7 @@ Packages for Windows appear in `Cargo.lock` but are never built.
 | Program | License | Purpose |
 |---|---|---|
 | OpenBao 2.7.4 | MPL-2.0 | Plays the key management service on another computer. |
+| Envoy 1.40.2 | Apache-2.0 | Receives the visitors of websites in a Cube. Administrators fetch and accept it themselves, it is not part of Qubefabric. |
 | Chrome and Node.js | BSD-3-Clause and others, MIT | Use the web interface like a person does. |
 
 ## For developers only

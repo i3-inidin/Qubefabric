@@ -26,7 +26,7 @@ six areas. Each one ends with something you can try out.
 | **2 · Protected connection** | Let an application use a database over an encrypted connection, while a third Cube is kept out | 🟡 In review |
 | **3 · Lasting operation** | Keep data on encrypted volumes, and find everything running again after a restart | 🟡 In review |
 | **4 · Web interface** | Sign in, create Cubes, allow connections, read logs in the browser | 🟡 In review |
-| **5 · Reachable from outside** | Publish a website, allow or block access to the internet | ⚪ Planned |
+| **5 · Reachable from outside** | Publish a website, allow or block access to the internet | 🟡 In review |
 | **6 · Updates** | Update Cubes and the server itself | ⚪ Planned |
 | **Several servers** | Run everything above across servers and providers | ⚪ After area 6 |
 | **30-day test** | Test the complete system on real machines before any release | ⚪ At the end |
@@ -115,7 +115,7 @@ This is the complete picture. The right column shows when a function arrives.
 |---|---|---|
 | Encrypted connections | Between all Cubes, even on the same server | 🟡 Area 2 |
 | Rules between services | By service, direction and port, not by network address | 🟡 Area 2 |
-| Entrance and exit | Publish a service. Outgoing internet access is off until you allow it | Area 5 |
+| Entrance and exit | Publish a service. Outgoing internet access is off until you allow it | 🟡 Area 5 |
 | Several locations | Servers of different providers without a shared private network | Several servers |
 
 ### Data

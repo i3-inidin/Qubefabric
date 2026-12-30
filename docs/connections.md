@@ -100,7 +100,8 @@ An application always notices a cut-off as an error, never as a regular end.
 
 ## Limits
 
-- TCP only.
+- TCP only. The way to and from the internet is described in
+  [To and from the internet](internet.md).
 - One server only.
 - At most 1024 connections at once for each Cube, and 256 of them with one other Cube
   in one direction.
