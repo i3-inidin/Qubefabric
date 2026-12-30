@@ -10,29 +10,30 @@ use std::time::{Duration, Instant};
 
 use qf_types::Id;
 
-/// How long an address counts after it was last asked for or used. Many programs
-/// remember addresses longer than they should.
-const KEPT: Duration = Duration::from_secs(60 * 60);
 /// So many addresses are remembered for one Cube, and names for one address.
+/// Without a limit in time: many programs ask once and use the address for as
+/// long as they run.
 const MOST: usize = 4096;
-const NAMES: usize = 16;
+const NAMES: usize = 64;
+/// How often a Cube may cause a search for forgotten names.
+const PAUSE: Duration = Duration::from_secs(10);
 
 type Known = BTreeMap<Ipv4Addr, BTreeMap<String, Instant>>;
 
 /// The names behind addresses, separately for each Cube.
 #[derive(Default)]
-pub struct Memory(Mutex<HashMap<Id, Known>>);
+pub struct Memory {
+    known: Mutex<HashMap<Id, Known>>,
+    /// When a Cube last caused a search.
+    searched: Mutex<HashMap<Id, Instant>>,
+}
 
 impl Memory {
     /// The names for which this Cube got the address.
     pub fn names(&self, cube: &Id, address: Ipv4Addr) -> Vec<String> {
         let all = self.all();
         let names = all.get(cube).and_then(|known| known.get(&address));
-        let names = names.into_iter().flatten();
-        names
-            .filter(|(_, since)| since.elapsed() < KEPT)
-            .map(|(name, _)| name.clone())
-            .collect()
+        names.into_iter().flat_map(BTreeMap::keys).cloned().collect()
     }
 
     /// Notes that this Cube got or used the address for these names.
@@ -44,14 +45,30 @@ impl Memory {
         }
         let of_address = known.entry(address).or_default();
         for name in names {
-            if of_address.len() < NAMES || of_address.contains_key(name) {
-                of_address.insert(name.clone(), Instant::now());
+            if of_address.len() >= NAMES && !of_address.contains_key(name) {
+                let oldest = of_address.iter().min_by_key(|(_, since)| **since);
+                if let Some(oldest) = oldest.map(|(name, _)| name.clone()) {
+                    of_address.remove(&oldest);
+                }
             }
+            of_address.insert(name.clone(), Instant::now());
         }
     }
 
+    /// Whether this Cube may cause a search now.
+    pub fn may_search(&self, cube: &Id) -> bool {
+        let mut searched = self.searched.lock().unwrap_or_else(PoisonError::into_inner);
+        let due = searched
+            .get(cube)
+            .is_none_or(|since| since.elapsed() >= PAUSE);
+        if due {
+            searched.insert(cube.clone(), Instant::now());
+        }
+        due
+    }
+
     fn all(&self) -> MutexGuard<'_, HashMap<Id, Known>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.known.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -79,6 +96,20 @@ mod tests {
         }
         assert_eq!(memory.names(&app, address).len(), 2);
         assert!(memory.names(&other, address).is_empty());
+    }
+
+    #[test]
+    fn many_names_can_share_an_address() {
+        let memory = Memory::default();
+        let app = Id::parse("app").unwrap();
+        let address = Ipv4Addr::new(192, 0, 2, 1);
+        for number in 0..200 {
+            memory.remember(&app, address, &[format!("{number}.example.org")]);
+        }
+        let names = memory.names(&app, address);
+        assert_eq!(names.len(), NAMES);
+        assert!(names.contains(&"199.example.org".to_owned()));
+        assert!(memory.may_search(&app) && !memory.may_search(&app));
     }
 
     #[test]

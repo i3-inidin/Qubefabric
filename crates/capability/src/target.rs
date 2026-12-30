@@ -116,6 +116,21 @@ impl Target {
         }
     }
 
+    /// The name, if it is a single one.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        match &self.place {
+            Place::Name(name) => Some(name),
+            _ => None,
+        }
+    }
+
+    /// Whether the address behind a name decides.
+    #[must_use]
+    pub const fn goes_by_name(&self) -> bool {
+        matches!(self.place, Place::Name(_) | Place::Below(_))
+    }
+
     fn is_everywhere(&self) -> bool {
         self.place == Place::Everywhere
     }

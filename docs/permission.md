@@ -89,7 +89,7 @@ separate log server.
 | Lost | What to do |
 |---|---|
 | Session, or the computer it was on | Sign in again. The old session ends after eight hours, or at once when the service restarts. |
-| Personal key or passphrase | Create a new key. As root, run `qf-setup start-over <account> <public key>`. It forgets all accounts, trusted image keys and permitted connections. Cubes keep running without connections and the audit continues. |
+| Personal key or passphrase | Create a new key. As root, run `qf-setup start-over <account> <public key>`. It forgets all accounts, trusted image keys, permitted connections and websites with their keys. Cubes keep running without connections and the audit continues. |
 
 Old sessions of a replaced key end at once.
 

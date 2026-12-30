@@ -71,6 +71,21 @@ pub fn read(message: &[u8]) -> Option<Result<Question<'_>, Vec<u8>>> {
     }))
 }
 
+/// Asks for the IPv4 address of a name.
+#[must_use]
+pub fn question(name: &str) -> Vec<u8> {
+    let mut message = vec![0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+    for part in name.split('.') {
+        // Checked names have shorter parts. Anything else is no question then.
+        message.push(u8::try_from(part.len()).unwrap_or(u8::MAX));
+        message.extend(part.as_bytes());
+    }
+    message.push(0);
+    message.extend(ADDRESS.to_be_bytes());
+    message.extend(INTERNET.to_be_bytes());
+    message
+}
+
 impl Question<'_> {
     /// The name belongs to this address.
     #[must_use]
@@ -229,14 +244,10 @@ mod tests {
     const DB: Ipv4Addr = Ipv4Addr::new(198, 18, 0, 1);
 
     fn question(name: &str, kind: u16) -> Vec<u8> {
-        let mut data = vec![0xAB, 0xCD, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
-        for part in name.split('.') {
-            data.push(u8::try_from(part.len()).unwrap());
-            data.extend(part.as_bytes());
-        }
-        data.push(0);
-        data.extend(kind.to_be_bytes());
-        data.extend([0, 1]);
+        let mut data = super::question(name);
+        data[..2].copy_from_slice(&[0xAB, 0xCD]);
+        let end = data.len() - 4;
+        data[end..end + 2].copy_from_slice(&kind.to_be_bytes());
         data
     }
 

@@ -2,6 +2,7 @@
 
 use qf_capability::{Connection, Exit};
 use qf_quorum::{Change, State, change, read};
+use qf_runtime::gateway_problem;
 use qf_types::{ErrorCode, Failure, Id};
 
 use crate::tell::{tell, unknown_cube};
@@ -14,14 +15,11 @@ pub fn preview_allow(exit: &Exit) -> Result<String, Failure> {
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
     let Exit { from, to } = exit;
-    let shared = if to
-        .to_string()
-        .starts_with(|first: char| first.is_ascii_digit() || first == '*')
-    {
-        ""
-    } else {
+    let shared = if to.goes_by_name() {
         "\nLimit     this goes by the address behind the name. If a provider serves\n\
          \u{20}         other names at the same address, they can be reached as well"
+    } else {
+        ""
     };
     Ok(format!(
         "Allow     {from} to open connections to {to} on the internet (TCP)\n\
@@ -63,7 +61,7 @@ pub fn preview_withdraw(exit: &Exit) -> Result<String, Failure> {
 pub fn allow(exit: &Exit) -> Result<String, Failure> {
     change(Change::AllowExit(exit.clone()))?;
     // The gateway first, so that it knows the Cube when it comes.
-    tell(&[&Id::internet(), &exit.from]).permitted(&format!("{exit} is allowed"))
+    tell(&[&Id::internet(), &exit.from]).permitted(&format!("{exit} is allowed"), &[])
 }
 
 /// Withdraws it and makes sure that no connection is left.
@@ -74,6 +72,11 @@ pub fn withdraw(exit: &Exit) -> Result<String, Failure> {
 
 /// Lists everything that is permitted between Cubes and the internet.
 pub fn list() -> Result<String, Failure> {
+    let problem = gateway_problem().map(|problem| format!("\nWARNING: {problem}"));
+    Ok(format!("{}{}", permitted()?, problem.unwrap_or_default()))
+}
+
+fn permitted() -> Result<String, Failure> {
     let state = read()?;
     let mut lines: Vec<String> = state.exits.iter().map(ToString::to_string).collect();
     lines.extend(state.entries.iter().map(|entry| {

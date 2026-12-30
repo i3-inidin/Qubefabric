@@ -84,6 +84,7 @@ pub fn start_over(name: &str, key: &Path) -> Result<(), Failure> {
     confirm(&format!(
         "{now}\n\
          Afterwards {} with key {} is the only administrator\n\
+         Deletes   the certificates and private keys of all websites\n\
          Remains   Cubes keep running, the audit continues\n\
          Ends      all connections between Cubes and with the internet. A running Cube gets new ones only after \
          it was started again",
@@ -93,7 +94,7 @@ pub fn start_over(name: &str, key: &Path) -> Result<(), Failure> {
     let state = apply(&account, "start-over")?;
     say(&format!("{name} is now the only administrator"));
     end_connections()?;
-    repair_access();
+    repair();
     if !state.protected {
         say("WARNING: no security chip is used, nobody notices a reset to an older state");
     }
@@ -101,16 +102,18 @@ pub fn start_over(name: &str, key: &Path) -> Result<(), Failure> {
 }
 
 /// The access to the KMS may have been bound to a security chip that is gone.
-fn repair_access() {
-    let mut helper = Command::new(Path::new(PROGRAMS).join("qf-runtime"));
-    let text = match helper.arg("kms-access").stdin(Stdio::null()).output() {
-        Ok(output) if output.status.success() => output.stdout,
-        Ok(output) => output.stderr,
-        Err(error) => error.to_string().into_bytes(),
-    };
-    let text = String::from_utf8_lossy(&text);
-    if !text.trim().is_empty() {
-        say(&format!("WARNING: {}", text.trim()));
+/// The websites are gone, and so must be their private keys.
+fn repair() {
+    for order in ["kms-access", "sites-anew"] {
+        let mut helper = Command::new(Path::new(PROGRAMS).join("qf-runtime"));
+        let text = match helper.arg(order).stdin(Stdio::null()).output() {
+            Ok(output) => [output.stdout, output.stderr].concat(),
+            Err(error) => error.to_string().into_bytes(),
+        };
+        let text = String::from_utf8_lossy(&text);
+        if !text.trim().is_empty() {
+            say(&format!("WARNING: {}", text.trim()));
+        }
     }
 }
 

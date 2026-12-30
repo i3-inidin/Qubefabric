@@ -38,7 +38,16 @@ export function warnings({ server }) {
         const link = element("a", { href: "#storage" }, "Move the logs to another disk");
         all.push(notice(tone, `The disk with the logs fills up: ${room}. `, link, "."));
     }
-    for (const { name, daysLeft } of server.sites) {
+    if (server.gatewayProblem) {
+        const link = element("a", { href: "#internet" }, "Look at it");
+        all.push(notice("bad", `${server.gatewayProblem}. `, link, "."));
+    }
+    for (const { name, daysLeft, problem } of server.sites) {
+        if (problem) {
+            const text = `${name} does not work: ${problem}. To try again, restart the Cube ingress.`;
+            all.push(notice("bad", text));
+            continue;
+        }
         if (daysLeft !== null && daysLeft > 14)
             continue;
         const when = (daysLeft ?? -1) < 0 ? "is missing or has expired" : `expires in ${daysLeft} days`;

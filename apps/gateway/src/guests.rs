@@ -14,6 +14,9 @@ use qf_types::{ErrorCode, Failure, Id};
 use crate::lookup::look_up;
 use crate::memory::Memory;
 
+/// So many names are looked up again at most.
+const SEARCHED: usize = 32;
+
 /// Checks who is calling and fulfils their wish, if they may have it.
 pub fn receive(desk: &Desk, memory: &Memory, socket: UnixStream) {
     let Some(guest) = qf_desk::receive(desk, socket) else {
@@ -37,7 +40,7 @@ pub fn receive(desk: &Desk, memory: &Memory, socket: UnixStream) {
         }
         Wish::Connect(to) => to,
     };
-    let names = memory.names(&from, *to.ip());
+    let names = known_names(desk, memory, &from, to);
     let place = describe(to, &names);
     let text = format!("{from} -> {place}");
     let opened = connect(desk, &ticket, to, names.clone(), &stop);
@@ -61,6 +64,29 @@ pub fn receive(desk: &Desk, memory: &Memory, socket: UnixStream) {
     // Seen from the Cube, as everywhere.
     std::mem::swap(&mut amount.sent, &mut amount.received);
     desk.note_end(&text, amount, result);
+}
+
+/// The names for which this Cube got the address. A program that asked an earlier
+/// gateway does not ask again, so its permitted names are looked up once more.
+fn known_names(desk: &Desk, memory: &Memory, from: &Id, to: SocketAddrV4) -> Vec<String> {
+    let names = memory.names(from, *to.ip());
+    let Some(rights) = uptime().and_then(|now| desk.book.rights(now)).ok() else {
+        return names;
+    };
+    if rights.may_go(from, to, &names) || !memory.may_search(from) {
+        return names;
+    }
+    for name in rights.names_for(from).into_iter().take(SEARCHED) {
+        let message = dns::question(&name);
+        let Some(Ok(question)) = dns::read(&message) else {
+            continue;
+        };
+        let answer = look_up(&question).unwrap_or_default();
+        if dns::addresses(&answer).contains(to.ip()) {
+            memory.remember(from, *to.ip(), &[name]);
+        }
+    }
+    memory.names(from, *to.ip())
 }
 
 fn connect(

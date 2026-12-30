@@ -3,7 +3,7 @@
 use std::process::{Command, Stdio};
 
 use qf_quorum::read;
-use qf_runtime::{Cube, State, has_gateway, status};
+use qf_runtime::{Cube, State, gateway_problem, has_gateway, status};
 use qf_types::{ErrorCode, Failure, OrFail};
 
 use crate::{logs, sites};
@@ -27,6 +27,7 @@ pub fn describe() -> Result<String, Failure> {
         "the gateway is not running, nobody gets in or out"
     };
     lines.push(format!("Internet  {gateway}"));
+    lines.extend(gateway_problem().map(|problem| format!("WARNING   {problem}")));
     lines.extend(sites::warnings(&state));
     lines.extend(logs::about());
     for cube in Cube::all()? {

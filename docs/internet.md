@@ -36,6 +36,10 @@ to it. The gateway remembers which Cube got which address for which name. If a p
 serves other names at the same address, the Cube can reach these as well. The preview
 says so.
 
+A program may use an address for as long as it runs. If the gateway is replaced in the
+meantime, it looks the permitted names up again. That does not help for `*.example.org`:
+there, the program has to ask for the name again.
+
 **Never reached**, whatever is allowed: private networks, the server itself except for
 its open ports, and the addresses at which clouds hand out secrets.
 
@@ -76,7 +80,8 @@ those that vouch for it, as authorities deliver it. The ports 80 and 443 of the 
 open with the first website and close with the last one.
 
 **3. Replace the certificate in time.** From 14 days before its end, `qf server` and the
-web interface warn. Nobody is interrupted by the change.
+web interface warn. Visitors who are connected keep the former certificate for up to ten
+minutes. What takes longer than that, such as a large download, has to connect again.
 
 ```
 qf site list
@@ -90,8 +95,11 @@ qf site certificate www.example.org --certificate new.pem --key new.key
   not know it yet use X25519. The certificate itself does not withstand them, no
   authority issues such ones for browsers yet.
 - Whoever asks for a name that is not published gets no answer.
+- If a website ends while another one shows the same pages, visitors who are connected
+  already may continue for up to ten minutes.
 
-The pages learn the address of the visitor from the header `X-Forwarded-For`. Visits are
+The pages learn the address of the visitor from the header `X-Forwarded-For`. One that a
+visitor brings along is replaced. Visits are
 in `qf cube log ingress`.
 
 ## Opening a port for something else

@@ -56,7 +56,9 @@ mod watch;
 
 pub use admission::{Admission, Papers, Run};
 pub use cube::Cube;
-pub use gateway::{end_gateway, has_gateway, internet_log, keep_gateway, next_gateway};
+pub use gateway::{
+    end_gateway, gateway_problem, has_gateway, internet_log, keep_gateway, next_gateway,
+};
 pub use manifest::Manifest;
 pub use preview::{preview_start, preview_stop, revision};
 pub use refresh::{Refreshed, refresh};
