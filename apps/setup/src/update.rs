@@ -41,7 +41,8 @@ pub fn update() -> Result<(), Failure> {
 /// Returns to the version before.
 pub fn back() -> Result<(), Failure> {
     let now = installed()?;
-    let Some(before) = Version::previous()? else {
+    // Both are the same after a power failure in the middle of an exchange.
+    let Some(before) = Version::previous()?.filter(|before| before.id != now.id) else {
         let text = "there is no earlier version on this server";
         return Err(Failure::new(ErrorCode::Invalid, text));
     };

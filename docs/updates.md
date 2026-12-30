@@ -133,6 +133,7 @@ else is removed after a few minutes. Your own folders with images stay untouched
 | Limit | Planned with |
 |---|---|
 | New versions of Qubefabric are built by yourself. There are no signed packages yet | before the 30-day test |
+| If the power fails while a new version of Qubefabric is being tried, nobody returns by itself. `qf-setup back` does | several servers |
 | Updates are ordered by a person. Nothing is updated by itself | later |
 | A new version replaces the former one with a short pause. Several Cubes that take turns come with groups | several servers |
 | System packages of Debian are up to you | after the prototype |
