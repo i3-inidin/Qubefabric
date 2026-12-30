@@ -31,6 +31,7 @@ pub fn tell(names: &[&Id]) -> Told {
                 let note = format!("all connections of {name} were cut off: {reason}");
                 told.notes.push(note);
             }
+            Ok(Some(Refreshed::Unclear(reason))) => told.unconfirmed.push(reason),
             Ok(None) if name.is_internet() => {
                 let note = "the gateway to the internet is not running at the moment";
                 told.notes.push(note.to_owned());

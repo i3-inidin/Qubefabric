@@ -12,13 +12,14 @@ use qf_volume::Keys;
 use super::job::{Job, Phase, Target, change, expect};
 use super::report::note;
 use super::steps::{Next, close, end, go};
-use crate::cube::{Cube, Lock};
+use crate::cube::{Cube, Lock, STOCK};
 use crate::door::{describe, open_door};
 use crate::manifest::Manifest;
-use crate::record::Record;
+use crate::record::{End, Record};
 use crate::status::{Observed, observe};
 use crate::watch::start_with;
-use crate::{start, stock, wanted};
+use crate::wanted::{self, Before};
+use crate::{start, stock};
 
 /// A program that ends within this time has not really started.
 const PROBATION: Duration = Duration::from_secs(5);
@@ -48,10 +49,12 @@ pub(super) fn step(job: &Job, cube: &Cube) -> Result<Next, Failure> {
                 return Ok(Next::Wait(text));
             }
             let former = run(cube)?;
+            let wanted = cube.is_wanted();
             let manifest = wanted::latest(cube).map(|manifest| manifest.source);
             Ok(go(change(job, |job| {
                 job.phase = Phase::Finishing;
                 job.former = former;
+                job.former_wanted = wanted;
                 job.former_manifest =
                     manifest.and_then(|manifest| String::from_utf8(manifest).ok());
             })?))
@@ -63,50 +66,93 @@ pub(super) fn step(job: &Job, cube: &Cube) -> Result<Next, Failure> {
 /// Starts the new version. There is no way back from here by itself, except if
 /// its program has never run.
 fn finish(job: &Job, cube: &Cube) -> Result<Next, Failure> {
-    let name = cube.name();
     if cube.is_locked(Lock::Start) {
         return Ok(Next::Wait("the new version is starting".to_owned()));
     }
-    // After an interruption it may be running already.
-    if run(cube)? == job.former {
+    // After an interruption it may be running already, or have failed.
+    let started = match Record::load(cube)? {
+        Some(record) if Some(&record.instance) != job.former.as_ref() => {
+            match observe(cube, &record)? {
+                Observed::Recorded(End::StartFailed(reason)) => return refused(job, cube, &reason),
+                // The server has restarted before its program ran for long.
+                Observed::Recorded(End::ServerRestarted) | Observed::Gone => false,
+                _ => true,
+            }
+        }
+        _ => false,
+    };
+    if !started {
         // The new run lets everybody in from its first moment on.
-        open_door(name)?;
+        open_door(cube.name())?;
         if let Err(reason) = start_with("renew", cube) {
-            let next = if cube.is_wanted() {
-                "The former version is started again"
-            } else {
-                "The former version does not start by itself, as its manifest says"
-            };
-            let text = format!("the new version did not start: {reason}\n{next}");
-            let failure = Failure::new(ErrorCode::Unavailable, text);
-            return Ok(Next::Done(Err(failure)));
+            return refused(job, cube, &reason.to_string());
         }
     }
     wanted::succeed(cube, job.former_manifest.as_deref())?;
-    let Some(record) = Record::load(cube)? else {
-        return Ok(Next::Gone);
-    };
-    let instance = cube.instance(record.generation);
-    let began = Instant::now();
-    while began.elapsed() < PROBATION {
-        if let Observed::Recorded(end) = observe(cube, &record)?
-            && cube.is_wanted()
-        {
-            let text = format!(
-                "the new version runs as {instance}, but its program has ended soon after its \
-                 start, {end}\nTo return to the former version: qf cube back {name}"
-            );
-            return Ok(Next::Done(Err(Failure::new(ErrorCode::Unavailable, text))));
-        }
-        sleep(Duration::from_millis(200));
-    }
-    if change(job, |_| {})?.is_none() {
+    let result = probation(cube)?;
+    if job.check().is_err() {
         // Somebody has stopped it in the meantime.
         return Ok(Next::Gone);
     }
     stock::tidy();
-    let text = format!("cube {name} is running as {instance} with the new version");
-    Ok(Next::Done(Ok(text)))
+    Ok(Next::Done(result))
+}
+
+/// The program of the new version has never run. The former one continues.
+fn refused(job: &Job, cube: &Cube, reason: &str) -> Result<Next, Failure> {
+    if job.check().is_err() {
+        return Ok(Next::Gone);
+    }
+    let next = if wanted::restore(cube, &Before::of(job.way_back()))? {
+        "The former version is started again"
+    } else {
+        "The former version does not start by itself, as its manifest says"
+    };
+    let text = format!("the new version did not start: {reason}\n{next}");
+    let failure = Failure::new(ErrorCode::Unavailable, text);
+    Ok(Next::Done(Err(failure)))
+}
+
+/// Watches the new version for its first seconds and says how it does.
+fn probation(cube: &Cube) -> Result<Result<String, Failure>, Failure> {
+    let name = cube.name();
+    let mut first = None;
+    let began = Instant::now();
+    loop {
+        let Some(record) = Record::load(cube)? else {
+            let what = "the run of the new version is not noted anywhere";
+            return Err(Failure::new(ErrorCode::UnknownOutcome, what));
+        };
+        let generation = *first.get_or_insert(record.generation);
+        let instance = cube.instance(generation);
+        let end = if record.generation == generation {
+            match observe(cube, &record)? {
+                Observed::Recorded(end) => Some(end.to_string()),
+                Observed::Gone => Some("nobody saw how".to_owned()),
+                _ => None,
+            }
+        } else {
+            Some("and it was started again".to_owned())
+        };
+        match end {
+            Some(end) if cube.is_wanted() => {
+                let text = format!(
+                    "the new version ran as {instance}, but its program has ended soon after its \
+                     start, {end}\nTo return to the former version: qf cube back {name}"
+                );
+                return Ok(Err(Failure::new(ErrorCode::Unavailable, text)));
+            }
+            Some(end) => {
+                let text = format!("the new version of cube {name} ran as {instance}, {end}");
+                return Ok(Ok(text));
+            }
+            None if began.elapsed() >= PROBATION => {
+                let text = format!("cube {name} is running as {instance} with the new version");
+                return Ok(Ok(text));
+            }
+            None => sleep(Duration::from_millis(200)),
+        }
+    }
 }
 
 /// Random name of the latest run.
@@ -122,10 +168,12 @@ fn run(cube: &Cube) -> Result<Option<String>, Failure> {
 /// Fails like [`start`](crate::start()), or if nothing is to be replaced.
 pub fn renew(cube: &Cube, trust: &Trust, keys: &dyn Keys) -> Result<String, Failure> {
     let job = expect(&Target::Cube(cube.name().clone()))?;
-    let Some(manifest) = job.manifest.filter(|_| job.phase == Phase::Finishing) else {
+    let manifest = job.manifest.as_ref();
+    let Some(manifest) = manifest.filter(|_| job.phase == Phase::Finishing) else {
         let text = format!("cube {} is not ready for its new version", cube.name());
         return Err(Failure::new(ErrorCode::Conflict, text));
     };
     let manifest = Manifest::parse(manifest.as_bytes())?;
-    start::replace(cube, &manifest, Path::new(crate::cube::STOCK), trust, keys)
+    let images = Path::new(STOCK);
+    start::replace(cube, &manifest, images, trust, keys, Some(&job))
 }

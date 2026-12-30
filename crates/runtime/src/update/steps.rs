@@ -9,11 +9,11 @@ use std::sync::Arc;
 use std::thread::{JoinHandle, sleep, spawn};
 use std::time::Duration;
 
-use qf_flow::{Caller, Door};
+use qf_flow::{Caller, Door, Opening};
 use qf_service::{boot, uptime};
 use qf_types::{Failure, Id};
 
-use super::job::{Job, Phase, Target, all, change, load, lock, remove};
+use super::job::{Job, Phase, Target, all, change, load, lock, open_stray_doors, remove};
 use super::report::{URGENT, conclude, note};
 use super::window::window;
 use super::{replace, restart};
@@ -56,6 +56,8 @@ impl Upkeep {
     /// Makes sure that every job has a worker.
     pub(crate) fn look(&mut self) {
         self.workers.retain(|_, worker| !worker.is_finished());
+        // If it does not work, the next look follows in a moment.
+        let _ = open_stray_doors();
         for job in all().unwrap_or_default() {
             let target = job.target.clone();
             if !self.workers.contains_key(&target) {
@@ -158,14 +160,29 @@ fn begin(job: &Job) -> Result<Option<Next>, Failure> {
             Ok(Some(Next::Wait(text)))
         }
         (Phase::Waiting, None) => {
+            // Under one lock, because two could begin at the same moment.
+            let _lock = lock()?;
+            let Some(mut now) = load(&job.target)?.filter(|now| now.name == job.name) else {
+                return Ok(Some(Next::Gone));
+            };
             if let Some(text) = in_the_way(job)? {
                 return Ok(Some(Next::Wait(text)));
             }
-            let now = uptime()?;
-            let begun = change(job, |job| job.phase = Phase::Emptying(now))?;
-            Ok(Some(go(begun)))
+            now.phase = Phase::Emptying(uptime()?);
+            now.save()?;
+            Ok(Some(Next::Go))
         }
         (Phase::Emptying(_), Some(window)) if window.ask && !job.prolonged => {
+            if let Target::Cube(cube) = &job.target {
+                // After a restart of the server its door would be open.
+                let door = Door {
+                    opening: Opening::Nobody,
+                    cut: Vec::new(),
+                };
+                if close(job, cube, &door)?.is_none() {
+                    return Ok(Some(Next::Gone));
+                }
+            }
             let text = format!(
                 "the maintenance window {window} is over, and nobody new is let in. Please \
                  decide.\nTo continue: qf update continue {}",

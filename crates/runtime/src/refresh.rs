@@ -8,7 +8,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use qf_flow::Caller;
-use qf_protocol::receive;
+use qf_protocol::{receive, send};
 use qf_service::{meeting_place, supervisors};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 use serde::{Deserialize, Serialize};
@@ -35,6 +35,21 @@ pub enum Refreshed {
     /// They could not be put in force. All connections of the Cube were ended
     /// instead, for this reason.
     AllEnded(String),
+    /// They could not be renewed, so everything is as before. Only as an answer
+    /// to somebody who just looks.
+    Unclear(String),
+}
+
+/// Why somebody asks a supervisor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum Wish {
+    /// Something was withdrawn or permitted. If it cannot be put in force, all
+    /// connections have to end.
+    Change,
+    /// To see who is connected, or to close the Cube to newcomers. If that does
+    /// not work at the moment, nobody may suffer from it.
+    Look,
 }
 
 impl Refreshed {
@@ -57,6 +72,15 @@ impl Refreshed {
 /// `UnknownOutcome` if its supervisor does not answer. Connections then end
 /// when their time is over.
 pub fn refresh(service: &Id) -> Result<Option<Refreshed>, Failure> {
+    ask(service, Wish::Change)
+}
+
+/// The same without consequences for open connections if it does not work.
+pub(crate) fn look(service: &Id) -> Result<Option<Refreshed>, Failure> {
+    ask(service, Wish::Look)
+}
+
+fn ask(service: &Id, wish: Wish) -> Result<Option<Refreshed>, Failure> {
     let deadline = Instant::now() + PATIENCE;
     loop {
         let stream = match UnixStream::connect(path(service)) {
@@ -72,7 +96,7 @@ pub fn refresh(service: &Id) -> Result<Option<Refreshed>, Failure> {
             stream => stream.or_fail(ErrorCode::UnknownOutcome, "supervisor")?,
         };
         let left = deadline.saturating_duration_since(Instant::now());
-        if let Ok(refreshed) = receive(&stream, Some(left)) {
+        if let Ok(refreshed) = send(&stream, &wish).and_then(|()| receive(&stream, Some(left))) {
             return Ok(Some(refreshed));
         }
         // A run that is just ending gives no answer. Soon it is gone.

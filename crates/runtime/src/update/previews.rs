@@ -251,6 +251,7 @@ pub fn preview_force(target: &Target) -> Result<(String, String), Failure> {
 /// Fails if there is no such update.
 pub fn preview_cancel(target: &Target) -> Result<String, Failure> {
     let job = expect(target)?;
+    let staying = staying(&job).map(|text| format!("\nNote      {text}"));
     let stopped = match (&job.phase, target) {
         (Phase::Waiting, _) => "\nEffect    it has not begun, nothing changes",
         (Phase::Stopping(_), Target::Cube(_)) => {
@@ -261,7 +262,28 @@ pub fn preview_cancel(target: &Target) -> Result<String, Failure> {
             "\nEffect    everybody is let in again, and Cubes that were stopped for it start again"
         }
     };
-    Ok(format!("Cancel    the update of {target}{stopped}"))
+    Ok(format!(
+        "Cancel    the update of {target}{stopped}{}",
+        staying.unwrap_or_default()
+    ))
+}
+
+/// Names the Cubes that were stopped for a job and do not start again by
+/// themselves.
+pub(super) fn staying(job: &Job) -> Option<String> {
+    let stopped: Vec<&Id> = match &job.target {
+        Target::Cube(cube) if matches!(job.phase, Phase::Stopping(_)) => vec![cube],
+        Target::Cube(_) => Vec::new(),
+        Target::Server => job.stopped.iter().collect(),
+    };
+    let staying = stopped
+        .into_iter()
+        .filter(|cube| !Cube::new((*cube).clone()).is_wanted());
+    let names: Vec<&str> = staying.map(Id::as_str).collect();
+    (!names.is_empty()).then(|| {
+        let names = names.join(", ");
+        format!("as their manifests say, these do not start again by themselves: {names}")
+    })
 }
 
 /// Describes letting an update continue.

@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
 use crate::door::callers;
-use crate::gateway::{end_gateway, gateway_process};
+use crate::gateway::{gateway_process, kill_gateway};
 
 /// Names everything that still runs with an earlier version.
 ///
@@ -47,8 +47,9 @@ pub(crate) fn renew_gateway() {
         return;
     }
     if callers(&Id::internet()).is_ok_and(|callers| callers.is_empty()) {
-        // If it does not work, the next attempt follows.
-        let _ = end_gateway();
+        // The next one waits already and clears up behind it. If it does not
+        // work, the next attempt follows.
+        let _ = kill_gateway();
     }
 }
 

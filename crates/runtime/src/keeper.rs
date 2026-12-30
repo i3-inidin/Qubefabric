@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use qf_crypto::PublicKey;
 use qf_flow::Names;
 use qf_flow::link::{Event, Order};
-use qf_protocol::send;
+use qf_protocol::{receive, send};
 use qf_types::{ErrorCode, Failure, OrFail, date, printable};
 
 use crate::admission::Papers;
@@ -23,7 +23,7 @@ use crate::log::Log;
 use crate::network;
 use crate::post::{Kind, Post};
 use crate::record::now;
-use crate::refresh::{self, Refreshed};
+use crate::refresh::{self, Refreshed, Wish};
 
 /// How often permissions are renewed. They last five times as long.
 const RENEWAL: Duration = Duration::from_secs(60);
@@ -42,7 +42,7 @@ pub(crate) enum News {
     /// The endpoint of this number is gone.
     Gone(u32),
     /// Somebody wants the permissions to be renewed and waits for the result.
-    Renew(UnixStream),
+    Renew(UnixStream, Wish),
     /// The run is over.
     End,
 }
@@ -110,7 +110,9 @@ impl Keeper {
                     std::thread::sleep(Duration::from_millis(100));
                     continue;
                 };
-                if requested.send(News::Renew(stream)).is_err() {
+                // Whoever says nothing gets the strict answer.
+                let wish = receive(&stream, Some(PATIENCE)).unwrap_or(Wish::Change);
+                if requested.send(News::Renew(stream, wish)).is_err() {
                     return;
                 }
             }
@@ -166,7 +168,7 @@ impl Work {
                     self.give_up(&Failure::new(ErrorCode::Unavailable, text));
                     RETRY
                 }
-                Some(News::Renew(stream)) => self.refresh(&stream),
+                Some(News::Renew(stream, wish)) => self.refresh(&stream, wish),
                 None => self.routine(),
             };
             next = Instant::now() + pause;
@@ -184,10 +186,7 @@ impl Work {
         let Err(failure) = result else {
             return RENEWAL;
         };
-        let unknown = matches!(
-            failure.code(),
-            ErrorCode::Unavailable | ErrorCode::UnknownOutcome
-        );
+        let unknown = is_passing(&failure);
         if had_one && self.endpoint.is_some() && unknown {
             // Nobody could be asked. What was permitted lasts for a few more
             // minutes, then the endpoint itself puts an end to it.
@@ -200,9 +199,16 @@ impl Work {
     }
 
     /// Puts changed permissions in force and says how that went.
-    fn refresh(&mut self, stream: &UnixStream) -> Duration {
+    fn refresh(&mut self, stream: &UnixStream, wish: Wish) -> Duration {
+        let mut clear = true;
         let refreshed = match self.renew() {
             Ok(refreshed) => refreshed,
+            Err(failure)
+                if wish == Wish::Look && self.endpoint.is_some() && is_passing(&failure) =>
+            {
+                clear = false;
+                Refreshed::Unclear(failure.to_string())
+            }
             Err(failure) => {
                 // Somebody has just changed something. Without knowing what,
                 // nothing may continue.
@@ -211,7 +217,7 @@ impl Work {
             }
         };
         let _ = send(stream, &refreshed);
-        if self.endpoint.is_some() {
+        if self.endpoint.is_some() && clear {
             RENEWAL
         } else {
             RETRY
@@ -358,11 +364,19 @@ impl Work {
                 match news {
                     News::Event(_, event) => self.note(event),
                     News::Gone(_) => break,
-                    News::Renew(_) | News::End => {}
+                    News::Renew(..) | News::End => {}
                 }
             }
         }
     }
+}
+
+/// Whether nobody could be asked, in contrast to a clear no.
+const fn is_passing(failure: &Failure) -> bool {
+    matches!(
+        failure.code(),
+        ErrorCode::Unavailable | ErrorCode::UnknownOutcome
+    )
 }
 
 fn unclear() -> Failure {

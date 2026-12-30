@@ -31,7 +31,8 @@ pub(super) fn step(job: &Job, logs: &dyn Logs) -> Result<Next, Failure> {
     }
     let turn = next(&needed(&running)?);
     let mut waits = Vec::new();
-    let mut ready = Vec::new();
+    // Who is still connected to those whose turn it is, from outside of a circle.
+    let mut left = BTreeMap::new();
     for name in running.keys() {
         let circle = turn.get(name);
         if circle.is_none() && !job.forced {
@@ -50,19 +51,24 @@ pub(super) fn step(job: &Job, logs: &dyn Logs) -> Result<Next, Failure> {
                 cut: Vec::new(),
             },
         };
-        let Some(mut left) = close(job, name, &door)? else {
+        let Some(mut callers) = close(job, name, &door)? else {
             return Ok(Next::Gone);
         };
-        let Some(circle) = circle else {
-            continue;
-        };
-        left.retain(|caller| !circle.contains(&caller.from));
-        if left.is_empty() {
-            ready.push(name.clone());
-        } else {
-            waits.push(format!("cube {name} still has {}", describe(&left)));
+        if let Some(circle) = circle {
+            callers.retain(|caller| !circle.contains(&caller.from));
+            if !callers.is_empty() {
+                waits.push(format!("cube {name} still has {}", describe(&callers)));
+            }
+            left.insert(name, callers);
         }
     }
+    // Those of a circle stop together, once nobody needs any of them.
+    let is_free = |name: &Id| left.get(name).is_none_or(Vec::is_empty);
+    let ready = left.keys().filter(|name| {
+        let mut circle = turn.get(**name).into_iter().flatten();
+        is_free(name) && circle.all(is_free)
+    });
+    let ready: Vec<Id> = ready.map(|name| (*name).clone()).collect();
     let asked: Vec<&str> = ready
         .iter()
         .filter(|name| !job.stopped.contains(*name))

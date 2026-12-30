@@ -19,6 +19,13 @@ const SHOWN: u64 = 256 * 1024;
 /// How a Cube was supposed to run before an attempt to change that.
 pub(crate) struct Before(Option<Vec<u8>>);
 
+impl Before {
+    /// It was supposed to run like this, or not at all.
+    pub(crate) const fn of(manifest: Option<Vec<u8>>) -> Self {
+        Self(manifest)
+    }
+}
+
 /// Remembers that the Cube is supposed to run like this.
 pub(crate) fn remember(cube: &Cube, manifest: &Manifest) -> Result<Before, Failure> {
     let before = Before(fs::read(cube.wanted_file()).ok());

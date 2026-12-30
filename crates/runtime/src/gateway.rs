@@ -119,6 +119,16 @@ pub(crate) fn gateway_process() -> Option<i32> {
 ///
 /// `UnknownOutcome` if something of it may be left.
 pub fn end_gateway() -> Result<(), Failure> {
+    kill_gateway()?;
+    if !Path::new(GROUPS).exists() {
+        return Ok(());
+    }
+    EndpointGroup::of(Id::internet().as_str()).end()?;
+    remove_places(&Id::internet())
+}
+
+/// Ends its process. What is left of it is cleared up by the next one.
+pub(crate) fn kill_gateway() -> Result<(), Failure> {
     let what = "cannot end the gateway to the internet";
     if has_gateway() {
         let number = gateway_process().and_then(Pid::from_raw);
@@ -129,11 +139,7 @@ pub fn end_gateway() -> Result<(), Failure> {
             Err(error) => return Err(error).or_fail(ErrorCode::UnknownOutcome, what),
         }
     }
-    if !Path::new(GROUPS).exists() {
-        return Ok(());
-    }
-    EndpointGroup::of(Id::internet().as_str()).end()?;
-    remove_places(&Id::internet())
+    Ok(())
 }
 
 fn process_file() -> PathBuf {

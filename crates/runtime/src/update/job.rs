@@ -56,6 +56,8 @@ pub(crate) struct Job {
     /// The run that is replaced, and its manifest.
     pub(super) former: Option<String>,
     pub(super) former_manifest: Option<String>,
+    /// Whether that one was supposed to be started again by itself.
+    pub(super) former_wanted: bool,
     /// A person has decided not to wait.
     pub(super) forced: bool,
     /// Connections they have cut off, by Cube.
@@ -100,6 +102,27 @@ impl Job {
     pub(super) fn save(&self) -> Result<(), Failure> {
         let data = serde_json::to_vec(self).or_fail(ErrorCode::Invalid, WHAT)?;
         store(&path(&self.target), &data).or_fail(ErrorCode::Unavailable, WHAT)
+    }
+
+    /// Forgets it. Whoever calls this holds the lock.
+    pub(super) fn delete(&self) -> Result<(), Failure> {
+        fs::remove_file(path(&self.target)).or_fail(ErrorCode::Unavailable, WHAT)
+    }
+
+    /// Fails if somebody has given it up in the meantime.
+    pub(crate) fn check(&self) -> Result<(), Failure> {
+        if load(&self.target)?.is_some_and(|now| now.name == self.name) {
+            return Ok(());
+        }
+        let text = format!("the update of {} was given up", self.target);
+        Err(Failure::new(ErrorCode::Conflict, text))
+    }
+
+    /// The manifest with which the former version is started again by itself.
+    pub(crate) fn way_back(&self) -> Option<Vec<u8>> {
+        let manifest = self.former_manifest.as_ref();
+        let manifest = manifest.filter(|_| self.former_wanted);
+        manifest.map(|manifest| manifest.clone().into_bytes())
     }
 }
 
@@ -148,7 +171,7 @@ pub(super) fn change(job: &Job, change: impl FnOnce(&mut Job)) -> Result<Option<
 pub(super) fn remove(job: &Job) -> Result<(), Failure> {
     let _lock = lock()?;
     if load(&job.target)?.is_some_and(|now| now.name == job.name) {
-        fs::remove_file(path(&job.target)).or_fail(ErrorCode::Unavailable, WHAT)?;
+        job.delete()?;
     }
     Ok(())
 }
@@ -205,6 +228,23 @@ pub(crate) fn abandon(cube: &Id) -> Result<bool, Failure> {
     // If that fails, it follows with the next regular renewal.
     let _ = crate::door::open_door(cube);
     Ok(true)
+}
+
+/// Opens doors that nobody keeps shut any more, for example because the server
+/// lost power while an update was cancelled.
+pub(super) fn open_stray_doors() -> Result<(), Failure> {
+    for cube in crate::door::shut()? {
+        {
+            let _lock = lock()?;
+            let own = load(&Target::Cube(cube.clone()))?;
+            if own.is_some() || load(&Target::Server)?.is_some() {
+                continue;
+            }
+            crate::door::unlock(&cube)?;
+        }
+        crate::door::callers(&cube)?;
+    }
+    Ok(())
 }
 
 /// Manifests that updates still need.

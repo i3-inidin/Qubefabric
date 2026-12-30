@@ -20,9 +20,10 @@ use crate::record::{End, Phase, Record};
 use crate::room::halted;
 use crate::status::{Observed, observe_alone, unclear};
 use crate::supervise::STARTED;
-use crate::update::{held, refuse_held};
+use crate::update::{Job, held, refuse_held};
 use crate::watch::is_closing;
-use crate::{network, runc, stock, wanted};
+use crate::wanted::{self, Before};
+use crate::{network, runc, stock};
 
 /// Starts the Cube with an image from the given folder and returns the name of
 /// the new run. On return the program is running. The image must be signed by a
@@ -43,26 +44,35 @@ pub fn start(
     keys: &dyn Keys,
 ) -> Result<String, Failure> {
     refuse_held(cube.name())?;
-    replace(cube, manifest, images, trust, keys)
+    replace(cube, manifest, images, trust, keys, None)
 }
 
-/// The same for a Cube that was stopped for an update.
+/// The same for a Cube that was stopped for an update, for as long as nobody
+/// gives that up.
 pub(crate) fn replace(
     cube: &Cube,
     manifest: &Manifest,
     images: &Path,
     trust: &Trust,
     keys: &dyn Keys,
+    job: Option<&Job>,
 ) -> Result<String, Failure> {
     check_server()?;
+    let check = || job.map_or_else(|| refuse_held(cube.name()), Job::check);
     // Until the run is noted, nobody else knows that the image is needed.
     let _using = stock::using()?;
     stock::keep(images, &manifest.image, trust)?;
     cube.create_folder()?;
     let _lock = cube.lock(Lock::Start)?;
     let previous = previous(cube)?;
+    check()?;
     let before = wanted::remember(cube, manifest)?;
-    let result = run(cube, manifest, trust, keys, previous.as_ref(), |_| Ok(()));
+    let before = job.map_or(before, |job| Before::of(job.way_back()));
+    // Opening the volumes can take a while.
+    let result = check().and_then(|()| {
+        let previous = previous.as_ref();
+        run(cube, manifest, trust, keys, previous, |_| check())
+    });
     let failure = match result {
         Err(failure) => failure,
         started => {
@@ -71,6 +81,11 @@ pub(crate) fn replace(
             return started;
         }
     };
+    if job.is_some() && check().is_err() {
+        // It was stopped in the meantime, and nobody wants it to run any more.
+        wanted::forget(cube)?;
+        return Err(failure);
+    }
     // The person knows, and trying again is up to them. But a Cube that was
     // waiting to be started by itself still does.
     if wanted::restore(cube, &before)? && !failure.is_missing_function() {

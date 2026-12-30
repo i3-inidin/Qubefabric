@@ -11,7 +11,7 @@ use qf_flow::{Caller, Door};
 use qf_service::{RUN, store};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
-use crate::refresh::{Refreshed, refresh};
+use crate::refresh::{Refreshed, look};
 
 const WHAT: &str = "cannot close the Cube to newcomers";
 
@@ -29,8 +29,7 @@ pub(crate) fn door(service: &Id) -> Result<Door, Failure> {
 /// Puts a door in force and returns who is still there.
 pub(crate) fn set_door(service: &Id, door: &Door) -> Result<Vec<Caller>, Failure> {
     let path = file(service);
-    let folder = path.parent().unwrap_or(Path::new(RUN));
-    fs::create_dir_all(folder).or_fail(ErrorCode::Unavailable, WHAT)?;
+    fs::create_dir_all(place()).or_fail(ErrorCode::Unavailable, WHAT)?;
     let data = serde_json::to_vec(door).or_fail(ErrorCode::Invalid, WHAT)?;
     store(&path, &data).or_fail(ErrorCode::Unavailable, WHAT)?;
     callers(service)
@@ -38,22 +37,49 @@ pub(crate) fn set_door(service: &Id, door: &Door) -> Result<Vec<Caller>, Failure
 
 /// Lets everybody in again who is permitted to come.
 pub(crate) fn open_door(service: &Id) -> Result<(), Failure> {
+    if unlock(service)? {
+        callers(service)?;
+    }
+    Ok(())
+}
+
+/// The same, but the Cube only notices with its next look. Returns whether it
+/// was shut.
+pub(crate) fn unlock(service: &Id) -> Result<bool, Failure> {
     match fs::remove_file(file(service)) {
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
         removed => {
-            removed.or_fail(ErrorCode::Unavailable, "cannot open the Cube to newcomers")?;
-            refresh(service).map(|_| ())
+            let what = "cannot open the Cube to newcomers";
+            removed.or_fail(ErrorCode::Unavailable, what).map(|()| true)
         }
     }
 }
 
-/// Who has open connections to this service.
+/// All services with a door that is not simply open.
+pub(crate) fn shut() -> Result<Vec<Id>, Failure> {
+    let entries = match fs::read_dir(place()) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        entries => entries.or_fail(ErrorCode::Unavailable, WHAT)?,
+    };
+    let names = entries.filter_map(|entry| Id::parse(entry.ok()?.file_name().to_str()?).ok());
+    Ok(names.collect())
+}
+
+/// Who has open connections to this service. Looking never cuts anybody off.
+///
+/// # Errors
+///
+/// Fails if that is not certain. It is not the same as nobody.
 pub(crate) fn callers(service: &Id) -> Result<Vec<Caller>, Failure> {
-    Ok(match refresh(service)? {
-        Some(Refreshed::InForce { callers, .. }) => callers,
+    match look(service)? {
+        Some(Refreshed::InForce { callers, .. }) => Ok(callers),
         // Without an endpoint there are no connections.
-        Some(Refreshed::AllEnded(_)) | None => Vec::new(),
-    })
+        None => Ok(Vec::new()),
+        Some(Refreshed::AllEnded(reason) | Refreshed::Unclear(reason)) => {
+            let text = format!("cannot see who is connected to {service}: {reason}");
+            Err(Failure::new(ErrorCode::UnknownOutcome, text))
+        }
+    }
 }
 
 /// Names callers with the number of their connections.
@@ -76,5 +102,9 @@ pub(crate) fn describe(callers: &[Caller]) -> String {
 }
 
 fn file(service: &Id) -> PathBuf {
-    Path::new(RUN).join("doors").join(service.as_str())
+    place().join(service.as_str())
+}
+
+fn place() -> PathBuf {
+    Path::new(RUN).join("doors")
 }

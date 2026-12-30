@@ -181,6 +181,19 @@ update)
     check "the broken one is gone" sh -c "ls /opt/qubefabric-prototype/versions | wc -l | grep -qx 2"
     check "the administrator signs in" login
     check "the Cube has not noticed" answers
+    # As after a power failure while a broken version was tried.
+    systemctl stop qubefabric-prototype
+    ln -sfn "$(readlink /opt/qubefabric-prototype/current)" /opt/qubefabric-prototype/previous
+    cp -r /opt/qubefabric-prototype/current/. /opt/qubefabric-prototype/versions/broken
+    printf '#!/bin/sh\nexit 1\n' >/opt/qubefabric-prototype/versions/broken/qf-audit
+    ln -sfn versions/broken /opt/qubefabric-prototype/current
+    systemctl start qubefabric-prototype
+    check "a version that cannot even write the audit is replaced" sh -c "echo yes | /usr/local/sbin/qf-setup back"
+    check "the first version is in use" test "$(current)" = "$first"
+    check "the administrator signs in" login
+    qf audit >/tmp/output 2>&1
+    check "the audit was written later" names "root  update-qubefabric  version $first  confirmed"
+    check "the Cube has not noticed" answers
     rm -r ../next ../broken
     ;;
 database)
@@ -226,6 +239,13 @@ planned)
     check "it waits for the visitor" names "cube web still has 1 connection from the internet"
     refuses "nobody new is let in" visit
     check "the Cube is still running" says web "State     running"
+    db_stopped() { ! says db "State     running"; }
+    check "the database, which nobody uses, has stopped already" patiently db_stopped
+    check "a person changes their mind" qf update cancel --server
+    check "the visitor's page is there again" patiently visit
+    check "the database starts again" patiently remembers
+    check "nobody is kept out any more" sh -c "! ls /run/qubefabric-prototype/doors | grep ."
+    check "the restart is ordered once more" qf server restart
     # The answer of this order may get lost together with the server.
     setsid sh -c '. ./lib.sh; sleep 2; qf update force --server' >/dev/null 2>&1 </dev/null &
     ;;

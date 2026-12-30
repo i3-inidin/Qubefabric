@@ -32,5 +32,5 @@ pub use replace::renew;
 pub use report::{Pending, describe, pending};
 pub use window::{Window, clear as clear_window, set as set_window, window};
 
-pub(crate) use job::{abandon, held, manifests, refuse_held};
+pub(crate) use job::{Job, abandon, held, manifests, refuse_held};
 pub(crate) use steps::Upkeep;

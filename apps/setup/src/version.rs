@@ -139,6 +139,12 @@ impl Version {
         Ok(version)
     }
 
+    /// Whether the entry in systemd is the one of this version.
+    pub fn has_unit(&self) -> bool {
+        let own = fs::read(self.folder.join(UNIT_COPY));
+        own.is_ok_and(|own| fs::read(UNIT_FILE).is_ok_and(|now| now == own))
+    }
+
     /// Uses this version from the next start of the services on. `before` is the
     /// one to return to.
     pub fn choose(&self, before: Option<&Self>) -> io::Result<()> {

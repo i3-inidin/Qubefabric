@@ -11,13 +11,13 @@ use qf_service::{boot, uptime};
 use qf_supply::Trust;
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
-use super::job::{Job, Phase, Target, all, expect, load, lock, remove};
-use super::previews::{Seen, check_update};
+use super::job::{Job, Phase, Target, all, expect, load, lock};
+use super::previews::{Seen, check_update, staying};
 use super::report::{result, state};
 use super::restart::running;
 use super::steps::in_the_way;
 use crate::cube::{Cube, STOCK};
-use crate::door::{open_door, set_door};
+use crate::door::{open_door, set_door, shut};
 use crate::manifest::Manifest;
 use crate::{stock, wanted};
 
@@ -84,6 +84,7 @@ fn add(target: Target, manifest: Option<String>) -> Result<Job, Failure> {
         manifest,
         former: None,
         former_manifest: None,
+        former_wanted: false,
         forced: false,
         cut: BTreeMap::new(),
         kill: Default::default(),
@@ -127,20 +128,29 @@ fn outcome(job: &Job) -> Result<String, Failure> {
 ///
 /// Fails if there is none, or if its last step has begun.
 pub fn cancel(target: &Target) -> Result<String, Failure> {
+    let guard = lock()?;
     let job = expect(target)?;
     if job.phase == Phase::Finishing && *target != Target::Server {
         return Err(too_late(target));
     }
-    remove(&job)?;
-    let closed: Vec<Id> = match target {
-        Target::Cube(cube) => vec![cube.clone()],
-        Target::Server => running()?.into_keys().collect(),
-    };
+    job.delete()?;
+    drop(guard);
     let mut notes = String::new();
-    for cube in closed {
+    // Also those that have stopped: they are about to start again.
+    for cube in shut()? {
+        let concerned = match target {
+            Target::Cube(own) => cube == *own,
+            Target::Server => load(&Target::Cube(cube.clone()))?.is_none(),
+        };
+        if !concerned {
+            continue;
+        }
         if let Err(failure) = open_door(&cube) {
             notes.push_str(&format!("\nNote      cube {cube}: {failure}"));
         }
+    }
+    if let Some(text) = staying(&job) {
+        notes.push_str(&format!("\nNote      {text}"));
     }
     Ok(format!(
         "the update of {target} is cancelled, everybody is let in again{notes}"

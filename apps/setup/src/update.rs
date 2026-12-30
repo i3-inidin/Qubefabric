@@ -25,6 +25,10 @@ pub fn update() -> Result<(), Failure> {
         return Err(Failure::new(ErrorCode::Invalid, text));
     }
     if new.id == now.id {
+        if !now.has_unit() {
+            say("the power failed during the last update, which is finished now");
+            return switch(&now, Version::previous()?.as_ref());
+        }
         say(&format!("version {} is installed already", now.id));
         return Ok(());
     }
@@ -86,10 +90,22 @@ fn unreadable(version: &Version) -> Failure {
 
 fn exchange(from: &Version, to: &Version) -> Result<(), Failure> {
     let earlier = Version::previous()?;
-    record(Step::Confirmed, from, to, "")?;
+    let noted = record(Step::Confirmed, from, to, "");
+    if let Err(failure) = &noted {
+        // The present version may be broken so badly that it cannot write the
+        // audit. It must be possible to replace it then.
+        if works(from).is_ok() {
+            return Err(failure.clone());
+        }
+        say(&format!("Note: the audit is written later, {failure}"));
+    }
     let failure = match switch(to, Some(from)) {
         Ok(()) => {
-            if record(Step::Done, from, to, "").is_err() {
+            let late = match noted {
+                Ok(()) => Ok(()),
+                Err(_) => record(Step::Confirmed, from, to, "the former version did not work"),
+            };
+            if late.and_then(|()| record(Step::Done, from, to, "")).is_err() {
                 say("WARNING: the result could not be recorded in the audit");
             }
             // It costs only space.

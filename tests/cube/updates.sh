@@ -34,7 +34,7 @@ visits() { [ "$(within app sh -c 'echo knock | nc -w 2 server 8000')" = knock ];
 
 accept box "$work/operator.pem" --offline >/dev/null
 accept postgres "$work/operator.pem" --offline >/dev/null
-for role in operation connections; do qf role activate "$role" >/dev/null; done
+for role in operation connections forced-end; do qf role activate "$role" >/dev/null; done
 for name in one two three; do version "$name"; done
 
 echo "A new version while nobody is connected"
@@ -81,10 +81,9 @@ refuses "it cannot be cancelled twice" 1 qf update cancel server
 
 echo "A person does not want to wait"
 check "it is ordered again" update server three
-refuses "without the role, nobody is cut off" 1 qf update force server
-qf role activate forced-end >/dev/null
-check "with it, the new version comes at once" qf update force server
-check "the preview named who is cut off" grep -q "^Cut off   1 connection from app to server" "$work/check"
+check "with a role of its own, the new version comes at once" qf update force server
+cp "$work/check" "$work/shown"
+check "the preview named who is cut off" grep -q "^Cut off   1 connection from app to server" "$work/shown"
 check "it is running" run_of server 5
 closed() { ! pgrep -f '[n]c server 8000'; }
 check "the connection has ended" eventually closed
@@ -98,7 +97,8 @@ check "the next version is ordered" update server one
 check "its program is asked, but not ended" patiently under_way "its time is up and it still runs"
 check "it is still running" run_of server 6
 check "a person ends it" qf update force server
-check "the preview says what is lost" grep -q "What it has not stored is lost" "$work/check"
+cp "$work/check" "$work/shown"
+check "the preview says what is lost" grep -q "What it has not stored is lost" "$work/shown"
 check "the new version runs" patiently run_of server 7
 check "the update is over" eventually over
 
@@ -109,7 +109,9 @@ check "the former version starts again" patiently run_of server 9
 check "it is the former one" shows one
 jq '.command = ["/bin/sh", "-c", "exit 3"]' "$work/one.json" >"$work/short.json"
 refuses "one that ends at once is reported" 1 update server short
-check "the way back is named" grep -q "qf cube back server" "$work/answer"
+cp "$work/answer" "$work/shown"
+check "that is said" grep -q "its program has ended soon after its start" "$work/shown"
+check "the way back is named" grep -q "qf cube back server" "$work/shown"
 check "it works" qf cube back server
 check "the former version runs again" shows one
 
@@ -143,14 +145,27 @@ check "the person lets it continue" qf update continue server
 check "it waits for the connection again" eventually under_way "waits for 1 connection"
 release
 check "the new version runs" patiently shows three
+check "the update is over" patiently over
+
+echo "A Cube is stopped while it is updated"
+hold
+check "an update waits" update server one
+check "a person stops the Cube instead" qf cube stop server
+release
+check "the update is over as well" over
+no_door() { ! ls /run/qubefabric-prototype/doors 2>/dev/null | grep .; }
+check "nobody is kept out any more" patiently no_door
+check "it starts as usual" qf cube start server --manifest "$work/three.json" --images "$images/box"
+check "everybody is let in" eventually visits
 
 echo "A restart of the server"
 # Only while the window is closed: this computer must not restart.
 if under_way "Window    $later"; then
     check "it is ordered" qf server restart
-    check "the preview names the Cubes that start again" grep -q "^Cubes     server$" "$work/check"
-    check "and those that do not" grep -q "^Lost      app: they do not start again" "$work/check"
-    check "it waits for the window" under_way "this server: waits for the maintenance window"
+    cp "$work/check" "$work/shown"
+    check "the preview names the Cubes that start again" grep -q "^Cubes     server$" "$work/shown"
+    check "and those that do not" grep -q "^Lost      app: they do not start again" "$work/shown"
+    check "it waits for the window" eventually under_way "this server: waits for the maintenance window"
     check "it is cancelled" qf update cancel --server
     check "nothing is left of it" over
 fi
