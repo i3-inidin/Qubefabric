@@ -29,6 +29,8 @@ echo "The services end meanwhile"
 kill "$service"
 wait "$service" 2>/dev/null
 kill -KILL "$(pid steady)"
+# As after a restart of the system that keeps the memory (soft reboot).
+touch /run/qubefabric-prototype/closing
 serve
 login >/dev/null
 qf role activate operation >/dev/null

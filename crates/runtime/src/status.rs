@@ -58,8 +58,9 @@ pub struct Report {
 /// unclear state is never reported as "ended".
 pub fn status(cube: &Cube) -> Result<Report, Failure> {
     let record = Record::load(cube)?.ok_or_else(|| {
+        let waits = wanted::reason(cube).map(|reason| format!("\nIt waits: {reason}"));
         let text = format!("cube {} has never been started", cube.name());
-        Failure::new(ErrorCode::Invalid, text)
+        Failure::new(ErrorCode::Invalid, text + &waits.unwrap_or_default())
     })?;
     let instance = cube.instance(record.generation);
     let state = match observe(cube, &record)? {
@@ -110,6 +111,15 @@ pub(crate) enum Observed {
 }
 
 pub(crate) fn observe(cube: &Cube, record: &Record) -> Result<Observed, Failure> {
+    look(cube, record, cube.is_locked(Lock::Start))
+}
+
+/// For whoever holds the lock for starts: nobody else can be preparing one.
+pub(crate) fn observe_alone(cube: &Cube, record: &Record) -> Result<Observed, Failure> {
+    look(cube, record, false)
+}
+
+fn look(cube: &Cube, record: &Record, preparing: bool) -> Result<Observed, Failure> {
     if let Phase::Ended { end, .. } = &record.phase {
         return Ok(Observed::Recorded(end.clone()));
     }
@@ -131,9 +141,7 @@ pub(crate) fn observe(cube: &Cube, record: &Record) -> Result<Observed, Failure>
                 None => leftover(cube, record)?,
             })
         }
-        _ if cube.is_locked(Lock::Start) || cube.is_locked(Lock::Supervisor) => {
-            Ok(Observed::Starting)
-        }
+        _ if preparing || cube.is_locked(Lock::Supervisor) => Ok(Observed::Starting),
         _ => leftover(cube, record),
     }
 }

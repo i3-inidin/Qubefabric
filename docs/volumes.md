@@ -32,6 +32,7 @@ the wrapping is replaced.
 |---|---|
 | The KMS cannot be reached | Running Cubes continue. A Cube with volumes that has to start waits, says why, and starts by itself as soon as the KMS answers. Cubes without volumes do not notice anything. |
 | The KMS and all backups of its key are lost | **The data of all volumes is lost for good.** Nobody can bring it back. |
+| The security chip of the server is replaced or cleared | Start over as described in [installation](installation.md). The server then creates a new access, and the KMS must accept it as in step 2. The volumes keep their data. |
 | The server is stolen | Withdraw its certificate in the KMS. From then on it cannot open any volume. |
 
 Operation and backup of the KMS are not a task of Qubefabric.
@@ -88,6 +89,9 @@ qf kms status
 The connection is tried before you confirm. If you name another KMS or key later, all
 existing volumes are switched over. The earlier KMS must still be reachable for that.
 If one volume fails, it stays with the earlier one and is named.
+
+If the same KMS gets another address, or a certificate from another authority, give the
+order again with the new values. The volumes can be opened with either of them.
 
 ## 4. Give a Cube a volume
 

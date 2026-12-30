@@ -27,6 +27,9 @@ will last at the present pace:
 As soon as at least 128 MiB are free again, all Cubes that are supposed to run start by
 themselves.
 
+A few megabytes are set aside on this disk. Should it ever be completely full, they are
+given up, so that you can still sign in and move the logs away.
+
 ## Move the logs to another disk
 
 The disk must be mounted already. Name an existing folder on it:
@@ -41,7 +44,8 @@ Then the new place takes effect in a single step, and the earlier files are dele
 anything goes wrong before that, the logs stay where they are and the server continues
 there.
 
-Only root may be able to change the folder and everything above it.
+Only root may be able to change the folder and everything above it. A disk with too
+little room is refused.
 
 **From then on, this disk must be there whenever the server starts.** Without it, the
 services wait and no Cube runs. The reason is in the system journal:

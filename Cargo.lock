@@ -259,6 +259,7 @@ dependencies = [
  "qf-crypto",
  "qf-service",
  "qf-types",
+ "rustix",
  "serde",
  "serde_json",
 ]

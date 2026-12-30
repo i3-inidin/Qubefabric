@@ -55,7 +55,7 @@ pub use cube::Cube;
 pub use manifest::Manifest;
 pub use preview::{preview_start, preview_stop, revision};
 pub use refresh::{Refreshed, refresh};
-pub use room::{Level, Logs, Room, halted};
+pub use room::{ENOUGH, Level, Logs, Room, halted, space};
 pub use start::{resume, start};
 pub use status::{Report, State, status};
 pub use stop::{Stopped, stop};

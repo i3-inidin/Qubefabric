@@ -216,7 +216,10 @@ reset)
     refuses "nobody gets in with the older state" login
     check "the reason is named" names "not the last confirmed one"
     refuses "without a confirmation nothing changes" setup no start-over anna "$home/anna.pub.pem"
+    # As if it had been bound to a security chip that is gone.
+    echo broken >/var/lib/qubefabric-prototype/kms/server.json
     check "root starts over" setup yes start-over anna "$home/anna.pub.pem"
+    check "an access to the KMS that is lost is replaced" names "A new one was created"
     check "the administrator signs in" login
     qf image trusted >/tmp/output 2>&1
     check "the old key does not come back" names "no key is trusted"

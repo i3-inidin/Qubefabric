@@ -4,7 +4,7 @@ use std::os::unix::fs::{MetadataExt, chown};
 use std::path::{Path, PathBuf};
 
 use qf_audit::{Entry, Journal, Step, Writer, location, move_to, probe};
-use qf_runtime::{Level, Logs, Room, halted};
+use qf_runtime::{ENOUGH, Level, Logs, Room, halted, space};
 use qf_service::{Service, claim};
 use qf_types::{ErrorCode, Failure, OrFail, now};
 
@@ -73,6 +73,7 @@ pub fn revision() -> Result<String, Failure> {
 pub fn preview(to: &str) -> Result<String, Failure> {
     let (from, target) = (location()?, target(to)?);
     let used = size(&from)?;
+    has_room(to, used)?;
     let there = Path::new(to).metadata();
     let there = there.or_fail(ErrorCode::Invalid, "cannot look at the folder")?;
     let same = from.metadata().is_ok_and(|here| here.dev() == there.dev());
@@ -99,6 +100,7 @@ pub fn preview(to: &str) -> Result<String, Failure> {
 /// Moves the logs.
 pub fn relocate(to: &str) -> Result<String, Failure> {
     let target = target(to)?;
+    has_room(to, size(&location()?)?)?;
     let what = "cannot hand over the new folder";
     claim(&target)?;
     let user = Some(Service::Audit.user());
@@ -144,6 +146,22 @@ fn target(to: &str) -> Result<PathBuf, Failure> {
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
     Ok(target)
+}
+
+/// On a disk that is nearly full, all Cubes would stop at once.
+fn has_room(to: &str, used: u64) -> Result<(), Failure> {
+    let (free, _) = space(Path::new(to))?;
+    let needed = used + ENOUGH;
+    if free >= needed {
+        return Ok(());
+    }
+    let mib = |bytes: u64| bytes.div_ceil(1024 * 1024);
+    let text = format!(
+        "the disk with {to} has too little room: {} MiB are free, the logs need {} MiB",
+        mib(free),
+        mib(needed)
+    );
+    Err(Failure::new(ErrorCode::Exhausted, text))
 }
 
 fn size(folder: &Path) -> Result<u64, Failure> {

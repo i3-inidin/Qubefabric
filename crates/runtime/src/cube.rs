@@ -3,7 +3,7 @@
 use std::fs::{self, DirBuilder, File, OpenOptions, TryLockError};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
@@ -141,21 +141,29 @@ impl Cube {
 
     /// Takes a lock. It ends with the returned file or with the process.
     pub(crate) fn lock(&self, lock: Lock) -> Result<File, Failure> {
-        let file = open_lock(&self.lock_file(lock))?;
         // Others test the lock for an instant, so one failure means nothing.
-        for _ in 0..20 {
+        self.lock_within(lock, Duration::from_secs(1))
+    }
+
+    /// Takes a lock as soon as others have let go of it.
+    pub(crate) fn lock_within(&self, lock: Lock, patience: Duration) -> Result<File, Failure> {
+        let file = open_lock(&self.lock_file(lock))?;
+        let began = Instant::now();
+        loop {
             match file.try_lock() {
                 Ok(()) => return Ok(file),
-                Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(50)),
+                Err(TryLockError::WouldBlock) if began.elapsed() < patience => {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                Err(TryLockError::WouldBlock) => {
+                    let text = format!("cube {} is being worked on", self.name);
+                    return Err(Failure::new(ErrorCode::Conflict, text));
+                }
                 Err(TryLockError::Error(error)) => {
                     return Err(error).or_fail(ErrorCode::Unavailable, "cannot lock Cube");
                 }
             }
         }
-        Err(Failure::new(
-            ErrorCode::Conflict,
-            format!("cube {} is being worked on", self.name),
-        ))
     }
 
     /// Whether somebody holds the lock right now. In doubt the answer is yes.

@@ -10,7 +10,7 @@ use qf_crypto::secret::{protect, reveal};
 use qf_kms::{Credential, Kms, Wrapped, check};
 use qf_service::{DATA, store};
 use qf_types::{ErrorCode, Failure, OrFail};
-use qf_volume::{Keys, Volume, rewrap};
+use qf_volume::{Keys, Volume, hold_keys, rewrap};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -42,7 +42,17 @@ impl Keys for Vault {
     }
 
     fn open(&self, wrapped: &Wrapped, purpose: &str) -> Result<Vec<u8>, Failure> {
-        qf_kms::open(wrapped, &credential()?, purpose)
+        let credential = credential()?;
+        let failure = match qf_kms::open(wrapped, &credential, purpose) {
+            Err(failure) => failure,
+            opened => return opened,
+        };
+        // It may be the same KMS with another certificate or address by now.
+        let Some(kms) = current()?.filter(|kms| *kms != wrapped.kms) else {
+            return Err(failure);
+        };
+        let text = wrapped.text.clone();
+        qf_kms::open(&Wrapped { kms, text }, &credential, purpose).map_err(|_| failure)
     }
 }
 
@@ -121,6 +131,26 @@ fn create() -> Result<Credential, Failure> {
     Ok(credential)
 }
 
+/// Replaces an access that nobody can open any more, because the security chip it
+/// was bound to is gone. One that works stays as it is.
+pub fn repair() -> Result<String, Failure> {
+    if matches!(stored(), Ok(None)) {
+        return Ok(String::new());
+    }
+    let Err(failure) = credential() else {
+        return Ok(String::new());
+    };
+    let what = "cannot replace the access to the KMS";
+    fs::rename(place("server.json"), place("server.lost.json"))
+        .or_fail(ErrorCode::Unavailable, what)?;
+    create()?;
+    Ok(format!(
+        "The access to the KMS could not be opened: {failure}\n\
+         A new one was created. No volume can be opened until the KMS accepts it:\n  \
+         qf kms certificate"
+    ))
+}
+
 /// The certificate that the administrator of the KMS has to accept.
 pub fn certificate() -> Result<String, Failure> {
     Ok(credential()?.certificate()?.trim_end().to_owned())
@@ -182,6 +212,8 @@ fn protection() -> Result<&'static str, Failure> {
 /// Uses this KMS from now on, for existing volumes as well.
 pub fn set(kms: &Kms) -> Result<String, Failure> {
     let data = serde_json::to_vec_pretty(kms).or_fail(ErrorCode::Invalid, "KMS")?;
+    // Until the end, no volume is created that would still use the earlier one.
+    let _alone = hold_keys()?;
     keep("current.json", &data)?;
     let (mut done, mut left) = (0, Vec::new());
     for volume in Volume::all()? {

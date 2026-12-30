@@ -18,7 +18,7 @@ use crate::manifest::Manifest;
 use crate::process::stop_signal;
 use crate::record::{End, Phase, Record};
 use crate::room::halted;
-use crate::status::{Observed, observe, unclear};
+use crate::status::{Observed, observe_alone, unclear};
 use crate::supervise::STARTED;
 use crate::watch::is_closing;
 use crate::{network, runc, wanted};
@@ -47,13 +47,26 @@ pub fn start(
     cube.create_folder()?;
     let _lock = cube.lock(Lock::Start)?;
     let previous = previous(cube)?;
-    wanted::remember(cube, manifest)?;
+    let before = wanted::remember(cube, manifest)?;
     let result = run(cube, manifest, trust, keys, previous.as_ref(), |_| Ok(()));
-    if result.is_err() {
-        // The person knows. Trying again is up to them.
-        wanted::forget(cube)?;
+    let failure = match result {
+        Err(failure) => failure,
+        started => {
+            // Whatever it was waiting for is over.
+            wanted::note(cube, None);
+            return started;
+        }
+    };
+    // The person knows, and trying again is up to them. But a Cube that was
+    // waiting to be started by itself still does.
+    if wanted::restore(cube, &before)? && !failure.is_missing_function() {
+        let text = format!(
+            "{failure}\nAs before, cube {} is started by itself as soon as that is possible",
+            cube.name()
+        );
+        return Err(Failure::new(failure.code(), text));
     }
-    result
+    Err(failure)
 }
 
 /// Starts a Cube again that is supposed to run. `about_to_run` learns the name
@@ -82,7 +95,14 @@ pub fn resume(
         trust,
         keys,
         previous.as_ref(),
-        about_to_run,
+        |instance| {
+            // Opening the volumes can take a while.
+            if is_closing() || !cube.is_wanted() {
+                let text = "it was stopped before its program ran";
+                return Err(Failure::new(ErrorCode::Conflict, text));
+            }
+            about_to_run(instance)
+        },
     )
 }
 
@@ -162,7 +182,7 @@ pub(crate) fn check_server() -> Result<(), Failure> {
 
 /// Makes sure that the previous run is over, and removes its remains.
 fn clear(cube: &Cube, record: &Record) -> Result<(), Failure> {
-    match observe(cube, record)? {
+    match observe_alone(cube, record)? {
         Observed::Recorded(_) => Ok(()),
         Observed::Gone => {
             let instance = cube.instance(record.generation);

@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use qf_service::{DATA, RUN, store};
 use qf_types::{ErrorCode, Failure, OrFail};
+use qf_volume::allocated;
 use rustix::fs::statvfs;
 use serde::{Deserialize, Serialize};
 
@@ -81,13 +82,16 @@ pub struct Room {
     /// How long it will last at the present pace, in hours. `None` if nothing is
     /// being used up, or if it is too early to tell.
     pub hours: Option<u64>,
+    /// Free bytes if there were no volumes. Creating one is not a sign that the
+    /// logs grow. `None` if that is unknown.
+    pub(crate) settled: Option<u64>,
 }
 
 /// How much was free in the past.
 #[derive(Default, Serialize, Deserialize)]
 pub(crate) struct Samples {
     folder: PathBuf,
-    /// Seconds since 1970 and free bytes, oldest first.
+    /// Seconds since 1970 and free bytes without volumes, oldest first.
     free: Vec<(u64, u64)>,
 }
 
@@ -100,12 +104,14 @@ impl Room {
     pub fn of(logs: &dyn Logs, now: u64) -> Result<Self, Failure> {
         let folder = logs.folder()?;
         let (free, total) = space(&folder)?;
-        let hours = Samples::load(&folder).hours(now, free);
+        let settled = allocated(&folder).map(|bytes| free + bytes);
+        let hours = settled.and_then(|settled| Samples::load(&folder).hours(now, free, settled));
         Ok(Self {
             folder,
             free,
             total,
             hours,
+            settled,
         })
     }
 
@@ -142,8 +148,15 @@ impl Room {
     }
 }
 
+/// So much must be free on the disk with the logs, so that Cubes may run again.
+pub const ENOUGH: u64 = 2 * RESERVE;
+
 /// Free and total bytes of the disk with this folder.
-pub(crate) fn space(folder: &Path) -> Result<(u64, u64), Failure> {
+///
+/// # Errors
+///
+/// Fails if it is not there.
+pub fn space(folder: &Path) -> Result<(u64, u64), Failure> {
     let what = format!("cannot look at the disk with {}", folder.display());
     let disk = statvfs(folder).or_fail(ErrorCode::Unavailable, &what)?;
     Ok((disk.f_bavail * disk.f_frsize, disk.f_blocks * disk.f_frsize))
@@ -183,12 +196,12 @@ impl Samples {
 
     /// The pace of the last day and that of the last two weeks: the faster one
     /// counts.
-    fn hours(&self, now: u64, free: u64) -> Option<u64> {
+    fn hours(&self, now: u64, free: u64, settled: u64) -> Option<u64> {
         let left = free.saturating_sub(RESERVE);
         let estimate = |window: u64| {
             let within = |&&(at, _): &&(u64, u64)| now.saturating_sub(at) <= window;
             let &(at, before) = self.free.iter().find(within)?;
-            let (age, used) = (now.saturating_sub(at), before.saturating_sub(free));
+            let (age, used) = (now.saturating_sub(at), before.saturating_sub(settled));
             if age < HOUR || used == 0 {
                 return None;
             }
@@ -238,11 +251,23 @@ mod tests {
         // 1 MiB per hour lately, much less before.
         let free = RESERVE + 100 * MIB;
         let both = samples(&[(0, free + 30 * MIB), (now - DAY, free + 24 * MIB)]);
-        assert_eq!(both.hours(now, free), Some(100));
-        assert_eq!(samples(&[(now - 60, free + MIB)]).hours(now, free), None);
-        assert_eq!(samples(&[(0, free)]).hours(now, free), None);
-        assert_eq!(samples(&[]).hours(now, free), None);
-        assert_eq!(both.hours(now, RESERVE), Some(0));
+        assert_eq!(both.hours(now, free, free), Some(100));
+        let recent = samples(&[(now - 60, free + MIB)]);
+        assert_eq!(recent.hours(now, free, free), None);
+        assert_eq!(samples(&[(0, free)]).hours(now, free, free), None);
+        assert_eq!(samples(&[]).hours(now, free, free), None);
+        assert_eq!(both.hours(now, RESERVE, RESERVE), Some(0));
+    }
+
+    #[test]
+    fn a_new_volume_is_no_growth() {
+        let (now, volume) = (DAY, 1000 * MIB);
+        let before = 2000 * MIB;
+        let earlier = samples(&[(0, before)]);
+        let free = before - volume;
+        assert_eq!(earlier.hours(now, free, free + volume), None);
+        // Without the volume in mind, this would look like the end.
+        assert_eq!(earlier.hours(now, free, free), Some(22));
     }
 
     #[test]
@@ -253,6 +278,7 @@ mod tests {
                 free: free * MIB,
                 total: 100_000 * MIB,
                 hours,
+                settled: None,
             };
             room.level()
         };

@@ -22,4 +22,4 @@ mod store;
 mod tools;
 
 pub use disk::{Opened, close, close_all, open_all};
-pub use store::{Keys, Spec, Volume, delete, rewrap};
+pub use store::{Keys, Spec, Volume, allocated, delete, hold_keys, rewrap};

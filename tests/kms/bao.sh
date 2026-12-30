@@ -9,8 +9,7 @@ bao() { # bao <words...>: as administrator of the KMS
     docker exec -i -e BAO_ADDR=https://127.0.0.1:8200 -e BAO_CACERT=/kms/ca.pem \
         -e BAO_TOKEN="$(cat "$kms/token" 2>/dev/null)" kms bao "$@"
 }
-kms_start() { # kms_start: listens on port 8200 of this machine
-    mkdir -p "$kms"
+kms_certificate() { # kms_certificate: a new authority, and a certificate from it
     (
         cd "$kms" || exit 1
         openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 \
@@ -20,6 +19,18 @@ kms_start() { # kms_start: listens on port 8200 of this machine
         # 10.0.2.2 is this machine, as seen from the virtual one.
         printf 'subjectAltName=IP:127.0.0.1,IP:10.0.2.2,DNS:localhost\n' >names
         openssl x509 -req -in kms.csr -CA ca.pem -CAkey ca.key -days 30 -extfile names -out kms.pem
+        chmod a+r kms.key
+    ) >>"$kms/log" 2>&1
+}
+kms_renew() { # kms_renew: the running KMS uses a certificate from another authority
+    kms_certificate
+    docker kill -s HUP kms >>"$kms/log" 2>&1
+}
+kms_start() { # kms_start: listens on port 8200 of this machine
+    mkdir -p "$kms"
+    kms_certificate
+    (
+        cd "$kms" || exit 1
         cat >config.hcl <<END
 storage "inmem" {}
 listener "tcp" {
@@ -29,8 +40,7 @@ listener "tcp" {
 }
 END
         chmod -R a+rX .
-        chmod a+r kms.key
-    ) >"$kms/log" 2>&1
+    ) >>"$kms/log" 2>&1
     docker run -d --name kms -p 127.0.0.1:8200:8200 -v "$kms:/kms:ro" --entrypoint bao \
         "$bao_image" server -config=/kms/config.hcl >>"$kms/log" 2>&1
     for _ in $(seq 50); do

@@ -37,6 +37,12 @@ pub const fn is_endpoint(user: u32) -> bool {
     user >= FIRST_ENDPOINT && user < FIRST_ENDPOINT + CUBE_LIMIT
 }
 
+/// This file exists once the server is shutting down.
+#[must_use]
+pub fn closing() -> PathBuf {
+    Path::new(RUN).join("closing")
+}
+
 /// Folder with the sockets at which endpoints meet.
 #[must_use]
 pub fn meeting_places() -> PathBuf {
