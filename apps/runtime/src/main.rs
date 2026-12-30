@@ -222,6 +222,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         }
         ["site-remove", name] => say(&sites::remove(&Site::name(name)?)?),
         ["sites"] => say(&sites::list()?),
+        ["sites-anew"] => sites::prepare(&Id::ingress()).map(|()| ExitCode::SUCCESS),
         ["internet"] => say(&internet::list()?),
         ["kms-set"] => say(&kms::set(&kms::parse(&input()?)?)?),
         ["log-move", to] => say(&logs::relocate(to)?),

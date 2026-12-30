@@ -312,6 +312,12 @@ restarted)
     ;;
 reset)
     echo "== An older state is brought back"
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=www.example.org" \
+        -addext "subjectAltName=DNS:www.example.org" -days 30 -keyout "$home/site.key" -out "$home/site.pem" 2>/dev/null
+    chmod a+r "$home/site.key"
+    qf role activate internet >/dev/null
+    check "a website is published" qf site add www.example.org --to web:8080 \
+        --certificate "$home/site.pem" --key "$home/site.key"
     cp -p "$state" /root/backup.json
     qf role activate image-trust >/dev/null
     name=$(qf image trusted)
@@ -322,11 +328,14 @@ reset)
     systemctl start qubefabric-prototype
     refuses "nobody gets in with the older state" login
     check "the reason is named" names "not the last confirmed one"
+    keys=/var/lib/qubefabric-prototype/sites
+    check "the private key of the website is still there" sh -c "ls $keys | grep -v lock"
     refuses "without a confirmation nothing changes" setup no start-over anna "$home/anna.pub.pem"
     # As if it had been bound to a security chip that is gone.
     echo broken >/var/lib/qubefabric-prototype/kms/server.json
     check "root starts over" setup yes start-over anna "$home/anna.pub.pem"
     check "an access to the KMS that is lost is replaced" names "A new one was created"
+    check "and the private key is gone" sh -c "! ls $keys | grep -v lock"
     check "the administrator signs in" login
     qf image trusted >/tmp/output 2>&1
     check "the old key does not come back" names "no key is trusted"

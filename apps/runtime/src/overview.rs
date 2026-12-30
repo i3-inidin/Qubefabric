@@ -4,7 +4,7 @@
 //! reached is therefore a question of its own.
 
 use qf_quorum::{State as Confirmed, read};
-use qf_runtime::{Cube, Report, Room, State, halted, has_gateway, status};
+use qf_runtime::{Cube, Report, Room, State, gateway_problem, halted, has_gateway, status};
 use qf_types::{ErrorCode, Failure, now};
 use qf_volume::Volume;
 use serde_json::{Value, json};
@@ -46,6 +46,7 @@ pub fn describe() -> Result<String, Failure> {
                 "cube": site.cube.as_str(),
                 "port": site.port.get(),
                 "daysLeft": sites::days_left(&site.name).ok(),
+                "problem": sites::problem(&site.name),
             })
         })
         .collect();
@@ -58,6 +59,7 @@ pub fn describe() -> Result<String, Failure> {
         "volumes": volumes,
         "connections": connections,
         "gateway": has_gateway(),
+        "gatewayProblem": gateway_problem(),
         "exits": exits,
         "ports": ports,
         "sites": sites,

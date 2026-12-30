@@ -49,28 +49,50 @@ pub fn keep_gateway(admit: impl Fn() -> Result<Box<dyn Papers>, Failure>) -> Res
     group::prepare()?;
     group::enable()?;
     let mut problem = String::new();
-    loop {
-        let post = Post {
-            service: Id::internet(),
-            instance: Id::internet().to_string(),
-            log: internet_log(),
-            kind: Kind::Gateway,
-        };
-        match admit().and_then(|papers| Keeper::start(post, papers)) {
-            // It works on its own from here on.
-            Ok(_keeper) => loop {
-                std::thread::park();
-            },
+    let papers = loop {
+        match admit() {
+            Ok(papers) => break papers,
             Err(failure) => {
                 let text = failure.to_string();
                 if text != problem {
                     let _ = writeln!(std::io::stderr(), "qf-runtime gateway: {text}");
+                    note_problem(Some(&text));
                     problem = text;
                 }
             }
         }
         std::thread::sleep(PAUSE);
+    };
+    let post = Post {
+        service: Id::internet(),
+        instance: Id::internet().to_string(),
+        log: internet_log(),
+        kind: Kind::Gateway,
+    };
+    // If it fails, `qf-host` begins anew with a fresh process.
+    let _keeper = Keeper::start(post, papers)
+        .inspect_err(|failure| note_problem(Some(&failure.to_string())))?;
+    // It works on its own from here on.
+    loop {
+        std::thread::park();
     }
+}
+
+/// Notes what does not work at the gateway, for everybody who looks at the
+/// server. Only for display, so a failure changes nothing.
+pub(crate) fn note_problem(problem: Option<&str>) {
+    let file = folder().join("problem");
+    let _ = match problem {
+        Some(problem) => fs::write(file, problem),
+        None => fs::remove_file(file),
+    };
+}
+
+/// What does not work at the gateway, if something does not.
+#[must_use]
+pub fn gateway_problem() -> Option<String> {
+    let problem = fs::read_to_string(folder().join("problem")).ok();
+    problem.filter(|_| has_gateway())
 }
 
 /// The number for the next run. It is stored before it is used, so no number is

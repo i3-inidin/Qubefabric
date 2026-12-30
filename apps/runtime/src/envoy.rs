@@ -173,6 +173,11 @@ fn chain(ready: &Ready) -> Value {
                 "retry_policy": { "retry_on": "connect-failure,refused-stream", "num_retries": 2 }
             }
         }]
+    }, {
+        // A browser uses one connection for all names of a certificate. This tells
+        // it to open another one for this name.
+        "name": "elsewhere", "domains": ["*"],
+        "routes": [{ "match": { "prefix": "/" }, "direct_response": { "status": 421 } }]
     }]);
     let tls = format!("{TYPES}.extensions.transport_sockets.tls.v3.DownstreamTlsContext");
     json!({
@@ -212,8 +217,6 @@ fn pages(name: &str, hosts: &Value) -> Value {
         "typed_config": {
             "@type": format!("{http}.HttpConnectionManager"),
             "stat_prefix": name,
-            // The pages learn the address of the visitor from the usual header,
-            // and nobody can bring one along.
             "use_remote_address": true,
             "normalize_path": true,
             "server_header_transformation": "PASS_THROUGH",
@@ -237,7 +240,21 @@ fn pages(name: &str, hosts: &Value) -> Value {
                     } }
                 }
             }],
-            "route_config": { "name": name, "virtual_hosts": hosts },
+            "route_config": {
+                "name": name,
+                "virtual_hosts": hosts,
+                // Both files are read independently, in any order.
+                "validate_clusters": false,
+                // The pages learn the address of the visitor from the usual
+                // header. One that was brought along is replaced.
+                "request_headers_to_add": [{
+                    "header": {
+                        "key": "x-forwarded-for",
+                        "value": "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+                    },
+                    "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                }]
+            },
             "http_filters": [{
                 "name": "envoy.filters.http.router",
                 "typed_config": { "@type": router }

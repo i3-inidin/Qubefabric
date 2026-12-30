@@ -19,6 +19,7 @@ use qf_types::{ErrorCode, Failure, OrFail, date, printable};
 use crate::admission::Papers;
 use crate::door::door;
 use crate::endpoint::{Endpoint, open_place};
+use crate::gateway::note_problem;
 use crate::log::Log;
 use crate::network;
 use crate::post::{Kind, Post};
@@ -271,7 +272,7 @@ impl Work {
                 callers,
             }) if revision == wanted => {
                 if problems.is_empty() {
-                    self.problem = None;
+                    self.solved();
                 } else {
                     let text = problems.join(", ");
                     self.report(&Failure::new(ErrorCode::Unavailable, text));
@@ -301,7 +302,17 @@ impl Work {
         let text = reason.to_string();
         if self.problem.as_ref() != Some(&text) {
             self.write(&format!("problem  {text}"));
+            if matches!(self.post.kind, Kind::Gateway) {
+                note_problem(Some(&text));
+            }
             self.problem = Some(text);
+        }
+    }
+
+    fn solved(&mut self) {
+        self.problem = None;
+        if matches!(self.post.kind, Kind::Gateway) {
+            note_problem(None);
         }
     }
 

@@ -72,7 +72,7 @@ pub fn preview_close(port: NonZeroU16) -> Result<String, Failure> {
 pub fn open(entry: &Entry) -> Result<String, Failure> {
     change(Change::Open(entry.clone()))?;
     // The Cube first, so that it knows the visitors when they come.
-    tell(&[&entry.cube, &Id::internet()]).permitted(&format!("open: {entry}"))
+    tell(&[&entry.cube, &Id::internet()]).permitted(&format!("open: {entry}"), &[entry.port])
 }
 
 /// Closes it and makes sure that no visitor is left.

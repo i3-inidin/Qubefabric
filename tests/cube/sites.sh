@@ -57,8 +57,14 @@ check "without encryption they are sent on" test \
     "$(site www.example.org -o /dev/null -w '%{http_code} %{redirect_url}' http://www.example.org/x)" = "301 https://www.example.org/x"
 stranger() { ! site other.example.org -o /dev/null https://other.example.org/; }
 check "another name gets nothing" stranger
+site www.example.org -o /dev/null -H "X-Forwarded-For: 192.0.2.77" https://www.example.org/
+forged() { qf cube log web 2>&1 | grep -q "192.0.2.77"; }
 known() { qf cube log web 2>&1 | grep -q "\"$shop\""; }
 check "the pages learn the address of the visitor" eventually known
+refuses "a visitor cannot bring another one along" 1 forged
+# As browsers do if one certificate is valid for both names.
+check "for another name a new connection is needed" test \
+    "$(site www.example.org -o /dev/null -w '%{http_code}' -H 'Host: blog.example.org' https://www.example.org/)" = 421
 recorded() { qf cube log ingress 2>&1 | grep -q "$shop 200 GET www.example.org /"; }
 check "the visit is recorded" patiently recorded
 check "it is listed" sites "https://www.example.org -> web:8080  certificate valid for 79 more days"

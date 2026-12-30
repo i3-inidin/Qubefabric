@@ -51,7 +51,7 @@ pub fn preview_withdraw(rule: &Connection) -> Result<String, Failure> {
 /// Permits a connection and lets both Cubes know.
 pub fn allow(rule: &Connection) -> Result<String, Failure> {
     change(Change::Allow(rule.clone()))?;
-    tell(&[&rule.from, &rule.to]).permitted(&format!("{rule} is allowed"))
+    tell(&[&rule.from, &rule.to]).permitted(&format!("{rule} is allowed"), &[])
 }
 
 /// Withdraws a permission and makes sure that no connection is left.

@@ -27,6 +27,7 @@ pub fn describe() -> Result<String, Failure> {
         "the gateway is not running, nobody gets in or out"
     };
     lines.push(format!("Internet  {gateway}"));
+    lines.extend(gateway_problem().map(|problem| format!("WARNING   {problem}")));
     lines.extend(sites::warnings(&state));
     lines.extend(logs::about());
     lines.extend(updates::about()?);

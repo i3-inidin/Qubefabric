@@ -89,10 +89,10 @@ function replacement(name: string, change: Change): HTMLElement {
 function sites({ server }: Overview, names: string[], change: Change): HTMLElement {
   const remove = (name: string) => () =>
     change({ order: "removeSite", name }, `Remove the website ${name}`);
-  const rows = server.sites.map(({ name, cube, port, daysLeft }) => [
+  const rows = server.sites.map(({ name, cube, port, daysLeft, problem }) => [
     element("a", { href: `https://${name}`, rel: "noreferrer", target: "_blank" }, name),
     `${cube}:${port}`,
-    element("div", {}, validity(daysLeft), replacement(name, change)),
+    element("div", {}, problem ? `not working: ${problem}` : validity(daysLeft), replacement(name, change)),
     button("Remove", remove(name), "danger"),
   ]);
   const name = field("Name", { required: true, placeholder: "www.example.org" });
@@ -187,7 +187,9 @@ export function internetPage(overview: Overview, refresh: () => void): Node[] {
   const names = overview.server.cubes.map((cube) => cube.name).sort();
   const change: Change = (order, title) => give(order, title).then(refresh);
   const stopped = overview.server.gateway
-    ? []
+    ? overview.server.gatewayProblem
+      ? [notice("bad", `${overview.server.gatewayProblem}.`)]
+      : []
     : [notice("bad", "The gateway is not running. Nobody gets in or out at the moment.")];
   return [
     element("h1", {}, "Internet"),

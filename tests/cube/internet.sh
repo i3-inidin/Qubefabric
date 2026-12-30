@@ -202,9 +202,38 @@ wait "$held"
 check "if the gateway is lost, a visitor notices" grep -qE "an error" "$work/visit"
 check "it is replaced" eventually sh -c "ip netns exec outside curl -s --max-time 5 http://$here_is/ | grep -q nginx"
 check "a Cube reaches the internet again" eventually gets app http://shop.example.org/ "page of $shop"
+check "even with an address from before" gets app "http://$shop/" "page of $shop"
 pkill -KILL -f '[q]f-runtime gateway'
 check "the same if its supervisor is lost" eventually sh -c "ip netns exec outside curl -s --max-time 5 http://$here_is/ | grep -q nginx"
 check "a Cube reaches the internet again" eventually gets app http://shop.example.org/ "page of $shop"
+
+echo "A port that is taken by somebody else"
+check "a port is opened" qf port open 8101 --to web:8080
+# Takes it as soon as the gateway is gone.
+python3 -c '
+import socket, time
+while True:
+    try:
+        taken = socket.create_server(("", 8101), family=socket.AF_INET6, dualstack_ipv6=True)
+        break
+    except OSError:
+        time.sleep(0.001)
+print("taken", flush=True)
+time.sleep(600)' >"$work/taken" 2>&1 &
+thief=$!
+sleep 1
+kill -KILL "$(gateway)"
+check "it was quicker" eventually grep -q taken "$work/taken"
+check "the server says so" patiently server_says "WARNING   port 8101 of this server cannot be opened"
+listed_problem() { qf internet list 2>&1 | grep -q "WARNING: port 8101"; }
+check "so does the list" listed_problem
+check "other orders are not affected" qf internet allow web --to 192.0.2.1
+check "but they mention it" grep -q "Note      port 8101 of this server cannot be opened" "$work/check"
+qf internet withdraw web --to 192.0.2.1 >/dev/null
+kill "$thief"
+check "the port is closed" qf port close 8101
+problem_over() { ! server_says "cannot be opened"; }
+check "nothing is left of the warning" eventually problem_over
 
 echo "Closing"
 hold_visit "$work/visit"

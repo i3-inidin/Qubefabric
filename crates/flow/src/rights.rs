@@ -1,5 +1,7 @@
 //! What an endpoint may do at the moment, in checked form.
 
+use std::collections::BTreeSet;
+use std::net::SocketAddrV4;
 use std::num::NonZeroU16;
 
 use qf_capability::{Connection, Entry, Exit, Grant, Pass, Passport};
@@ -118,13 +120,26 @@ impl Rights {
         exits.any(|exit| exit.from == *from && exit.to.names(name))
     }
 
+    /// Whether a Cube may go to this address, which it got for these names.
+    #[must_use]
+    pub fn may_go(&self, from: &Id, place: SocketAddrV4, names: &[String]) -> bool {
+        let port = NonZeroU16::new(place.port());
+        self.exits.iter().any(|exit| {
+            exit.from == *from && port.is_some_and(|port| exit.to.covers(*place.ip(), port, names))
+        })
+    }
+
+    /// The single names a Cube may go to.
+    #[must_use]
+    pub fn names_for(&self, from: &Id) -> Vec<String> {
+        let exits = self.exits.iter().filter(|exit| exit.from == *from);
+        let names: BTreeSet<&str> = exits.filter_map(|exit| exit.to.name()).collect();
+        names.into_iter().map(str::to_owned).collect()
+    }
+
     pub(crate) fn permits(&self, connection: &Connection, outside: &Outside) -> bool {
         match outside {
-            Outside::To(place, names) => self.exits.iter().any(|exit| {
-                let port = NonZeroU16::new(place.port());
-                exit.from == connection.from
-                    && port.is_some_and(|port| exit.to.covers(*place.ip(), port, names))
-            }),
+            Outside::To(place, names) => self.may_go(&connection.from, *place, names),
             Outside::Through(port) => self.entries.iter().any(|entry| {
                 (entry.port, &entry.cube, entry.at) == (*port, &connection.to, connection.port)
             }),

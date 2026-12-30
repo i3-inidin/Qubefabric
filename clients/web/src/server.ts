@@ -120,9 +120,18 @@ export interface Overview {
     volumes: Volume[];
     connections: { from: string; to: string; port: number }[];
     gateway: boolean;
+    /** What does not work at the gateway. */
+    gatewayProblem: string | null;
     exits: { from: string; to: string }[];
     ports: { port: number; cube: string; at: number; proxyProtocol: boolean }[];
-    sites: { name: string; cube: string; port: number; daysLeft: number | null }[];
+    sites: {
+      name: string;
+      cube: string;
+      port: number;
+      daysLeft: number | null;
+      /** Why it does not work, if it had to be left out. */
+      problem: string | null;
+    }[];
     keys: string[];
     accounts: { name: string; roles: string[] }[];
     kms: { address: string; key: string } | null;

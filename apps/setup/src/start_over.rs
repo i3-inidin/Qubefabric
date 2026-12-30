@@ -84,6 +84,7 @@ pub fn start_over(name: &str, key: &Path) -> Result<(), Failure> {
     confirm(&format!(
         "{now}\n\
          Afterwards {} with key {} is the only administrator\n\
+         Deletes   the certificates and private keys of all websites\n\
          Remains   Cubes keep running, the audit continues\n\
          Ends      all connections between Cubes and with the internet. A running Cube gets new ones only after \
          it was started again",
@@ -93,7 +94,7 @@ pub fn start_over(name: &str, key: &Path) -> Result<(), Failure> {
     let state = apply(&account, "start-over")?;
     say(&format!("{name} is now the only administrator"));
     end_connections()?;
-    repair_access();
+    repair();
     if !state.protected {
         say("WARNING: no security chip is used, nobody notices a reset to an older state");
     }
