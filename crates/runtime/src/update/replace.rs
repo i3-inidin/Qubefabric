@@ -25,7 +25,7 @@ const PROBATION: Duration = Duration::from_secs(5);
 pub(super) fn step(job: &Job, cube: &Cube) -> Result<Next, Failure> {
     let name = cube.name();
     match job.phase {
-        Phase::Waiting => Ok(Next::Go(Box::new(job.clone()))),
+        Phase::Waiting => Ok(Next::Go),
         Phase::Emptying(since) => {
             let door = Door {
                 opening: Opening::Nobody,

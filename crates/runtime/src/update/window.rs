@@ -159,7 +159,14 @@ mod tests {
 
     #[test]
     fn anything_else_is_no_window() {
-        for text in ["", "22:00", "22-04", "24:00-01:00", "1:00-2:00", "10:00-10:00"] {
+        for text in [
+            "",
+            "22:00",
+            "22-04",
+            "24:00-01:00",
+            "1:00-2:00",
+            "10:00-10:00",
+        ] {
             assert!(Window::parse(text, false).is_err(), "{text}");
         }
     }

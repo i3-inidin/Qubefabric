@@ -309,7 +309,12 @@ mod tests {
             stuck: BTreeSet::new(),
         };
         let shown = seen(&[4, 5]);
-        for (now, covered) in [(&[4, 5][..], true), (&[5], true), (&[], true), (&[5, 6], false)] {
+        for (now, covered) in [
+            (&[4, 5][..], true),
+            (&[5], true),
+            (&[], true),
+            (&[5, 6], false),
+        ] {
             assert_eq!(seen(now).is_part_of(&shown), covered, "{now:?}");
         }
         let mut other = seen(&[4]);

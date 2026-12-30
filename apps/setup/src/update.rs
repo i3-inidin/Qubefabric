@@ -60,7 +60,10 @@ If not    if a service does not work afterwards, everything returns to the
           present version by itself";
 
 fn names(what: &str, from: &Version, to: &Version) -> String {
-    format!("{what:<10}Qubefabric prototype from {} to {}", from.id, to.id)
+    format!(
+        "{what:<10}Qubefabric prototype from {} to {}",
+        from.id, to.id
+    )
 }
 
 fn installed() -> Result<Version, Failure> {
@@ -116,8 +119,7 @@ fn exchange(from: &Version, to: &Version) -> Result<(), Failure> {
 /// Uses this version from now on, with that one to return to.
 fn switch(to: &Version, before: Option<&Version>) -> Result<(), Failure> {
     let what = "cannot exchange the programs";
-    to.choose(before)
-        .or_fail(ErrorCode::Unavailable, what)?;
+    to.choose(before).or_fail(ErrorCode::Unavailable, what)?;
     system::systemctl(&["daemon-reload"])?;
     // After several crashes in a row the system would refuse to start it.
     let _ = system::systemctl(&["reset-failed", UNIT]);

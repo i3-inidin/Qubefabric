@@ -376,7 +376,10 @@ mod tests {
         let Action::Refuse(text) = run("cube start web --images image") else {
             unreachable!("it was accepted");
         };
-        assert!(text.contains("missing: --manifest.") && text.contains("qf cube start web --manifest web.json"));
+        assert!(
+            text.contains("missing: --manifest.")
+                && text.contains("qf cube start web --manifest web.json")
+        );
     }
 
     #[test]

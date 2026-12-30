@@ -13,7 +13,9 @@ use std::time::{Duration, Instant};
 use qf_capability::{Connection, Grant, LIFETIME, Pass, Passport, Sheet};
 use qf_crypto::{ChannelKey, SigningKey, Step, digest};
 use qf_flow::greeting::{Refusal, call, receive};
-use qf_flow::{Amount, Book, Caller, Direction, Door, Opening, PER_SERVICE, Rights, Stop, carry, dial};
+use qf_flow::{
+    Amount, Book, Caller, Direction, Door, Opening, PER_SERVICE, Rights, Stop, carry, dial,
+};
 use qf_identity::{Binding, Domain, Identity, Issuer, Request};
 use qf_types::{ErrorCode, Failure, Generation, Id};
 

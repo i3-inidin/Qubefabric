@@ -126,7 +126,10 @@ impl Version {
             fs::set_permissions(&target, Permissions::from_mode(0o755))?;
             File::open(&target)?.sync_all()?;
         }
-        for (name, text) in [(FORMAT_FILE, FORMAT.to_string()), (UNIT_COPY, unit.to_owned())] {
+        for (name, text) in [
+            (FORMAT_FILE, FORMAT.to_string()),
+            (UNIT_COPY, unit.to_owned()),
+        ] {
             let mut file = File::create_new(draft.join(name))?;
             file.write_all(text.as_bytes())?;
             file.sync_all()?;
@@ -215,6 +218,9 @@ pub fn gone(result: io::Result<()>) -> io::Result<()> {
 }
 
 fn make(folder: &Path) -> io::Result<()> {
-    DirBuilder::new().recursive(true).mode(0o755).create(folder)?;
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o755)
+        .create(folder)?;
     fs::set_permissions(folder, Permissions::from_mode(0o755))
 }

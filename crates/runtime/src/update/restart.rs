@@ -79,7 +79,7 @@ pub(super) fn step(job: &Job, logs: &dyn Logs) -> Result<Next, Failure> {
         }
     }
     if waits.is_empty() {
-        return Ok(Next::Go(Box::new(job)));
+        return Ok(Next::Go);
     }
     Ok(Next::Wait(waits.join("\n")))
 }

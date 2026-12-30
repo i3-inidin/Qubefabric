@@ -35,8 +35,8 @@ pub(crate) struct Upkeep {
 
 /// What comes after a step.
 pub(super) enum Next {
-    /// The job goes on like this.
-    Go(Box<Job>),
+    /// The job has got further, look at it again.
+    Go,
     /// It waits for this.
     Wait(String),
     /// It is over with this result.
@@ -76,7 +76,7 @@ fn work(target: &Target, logs: &dyn Logs) {
             return;
         }
         match step(&job, logs) {
-            Ok(Next::Go(_)) => continue,
+            Ok(Next::Go) => continue,
             Ok(Next::Wait(text)) => note(&job, &text),
             Ok(Next::Done(result)) => {
                 let text = match &result {
@@ -190,7 +190,7 @@ pub(super) fn in_the_way(job: &Job) -> Result<Option<String>, Failure> {
 }
 
 pub(super) fn go(job: Option<Job>) -> Next {
-    job.map_or(Next::Gone, |job| Next::Go(Box::new(job)))
+    job.map_or(Next::Gone, |_| Next::Go)
 }
 
 /// Puts a door in force, unless the job was cancelled: then it must stay open.

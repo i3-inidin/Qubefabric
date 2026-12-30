@@ -76,8 +76,8 @@ pub use supervise::supervise;
 pub use update::{
     Pending, Target, Window, cancel, clear_window, describe as describe_updates, force,
     job_revision, order_back, order_restart, order_update, pending, preview_back, preview_cancel,
-    preview_force, preview_prolong, preview_restart, preview_update, preview_window, prolong, renew,
-    set_window, window,
+    preview_force, preview_prolong, preview_restart, preview_update, preview_window, prolong,
+    renew, set_window, window,
 };
 pub use version::outdated;
 pub use wanted::{manifest_of as manifest, output};

@@ -107,7 +107,10 @@ fn look(cube: &Cube, now: u64, all: &mut HashMap<Id, Attempts>) {
     if held(cube.name()).unwrap_or(true) {
         // Its end is part of an update, which also brings it back.
         *attempts = Attempts::default();
-        note(cube, Some("it is stopped for an update, see: qf update list"));
+        note(
+            cube,
+            Some("it is stopped for an update, see: qf update list"),
+        );
         return;
     }
     match missing(cube) {

@@ -106,7 +106,10 @@ pub(crate) fn halt(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
 
 /// Whether the program was asked to stop and has used up its time.
 pub(crate) fn is_overdue(cube: &Cube, record: &Record) -> bool {
-    let asked = cube.asked_file().metadata().and_then(|note| note.modified());
+    let asked = cube
+        .asked_file()
+        .metadata()
+        .and_then(|note| note.modified());
     let waited = asked.ok().and_then(|at| at.elapsed().ok());
     waited.is_some_and(|waited| waited.as_secs() >= record.stop_timeout_seconds.into())
 }

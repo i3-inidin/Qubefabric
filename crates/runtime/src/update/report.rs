@@ -117,7 +117,14 @@ pub fn pending() -> Result<Vec<Pending>, Failure> {
 pub fn describe() -> Result<String, Failure> {
     let mut lines: Vec<String> = Vec::new();
     for one in pending()? {
-        let (mark, name) = (if one.urgent { "URGENT    " } else { "Update    " }, &one.target);
+        let (mark, name) = (
+            if one.urgent {
+                "URGENT    "
+            } else {
+                "Update    "
+            },
+            &one.target,
+        );
         let text = one.text.replace('\n', "\n          ");
         lines.push(format!("{mark}{name}: {text}"));
         let whom = one.target.word();
