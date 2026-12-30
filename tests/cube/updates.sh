@@ -85,8 +85,7 @@ check "with a role of its own, the new version comes at once" qf update force se
 cp "$work/check" "$work/shown"
 check "the preview named who is cut off" grep -q "^Cut off   1 connection from app to server" "$work/shown"
 check "it is running" run_of server 5
-closed() { ! pgrep -f '[n]c server 8000'; }
-check "the connection has ended" eventually closed
+refuses "nothing gets through the old connection any more" 1 talks fourth
 release
 check "everybody is let in" visits
 

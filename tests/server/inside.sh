@@ -228,6 +228,8 @@ continued)
 planned)
     qf role activate internet >/dev/null
     qf role activate forced-end >/dev/null
+    check "the database starts" qf cube start db --manifest "$PWD/db.json" --images "$PWD/images/postgres"
+    check "it is ready" patiently remembers
     check "a port leads to the web server" qf port open 8081 --to web:8080
     here=$(ip -4 -o address show scope global | awk '{ print $4 }' | cut -d/ -f1 | head -n 1)
     visit() { timeout 5 curl -fsS -o /dev/null "http://$here:8081/"; }
@@ -244,6 +246,7 @@ planned)
     check "a person changes their mind" qf update cancel --server
     check "the visitor's page is there again" patiently visit
     check "the database starts again" patiently remembers
+    check "it stops" qf cube stop db
     check "nobody is kept out any more" sh -c "! ls /run/qubefabric-prototype/doors | grep ."
     check "the restart is ordered once more" qf server restart
     # The answer of this order may get lost together with the server.
