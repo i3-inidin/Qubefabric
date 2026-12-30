@@ -4,7 +4,8 @@ use std::fs;
 use std::io::ErrorKind;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
-use std::time::Duration;
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 use qf_protocol::receive;
 use qf_service::{meeting_place, supervisors};
@@ -15,6 +16,8 @@ use crate::cube::Cube;
 
 /// Longer than a supervisor needs, even if it has to end the endpoint.
 const PATIENCE: Duration = Duration::from_secs(12);
+/// Before asking again.
+const PAUSE: Duration = Duration::from_millis(100);
 
 /// How the new permissions took effect.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,22 +39,31 @@ pub enum Refreshed {
 /// `UnknownOutcome` if its supervisor does not answer. Connections then end
 /// when their time is over.
 pub fn refresh(cube: &Cube) -> Result<Option<Refreshed>, Failure> {
-    let stream = match UnixStream::connect(path(cube.name())) {
-        // An endpoint never outlives its supervisor.
-        Err(error)
-            if matches!(
-                error.kind(),
-                ErrorKind::NotFound | ErrorKind::ConnectionRefused
-            ) =>
-        {
-            return Ok(None);
+    let deadline = Instant::now() + PATIENCE;
+    loop {
+        let stream = match UnixStream::connect(path(cube.name())) {
+            // An endpoint never outlives its supervisor.
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    ErrorKind::NotFound | ErrorKind::ConnectionRefused
+                ) =>
+            {
+                return Ok(None);
+            }
+            stream => stream.or_fail(ErrorCode::UnknownOutcome, "supervisor")?,
+        };
+        let left = deadline.saturating_duration_since(Instant::now());
+        if let Ok(refreshed) = receive(&stream, Some(left)) {
+            return Ok(Some(refreshed));
         }
-        stream => stream.or_fail(ErrorCode::UnknownOutcome, "supervisor")?,
-    };
-    let text = format!("cube {} did not confirm the new permissions", cube.name());
-    receive(&stream, Some(PATIENCE))
-        .map(Some)
-        .map_err(|_| Failure::new(ErrorCode::UnknownOutcome, text))
+        // A run that is just ending gives no answer. Soon it is gone.
+        if Instant::now() >= deadline {
+            let text = format!("cube {} did not confirm the new permissions", cube.name());
+            return Err(Failure::new(ErrorCode::UnknownOutcome, text));
+        }
+        sleep(PAUSE);
+    }
 }
 
 /// Opens the place where a supervisor is reached. Only root can enter it.
