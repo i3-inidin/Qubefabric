@@ -5,7 +5,7 @@ controls every connection between them.**
 
 > [!WARNING]
 > **Prototype in development.** Not released for operation. Do not use it with
-> real data. Most of what this page describes is planned and not built yet.
+> real data. Much of what this page describes is planned and not built yet.
 
 [Where we are](#where-we-are) · [Why](#why) · [How it works](#how-it-works) ·
 [Functions](#functions) · [Protection levels](#protection-levels) ·
@@ -15,20 +15,22 @@ controls every connection between them.**
 
 ## Where we are
 
-**Last updated: 30 December 2026**
+**Last updated: 31 December 2026**
 
-The first goal is a prototype for a single server running Debian 13. It is built in
-six areas. Each one ends with something you can try out.
+The first goal is a prototype for a single server running Debian 13. All of its parts
+are built. Next comes a complete test on a real server, before work on several servers
+begins.
 
 | Area | What you can do afterwards | State |
 |---|---|---|
 | **1 · A Cube runs** | Install Qubefabric, start a verified container image, look at its state, stop it | 🟢 Finished |
-| **2 · Protected connection** | Let an application use a database over an encrypted connection, while a third Cube is kept out | 🟡 In review |
+| **2 · Protected connection** | Let an application use a database over an encrypted connection, while a third Cube is kept out | 🟢 Finished |
 | **3 · Lasting operation** | Keep data on encrypted volumes, and find everything running again after a restart | 🟡 In review |
 | **4 · Web interface** | Sign in, create Cubes, allow connections, read logs in the browser | 🟡 In review |
 | **5 · Reachable from outside** | Publish a website, allow or block access to the internet | 🟡 In review |
 | **6 · Updates** | Update Cubes and the server itself | 🟡 In review |
-| **Several servers** | Run everything above across servers and providers | ⚪ After area 6 |
+| **7 · Complete single server** | Do everything in the browser: fetch images, change Cubes, back up and bring back, manage accounts, get certificates and alerts, choose a stronger boundary | 🟡 In review |
+| **Several servers** | Run everything above across servers and providers | ⚪ After the test of the single server |
 | **30-day test** | Test the complete system on real machines before any release | ⚪ At the end |
 
 🟢 finished · 🟡 in progress or in review · ⚪ planned
@@ -113,9 +115,10 @@ This is the complete picture. The right column shows when a function arrives.
 
 | Function | What it means | When |
 |---|---|---|
-| Encrypted connections | Between all Cubes, even on the same server | 🟡 Area 2 |
-| Rules between services | By service, direction and port, not by network address | 🟡 Area 2 |
+| Encrypted connections | Between all Cubes, even on the same server | 🟢 Area 2 |
+| Rules between services | By service, direction and port, not by network address | 🟢 Area 2 |
 | Entrance and exit | Publish a service. Outgoing internet access is off until you allow it | 🟡 Area 5 |
+| Certificates | Fetched from Let's Encrypt or another authority and renewed in time, or brought by you | 🟡 Area 7 |
 | Several locations | Servers of different providers without a shared private network | Several servers |
 
 ### Data
@@ -126,7 +129,7 @@ This is the complete picture. The right column shows when a function arrives.
 | Automatic start | Everything that is supposed to run starts again after a crash or a restart of the server | 🟡 Area 3 |
 | Copies on several servers | A volume survives the loss of a server | Several servers |
 | Databases with failover | The database decides which member writes. Qubefabric follows and directs the connections | Several servers |
-| Backup and restore | Independent backups. Restoring old data never brings back withdrawn rights | Later |
+| Backup and restore | Every day to a folder on another disk. One Cube comes back, or everything that is missing | 🟡 Area 7 |
 | Export and import | A tenant can take data and configuration to another installation | Later |
 
 ### Administration
@@ -137,6 +140,8 @@ This is the complete picture. The right column shows when a function arrives.
 | Temporary rights | After signing in, you can always look. Rights to change something are activated for a limited time | 🟢 Area 1 |
 | Audit | Records who did what. A server that cannot write it stops all Cubes, and warns long before that | 🟡 Area 3 |
 | Web interface | The same functions and the same rules as the command line | 🟡 Area 4 |
+| Accounts and roles | Several people with the rights they need | 🟡 Area 7 |
+| Alerts | A mail or a message when something is wrong, and when that is over | 🟡 Area 7 |
 | Passkeys and hardware keys | Signing in without a password | 🟡 Area 4 |
 | Updates without cut connections | Waits until a Cube is idle. An administrator can still decide to go ahead | 🟡 Area 6 |
 | Own use or for customers | Run it for yourself, or as a provider with strictly separated tenants | Later |
