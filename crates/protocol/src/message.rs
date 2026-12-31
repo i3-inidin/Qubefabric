@@ -132,6 +132,8 @@ pub enum Command {
         cube: String,
         /// How many lines.
         last: u32,
+        /// Only lines with this text. Empty: all of them.
+        find: String,
     },
     /// Lists the keys whose images are accepted.
     TrustedKeys,
@@ -162,6 +164,11 @@ pub enum Command {
     Server,
     /// Everything a user interface shows at a glance, as data.
     Overview,
+    /// How much was used during the last day, as data.
+    Usage {
+        /// Name of the Cube. Without it, the whole server is meant.
+        cube: Option<String>,
+    },
     /// What an image folder contains, as data.
     Image {
         /// Absolute path on the server.
@@ -171,6 +178,8 @@ pub enum Command {
     Entries {
         /// How many.
         last: u32,
+        /// Only entries with this text. Empty: all of them.
+        find: String,
     },
     /// Shows the latest entries of the audit.
     Audit {

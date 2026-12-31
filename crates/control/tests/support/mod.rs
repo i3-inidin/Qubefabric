@@ -75,7 +75,7 @@ impl Journal for Memory {
         Ok(lines)
     }
 
-    fn read(&self, _last: usize) -> Result<Reading, Failure> {
+    fn search(&self, _last: usize, _find: &str) -> Result<Reading, Failure> {
         let entries = self.entries.lock().unwrap();
         let lines = entries.iter().map(|entry| Line {
             number: 0,

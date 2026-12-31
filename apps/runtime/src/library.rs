@@ -45,7 +45,7 @@ pub fn place() -> PathBuf {
 /// to a program without rights, so nothing but its parts is moved.
 pub fn take(work: &Path) -> Result<Digest, Failure> {
     let data = read(&work.join("found.json"))?;
-    let found = parse(&data)?;
+    let found: Found = parse(&data)?;
     let image = found.image()?;
     let store_failed = "cannot store the fetched image";
     let folder = folder(&image);
@@ -88,7 +88,7 @@ pub fn revision(image: &str) -> Result<String, Failure> {
 /// Everything a person should know before accepting an image.
 pub fn preview_accept(image: &str) -> Result<String, Failure> {
     let folder = expect(image)?;
-    let found = parse(&read(&folder.join("found.json"))?)?;
+    let found: Found = parse(&read(&folder.join("found.json"))?)?;
     let mut text = format!(
         "Accept    {}\nImage     {}\n{}\nEffect    it may be started here. It is signed with the key of this server",
         found.acceptance.source,
@@ -106,12 +106,9 @@ pub fn preview_accept(image: &str) -> Result<String, Failure> {
 /// Accepts an image.
 pub fn accept(image: &str) -> Result<String, Failure> {
     let folder = expect(image)?;
-    let found = parse(&read(&folder.join("found.json"))?)?;
+    let found: Found = parse(&read(&folder.join("found.json"))?)?;
     found.sign(&folder, &signer::key()?)?;
-    Ok(format!(
-        "the image {} is accepted",
-        found.acceptance.source
-    ))
+    Ok(format!("the image {} is accepted", found.acceptance.source))
 }
 
 /// Says what removing an image means.

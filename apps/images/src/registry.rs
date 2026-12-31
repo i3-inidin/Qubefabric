@@ -47,7 +47,8 @@ impl<'a> Registry<'a> {
     /// when the image is read.
     pub fn fetch(&self) -> Result<(), Failure> {
         progress(self.folder, "asking the registry");
-        fs::create_dir_all(self.folder.join("blobs/sha256")).or_fail(ErrorCode::Unavailable, STORE)?;
+        fs::create_dir_all(self.folder.join("blobs/sha256"))
+            .or_fail(ErrorCode::Unavailable, STORE)?;
         let wanted = self.reference.digest.as_ref();
         let name = wanted.map_or_else(|| self.reference.tag.clone(), Digest::to_string);
         let (mut found, mut data) = self.document(&name, wanted)?;
@@ -71,7 +72,10 @@ impl<'a> Registry<'a> {
 
     /// Fetches the configuration and all layers.
     fn parts(&self, config: &Part, layers: &[Part]) -> Result<(), Failure> {
-        if layers.iter().any(|layer| layer.media_type.ends_with("zstd")) {
+        if layers
+            .iter()
+            .any(|layer| layer.media_type.ends_with("zstd"))
+        {
             return Err(Failure::not_available_yet("an image packed with zstd"));
         }
         let sizes = layers.iter().map(|layer| layer.size);
@@ -190,8 +194,8 @@ impl<'a> Registry<'a> {
             return Err(self.refused(status));
         }
         let data = data.or_fail(ErrorCode::Unavailable, "sign-in at the registry")?;
-        let data: Value = serde_json::from_slice(&data)
-            .or_fail(ErrorCode::Invalid, "sign-in at the registry")?;
+        let data: Value =
+            serde_json::from_slice(&data).or_fail(ErrorCode::Invalid, "sign-in at the registry")?;
         let token = data["token"].as_str().or(data["access_token"].as_str());
         self.token.replace(token.map(str::to_owned));
         Ok(())
@@ -202,7 +206,10 @@ impl<'a> Registry<'a> {
         let (code, text) = match status {
             401 | 403 if self.account.is_some() => (
                 ErrorCode::Denied,
-                format!("{registry} does not accept this account for {}", self.reference),
+                format!(
+                    "{registry} does not accept this account for {}",
+                    self.reference
+                ),
             ),
             401 | 403 => (
                 ErrorCode::Denied,
@@ -267,7 +274,10 @@ mod tests {
     fn the_demand_of_a_registry_is_understood() {
         let fields = r#"realm="https://auth.example.org/token",service="example.org""#;
         assert_eq!(value(fields, "service").unwrap(), "example.org");
-        assert_eq!(value(fields, "realm").unwrap(), "https://auth.example.org/token");
+        assert_eq!(
+            value(fields, "realm").unwrap(),
+            "https://auth.example.org/token"
+        );
         assert!(value(fields, "scope").is_none());
         assert_eq!(escape("a b&c"), "a%20b%26c");
     }

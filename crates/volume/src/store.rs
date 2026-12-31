@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use qf_kms::Wrapped;
 use qf_service::{DATA, RUN, store};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
+use rustix::fs::statvfs;
 use serde::{Deserialize, Serialize};
 
 const WHAT: &str = "cannot read the volumes";
@@ -132,6 +133,20 @@ impl Volume {
     #[must_use]
     pub fn is_open(&self) -> bool {
         self.device().exists()
+    }
+
+    /// How much of it is filled, in MiB. Only known while it is open.
+    #[must_use]
+    pub fn filled_mib(&self) -> Option<u64> {
+        // Without the file system, the folder shows the disk of the server.
+        let device = |path: &Path| fs::metadata(path).ok().map(|data| data.dev());
+        let place = self.mount_point();
+        if !self.is_open() || device(&place)? == device(place.parent()?)? {
+            return None;
+        }
+        let disk = statvfs(&place).ok()?;
+        let used = disk.f_blocks.saturating_sub(disk.f_bfree);
+        Some(used.saturating_mul(disk.f_frsize).div_ceil(1024 * 1024))
     }
 
     pub(crate) fn save(&self) -> Result<(), Failure> {

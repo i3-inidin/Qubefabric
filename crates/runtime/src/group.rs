@@ -58,6 +58,15 @@ pub(crate) fn memory(instance: &str) -> Option<u64> {
     Some(bytes.div_ceil(1024 * 1024))
 }
 
+/// Processor time that a run has used, in microseconds.
+pub(crate) fn processor(instance: &str) -> Option<u64> {
+    let text = fs::read_to_string(path(instance).join("cpu.stat")).ok()?;
+    let used = text
+        .lines()
+        .find_map(|line| line.strip_prefix("usage_usec "));
+    used?.trim().parse().ok()
+}
+
 impl EndpointGroup {
     /// The group belonging to this run. It need not exist.
     pub(crate) fn of(instance: &str) -> Self {

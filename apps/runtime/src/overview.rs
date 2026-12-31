@@ -9,12 +9,21 @@ use qf_types::{ErrorCode, Failure, now};
 use qf_volume::Volume;
 use serde_json::{Value, json};
 
-use crate::{fetch, kms, library, logs, secrets, signer, sites, updates};
+use crate::{fetch, kms, library, logs, secrets, signer, sites, updates, usage};
 
 /// Describes everything.
 pub fn describe() -> Result<String, Failure> {
     let confirmed = read()?;
-    let cubes: Vec<Value> = Cube::all()?.iter().map(cube).collect();
+    let present = usage::present();
+    let cubes = Cube::all()?;
+    let cubes: Vec<Value> = cubes
+        .iter()
+        .map(|one| {
+            let mut data = cube(one);
+            data["usage"] = json!(present(one.name()));
+            data
+        })
+        .collect();
     let volumes: Vec<Value> = Volume::all()?.iter().map(volume).collect();
     let connections: Vec<Value> = confirmed
         .connections
@@ -55,6 +64,7 @@ pub fn describe() -> Result<String, Failure> {
         "protected": confirmed.protected,
         "revision": confirmed.revision,
         "halted": halted(),
+        "host": usage::server(),
         "cubes": cubes,
         "volumes": volumes,
         "secrets": secrets::data()?,
@@ -133,6 +143,7 @@ fn volume(volume: &Volume) -> Value {
         "cube": volume.cube.as_str(),
         "name": volume.name.as_str(),
         "sizeMib": volume.size_mib(),
+        "filledMib": volume.filled_mib(),
         "inUse": volume.is_open(),
         "key": key.kms.key,
         "kms": key.kms.address,

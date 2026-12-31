@@ -4,7 +4,7 @@ use qf_service::boot;
 use qf_types::{ErrorCode, Failure};
 
 use crate::cube::{Cube, Lock};
-use crate::group::{is_occupied, memory};
+use crate::group::{is_occupied, memory, processor};
 use crate::process::Process;
 use crate::record::{End, Phase, Record, now};
 use crate::wanted;
@@ -87,6 +87,29 @@ pub fn status(cube: &Cube) -> Result<Report, Failure> {
         memory_limit_mib: record.memory_mib,
         state,
         waiting: wanted::reason(cube),
+    })
+}
+
+/// What a run has used so far.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Consumed {
+    /// Name of the run.
+    pub instance: String,
+    /// Processor time in microseconds.
+    pub microseconds: u64,
+    /// Memory at this moment in MiB.
+    pub memory_mib: u64,
+}
+
+/// What the present run of a Cube uses, or nothing if there is none.
+#[must_use]
+pub fn consumed(cube: &Cube) -> Option<Consumed> {
+    let record = Record::load(cube).ok()??;
+    let instance = cube.instance(record.generation);
+    Some(Consumed {
+        microseconds: processor(&instance)?,
+        memory_mib: memory(&instance)?,
+        instance,
     })
 }
 

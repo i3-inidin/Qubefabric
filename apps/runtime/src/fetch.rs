@@ -212,7 +212,10 @@ fn examine(folder: &Path, order: &[u8]) -> Result<(), Failure> {
         sleep(PAUSE);
     };
     if stopped {
-        return Err(Failure::new(ErrorCode::Conflict, "it was ended by a person"));
+        return Err(Failure::new(
+            ErrorCode::Conflict,
+            "it was ended by a person",
+        ));
     }
     if status.success() {
         return Ok(());

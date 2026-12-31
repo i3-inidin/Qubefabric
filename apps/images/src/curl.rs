@@ -100,13 +100,13 @@ pub fn send(request: &Request<'_>, watch: impl Fn(u64)) -> Result<u16, Failure> 
 /// The value of a header in the last answer.
 pub fn header(to: &Path, name: &str) -> Option<String> {
     let head = fs::read_to_string(head(to)).ok()?;
-    let values = head.lines().filter_map(|line| {
+    let mut values = head.lines().filter_map(|line| {
         let (found, value) = line.split_once(':')?;
         found
             .eq_ignore_ascii_case(name)
             .then(|| value.trim().to_owned())
     });
-    values.last()
+    values.next_back()
 }
 
 fn head(to: &Path) -> std::path::PathBuf {

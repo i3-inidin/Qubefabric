@@ -100,10 +100,7 @@ mod tests {
             ("postgres:18", "docker.io/library/postgres:18"),
             ("acme/app:1", "docker.io/acme/app:1"),
             ("docker://ghcr.io/acme/app", "ghcr.io/acme/app:latest"),
-            (
-                "example.org:5000/app:v1.2_3",
-                "example.org:5000/app:v1.2_3",
-            ),
+            ("example.org:5000/app:v1.2_3", "example.org:5000/app:v1.2_3"),
         ] {
             assert_eq!(Reference::parse(text).unwrap().to_string(), whole);
         }

@@ -16,8 +16,9 @@ use crate::store::{Audit, Journal, Reading};
 pub enum Question {
     /// Stores an entry.
     Record(Entry),
-    /// Checks everything and returns this many of the latest entries.
-    Read(usize),
+    /// Checks everything and returns this many of the latest entries that contain
+    /// this text.
+    Search(usize, String),
     /// All entries about the order of this name.
     Order(String),
     /// Orders whose end was never recorded.
@@ -54,7 +55,7 @@ pub enum Reply {
 pub fn answer(audit: &Audit, caller: Service, question: Question) -> Result<Reply, Failure> {
     match question {
         Question::Record(entry) => audit.record(entry).map(|()| Reply::Recorded),
-        Question::Read(last) => audit.read(last).map(Reply::Reading),
+        Question::Search(last, find) => audit.search(last, &find).map(Reply::Reading),
         Question::Order(name) => audit.order(&name).map(Reply::Order),
         Question::Unfinished => audit.unfinished().map(Reply::Unfinished),
         Question::Probe => audit.probe().map(|()| Reply::Writable),
@@ -75,8 +76,8 @@ impl Journal for Writer {
         }
     }
 
-    fn read(&self, last: usize) -> Result<Reading, Failure> {
-        match call(Service::Audit, &Question::Read(last))? {
+    fn search(&self, last: usize, find: &str) -> Result<Reading, Failure> {
+        match call(Service::Audit, &Question::Search(last, find.to_owned()))? {
             Reply::Reading(reading) => Ok(reading),
             _ => Err(unexpected()),
         }

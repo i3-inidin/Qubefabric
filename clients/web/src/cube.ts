@@ -1,13 +1,16 @@
 // One Cube: what it does, what it says, and what can be done with it.
 
+import { course } from "./chart.js";
 import { short, size } from "./format.js";
 import { give } from "./orders.js";
 import { detail, state } from "./overview.js";
-import { button, element, facts, notice, section, table, tell } from "./page.js";
+import { button, element, facts, field, notice, section, table, tell } from "./page.js";
 import { type Cube, type Overview, text } from "./server.js";
 
 /** Lines of output on the page. */
-const LINES = 200;
+const LINES = 500;
+/** New output is read after so many milliseconds. */
+const PAUSE = 2000;
 
 function digest(name: string | null | undefined): HTMLElement | null {
   return name ? element("code", { title: name }, short(name)) : null;
@@ -52,15 +55,71 @@ function actions(cube: Cube, stock: string, refresh: () => void): HTMLElement {
   );
 }
 
+/** The output on the page. It stays while the rest of the page is renewed. */
+let present: { cube: string; whole: HTMLElement; restore: () => void } | undefined;
+
+/** The output. It goes on by itself, unless somebody reads further up. */
 function output(cube: Cube): HTMLElement {
-  const words = element("pre", { class: "output", tabindex: 0 }, "");
-  const load = async () => {
-    const said = await text({ ask: "output", cube: cube.name, last: LINES });
-    words.textContent = said || "It has not written anything yet.";
-    words.scrollTop = words.scrollHeight;
+  if (present?.cube === cube.name) {
+    requestAnimationFrame(present.restore);
+    return present.whole;
+  }
+  const words = element("pre", { class: "output", tabindex: 0 }, "Reading …");
+  const find = field("Search", { type: "search", placeholder: "for example error" });
+  let place = 0;
+  let atEnd = true;
+  let latest = 0;
+  const restore = () => {
+    words.scrollTop = atEnd ? words.scrollHeight : place;
   };
-  load().catch(tell);
-  return section("Output", button("Read again", load, "plain"), words);
+  words.addEventListener("scroll", () => {
+    place = words.scrollTop;
+    atEnd = place + words.clientHeight >= words.scrollHeight - 30;
+  });
+  const load = async () => {
+    latest += 1;
+    const mine = latest;
+    const wanted = find.input.value.trim();
+    const said = await text({ ask: "output", cube: cube.name, last: LINES, find: wanted });
+    const nothing = wanted
+      ? "Nothing of what is kept contains this."
+      : "It has not written anything yet.";
+    const next = said || nothing;
+    const reading = !atEnd || !getSelection()?.isCollapsed;
+    if (mine !== latest || reading || next === words.textContent) return;
+    words.textContent = next;
+    restore();
+  };
+  find.input.addEventListener("change", () => {
+    find.input.defaultValue = find.input.value;
+    // After another search, the place somebody was reading means nothing.
+    atEnd = true;
+    load().catch(tell);
+  });
+  const whole = section(
+    "Output",
+    element("div", { class: "fields" }, find.whole),
+    words,
+    element(
+      "p",
+      { class: "hint" },
+      `The latest ${LINES} lines. New ones appear by themselves while you are at the end.`,
+    ),
+  );
+  const mine = { cube: cube.name, whole, restore };
+  present = mine;
+  const follow = async () => {
+    do {
+      if (!document.hidden) await load();
+      await new Promise((done) => setTimeout(done, PAUSE));
+    } while (whole.isConnected && present === mine);
+  };
+  follow()
+    .catch(tell)
+    .finally(() => {
+      if (present === mine) present = undefined;
+    });
+  return whole;
 }
 
 /** The page. */
@@ -77,7 +136,13 @@ export function cubePage(name: string, overview: Overview, refresh: () => void):
     );
   const own = volumes
     .filter((volume) => volume.cube === name)
-    .map((volume) => [volume.name, size(volume.sizeMib), volume.inUse ? "in use" : "closed"]);
+    .map((volume) => [
+      volume.name,
+      volume.filledMib === null
+        ? size(volume.sizeMib)
+        : `${size(volume.filledMib)} of ${size(volume.sizeMib)}`,
+      volume.inUse ? "in use" : "closed",
+    ]);
   return [
     element("div", { class: "title" }, element("h1", {}, name), state(cube)),
     cube.waiting ? notice("warn", element("pre", {}, cube.waiting)) : "",
@@ -97,6 +162,7 @@ export function cubePage(name: string, overview: Overview, refresh: () => void):
       ]),
     ),
     output(cube),
+    section("Use", course(name, cube.memoryLimitMib)),
     section(
       "Connections",
       table(["", "Cube", "Port"], links, "No connection is allowed."),

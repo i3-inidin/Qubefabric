@@ -1,5 +1,6 @@
 // The first page: how the server and all Cubes are doing.
 import { duration, size } from "./format.js";
+import { course } from "./chart.js";
 import { badge, element, notice, section, table } from "./page.js";
 import { hints } from "./updates.js";
 const TONES = {
@@ -18,11 +19,7 @@ export function state(cube) {
 /** What else is to say about it, in one line. */
 export function detail(cube) {
     if (cube.state === "running") {
-        const parts = [`for ${duration(cube.seconds ?? 0)}`];
-        if (cube.memoryMib != null) {
-            parts.push(`${size(cube.memoryMib)} of ${size(cube.memoryLimitMib ?? 0)} memory`);
-        }
-        return parts.join(", ");
+        return `for ${duration(cube.seconds ?? 0)}`;
     }
     return cube.waiting ?? cube.detail ?? "";
 }
@@ -61,6 +58,47 @@ export function warnings({ server }) {
     }
     return all;
 }
+/** One number with its name, and a bar if it has a limit. */
+function tile(name, value, about, part) {
+    const bar = part === undefined
+        ? null
+        : element("meter", { min: 0, max: 1, high: 0.8, value: part, "aria-label": name });
+    return element("div", { class: "tile" }, element("span", { class: "quiet" }, name), element("strong", {}, value), bar, element("span", { class: "hint" }, about));
+}
+function host({ server }) {
+    const { host, cubes } = server;
+    const running = cubes.filter((cube) => cube.state === "running").length;
+    const tiles = [
+        tile("Cubes", `${running} running`, `${cubes.length} in all`),
+        host.cpuPercent === null
+            ? tile("Processor", "…", `${host.cores} cores`)
+            : tile("Processor", `${host.cpuPercent} %`, `of ${host.cores} cores`, host.cpuPercent / 100),
+    ];
+    if (host.memoryMib !== null) {
+        const { memoryMib: used, memoryTotalMib: total } = host;
+        tiles.push(tile("Memory", size(used), `of ${size(total)}`, used / total));
+    }
+    if (host.diskFreeMib !== null && host.diskTotalMib) {
+        const { diskFreeMib: free, diskTotalMib: total } = host;
+        tiles.push(tile("Disk", `${size(free)} free`, `of ${size(total)}`, 1 - free / total));
+    }
+    const about = [
+        host.system,
+        host.version && `Qubefabric version ${host.version}`,
+        host.seconds !== null && `started ${duration(host.seconds)} ago`,
+    ];
+    return section(host.name ?? "This server", element("div", { class: "tiles" }, ...tiles), element("p", { class: "quiet" }, about.filter(Boolean).join(", ")), course(null, host.memoryTotalMib));
+}
+/** Processor and memory of a Cube, in two cells of a table. */
+function used(cube) {
+    const memory = cube.usage?.memoryMib ?? cube.memoryMib;
+    if (cube.state !== "running")
+        return [null, null];
+    return [
+        cube.usage ? `${cube.usage.cpuPercent} %` : "…",
+        memory == null ? "…" : `${size(memory)} of ${size(cube.memoryLimitMib ?? 0)}`,
+    ];
+}
 /** The page. */
 export function overviewPage(overview) {
     const { cubes } = overview.server;
@@ -68,11 +106,13 @@ export function overviewPage(overview) {
     const rows = sorted.map((cube) => [
         element("a", { href: `#cube/${cube.name}`, class: "name" }, cube.name),
         state(cube),
+        ...used(cube),
         detail(cube),
     ]);
     return [
         ...warnings(overview),
         ...hints(overview),
-        section("Cubes", element("a", { href: "#create", class: "button" }, "New Cube"), table(["Name", "State", ""], rows, "No Cube has been started here yet.")),
+        section("Cubes", element("a", { href: "#create", class: "button" }, "New Cube"), table(["Name", "State", "Processor", "Memory", ""], rows, "No Cube has been started here yet.")),
+        host(overview),
     ];
 }

@@ -158,18 +158,21 @@ fn note_file(cube: &Cube) -> PathBuf {
 }
 
 /// The latest lines of what the Cube has written to its output, over all runs.
+/// With a text to find, only lines that contain it in any spelling.
 ///
 /// # Errors
 ///
 /// Fails if the files cannot be read.
-pub fn output(cube: &Cube, last: usize) -> Result<String, Failure> {
+pub fn output(cube: &Cube, last: usize, find: &str) -> Result<String, Failure> {
     let mut data = Vec::new();
     for path in [cube.older_log_file(), cube.log_file()] {
         let part = end_of(&path);
         data.extend(part.or_fail(ErrorCode::Unavailable, "cannot read the output")?);
     }
     let text = String::from_utf8_lossy(&data);
-    let lines: Vec<&str> = text.lines().collect();
+    let find = find.to_lowercase();
+    let fits = |line: &&str| find.is_empty() || line.to_lowercase().contains(&find);
+    let lines: Vec<&str> = text.lines().filter(fits).collect();
     Ok(lines[lines.len().saturating_sub(last)..].join("\n"))
 }
 

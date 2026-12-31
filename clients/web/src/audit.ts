@@ -1,7 +1,7 @@
 // Who did what, and when.
 
 import { moment } from "./format.js";
-import { badge, button, element, notice, table, tell } from "./page.js";
+import { badge, button, element, field, notice, table, tell } from "./page.js";
 import { data } from "./server.js";
 
 /** The latest entries, newest first. */
@@ -25,9 +25,10 @@ const FIRST = 50;
 
 /** The page. */
 export function auditPage(): Node[] {
+  const find = field("Search", { type: "search", placeholder: "for example a name" });
   const list = element("div", {}, element("p", { class: "quiet" }, "Reading …"));
   const load = async (last: number) => {
-    const reading = await data<Reading>({ ask: "entries", last });
+    const reading = await data<Reading>({ ask: "entries", last, find: find.input.value.trim() });
     const rows = reading.lines.map(({ time, entry }) => [
       element("time", {}, moment(time)),
       entry.actor,
@@ -39,17 +40,18 @@ export function auditPage(): Node[] {
     const damage = reading.damage.length
       ? notice("bad", `The audit was damaged or changed: ${reading.damage.join(", ")}`)
       : notice("good", `${reading.total} entries, complete.`);
-    const more = last < 1000 && reading.total > last;
+    const more = last < 1000 && rows.length === last;
     list.replaceChildren(
       damage,
-      table(["Time", "Who", "What", "Where", "Result", ""], rows, "Nothing has happened yet."),
+      table(["Time", "Who", "What", "Where", "Result", ""], rows, "There is no such entry."),
       more ? button("Show more", () => load(1000), "plain") : "",
     );
   };
+  find.input.addEventListener("change", () => load(FIRST).catch(tell));
   load(FIRST).catch(tell);
   return [
     element("div", { class: "title" }, element("h1", {}, "Audit")),
-    button("Read again", () => load(FIRST), "plain"),
+    element("div", { class: "fields" }, find.whole, button("Read again", () => load(FIRST), "plain")),
     list,
   ];
 }

@@ -102,6 +102,22 @@ await step("its page shows state and output", async () => {
   await page.sees("hello page, good morning, 32 letters");
   await page.picture(join(pictures, "cube.png"));
 });
+await step("its output can be searched", async () => {
+  await page.fill("Search", "NOWHERE");
+  await page.sees("Nothing of what is kept contains this.");
+  await page.fill("Search", "HELLO page");
+  await page.sees("hello page, good morning, 32 letters");
+});
+await step("what it uses is measured", async () => {
+  await visit("");
+  await page.sees("Qubefabric version");
+  await page.sees("free");
+  // The first average is there after a minute.
+  await page.sees("of 256 MiB");
+  await page.picture(join(pictures, "overview.png"));
+  await visit("cube/page");
+  await page.sees("Last 24 hours");
+});
 await step("a connection is allowed", async () => {
   await visit("connections");
   await page.fill("From", "page");
@@ -170,7 +186,7 @@ await step("a new version is ordered", async () => {
   // Its program does not react to the signal.
   await confirm("Confirm", "its time is up and it still runs");
   // The page of the Cube follows by itself. Going on before that would be undone.
-  await page.sees("Read again");
+  await page.sees("Output");
 });
 await step("the first page and the page for updates say so", async () => {
   await visit("");
@@ -225,6 +241,10 @@ await step("the audit shows all of it", async () => {
   await visit("audit");
   await page.sees("entries, complete.");
   await page.sees("force-end");
+  await page.fill("Search", "trust-nobody");
+  await page.sees("There is no such entry.");
+  await page.fill("Search", "Accept-Image");
+  await page.sees("accept-image");
   await page.picture(join(pictures, "audit.png"));
 });
 for (const [place, words] of [["images", "Trusted image keys"], ["storage", "Key management service"], ["account", "laptop"]]) {

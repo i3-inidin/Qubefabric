@@ -121,10 +121,10 @@ async function show() {
 }
 /** Whether somebody is doing something that a new page would undo. */
 function busy() {
-    if (document.hidden || document.querySelector("dialog, details[open]"))
+    if (document.hidden || document.querySelector("dialog, details[open], figure:hover"))
         return true;
     const here = document.activeElement;
-    if (here?.matches("input, textarea, select, pre") || !getSelection()?.isCollapsed)
+    if (here?.matches("input, textarea, select, pre, svg") || !getSelection()?.isCollapsed)
         return true;
     const texts = [...document.querySelectorAll("input, textarea")];
     return texts.some((one) => one.value !== one.defaultValue || one.checked !== one.defaultChecked);

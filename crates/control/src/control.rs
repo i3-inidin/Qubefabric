@@ -155,9 +155,9 @@ impl<E: Executor, J: Journal> Control<E, J> {
             Command::Activate { role, minutes } => self.activate(caller, &role, minutes),
             Command::Status { cube } => self.look(&["status", name(&cube)?]),
             Command::Manifest { cube } => self.look(&["manifest", name(&cube)?]),
-            Command::Output { cube, last } => {
+            Command::Output { cube, last, find } => {
                 let last = last.min(MOST_LINES).to_string();
-                self.look(&["output", name(&cube)?, &last])
+                self.look(&["output", name(&cube)?, &last, &find])
             }
             Command::TrustedKeys => self.look(&["trusted"]),
             Command::Connections => self.look(&["connections"]),
@@ -176,7 +176,14 @@ impl<E: Executor, J: Journal> Control<E, J> {
                 let data = self.data(&["image", &folder])?;
                 Ok(Reply::Data { data })
             }
-            Command::Entries { last } => self.entries(last),
+            Command::Usage { cube } => {
+                let data = match &cube {
+                    Some(cube) => self.data(&["usage", name(cube)?])?,
+                    None => self.data(&["usage"])?,
+                };
+                Ok(Reply::Data { data })
+            }
+            Command::Entries { last, find } => self.entries(last, &find),
             Command::Audit { last } => {
                 let last = usize::try_from(last.min(1000)).unwrap_or(1000);
                 Ok(done(views::audit(&self.journal.read(last)?)))

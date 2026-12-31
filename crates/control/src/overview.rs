@@ -50,10 +50,10 @@ impl<E: Executor, J: Journal> Control<E, J> {
         })
     }
 
-    /// The latest entries of the audit, the newest first.
-    pub(crate) fn entries(&self, last: u32) -> Result<Reply, Failure> {
+    /// The latest entries of the audit with a text, the newest first.
+    pub(crate) fn entries(&self, last: u32, find: &str) -> Result<Reply, Failure> {
         let last = usize::try_from(last.min(1000)).unwrap_or(1000);
-        let mut reading = self.journal.read(last)?;
+        let mut reading = self.journal.search(last, find)?;
         reading.lines.reverse();
         let data = serde_json::to_value(&reading).or_fail(ErrorCode::Invalid, "audit")?;
         Ok(Reply::Data { data })

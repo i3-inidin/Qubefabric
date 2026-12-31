@@ -27,7 +27,16 @@ pub trait Journal: Send + Sync {
     /// # Errors
     ///
     /// Fails if the files cannot be read. Damage is part of the answer instead.
-    fn read(&self, last: usize) -> Result<Reading, Failure>;
+    fn read(&self, last: usize) -> Result<Reading, Failure> {
+        self.search(last, "")
+    }
+
+    /// The same, but only entries that contain a text in any spelling.
+    ///
+    /// # Errors
+    ///
+    /// Fails like [`read`](Self::read).
+    fn search(&self, last: usize, find: &str) -> Result<Reading, Failure>;
 
     /// All entries about the order of this name, oldest first.
     ///
@@ -232,8 +241,12 @@ impl Journal for Audit {
         Ok(())
     }
 
-    fn read(&self, last: usize) -> Result<Reading, Failure> {
+    fn search(&self, last: usize, find: &str) -> Result<Reading, Failure> {
         let mut reading = self.everything()?;
+        let find = find.to_lowercase();
+        if !find.is_empty() {
+            reading.lines.retain(|line| line.entry.contains(&find));
+        }
         let older = reading.lines.len().saturating_sub(last);
         reading.lines.drain(..older);
         // One fault can have many consequences. The first ones tell enough.

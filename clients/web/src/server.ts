@@ -116,6 +116,7 @@ export interface Overview {
     protected: boolean;
     revision: number;
     halted: string | null;
+    host: Host;
     cubes: Cube[];
     volumes: Volume[];
     secrets: Secret[];
@@ -157,6 +158,28 @@ export interface Update {
   urgent: boolean;
 }
 
+/** What is used at the moment. */
+export interface Usage {
+  /** For a Cube 100 is one core, for the server all of them. */
+  cpuPercent: number;
+  memoryMib: number;
+}
+
+/** The server itself. */
+export interface Host {
+  name: string | null;
+  system: string | null;
+  kernel: string | null;
+  version: string | null;
+  seconds: number | null;
+  cores: number;
+  cpuPercent: number | null;
+  memoryMib: number | null;
+  memoryTotalMib: number;
+  diskFreeMib: number | null;
+  diskTotalMib: number | null;
+}
+
 /** One Cube. What is unknown is missing. */
 export interface Cube {
   name: string;
@@ -174,6 +197,7 @@ export interface Cube {
   memoryMib?: number | null;
   seconds?: number;
   supervised?: boolean;
+  usage?: Usage | null;
 }
 
 /** An image that this server has fetched. */
@@ -206,6 +230,8 @@ export interface Volume {
   cube: string;
   name: string;
   sizeMib: number;
+  /** Known while it is in use. */
+  filledMib: number | null;
   inUse: boolean;
   key: string;
   kms: string;

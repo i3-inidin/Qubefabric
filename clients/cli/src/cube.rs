@@ -79,7 +79,8 @@ fn log(cube: &str, count: &str) -> Action {
         |_| Action::Refuse("the count must be a number".to_owned()),
         |last| {
             let cube = cube.to_owned();
-            Action::Ask(Command::Output { cube, last })
+            let find = String::new();
+            Action::Ask(Command::Output { cube, last, find })
         },
     )
 }

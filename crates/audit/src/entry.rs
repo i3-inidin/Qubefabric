@@ -36,6 +36,15 @@ pub struct Entry {
     pub detail: String,
 }
 
+impl Entry {
+    /// Whether one of its texts contains this one, given in lowercase.
+    pub(crate) fn contains(&self, find: &str) -> bool {
+        let texts = [&self.actor, &self.action, &self.target, &self.detail];
+        let mut texts = texts.into_iter();
+        texts.any(|text| text.to_lowercase().contains(find))
+    }
+}
+
 /// An entry with its place in the chain.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

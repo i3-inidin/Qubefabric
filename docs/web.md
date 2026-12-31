@@ -91,6 +91,18 @@ More about it is explained in [trust](trust.md#images-that-the-server-fetches).
 Passwords are stored under **Storage**, or while a Cube is described. They are
 never shown again.
 
+## What is going on
+
+| Page | What it shows |
+|---|---|
+| Cubes | All Cubes with what they use, and processor, memory and disk of the server |
+| Page of a Cube | The same for this Cube, and its output. New lines appear by themselves |
+| Audit | Who did what, with a search over all entries |
+
+The charts show averages of one minute for up to 24 hours. They are kept in memory, so
+they begin anew after a restart of the server. For a Cube, 100 % of the processor is one
+core. The search in the output covers the latest 2 MiB that a Cube has written.
+
 Pages renew themselves every few seconds, unless you are filling something in.
 
 ## Limits

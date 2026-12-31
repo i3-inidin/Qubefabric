@@ -25,6 +25,7 @@ mod signer;
 mod sites;
 mod tell;
 mod updates;
+mod usage;
 mod volumes;
 
 use std::io::{Read, Write};
@@ -193,14 +194,19 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["image-cancel"] => say(&fetch::cancel()?),
         ["image-accept", image] => say(&library::accept(image)?),
         ["image-remove", image] => say(&library::remove(image)?),
-        ["output", name, last] => {
+        ["usage"] => say(&usage::course(None).to_string()),
+        ["usage", name] => say(&usage::course(Some(cube(name)?.name())).to_string()),
+        ["output", name, last, find] => {
             let last = last
                 .parse()
                 .or_fail(ErrorCode::Invalid, "number of lines")?;
-            say(&output(&cube(name)?, last)?)
+            say(&output(&cube(name)?, last, find)?)
         }
         ["gateway"] => keep_gateway(admit_gateway).map(|()| ExitCode::SUCCESS),
-        ["watch"] => watch(Arc::new(logs::Disk)).map(|()| ExitCode::SUCCESS),
+        ["watch"] => {
+            std::thread::spawn(usage::keep);
+            watch(Arc::new(logs::Disk)).map(|()| ExitCode::SUCCESS)
+        }
         ["resume", name] => {
             sites::prepare(cube(name)?.name())?;
             let instance = resume(&cube(name)?, &trust()?, &Vault, |instance| {

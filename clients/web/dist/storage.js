@@ -34,10 +34,10 @@ function kms(overview, refresh) {
 export function storagePage(overview, refresh) {
     const { volumes, logs } = overview.server;
     const change = (order, title) => () => give(order, title).then(refresh);
-    const data = volumes.map(({ cube, name, sizeMib, inUse, key }) => [
+    const data = volumes.map(({ cube, name, sizeMib, filledMib, inUse, key }) => [
         cube,
         name,
-        size(sizeMib),
+        filledMib === null ? size(sizeMib) : `${size(filledMib)} of ${size(sizeMib)}`,
         inUse ? "in use" : "closed",
         key,
         inUse

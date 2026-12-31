@@ -57,10 +57,10 @@ export function storagePage(overview: Overview, refresh: () => void): Node[] {
   const { volumes, logs } = overview.server;
   const change = (order: { order: string; [field: string]: unknown }, title: string) => () =>
     give(order, title).then(refresh);
-  const data = volumes.map(({ cube, name, sizeMib, inUse, key }) => [
+  const data = volumes.map(({ cube, name, sizeMib, filledMib, inUse, key }) => [
     cube,
     name,
-    size(sizeMib),
+    filledMib === null ? size(sizeMib) : `${size(filledMib)} of ${size(sizeMib)}`,
     inUse ? "in use" : "closed",
     key,
     inUse
