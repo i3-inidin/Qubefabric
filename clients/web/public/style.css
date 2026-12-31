@@ -62,21 +62,25 @@ nav {
 }
 
 nav a,
+.me,
 .brand {
   color: var(--ink);
   text-decoration: none;
 }
 
-nav a {
+nav a,
+.me {
   padding: 0.35rem 0.8rem;
   border-radius: 0.5rem;
 }
 
-nav a:hover {
+nav a:hover,
+.me:hover {
   background: var(--ground);
 }
 
-nav a[aria-current] {
+nav a[aria-current],
+.me[aria-current] {
   background: var(--good-ground);
   color: var(--good);
 }
@@ -332,6 +336,12 @@ main > .buttons,
 .left {
   justify-content: flex-start;
   margin: 1rem 0;
+}
+
+/* A choice and its button in one line of a table. */
+td .buttons {
+  flex-wrap: nowrap;
+  margin: 0;
 }
 
 label {

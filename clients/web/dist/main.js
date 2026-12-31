@@ -24,7 +24,6 @@ const PAGES = [
     ["alerts", "Alerts"],
     ["updates", "Updates"],
     ["audit", "Audit"],
-    ["account", "Account"],
 ];
 /** Pages look again by themselves after so many milliseconds. */
 const INTERVAL = 5000;
@@ -32,6 +31,8 @@ const INTERVAL = 5000;
 const CALM = ["create", "change", "audit"];
 let shown = 0;
 let earlier = "";
+/** Somebody has chosen something on this page. */
+let touched = false;
 function place() {
     return decodeURIComponent(location.hash.slice(1)).split("/");
 }
@@ -47,8 +48,14 @@ async function leave() {
 function frame(page, overview, content) {
     const here = ["cube", "create", "change"].includes(page) ? "" : page;
     const links = PAGES.map(([target, label]) => element("a", { href: `#${target}`, ...(target === here ? { "aria-current": "page" } : {}) }, label));
+    touched = false;
     const parts = [
-        element("header", {}, element("a", { href: "#", class: "brand" }, element("img", { src: "/icon.svg", alt: "" }), "Qubefabric"), element("nav", { "aria-label": "Pages" }, ...links), overview ? activeRoles(overview, () => void show()) : null, element("a", { href: "#account", class: "quiet" }, overview?.me.account)),
+        element("header", {}, element("a", { href: "#", class: "brand" }, element("img", { src: "/icon.svg", alt: "" }), "Qubefabric"), element("nav", { "aria-label": "Pages" }, ...links), overview ? activeRoles(overview, () => void show()) : null, element("a", {
+            href: "#account",
+            class: "me",
+            title: "Your account",
+            ...(page === "account" ? { "aria-current": "page" } : {}),
+        }, overview?.me.account)),
         element("main", {}, ...content),
         element("footer", { class: "quiet" }, "Prototype, not released for operation."),
     ];
@@ -129,7 +136,7 @@ async function show() {
 }
 /** Whether somebody is doing something that a new page would undo. */
 function busy() {
-    if (document.hidden || document.querySelector("dialog, details[open], figure:hover"))
+    if (touched || document.hidden || document.querySelector("dialog, details[open], figure:hover"))
         return true;
     const here = document.activeElement;
     if (here?.matches("input, textarea, select, pre, svg") || !getSelection()?.isCollapsed)
@@ -164,6 +171,9 @@ informWith((error) => {
     message.append(button("Close", () => message.remove(), "plain"));
     document.querySelector(".toast")?.remove();
     document.body.append(message);
+});
+document.addEventListener("change", () => {
+    touched = true;
 });
 async function start() {
     const code = location.hash.match(/^#invite=([0-9a-z]+)$/i)?.[1];

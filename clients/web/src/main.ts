@@ -26,7 +26,6 @@ const PAGES: [string, string][] = [
   ["alerts", "Alerts"],
   ["updates", "Updates"],
   ["audit", "Audit"],
-  ["account", "Account"],
 ];
 /** Pages look again by themselves after so many milliseconds. */
 const INTERVAL = 5000;
@@ -35,6 +34,8 @@ const CALM = ["create", "change", "audit"];
 
 let shown = 0;
 let earlier = "";
+/** Somebody has chosen something on this page. */
+let touched = false;
 
 function place(): string[] {
   return decodeURIComponent(location.hash.slice(1)).split("/");
@@ -60,6 +61,7 @@ function frame(page: string, overview: Overview | null, content: Node[]): void {
       label,
     ),
   );
+  touched = false;
   const parts = [
     element(
       "header",
@@ -67,7 +69,16 @@ function frame(page: string, overview: Overview | null, content: Node[]): void {
       element("a", { href: "#", class: "brand" }, element("img", { src: "/icon.svg", alt: "" }), "Qubefabric"),
       element("nav", { "aria-label": "Pages" }, ...links),
       overview ? activeRoles(overview, () => void show()) : null,
-      element("a", { href: "#account", class: "quiet" }, overview?.me.account),
+      element(
+        "a",
+        {
+          href: "#account",
+          class: "me",
+          title: "Your account",
+          ...(page === "account" ? { "aria-current": "page" } : {}),
+        },
+        overview?.me.account,
+      ),
     ),
     element("main", {}, ...content),
     element("footer", { class: "quiet" }, "Prototype, not released for operation."),
@@ -143,7 +154,7 @@ async function show(): Promise<void> {
 
 /** Whether somebody is doing something that a new page would undo. */
 function busy(): boolean {
-  if (document.hidden || document.querySelector("dialog, details[open], figure:hover")) return true;
+  if (touched || document.hidden || document.querySelector("dialog, details[open], figure:hover")) return true;
   const here = document.activeElement;
   if (here?.matches("input, textarea, select, pre, svg") || !getSelection()?.isCollapsed) return true;
   const texts = [...document.querySelectorAll<HTMLInputElement>("input, textarea")];
@@ -178,6 +189,10 @@ informWith((error) => {
   message.append(button("Close", () => message.remove(), "plain"));
   document.querySelector(".toast")?.remove();
   document.body.append(message);
+});
+
+document.addEventListener("change", () => {
+  touched = true;
 });
 
 async function start(): Promise<void> {

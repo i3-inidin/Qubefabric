@@ -239,6 +239,20 @@ await step("everything is backed up", async () => {
   await page.picture(join(pictures, "backups.png"));
   await visit("cube/page");
 });
+await step("somebody is told when something is wrong", async () => {
+  await visit("alerts");
+  await page.sees("Nobody yet.");
+  await page.fill("Mail server", "smtps://mail.example.org");
+  await page.fill("Sender", "server@example.org");
+  await page.fill("Receivers", "kim@example.org");
+  await page.press("Look at what will happen");
+  await confirm("Confirm", "problems are told to");
+  await page.sees("none was needed yet");
+  await page.picture(join(pictures, "alerts.png"));
+  await page.press("No more alerts");
+  await confirm("Confirm", "nobody outside is told any more");
+  await visit("cube/page");
+});
 await step("it is deleted", async () => {
   await page.press("Delete");
   await page.press("Activate data-deletion for 60 minutes");
