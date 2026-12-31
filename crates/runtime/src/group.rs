@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use qf_types::{ErrorCode, Failure, OrFail};
 
+use crate::allowance::Allowance;
 use crate::post::Kind;
 use crate::spec::cgroup;
 
@@ -21,8 +22,9 @@ const PATIENCE: Duration = Duration::from_secs(2);
 
 /// Limits of an endpoint. Enough for as many connections as it may have.
 const ENDPOINT: [(&str, &str); 2] = [("memory.max", "268435456"), ("pids.max", "2200")];
-/// The same for the gateway to the internet, which serves all Cubes.
-const GATEWAY: [(&str, &str); 2] = [("memory.max", "1073741824"), ("pids.max", "4400")];
+/// The same for the gateway to the internet, which serves all Cubes. A person decides
+/// about the rest.
+const GATEWAY: [(&str, &str); 1] = [("pids.max", "4400")];
 
 /// The resource group of the endpoint of one run.
 pub(crate) struct EndpointGroup(PathBuf);
@@ -81,19 +83,31 @@ impl EndpointGroup {
         let create = || {
             fs::create_dir(&self.0)?;
             let limits = match kind {
-                Kind::Cube(..) => ENDPOINT,
-                Kind::Gateway => GATEWAY,
+                Kind::Cube(..) => &ENDPOINT[..],
+                Kind::Gateway => &GATEWAY[..],
             };
             for (name, value) in limits {
                 fs::write(self.0.join(name), value)?;
             }
             if matches!(kind, Kind::Gateway) {
+                for (name, value) in Allowance::present().files() {
+                    fs::write(self.0.join(name), value)?;
+                }
                 return Ok(());
             }
             let time = fs::read_to_string(path(instance).join("cpu.max"))?;
             fs::write(self.0.join("cpu.max"), share(&time))
         };
         create().or_fail(ErrorCode::Unavailable, "cannot limit the endpoint")
+    }
+
+    /// Changes limits while it is in use.
+    pub(crate) fn limit(&self, limits: &[(&str, String)]) -> Result<(), Failure> {
+        for (name, value) in limits {
+            fs::write(self.0.join(name), value)
+                .or_fail(ErrorCode::Unavailable, "cannot change the limits")?;
+        }
+        Ok(())
     }
 
     /// Puts a process into it. Everything it starts later belongs to it as well.

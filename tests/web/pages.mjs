@@ -1,14 +1,26 @@
 // A person uses the web interface. Called by tests/cube/web.sh with the address
 // of an invitation, the folder of an image, a folder for pictures, a certificate
-// with its key, without the end of their names, and a folder for backups.
+// with its key, without the end of their names, and a folder that does not exist yet.
+import { request } from "node:https";
 import { join } from "node:path";
-import { Page } from "./browser.mjs";
+import { Page, eventually } from "./browser.mjs";
 
-const [invitation, images, pictures, proof, backups] = process.argv.slice(2);
+const [invitation, images, pictures, proof, storage] = process.argv.slice(2);
 const BUSYBOX =
   "mirror.gcr.io/library/busybox@sha256:3c6ae8008e2c2eedd141725c30b20d9c36b026eb796688f88205845ef17aa213";
 const page = await Page.start();
 let failed = 0;
+
+/** The page that a visitor of this website gets. */
+const visitor = (name) =>
+  new Promise((done, fail) => {
+    const options = { host: "127.0.0.1", port: 443, servername: name, headers: { host: name }, rejectUnauthorized: false };
+    const call = request(options, (answer) => {
+      let text = "";
+      answer.on("data", (part) => (text += part)).on("end", () => done(text));
+    });
+    call.on("error", fail).end();
+  });
 
 /** What follows needs what went wrong. Waiting for all of it takes too long. */
 const ENOUGH = 3;
@@ -27,6 +39,13 @@ async function step(name, work) {
   }
 }
 const visit = (place) => page.run((hash) => void (location.hash = hash), place);
+/** Leads from a template to its image, up to the third step. */
+const fetched = async () => {
+  await page.press("Fetch it");
+  await confirm("Confirm", "is being fetched");
+  await page.press("Look and accept", 180_000);
+  await confirm("Confirm with passkey", "is accepted");
+};
 const confirm = async (button, answer) => {
   await page.press(button);
   await page.sees(answer, 60_000);
@@ -138,7 +157,7 @@ await step("it is withdrawn", async () => {
   await page.sees("No connection is allowed.");
 });
 await step("a way to the internet is allowed", async () => {
-  await visit("internet");
+  await visit("egress");
   await page.sees("Every Cube is cut off from the internet.");
   await page.fill("Cube", "page");
   await page.fill("Target", "example.org:443");
@@ -148,6 +167,7 @@ await step("a way to the internet is allowed", async () => {
   await page.sees("Withdraw");
 });
 await step("a port is opened", async () => {
+  await visit("ingress");
   await page.fill("Port of this server", "8081");
   await page.fill("Leads to the Cube", "page");
   await page.fill("Port of the Cube", "8080");
@@ -169,12 +189,13 @@ await step("a website is published", async () => {
   await page.picture(join(pictures, "internet.png"));
 });
 await step("all of it is taken back", async () => {
-  await page.press("Withdraw");
-  await confirm("Confirm", "no longer");
   await page.press("Remove");
   await confirm("Confirm", "no longer published");
   await page.press("Close");
   await confirm("Confirm", "is closed");
+  await visit("egress");
+  await page.press("Withdraw");
+  await confirm("Confirm", "no longer");
   await page.sees("Every Cube is cut off from the internet.");
 });
 await step("a new version is ordered", async () => {
@@ -229,10 +250,19 @@ await step("one button starts it again as it was", async () => {
   await confirm("Confirm with passkey", "has ended");
   await page.sees("Delete");
 });
-await step("everything is backed up", async () => {
+await step("a folder for backups and logs is chosen", async () => {
   await visit("backups");
   await page.sees("No backups are made yet.");
-  await page.fill("Folder on another disk", backups);
+  await page.sees("/srv/qubefabric-data");
+  await page.press("Choose another folder");
+  await page.fill("Full path of the folder", storage);
+  await page.press("Use this folder");
+  await page.sees("the folder is not there yet");
+  await confirm("Confirm", "backups and logs get their places in");
+  await page.sees(`It is created in ${storage}`);
+});
+await step("everything is backed up", async () => {
+  await page.fill("Name of the folder", "daily");
   await page.press("Look at what will happen");
   await page.sees("every day at 02:30");
   await confirm("Confirm", "a backup is made every day at 02:30");
@@ -281,6 +311,83 @@ await step("then its secret is not needed any more", async () => {
   await confirm("Confirm with passkey", "the secret password was deleted");
   await page.sees("There are no secrets.");
 });
+await step("ingress is set up in three steps", async () => {
+  await visit("ingress");
+  await page.sees("Set up ingress");
+  await page.picture(join(pictures, "ingress-steps.png"));
+  await fetched();
+  await page.press("Start ingress");
+  await confirm("Confirm", "cube ingress is running as ingress-1");
+  await page.sees("Visits and messages");
+});
+await step("a web server comes from a template", async () => {
+  await visit("create");
+  await page.sees("PostgreSQL");
+  await page.picture(join(pictures, "templates.png"));
+  await visit("template/website");
+  await fetched();
+  await page.sees("publish a website on the page Ingress");
+  await page.press("Manifest file");
+  await page.press("Show these settings as a manifest");
+  await page.sees('"processes": 128');
+  await page.press("Look at what will happen");
+  await confirm("Confirm", "cube web is running as web-1");
+});
+await step("its pages are published", async () => {
+  await visit("ingress");
+  await page.fill("Name", "www.example.org");
+  await page.fill("Cube with the pages", "web");
+  await page.fill("Its port", "8080");
+  await page.tick("I have a certificate of my own");
+  await page.attach("Certificate", `${proof}.pem`);
+  await page.attach("Its private key", `${proof}.key`);
+  await page.press("Publish");
+  await confirm("Confirm with passkey", "www.example.org");
+  await eventually("the pages of nginx", async () => (await visitor("www.example.org")).includes("nginx"), 60_000);
+  await page.sees("200 GET www.example.org /");
+  await page.picture(join(pictures, "ingress.png"));
+});
+await step("a database comes from a template", async () => {
+  await visit("template/database");
+  await fetched();
+  await page.sees("ITS DATA IS LOST AT EVERY STOP");
+  await page.press("Store a new secret");
+  await page.fill("Name of the secret", "db-password");
+  await page.press("Make up a random one");
+  await page.press("Store it");
+  await confirm("Confirm", "the secret db-password is stored");
+  await page.press("Look at what will happen");
+  await confirm("Confirm", "cube db is running as db-1");
+  await page.sees("database system is ready to accept connections", 60_000);
+});
+await step("a tool box comes from a template", async () => {
+  await visit("template/tool");
+  await fetched();
+  await page.press("Look at what will happen");
+  await confirm("Confirm", "cube tool is running as tool-1");
+  await page.sees("ready");
+});
+await step("the gateway gets other limits", async () => {
+  await visit("egress");
+  await page.press("Change its limits");
+  await page.fill("Memory in MiB", "2048");
+  await page.press("Look at what will happen");
+  await confirm("Confirm", "the gateway may use 2048 MiB memory");
+  await page.sees("limit: 2048 MiB");
+});
+await step("it is replaced by a new one", async () => {
+  const run = () => page.run(() => document.body.innerText.match(/internet-\d+/)?.[0]);
+  const before = await eventually("the run of the gateway", run);
+  await page.press("Restart");
+  await confirm("Confirm with passkey", "another gateway has taken over");
+  await eventually("another run", async () => ![before, undefined].includes(await run()));
+  await page.picture(join(pictures, "egress.png"));
+  await visit("");
+  await page.sees("Ways in and out");
+  await page.press("Everything about this server");
+  await page.sees("prototype, not released for operation");
+  await page.picture(join(pictures, "overview-all.png"));
+});
 await step("the audit shows all of it", async () => {
   await visit("audit");
   await page.sees("entries, complete.");
@@ -303,7 +410,7 @@ await step("roles are decided anew, and one ends early", async () => {
   await page.sees("holds exactly these roles already");
   await page.press("Close");
   await page.press("End it");
-  await page.sees("Activate for 60 minutes");
+  await page.sees("Minutes");
   await page.picture(join(pictures, "account.png"));
 });
 await step("signing out ends the session", async () => {

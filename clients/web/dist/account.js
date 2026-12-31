@@ -27,16 +27,24 @@ export function activeRoles({ me }, refresh) {
     return element("details", { class: "roles" }, element("summary", {}, badge(count, "warn")), element("div", {}, element("ul", {}, ...rows), button("End all", () => endRole(null).then(refresh))));
 }
 function roles({ me }, refresh) {
-    const activate = (role) => () => text({ ask: "activate", role, minutes: 60 }).then(refresh);
+    const minutes = field("Minutes", { type: "number", min: 1, max: 480, value: 60, required: true });
+    const activate = (role) => async () => {
+        if (!minutes.input.reportValidity())
+            return;
+        await text({ ask: "activate", role, minutes: minutes.input.valueAsNumber });
+        // Otherwise the page would not renew itself any more.
+        minutes.input.defaultValue = minutes.input.value;
+        refresh();
+    };
     const rows = me.roles.map(({ name, minutesLeft }) => [
         name,
         MEANING[name] ?? "",
         minutesLeft === null ? null : badge(`active for ${minutesLeft} min`, "good"),
         minutesLeft === null
-            ? button("Activate for 60 minutes", activate(name), "plain")
+            ? button("Activate", activate(name), "plain")
             : button("End it", () => endRole(name).then(refresh), "plain"),
     ]);
-    return section("Roles", element("p", { class: "quiet" }, "Looking is always possible. Changes need an active role."), table(["Role", "Allows to", "", ""], rows, "You hold no role, so you can only look."));
+    return section("Roles", element("p", { class: "quiet" }, "Looking is always possible. Changes need an active role."), element("div", { class: "fields" }, minutes.whole), table(["Role", "Allows to", "", ""], rows, "You hold no role, so you can only look."));
 }
 function passkeys({ me }, refresh) {
     const remove = (name) => () => give({ order: "removePasskey", name }, `Remove the passkey ${name}`).then(refresh);

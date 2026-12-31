@@ -24,7 +24,7 @@ const steps = {
     await page.sees("New Cube");
   },
   "it says where it is reached": async () => {
-    await visit("internet");
+    await visit("ingress");
     await page.sees(origin.startsWith("https") ? origin : "only reached through a tunnel");
     await page.picture(join(pictures, "address.png"));
     await visit("");

@@ -32,12 +32,17 @@ given up, so that you can still sign in and move the logs away.
 
 ## Move the logs to another disk
 
-The disk must be mounted already. Name an existing folder on it:
+The disk must be mounted already. Choose a folder on it for backups and logs, and then a
+name for the logs in there. What is missing is created:
 
 ```sh
+qf role activate operation
+qf storage set /srv/disk/qubefabric-data
 qf role activate logs
-qf log move --to /srv/logs
+qf log move --to logs
 ```
+
+In the web interface, both are on the page **Storage**.
 
 Everything is copied and compared first. New entries can still be written meanwhile.
 Then the new place takes effect in a single step, and the earlier files are deleted. If

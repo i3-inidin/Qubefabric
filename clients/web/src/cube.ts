@@ -16,7 +16,8 @@ function digest(name: string | null | undefined): HTMLElement | null {
   return name ? element("code", { title: name }, short(name)) : null;
 }
 
-function actions(cube: Cube, stock: string, refresh: () => void): HTMLElement {
+/** Buttons for everything that can be done with it. */
+export function actions(cube: Cube, stock: string, refresh: () => void): HTMLElement {
   const order = (order: string, title: string) => () =>
     give({ order, cube: cube.name }, title).then(refresh);
   const over = (cube.state === "ended" || cube.state === "new") && !cube.wanted;
@@ -59,7 +60,7 @@ function actions(cube: Cube, stock: string, refresh: () => void): HTMLElement {
 let present: { cube: string; whole: HTMLElement; restore: () => void } | undefined;
 
 /** The output. It goes on by itself, unless somebody reads further up. */
-function output(cube: Cube): HTMLElement {
+export function output(cube: Cube, title = "Output"): HTMLElement {
   if (present?.cube === cube.name) {
     requestAnimationFrame(present.restore);
     return present.whole;
@@ -97,7 +98,7 @@ function output(cube: Cube): HTMLElement {
     load().catch(tell);
   });
   const whole = section(
-    "Output",
+    title,
     element("div", { class: "fields" }, find.whole),
     words,
     element(
@@ -124,6 +125,36 @@ function output(cube: Cube): HTMLElement {
   return whole;
 }
 
+/** How it is doing, and what it uses. */
+export function vitals(cube: Cube): HTMLElement[] {
+  const manifest = element("pre", { class: "output", tabindex: 0 }, "Reading …");
+  const settings = element("details", {}, element("summary", {}, "Show its manifest"), manifest);
+  settings.addEventListener("toggle", () => {
+    if (!settings.open) return;
+    text({ ask: "manifest", cube: cube.name })
+      .then((words) => {
+        manifest.textContent = words;
+      })
+      .catch(tell);
+  });
+  return [
+    section(
+      "State",
+      facts([
+        ["Now", detail(cube) || cube.state],
+        ["Run", cube.instance ?? null],
+        ["Image", digest(cube.image)],
+        ["Label", cube.label ?? null],
+        ["Signed by", digest(cube.signer)],
+        ["Identity", digest(cube.identity)],
+        ["Again", cube.wanted ? "starts by itself after its end and after a restart" : "never by itself"],
+      ]),
+      cube.state === "new" ? null : settings,
+    ),
+    section("Use", course(cube.name, cube.memoryLimitMib)),
+  ];
+}
+
 /** The page. */
 export function cubePage(name: string, overview: Overview, refresh: () => void): Node[] {
   const { cubes, connections, volumes, stock } = overview.server;
@@ -145,6 +176,7 @@ export function cubePage(name: string, overview: Overview, refresh: () => void):
         : `${size(volume.filledMib)} of ${size(volume.sizeMib)}`,
       volume.inUse ? "in use" : "closed",
     ]);
+  const [now = "", use = ""] = vitals(cube);
   return [
     element("div", { class: "title" }, element("h1", {}, name), state(cube)),
     cube.waiting ? notice("warn", element("pre", {}, cube.waiting)) : "",
@@ -152,20 +184,9 @@ export function cubePage(name: string, overview: Overview, refresh: () => void):
       ? notice("warn", "Nobody watches this Cube. Please stop it and start it again.")
       : "",
     actions(cube, stock, refresh),
-    section(
-      "State",
-      facts([
-        ["Now", detail(cube) || cube.state],
-        ["Run", cube.instance ?? null],
-        ["Image", digest(cube.image)],
-        ["Label", cube.label ?? null],
-        ["Signed by", digest(cube.signer)],
-        ["Identity", digest(cube.identity)],
-        ["Again", cube.wanted ? "starts by itself after its end and after a restart" : "never by itself"],
-      ]),
-    ),
+    now,
     output(cube),
-    section("Use", course(name, cube.memoryLimitMib)),
+    use,
     section(
       "Connections",
       table(["", "Cube", "Port"], links, "No connection is allowed."),

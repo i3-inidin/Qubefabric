@@ -7,19 +7,22 @@ import { backupsPage } from "./backups.js";
 import { connectionsPage } from "./connections.js";
 import { formPage } from "./create.js";
 import { cubePage } from "./cube.js";
+import { egressPage } from "./egress.js";
 import { forget, invitationPage, restore, signInPage } from "./enter.js";
 import { imagesPage } from "./images.js";
-import { internetPage } from "./internet.js";
+import { ingressPage } from "./ingress.js";
 import { overviewPage } from "./overview.js";
 import { button, element, informWith, notice, tell } from "./page.js";
 import { data, type Overview, SignedOut, text } from "./server.js";
 import { storagePage } from "./storage.js";
+import { template, templatesPage } from "./templates.js";
 import { updatesPage } from "./updates.js";
 
 const PAGES: [string, string][] = [
   ["", "Cubes"],
   ["connections", "Connections"],
-  ["internet", "Internet"],
+  ["ingress", "Ingress"],
+  ["egress", "Egress"],
   ["images", "Images"],
   ["storage", "Storage"],
   ["backups", "Backups"],
@@ -29,8 +32,8 @@ const PAGES: [string, string][] = [
 ];
 /** Pages look again by themselves after so many milliseconds. */
 const INTERVAL = 5000;
-/** Except for these. */
-const CALM = ["create", "change", "audit"];
+/** Except for this one, and while somebody describes a Cube. */
+const CALM = ["audit"];
 
 let shown = 0;
 let earlier = "";
@@ -53,7 +56,7 @@ async function leave(): Promise<void> {
 }
 
 function frame(page: string, overview: Overview | null, content: Node[]): void {
-  const here = ["cube", "create", "change"].includes(page) ? "" : page;
+  const here = ["cube", "create", "change", "template"].includes(page) ? "" : page;
   const links = PAGES.map(([target, label]) =>
     element(
       "a",
@@ -95,24 +98,32 @@ function frame(page: string, overview: Overview | null, content: Node[]): void {
 
 async function content(page: string, detail: string, overview: Overview): Promise<Node[]> {
   const refresh = () => void show();
+  const done = (cube: string) => {
+    location.hash = cube === "ingress" ? cube : `cube/${cube}`;
+  };
   switch (page) {
     case "":
       return overviewPage(overview);
     case "cube":
       return cubePage(detail, overview, refresh);
     case "create":
-    case "change": {
-      const preset = page === "create" ? { image: detail } : { cube: detail };
-      return formPage(preset, overview, (cube) => {
-        location.hash = `cube/${cube}`;
-      });
+      if (!detail) return templatesPage(overview);
+      return formPage(detail === "own" ? {} : { image: detail }, overview, done, refresh);
+    case "change":
+      return formPage({ cube: detail }, overview, done, refresh);
+    case "template": {
+      const chosen = template(detail);
+      if (!chosen) return [notice("warn", "There is no such template.")];
+      return formPage({ template: chosen }, overview, done, refresh);
     }
     case "images":
       return imagesPage(overview, refresh);
     case "connections":
       return connectionsPage(overview, refresh);
-    case "internet":
-      return internetPage(overview, refresh);
+    case "ingress":
+      return ingressPage(overview, refresh);
+    case "egress":
+      return egressPage(overview, refresh);
     case "storage":
       return storagePage(overview, refresh);
     case "backups":
@@ -143,7 +154,7 @@ async function show(): Promise<void> {
     frame(page, overview, parts);
     if (earlier !== location.hash) scrollTo(0, 0);
     earlier = location.hash;
-    if (!CALM.includes(page)) setTimeout(() => void again(mine), INTERVAL);
+    if (!CALM.includes(page) && !document.querySelector("form.calm")) setTimeout(() => void again(mine), INTERVAL);
   } catch (error) {
     if (mine !== shown) return;
     if (error instanceof SignedOut) return tell(error);

@@ -37,7 +37,7 @@ firewall in front of the server, which is set in their customer area.
 A passkey belongs to the name under which it was added. If you change the name, add new
 ones. `qf address clear` closes this way again. The name is not part of a backup.
 
-The page **Internet** offers the same.
+The page **Ingress** offers the same.
 
 ### Through a tunnel
 
@@ -137,6 +137,35 @@ password of your account at the registry under **Storage** first.
 
 More about it is explained in [trust](trust.md#images-that-the-server-fetches).
 
+## Templates
+
+**New Cube** offers settings that are filled in already: a web server, the database
+PostgreSQL and a tool box for trying things. Each one leads in three steps to a running
+Cube: fetch the image, look at it and accept it, describe the Cube. You can change
+everything before the start.
+
+| Template | Image | Good to know |
+|---|---|---|
+| Web server | `nginxinc/nginx-unprivileged` | Port 8080 |
+| PostgreSQL | `postgres` | Port 5432. Its data is only kept if the server is connected to a KMS |
+| Tool box | `busybox` | Waits and does nothing |
+| Ingress | `envoyproxy/envoy` | On the page **Ingress** |
+
+**Describe it yourself** begins with an empty form. There you can also read the settings
+from a manifest file, or show what you have entered as one.
+
+## Ingress and egress
+
+They belong to Qubefabric and serve all other Cubes. The first page shows them in a table
+of their own.
+
+| Page | What it is | What you decide there |
+|---|---|---|
+| Ingress | The Cube that receives the visitors of websites | Its settings, websites, certificates, open ports, the address of this interface |
+| Egress | The gateway, a program of Qubefabric in the network of the server | What Cubes may reach, its limits, a restart |
+
+More about both: [to and from the internet](internet.md).
+
 ## Working with a Cube
 
 | Button | What it does |
@@ -151,7 +180,8 @@ never shown again.
 
 ## Backups
 
-On the page **Backups** you decide once where they go and when. The same page brings a
+On the page **Backups** you decide once where they go and when. Folders are created by
+themselves inside of the one that you choose there for backups and logs. The same page brings a
 Cube back, or everything that is missing. More about it: [backups](backup.md).
 
 ## Alerts

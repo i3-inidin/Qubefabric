@@ -6,19 +6,29 @@ that is missing.
 
 ## Set it up
 
-You need a folder on another disk or on another computer that the server has mounted.
-On the page **Backups** you name it, a time of day, and how many backups are kept. The
-same on the command line:
+**1. Choose a folder for backups and logs.** Both get folders of their own in it. Without
+a decision it is `/srv/qubefabric-data`. Better is one on another disk, or on another
+computer that the server has mounted. The page **Backups** shows the disks of the server
+with their free room, so that you can take one.
+
+**2. Decide when.** A name for the folder, a time of day, and how many backups are kept.
+
+Folders that are missing are created. The same on the command line:
 
 ```sh
 qf role activate operation
-qf backup set /srv/backup --at 02:30 --keep 14
+qf storage set /srv/disk/qubefabric-data
+qf backup set backups --at 02:30 --keep 14
 qf backup now
 qf backup list
 ```
 
 If the folder is on the disk of the server itself, the preview warns: such a backup is
 lost together with the server.
+
+Backups only go where somebody has chosen the folder for it. A place outside of it is
+refused. If you choose another folder later, what is there stays there, and the present
+backups and logs continue at their place until you change them as well.
 
 ## What is in it
 
@@ -67,7 +77,8 @@ here stays as it is. Cubes that were running at that time are started by themsel
 
 1. Install Qubefabric on a new one, see [installation](installation.md).
 2. Connect it to the KMS and let the KMS accept it, see [volumes](volumes.md).
-3. Connect the disk with the backups and name the same folder: `qf backup set <folder>`.
+3. Connect the disk with the backups. Choose the folder that was used before:
+   `qf storage set <folder>`, then `qf backup set <name>` with the same name.
 4. `qf backup list` shows the backups of the former server. Bring one back.
 
 The new server begins backups of its own next to them. It does not remove those of the

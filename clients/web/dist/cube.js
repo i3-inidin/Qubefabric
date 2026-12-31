@@ -12,7 +12,8 @@ const PAUSE = 2000;
 function digest(name) {
     return name ? element("code", { title: name }, short(name)) : null;
 }
-function actions(cube, stock, refresh) {
+/** Buttons for everything that can be done with it. */
+export function actions(cube, stock, refresh) {
     const order = (order, title) => () => give({ order, cube: cube.name }, title).then(refresh);
     const over = (cube.state === "ended" || cube.state === "new") && !cube.wanted;
     // With the settings and the image of its latest run.
@@ -40,7 +41,7 @@ function actions(cube, stock, refresh) {
 /** The output on the page. It stays while the rest of the page is renewed. */
 let present;
 /** The output. It goes on by itself, unless somebody reads further up. */
-function output(cube) {
+export function output(cube, title = "Output") {
     if (present?.cube === cube.name) {
         requestAnimationFrame(present.restore);
         return present.whole;
@@ -78,7 +79,7 @@ function output(cube) {
         atEnd = true;
         load().catch(tell);
     });
-    const whole = section("Output", element("div", { class: "fields" }, find.whole), words, element("p", { class: "hint" }, `The latest ${LINES} lines. New ones appear by themselves while you are at the end.`));
+    const whole = section(title, element("div", { class: "fields" }, find.whole), words, element("p", { class: "hint" }, `The latest ${LINES} lines. New ones appear by themselves while you are at the end.`));
     const mine = { cube: cube.name, whole, restore };
     present = mine;
     // The first lines may be there before the page is.
@@ -97,6 +98,32 @@ function output(cube) {
             present = undefined;
     });
     return whole;
+}
+/** How it is doing, and what it uses. */
+export function vitals(cube) {
+    const manifest = element("pre", { class: "output", tabindex: 0 }, "Reading …");
+    const settings = element("details", {}, element("summary", {}, "Show its manifest"), manifest);
+    settings.addEventListener("toggle", () => {
+        if (!settings.open)
+            return;
+        text({ ask: "manifest", cube: cube.name })
+            .then((words) => {
+            manifest.textContent = words;
+        })
+            .catch(tell);
+    });
+    return [
+        section("State", facts([
+            ["Now", detail(cube) || cube.state],
+            ["Run", cube.instance ?? null],
+            ["Image", digest(cube.image)],
+            ["Label", cube.label ?? null],
+            ["Signed by", digest(cube.signer)],
+            ["Identity", digest(cube.identity)],
+            ["Again", cube.wanted ? "starts by itself after its end and after a restart" : "never by itself"],
+        ]), cube.state === "new" ? null : settings),
+        section("Use", course(cube.name, cube.memoryLimitMib)),
+    ];
 }
 /** The page. */
 export function cubePage(name, overview, refresh) {
@@ -118,6 +145,7 @@ export function cubePage(name, overview, refresh) {
             : `${size(volume.filledMib)} of ${size(volume.sizeMib)}`,
         volume.inUse ? "in use" : "closed",
     ]);
+    const [now = "", use = ""] = vitals(cube);
     return [
         element("div", { class: "title" }, element("h1", {}, name), state(cube)),
         cube.waiting ? notice("warn", element("pre", {}, cube.waiting)) : "",
@@ -125,17 +153,9 @@ export function cubePage(name, overview, refresh) {
             ? notice("warn", "Nobody watches this Cube. Please stop it and start it again.")
             : "",
         actions(cube, stock, refresh),
-        section("State", facts([
-            ["Now", detail(cube) || cube.state],
-            ["Run", cube.instance ?? null],
-            ["Image", digest(cube.image)],
-            ["Label", cube.label ?? null],
-            ["Signed by", digest(cube.signer)],
-            ["Identity", digest(cube.identity)],
-            ["Again", cube.wanted ? "starts by itself after its end and after a restart" : "never by itself"],
-        ])),
+        now,
         output(cube),
-        section("Use", course(name, cube.memoryLimitMib)),
+        use,
         section("Connections", table(["", "Cube", "Port"], links, "No connection is allowed."), element("a", { href: "#connections" }, "Change connections")),
         section("Volumes", table(["Name", "Size", ""], own, "It keeps no data.")),
     ].filter((part) => part !== "");

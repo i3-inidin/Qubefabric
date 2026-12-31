@@ -45,6 +45,11 @@ check "it has a user number of its own" sh -c "[ \$(ps -o uid= -p \$(pgrep -x qf
 check "and one right, to open low ports" grep -qx 'CapEff:	0000000000000400' "/proc/$(gateway)/status"
 check "it cannot get more" grep -qx 'CapBnd:	0000000000000400' "/proc/$(gateway)/status"
 check "no port is open at first" sh -c "[ -z \"\$(ss -Hltnp | grep qf-gateway)\" ]"
+limited() { [ "$(cat "$groups/internet-endpoint/memory.max")" = "$1" ] && [ "$(cat "$groups/internet-endpoint/cpu.max")" = "$2 100000" ]; }
+check "it may use a certain amount" limited 1073741824 max
+refuses "too little is refused" 1 qf internet limit --memory 16 --processor none
+check "a person changes that" qf internet limit --memory 512 --processor 200
+check "it counts at once" limited 536870912 200000
 for name in box web; do accept "$name" "$work/operator.pem" --offline >/dev/null; done
 manifest box null
 refuses "no Cube can take the name of the internet" 1 start internet box
@@ -205,6 +210,13 @@ check "a Cube reaches the internet again" eventually gets app http://shop.exampl
 check "even with an address from before" gets app "http://$shop/" "page of $shop"
 pkill -KILL -f '[q]f-runtime gateway'
 check "the same if its supervisor is lost" eventually sh -c "ip netns exec outside curl -s --max-time 5 http://$here_is/ | grep -q nginx"
+check "a Cube reaches the internet again" eventually gets app http://shop.example.org/ "page of $shop"
+
+before=$(gateway)
+qf role activate forced-end >/dev/null
+check "a person replaces it" qf internet restart
+check "there is another one" eventually sh -c "[ \"\$(pgrep -x qf-gateway)\" != '$before' ] && pgrep -x qf-gateway"
+check "with the same limits" limited 536870912 200000
 check "a Cube reaches the internet again" eventually gets app http://shop.example.org/ "page of $shop"
 
 echo "A port that is taken by somebody else"

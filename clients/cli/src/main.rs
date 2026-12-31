@@ -158,9 +158,6 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
             authority: read(&authority, "certificate of the KMS")?,
             key,
         },
-        Draft::MoveLogs { to } => Order::MoveLogs {
-            to: full_path(&to, "new folder")?,
-        },
         Draft::DeleteVolume { cube, volume } => Order::DeleteVolume { cube, volume },
         Draft::InvitePasskey(name) => Order::InvitePasskey { name },
         Draft::RemovePasskey(name) => Order::RemovePasskey { name },

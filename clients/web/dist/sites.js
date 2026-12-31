@@ -77,7 +77,7 @@ function authority(change) {
     };
     return element("details", {}, element("summary", {}, "Fetch certificates from another authority"), form("Use it", send, address.whole, certificate.whole));
 }
-/** The part of the page about the internet. */
+/** The part of the page about the way in. */
 export function websites({ server }, names, change) {
     const remove = (name) => () => change({ order: "removeSite", name }, `Remove the website ${name}`);
     const rows = server.sites.map((site) => [
@@ -104,5 +104,5 @@ export function websites({ server }, names, change) {
     const missing = server.sites.length > 0 && receiver?.state !== "running"
         ? notice("warn", "The Cube ingress is not running. Without it nobody gets the pages.")
         : null;
-    return section("Websites", missing, table(["Name", "Pages from", "Certificate", ""], rows, "None."), form("Publish", publish, name.whole, cube.whole, port.whole, ...proof.parts), authority(change));
+    return section("Websites", element("p", { class: "quiet" }, "The name has to lead to this server, and its ports 80 and 443 have to be reachable."), missing, table(["Name", "Pages from", "Certificate", ""], rows, "None."), form("Publish", publish, name.whole, cube.whole, port.whole, ...proof.parts), authority(change));
 }

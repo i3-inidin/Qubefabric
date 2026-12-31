@@ -169,6 +169,8 @@ pub enum Command {
     Backups,
     /// The same list as data.
     BackupList,
+    /// The folder for backups and logs, and the disks of the server, as data.
+    Storage,
     /// Lists updates that are not over, and the maintenance window.
     Updates,
     /// Shows how the server itself is doing.

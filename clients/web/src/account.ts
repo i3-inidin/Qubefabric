@@ -48,19 +48,26 @@ export function activeRoles({ me }: Overview, refresh: () => void): HTMLElement 
 }
 
 function roles({ me }: Overview, refresh: () => void): HTMLElement {
-  const activate = (role: string) => () =>
-    text({ ask: "activate", role, minutes: 60 }).then(refresh);
+  const minutes = field("Minutes", { type: "number", min: 1, max: 480, value: 60, required: true });
+  const activate = (role: string) => async () => {
+    if (!minutes.input.reportValidity()) return;
+    await text({ ask: "activate", role, minutes: minutes.input.valueAsNumber });
+    // Otherwise the page would not renew itself any more.
+    minutes.input.defaultValue = minutes.input.value;
+    refresh();
+  };
   const rows = me.roles.map(({ name, minutesLeft }) => [
     name,
     MEANING[name] ?? "",
     minutesLeft === null ? null : badge(`active for ${minutesLeft} min`, "good"),
     minutesLeft === null
-      ? button("Activate for 60 minutes", activate(name), "plain")
+      ? button("Activate", activate(name), "plain")
       : button("End it", () => endRole(name).then(refresh), "plain"),
   ]);
   return section(
     "Roles",
     element("p", { class: "quiet" }, "Looking is always possible. Changes need an active role."),
+    element("div", { class: "fields" }, minutes.whole),
     table(["Role", "Allows to", "", ""], rows, "You hold no role, so you can only look."),
   );
 }

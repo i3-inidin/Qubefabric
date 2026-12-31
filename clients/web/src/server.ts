@@ -130,9 +130,7 @@ export interface Overview {
     /** Folder with the images that Cubes of this server use. */
     stock: string;
     connections: { from: string; to: string; port: number }[];
-    gateway: boolean;
-    /** What does not work at the gateway. */
-    gatewayProblem: string | null;
+    egress: Egress;
     exits: { from: string; to: string }[];
     ports: { port: number; cube: string; at: number; proxyProtocol: boolean }[];
     sites: {
@@ -163,8 +161,23 @@ export interface Overview {
     alerts: Alerts;
     updates: Update[];
     window: { times: string; ask: boolean } | null;
+    /** Folder in which backups and logs get their places. */
+    storage: string;
     logs: { folder: string; level: "fine" | "early" | "urgent" | "full"; detail: string };
   };
+}
+
+/** The gateway between Cubes and the internet. */
+export interface Egress {
+  running: boolean;
+  /** What does not work. */
+  problem: string | null;
+  /** Name of the present run. */
+  run: string | null;
+  seconds: number | null;
+  memoryLimitMib: number;
+  cpuLimitPercent: number | null;
+  usage: Usage | null;
 }
 
 /** Who is told when something is wrong. */

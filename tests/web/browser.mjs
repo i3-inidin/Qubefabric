@@ -124,7 +124,7 @@ export class Page {
   }
 
   /** Presses the first button or link with this name, in a dialog if one is open. */
-  press(name) {
+  press(name, patience) {
     const push = (wanted) => {
       const place = document.querySelector("dialog") ?? document;
       const all = [...place.querySelectorAll("button, a, summary")];
@@ -132,7 +132,7 @@ export class Page {
       found?.click();
       return Boolean(found);
     };
-    return eventually(`a button "${name}"`, () => this.run(push, name));
+    return eventually(`a button "${name}"`, () => this.run(push, name), patience);
   }
 
   /** Fills in the field with this name. */

@@ -46,6 +46,18 @@ impl<'a> Checked<'a> {
                 let none = Vec::new();
                 Ok(Self::account(Action::RemoveAccount, account, words, none))
             }
+            Order::LimitGateway { memory, processor } => {
+                let words = vec!["gateway-limit", memory, processor];
+                Ok(Self::plain(Action::LimitGateway, "gateway", words))
+            }
+            Order::RestartGateway => {
+                let words = vec!["gateway-restart"];
+                Ok(Self::plain(Action::RestartGateway, "gateway", words))
+            }
+            Order::SetStorage { folder } => {
+                let words = vec!["storage-set", folder];
+                Ok(Self::plain(Action::SetStorage, "storage", words))
+            }
             Order::MoveLogs { to } => {
                 let words = vec!["log-move", to];
                 Ok(Self::plain(Action::MoveLogs, "logs", words))

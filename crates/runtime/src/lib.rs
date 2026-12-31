@@ -27,6 +27,7 @@
 //! The way to the internet leads through a gateway, see [`keep_gateway()`].
 
 mod admission;
+mod allowance;
 mod bundle;
 mod cleanup;
 mod cube;
@@ -65,6 +66,7 @@ mod wanted;
 mod watch;
 
 pub use admission::{Admission, Papers, Run};
+pub use allowance::{Allowance, gateway_age, gateway_use, restart_gateway};
 pub use cube::{Cube, STOCK};
 pub use gateway::{
     end_gateway, gateway_problem, has_gateway, internet_log, keep_gateway, next_gateway,

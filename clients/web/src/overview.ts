@@ -2,8 +2,9 @@
 
 import { duration, size } from "./format.js";
 import { course } from "./chart.js";
-import { badge, element, notice, section, table } from "./page.js";
-import type { Cube, Overview } from "./server.js";
+import { egressState } from "./egress.js";
+import { badge, element, notice, section, table, tell } from "./page.js";
+import { type Cube, type Overview, text } from "./server.js";
 import { hints } from "./updates.js";
 
 const TONES: Record<Cube["state"], string> = {
@@ -50,9 +51,9 @@ export function warnings({ server }: Overview): Node[] {
     const link = element("a", { href: "#alerts" }, "Look at it");
     all.push(notice("warn", `An alert could not be sent: ${server.alerts.failure}. `, link, "."));
   }
-  if (server.gatewayProblem) {
-    const link = element("a", { href: "#internet" }, "Look at it");
-    all.push(notice("bad", `${server.gatewayProblem}. `, link, "."));
+  if (server.egress.problem) {
+    const link = element("a", { href: "#egress" }, "Look at it");
+    all.push(notice("bad", `${server.egress.problem}. `, link, "."));
   }
   for (const { name, daysLeft, automatic, trouble, problem } of server.sites) {
     if (problem) {
@@ -61,14 +62,14 @@ export function warnings({ server }: Overview): Node[] {
       continue;
     }
     if (automatic) {
-      const link = element("a", { href: "#internet" }, "Look at it");
+      const link = element("a", { href: "#ingress" }, "Look at it");
       const text = `The certificate of ${name} could not be fetched: ${trouble}. `;
       if (trouble) all.push(notice(daysLeft === null ? "bad" : "warn", text, link, "."));
       continue;
     }
     if (daysLeft !== null && daysLeft > 14) continue;
     const when = (daysLeft ?? -1) < 0 ? "is missing or has expired" : `expires in ${daysLeft} days`;
-    const link = element("a", { href: "#internet" }, "Replace it");
+    const link = element("a", { href: "#ingress" }, "Replace it");
     all.push(notice("warn", `The certificate of ${name} ${when}. `, link, "."));
   }
   if (!server.protected) {
@@ -122,6 +123,7 @@ function host({ server }: Overview): HTMLElement {
     element("div", { class: "tiles" }, ...tiles),
     element("p", { class: "quiet" }, about.filter(Boolean).join(", ")),
     course(null, host.memoryTotalMib),
+    complete(),
   );
 }
 
@@ -135,10 +137,53 @@ function used(cube: Cube): (string | null)[] {
   ];
 }
 
+/** Ingress and egress. Qubefabric itself needs them, so they have a table of their own. */
+function platform({ server }: Overview): HTMLElement {
+  const ingress = server.cubes.find(({ name }) => name === "ingress");
+  const { egress } = server;
+  const there = ingress && ingress.state !== "new" ? ingress : undefined;
+  const rows = [
+    [
+      element("a", { href: "#ingress", class: "name" }, "Ingress"),
+      there ? state(there) : badge("not set up", ""),
+      ...(there ? used(there) : [null, null]),
+      there ? detail(there) : element("a", { href: "#ingress" }, "Needed for websites. Set it up"),
+    ],
+    [
+      element("a", { href: "#egress", class: "name" }, "Egress"),
+      egressState(egress),
+      egress.usage ? `${egress.usage.cpuPercent} %` : null,
+      egress.usage ? `${size(egress.usage.memoryMib)} of ${size(egress.memoryLimitMib)}` : null,
+      egress.seconds === null ? "" : `for ${duration(egress.seconds)}`,
+    ],
+  ];
+  return section(
+    "Ways in and out",
+    element("p", { class: "quiet" }, "They belong to Qubefabric and serve all other Cubes."),
+    table(["Name", "State", "Processor", "Memory", ""], rows, ""),
+  );
+}
+
+/** The complete answer about the server, for those who want to know everything. */
+function complete(): HTMLElement {
+  const words = element("pre", { class: "output", tabindex: 0 }, "Reading …");
+  const whole = element("details", {}, element("summary", {}, "Everything about this server"), words);
+  whole.addEventListener("toggle", () => {
+    if (!whole.open) return;
+    text({ ask: "server" })
+      .then((said) => {
+        words.textContent = said;
+      })
+      .catch(tell);
+  });
+  return whole;
+}
+
 /** The page. */
 export function overviewPage(overview: Overview): Node[] {
   const { cubes } = overview.server;
-  const sorted = [...cubes].sort((one, other) => one.name.localeCompare(other.name));
+  const own = cubes.filter(({ name }) => name !== "ingress");
+  const sorted = own.sort((one, other) => one.name.localeCompare(other.name));
   const rows = sorted.map((cube) => [
     element("a", { href: `#cube/${cube.name}`, class: "name" }, cube.name),
     state(cube),
@@ -153,6 +198,7 @@ export function overviewPage(overview: Overview): Node[] {
       element("a", { href: "#create", class: "button" }, "New Cube"),
       table(["Name", "State", "Processor", "Memory", ""], rows, "No Cube has been started here yet."),
     ),
+    platform(overview),
     host(overview),
   ];
 }

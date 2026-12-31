@@ -3,7 +3,7 @@ import { moment, short, size } from "./format.js";
 import { give } from "./orders.js";
 import { area, badge, button, element, extra, field, notice, section, table } from "./page.js";
 /** What is under way, or why the latest fetch failed. */
-function latest({ server }, refresh) {
+export function latest({ server }, refresh) {
     const { fetch } = server;
     if (!fetch)
         return null;

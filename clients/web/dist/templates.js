@@ -1,0 +1,159 @@
+// Ready-made settings for Cubes that many people need, and the way from the name
+// of an image to a running Cube.
+import { short } from "./format.js";
+import { latest } from "./images.js";
+import { give } from "./orders.js";
+import { badge, button, element, field, section } from "./page.js";
+const COMMON = {
+    version: 1,
+    label: "L1",
+    cpuPercent: 100,
+    stopTimeoutSeconds: 30,
+    restart: true,
+};
+/** The Cube that receives the visitors of websites. */
+export const INGRESS = {
+    key: "ingress",
+    title: "Ingress",
+    about: "Receives the visitors of all websites. The program is Envoy.",
+    image: "docker.io/envoyproxy/envoy:distroless-v1.39-latest",
+    name: "ingress",
+    manifest: () => ({ ...COMMON, memoryMib: 256, cpuPercent: 200, processes: 64 }),
+    notes: () => ["Names, certificates and the way to the pages are set by Qubefabric."],
+};
+/** All others. */
+export const TEMPLATES = [
+    {
+        key: "website",
+        title: "Web server",
+        about: "nginx without root rights. It shows its start page, until you use an image with your pages.",
+        image: "docker.io/nginxinc/nginx-unprivileged:stable-alpine",
+        name: "web",
+        manifest: () => ({
+            ...COMMON,
+            memoryMib: 128,
+            processes: 128,
+            writable: [{ path: "/tmp", sizeMib: 32 }],
+        }),
+        notes: () => [
+            "It listens on port 8080. To show it to the world, publish a website on the page Ingress.",
+        ],
+    },
+    {
+        key: "database",
+        title: "PostgreSQL",
+        about: "A database for other Cubes.",
+        image: "docker.io/library/postgres:18-alpine",
+        name: "db",
+        manifest: ({ server }) => {
+            const data = { path: "/var/lib/postgresql", sizeMib: server.kms ? 2048 : 256 };
+            const run = { path: "/var/run/postgresql", sizeMib: 1 };
+            return {
+                ...COMMON,
+                user: "postgres",
+                memoryMib: 512,
+                processes: 128,
+                environment: { POSTGRES_PASSWORD_FILE: "/run/secrets/db-password" },
+                secrets: [{ name: "db-password" }],
+                writable: server.kms ? [run] : [run, data],
+                volumes: server.kms ? [{ name: "data", ...data }] : [],
+            };
+        },
+        notes: ({ server }) => [
+            ...(server.secrets.some(({ name }) => name === "db-password")
+                ? []
+                : ["Store its password first, below under Secrets, with the name db-password."]),
+            server.kms
+                ? "Its data is kept in an encrypted volume."
+                : "This server is not connected to a KMS, so there are no volumes yet. ITS DATA IS LOST " +
+                    "AT EVERY STOP. Good for a try, not for anything else.",
+            "It listens on port 5432. Allow the Cubes that need it on the page Connections.",
+        ],
+    },
+    {
+        key: "tool",
+        title: "Tool box",
+        about: "BusyBox, which waits and does nothing. Good for trying connections and limits.",
+        image: "docker.io/library/busybox:stable",
+        name: "tool",
+        manifest: () => ({
+            ...COMMON,
+            memoryMib: 64,
+            processes: 32,
+            stopTimeoutSeconds: 5,
+            command: ["/bin/sh", "-c", "trap 'exit 0' TERM; echo ready; while :; do sleep 1; done"],
+        }),
+        notes: () => ["Change the command to let it do something."],
+    },
+];
+/** Finds a template by its key. */
+export function template(key) {
+    return [INGRESS, ...TEMPLATES].find((one) => one.key === key);
+}
+/** The name of an image without registry, version and digest. */
+function plain(name) {
+    const [path = ""] = name.split("@");
+    const parts = path.replace(/:[^/:]*$/, "").split("/");
+    if (parts.length > 1 && /[.:]|^localhost$/.test(parts[0] ?? ""))
+        parts.shift();
+    return parts.join("/");
+}
+/** The latest image for a template that is on this server, best an accepted one. */
+export function matching({ image }, { server }) {
+    const all = server.images.filter(({ name }) => plain(name) === plain(image));
+    return all.find(({ accepted }) => accepted) ?? all[0];
+}
+function step(number, title, state, ...content) {
+    const tone = { done: "good", now: "busy", later: "" }[state];
+    const word = { done: "done", now: "next", later: "later" }[state];
+    return element("li", { class: state }, element("div", { class: "title" }, element("strong", {}, `${number}. ${title}`), badge(word, tone)), ...content);
+}
+/**
+ * Leads to an accepted image, one step after the other. `last` is what follows then.
+ */
+export function steps(one, overview, refresh, last) {
+    const image = matching(one, overview);
+    const under = latest(overview, refresh);
+    const fetching = Boolean(overview.server.fetch?.running);
+    const name = field("Name of the image", { required: true, value: one.image }, "With its version");
+    const fetch = async () => {
+        if (!name.input.reportValidity())
+            return;
+        const order = {
+            order: "fetchImage",
+            name: name.input.value.trim(),
+            account: "",
+            secret: "",
+            offline: false,
+        };
+        if (await give(order, "Fetch an image")) {
+            name.input.defaultValue = name.input.value;
+            refresh();
+        }
+    };
+    const accept = () => give({ order: "acceptImage", image: image?.image }, "Accept an image").then(refresh);
+    const known = image && element("p", { class: "quiet" }, `${image.name}, ${short(image.image)}`);
+    const all = [
+        image
+            ? step(1, "Fetch the image", "done", known ?? null)
+            : step(1, "Fetch the image", "now", under, fetching ? null : element("div", { class: "fields" }, name.whole), fetching ? null : element("div", { class: "buttons left" }, button("Fetch it", fetch))),
+        image?.accepted
+            ? step(2, "Look at it and accept it", "done")
+            : step(2, "Look at it and accept it", image ? "now" : "later", image
+                ? element("div", { class: "buttons left" }, button("Look and accept", accept))
+                : null),
+        step(3, last.title, image?.accepted ? "now" : "later", image?.accepted ? last.content(image) : null),
+    ];
+    return element("ol", { class: "steps" }, ...all);
+}
+/** The page on which a new Cube begins. */
+export function templatesPage(overview) {
+    const card = ({ key, title, about }, href = `#template/${key}`) => element("a", { href, class: "card" }, element("strong", {}, title), element("span", { class: "quiet" }, about));
+    const ingress = overview.server.cubes.some(({ name }) => name === INGRESS.name);
+    return [
+        element("h1", {}, "New Cube"),
+        section("Begin with a template", element("p", { class: "quiet" }, "The settings are filled in already. You can change all of them before the start."), element("div", { class: "cards" }, ...TEMPLATES.map((one) => card(one)), ingress ? null : card(INGRESS, "#ingress"))),
+        section("Begin with an image of your own", element("p", { class: "quiet" }, "Fetch and accept it on the page Images. Then describe the Cube yourself, or read its " +
+            "settings from a manifest file."), element("div", { class: "buttons left" }, element("a", { href: "#create/own", class: "button" }, "Describe it yourself"), element("a", { href: "#images", class: "button plain" }, "Fetch an image"))),
+    ];
+}

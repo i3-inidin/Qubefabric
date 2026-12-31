@@ -2,7 +2,7 @@
 import { form } from "./choice.js";
 import { button, element, field, section } from "./page.js";
 import { origin, state } from "./sites.js";
-/** The part of the page about the internet. */
+/** The part of the page about the way in. */
 export function addressSection({ server }, change) {
     const present = server.address;
     const name = field("Name", { required: true, placeholder: "qubefabric.example.org" }, "It has to lead to this server. Passkeys are bound to it.");

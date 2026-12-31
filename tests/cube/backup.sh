@@ -1,7 +1,7 @@
 # A running database is backed up and comes back. Included by volumes.sh.
 # shellcheck shell=sh disable=SC2154
 
-backup=$work/backup
+backup=$work/data/backup
 backed_up() { # backed_up <words>: the latest work has ended like this
     qf backup list >"$work/list" 2>&1
     ! grep -q "^ *under way" "$work/list" && grep -q "^          .*$1" "$work/list"
@@ -21,11 +21,16 @@ jq '.restart = true | .secrets = [{ name: "word" }]' "$work/box.json" >"$work/ap
 qf cube start app --manifest "$work/app.json" --images "$images/box" >/dev/null 2>&1
 qf connection allow --from app --to db --port 5432 >/dev/null 2>&1
 refuses "nobody has said where to" 1 qf backup now
-refuses "the folder must exist" 1 qf backup set "$backup"
-mkdir "$backup"
+refuses "a folder anywhere is refused" 1 qf backup set "$work/backup"
+check "the way is named" grep -q "qf storage set" "$work/answer"
+refuses "folders of the system are no place for data" 1 qf storage set /etc/data
+check "a folder for backups and logs is chosen" qf storage set "$work/data"
+check "the preview says that it is new" grep -q "the folder is not there yet" "$work/check"
+check "it is there" test -d "$work/data"
+refuses "a name does not lead out of it" 1 qf backup set ../elsewhere
 refuses "it does not lie within Qubefabric" 1 qf backup set /var/lib/qubefabric-prototype/cubes
 refuses "a time of day is needed" 1 qf backup set "$backup" --at 2:30
-check "a plan is made" qf backup set "$backup" --keep 2
+check "a plan is made" qf backup set backup --keep 2
 check "the preview says what waits" grep -q "writes to its volume waits" "$work/check"
 check "one is made now" qf backup now
 check "it is complete" patiently backed_up "[0-9] Cubes, [0-9]* MiB"

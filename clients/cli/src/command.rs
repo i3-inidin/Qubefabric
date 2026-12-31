@@ -146,11 +146,6 @@ pub enum Draft {
     ReplaceKey(String),
     /// No longer let them.
     RemoveAccount(String),
-    /// Move the logs.
-    MoveLogs {
-        /// Folder on another disk.
-        to: String,
-    },
 }
 
 /// Decides what to do for the arguments after the program name.
@@ -216,8 +211,11 @@ pub fn decide(arguments: &[String]) -> Action {
                 Err(text) => Action::Refuse(text),
             }
         }
-        ["log", "move", "--to", to] => Action::Change(Draft::MoveLogs {
+        ["log", "move", "--to", to] => plain(Order::MoveLogs {
             to: (*to).to_owned(),
+        }),
+        ["storage", "set", folder] => plain(Order::SetStorage {
+            folder: (*folder).to_owned(),
         }),
         ["secret", "list"] => Action::Ask(Command::Secrets),
         ["secret", "set", name] => Action::Change(Draft::SetSecret((*name).to_owned())),
@@ -352,8 +350,8 @@ mod tests {
             "window set 22:00-04:00",
             "window set 22:00-04:00 --ask-at-end",
             "window clear",
-            "backup set /srv/backup",
-            "backup set /srv/backup --at 02:30 --keep 14",
+            "backup set backups",
+            "backup set backups --at 02:30 --keep 14",
             "backup off",
             "alert set https://hooks.example.org/one",
             "alert set smtps://mail.example.org --from a@example.org --to b@example.org --account a",
@@ -373,7 +371,10 @@ mod tests {
             "image distrust abc",
             "kms set --address https://k --certificate k.pem --key one",
             "volume delete db data",
-            "log move --to /srv/logs",
+            "log move --to logs",
+            "storage set /srv/data",
+            "internet limit --memory 2048 --processor none",
+            "internet restart",
             "passkey add laptop",
             "passkey remove laptop",
             "account add kim --key k.pub.pem --roles operation",

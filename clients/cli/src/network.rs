@@ -13,6 +13,7 @@ const ADDRESS_EXAMPLE: &str =
     "qf address set qubefabric.example.org --certificate qf.pem --key qf.key";
 const ALLOW_EXAMPLE: &str = "qf connection allow --from app --to db --port 5432";
 const WITHDRAW_EXAMPLE: &str = "qf connection withdraw --from app --to db --port 5432";
+const LIMIT_EXAMPLE: &str = "qf internet limit --memory 1024 --processor 200";
 const PORT_EXAMPLE: &str = "qf port open 25 --to mail:2525";
 
 /// Permissions between Cubes.
@@ -44,6 +45,15 @@ pub fn internet(words: &[&str]) -> Action {
         ["allow", cube, "--to", to] => Action::Change(Draft::AllowInternet(target(cube, to))),
         ["withdraw", cube] => Action::Change(Draft::WithdrawInternet(target(cube, "*"))),
         ["withdraw", cube, "--to", to] => Action::Change(Draft::WithdrawInternet(target(cube, to))),
+        ["limit", rest @ ..] => {
+            match options(rest, ["--memory", "--processor"], LIMIT_EXAMPLE) {
+                Ok([memory, processor]) => {
+                    Action::Change(Draft::Plain(Order::LimitGateway { memory, processor }))
+                }
+                Err(text) => Action::Refuse(text),
+            }
+        }
+        ["restart"] => Action::Change(Draft::Plain(Order::RestartGateway)),
         ["list"] => Action::Ask(Command::Internet),
         ["log"] => Action::Ask(Command::ConnectionLog {
             cube: Id::internet().to_string(),

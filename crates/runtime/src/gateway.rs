@@ -7,7 +7,7 @@ use std::fs::{self, DirBuilder, File};
 use std::io::{ErrorKind, Write};
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use qf_service::{DATA, store};
 use qf_types::{ErrorCode, Failure, Generation, Id, OrFail};
@@ -114,6 +114,13 @@ pub fn next_gateway() -> Result<Generation, Failure> {
     let next: u64 = last + 1;
     store(&file, next.to_string().as_bytes()).or_fail(ErrorCode::Unavailable, WHAT)?;
     Ok(Generation::new(next))
+}
+
+/// Number of the latest run, and when it began.
+pub(crate) fn latest_gateway() -> Option<(u64, SystemTime)> {
+    let file = folder().join("generation");
+    let number = fs::read_to_string(&file).ok()?.trim().parse().ok()?;
+    Some((number, file.metadata().ok()?.modified().ok()?))
 }
 
 /// Which connections to and from the internet were opened, ended and refused.

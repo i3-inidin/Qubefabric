@@ -4,14 +4,14 @@
 //! reached is therefore a question of its own.
 
 use qf_quorum::{State as Confirmed, read};
-use qf_runtime::{Cube, Report, Room, STOCK, State, gateway_problem, halted, has_gateway, status};
+use qf_runtime::{Cube, Report, Room, STOCK, State, halted, status};
 use qf_types::{ErrorCode, Failure, now};
 use qf_volume::Volume;
 use serde_json::{Value, json};
 
 use crate::{
-    address, alerts, backup, certificates, fetch, kms, library, logs, proof, secrets, signer,
-    sites, updates, usage,
+    address, alerts, backup, certificates, egress, fetch, kms, library, logs, proof, root, secrets,
+    signer, sites, updates, usage,
 };
 
 /// Describes everything.
@@ -79,8 +79,7 @@ pub fn describe() -> Result<String, Failure> {
         "fetch": fetch::data(),
         "ownKey": signer::name()?.map(|name| name.to_string()),
         "connections": connections,
-        "gateway": has_gateway(),
-        "gatewayProblem": gateway_problem(),
+        "egress": egress::data(),
         "exits": exits,
         "ports": ports,
         "sites": sites,
@@ -89,6 +88,7 @@ pub fn describe() -> Result<String, Failure> {
         "accounts": accounts(&confirmed),
         "kms": kms::connection()?,
         "logs": room(),
+        "storage": root::revision()?,
         "backup": backup::overview()?,
         "alerts": alerts::data()?,
         "updates": updates,

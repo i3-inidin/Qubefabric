@@ -148,7 +148,7 @@ function read(command: string): string[] {
 }
 
 /** The settings as a form. `values` returns them, except for the image. */
-export function settings(name: string, before: Manifest | undefined, { server }: Overview) {
+export function settings(name: string, before: Omit<Manifest, "image"> | undefined, { server }: Overview) {
   const number = (label: string, value: number, min: number, hint = "") =>
     field(label, { type: "number", value, min, required: true }, hint);
   const usual = before ?? USUAL;
@@ -190,7 +190,7 @@ export function settings(name: string, before: Manifest | undefined, { server }:
   const needs = rows("Add a Cube", before?.needs ?? [], (one?: string) => needed(others, one));
   const stored = (secret: string) => {
     if (!known.includes(secret)) known.push(secret);
-    secrets.add({ name: secret });
+    if (!secrets.values().some(({ name }) => name === secret)) secrets.add({ name: secret });
   };
   const quiet = (words: string) => element("p", { class: "quiet" }, words);
   return {

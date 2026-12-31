@@ -20,10 +20,12 @@ refuses "this needs a role of its own" 1 qf log move --to /srv/logs-one
 qf role activate logs >/dev/null
 mkdir "$work/open"
 chmod 777 "$work/open"
+qf storage set "$work" >/dev/null
 refuses "not to a folder that others can change" 1 qf log move --to "$work/open"
 check "the reason is named" grep -q "others than root can change" "$work/answer"
+check "another folder for logs is chosen" qf storage set /srv
 before=$(entries)
-check "they move" qf log move --to /srv/logs-one
+check "they move" qf log move --to logs-one
 check "the preview says what is needed from now on" grep -q "this disk must be there whenever" "$work/check"
 after=$(entries)
 check "no entry is missing" test "$after" -gt "$before"
@@ -60,6 +62,8 @@ dd if=/dev/zero of=/srv/logs-one/last bs=4096 2>/dev/null
 check "even without any room, people can sign in" login
 check "and get the role they need" qf role activate logs
 qf role activate operation >/dev/null
+check "another folder for them can be chosen" qf storage set "$work"
+qf storage set /srv >/dev/null
 mkdir -p /srv/logs-small
 mount -t tmpfs -o size=100M,mode=755 none /srv/logs-small
 refuses "the logs do not go where they would be stuck again" 1 qf log move --to /srv/logs-small
@@ -90,6 +94,5 @@ check "with it the services start" patiently login
 qf role activate operation >/dev/null
 check "the Cube stops" qf cube stop patient
 qf role activate logs >/dev/null
-mkdir -p /srv/logs-back
-check "they can go back to the first disk" qf log move --to /srv/logs-back
+check "they can go back to the first disk, into a new folder" qf log move --to logs-back
 umount /srv/logs-one /srv/logs-two

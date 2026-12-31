@@ -8,7 +8,7 @@ import { origin, state } from "./sites.js";
 
 type Change = (order: Order, title: string) => Promise<void>;
 
-/** The part of the page about the internet. */
+/** The part of the page about the way in. */
 export function addressSection({ server }: Overview, change: Change): HTMLElement {
   const present = server.address;
   const name = field(

@@ -28,12 +28,11 @@ check "an invitation is created" qf passkey add laptop
 invitation=$(grep -o "$page/#invite=[0-9a-f]*" "$work/check")
 check "its code is not in the audit" sh -c "! grep -rq '${invitation##*=}' '$audit'"
 pictures=${PICTURES:-$work}
-mkdir "$work/backup"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=www.example.org" \
     -addext "subjectAltName=DNS:www.example.org" -days 30 -keyout "$work/site.key" -out "$work/site.pem" 2>/dev/null
-node "$here/../web/pages.mjs" "$invitation" "$images/box" "$pictures" "$work/site" "$work/backup" >"$work/pages" 2>&1 &
+node "$here/../web/pages.mjs" "$invitation" "$images/box" "$pictures" "$work/site" "$work/storage" >"$work/pages" 2>&1 &
 person=$!
-for _ in $(seq 480); do
+for _ in $(seq 840); do
     grep -q "signed in again" "$work/pages" && break
     kill -0 "$person" 2>/dev/null || break
     sleep 1
@@ -43,6 +42,11 @@ check "the command line lists the passkey" grep -q "^Passkey   laptop" "$work/se
 check "it removes it" qf passkey remove laptop
 wait "$person" || failed=1
 cat "$work/pages"
+check "the folder for backups was created" test -d "$work/storage/daily/qubefabric"
+qf role activate operation >/dev/null
+for name in ingress web db tool; do
+    check "$name stops" qf cube stop "$name"
+done
 
 echo "Further people"
 refuses "an unknown role is refused" 1 qf account add kim --key "$public" --roles "operation,king"

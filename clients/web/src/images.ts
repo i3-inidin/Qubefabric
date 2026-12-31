@@ -6,7 +6,7 @@ import { area, badge, button, element, extra, field, notice, section, table } fr
 import type { FetchedImage, Overview } from "./server.js";
 
 /** What is under way, or why the latest fetch failed. */
-function latest({ server }: Overview, refresh: () => void): HTMLElement | null {
+export function latest({ server }: Overview, refresh: () => void): HTMLElement | null {
   const { fetch } = server;
   if (!fetch) return null;
   if (!fetch.running) {

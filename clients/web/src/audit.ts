@@ -1,8 +1,8 @@
 // Who did what, and when.
 
 import { moment } from "./format.js";
-import { badge, button, element, field, notice, table, tell } from "./page.js";
-import { data } from "./server.js";
+import { badge, button, element, extra, field, notice, table, tell } from "./page.js";
+import { data, text } from "./server.js";
 
 /** The latest entries, newest first. */
 interface Reading {
@@ -22,6 +22,18 @@ const TONES: Record<string, string> = {
   unclear: "bad",
 };
 const FIRST = 50;
+
+/** What became of one order. Its name is shown when it is given on the command line. */
+function order(): HTMLElement {
+  const name = field("Name of the order", { required: true });
+  const answer = element("pre", {});
+  const look = async () => {
+    answer.textContent = await text({ ask: "order", order: name.input.value.trim() }).catch(
+      (error: Error) => error.message,
+    );
+  };
+  return extra("What became of an order", "Look it up", [name.whole, answer], look);
+}
 
 /** The page. */
 export function auditPage(): Node[] {
@@ -52,6 +64,7 @@ export function auditPage(): Node[] {
   return [
     element("div", { class: "title" }, element("h1", {}, "Audit")),
     element("div", { class: "fields" }, find.whole, button("Read again", () => load(FIRST), "plain")),
+    order(),
     list,
   ];
 }

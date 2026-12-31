@@ -126,7 +126,8 @@ export function settings(name, before, { server }) {
     const stored = (secret) => {
         if (!known.includes(secret))
             known.push(secret);
-        secrets.add({ name: secret });
+        if (!secrets.values().some(({ name }) => name === secret))
+            secrets.add({ name: secret });
     };
     const quiet = (words) => element("p", { class: "quiet" }, words);
     return {

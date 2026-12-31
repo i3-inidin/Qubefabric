@@ -118,6 +118,10 @@ pub enum Action {
     AllowExit,
     /// No longer let it.
     WithdrawExit,
+    /// Decide how much memory and processor the gateway to the internet may use.
+    LimitGateway,
+    /// Replace it by a new one, and cut everybody off.
+    RestartGateway,
     /// Let the internet reach a Cube through a port of the server.
     OpenPort,
     /// Close the port.
@@ -138,6 +142,8 @@ pub enum Action {
     SetKms,
     /// Delete a volume with its data.
     DeleteVolume,
+    /// Choose the folder in which backups and logs get their places.
+    SetStorage,
     /// Move the logs to another disk.
     MoveLogs,
     /// Decide who is told when something is wrong.
@@ -199,7 +205,12 @@ impl Action {
             Self::StopCube | Self::CancelUpdate | Self::CancelFetch | Self::CancelBackup => {
                 (Role::Operation, false, true)
             }
-            Self::ForceEnd | Self::ForceUpdate => (Role::ForcedEnd, true, false),
+            // Moving the logs may depend on it, so it must be possible without them.
+            Self::SetStorage => (Role::Operation, false, true),
+            Self::ForceEnd | Self::ForceUpdate | Self::RestartGateway => {
+                (Role::ForcedEnd, true, false)
+            }
+            Self::LimitGateway => (Role::Internet, false, false),
             Self::TrustKey | Self::AcceptImage => (Role::ImageTrust, true, false),
             Self::DistrustKey => (Role::ImageTrust, false, true),
             Self::Allow => (Role::Connections, true, false),
@@ -258,6 +269,8 @@ impl Action {
             Self::Withdraw => "withdraw-connection",
             Self::AllowExit => "allow-internet",
             Self::WithdrawExit => "withdraw-internet",
+            Self::LimitGateway => "limit-gateway",
+            Self::RestartGateway => "restart-gateway",
             Self::OpenPort => "open-port",
             Self::ClosePort => "close-port",
             Self::AddSite => "add-website",
@@ -268,6 +281,7 @@ impl Action {
             Self::ClearAddress => "clear-address",
             Self::SetKms => "set-kms",
             Self::DeleteVolume => "delete-volume",
+            Self::SetStorage => "set-storage",
             Self::MoveLogs => "move-logs",
             Self::SetAlerts => "set-alerts",
             Self::TestAlerts => "test-alerts",
@@ -333,6 +347,8 @@ mod tests {
             Action::Withdraw,
             Action::AllowExit,
             Action::WithdrawExit,
+            Action::LimitGateway,
+            Action::RestartGateway,
             Action::OpenPort,
             Action::ClosePort,
             Action::AddSite,
@@ -343,6 +359,7 @@ mod tests {
             Action::ClearAddress,
             Action::SetKms,
             Action::DeleteVolume,
+            Action::SetStorage,
             Action::MoveLogs,
             Action::SetAlerts,
             Action::TestAlerts,

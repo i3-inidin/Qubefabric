@@ -2,7 +2,7 @@
 
 use std::fs::{self, DirBuilder};
 use std::io::ErrorKind;
-use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread::sleep;
@@ -14,8 +14,8 @@ use qf_types::{ErrorCode, Failure, OrFail, now};
 use qf_volume::all_go_on;
 use serde::{Deserialize, Serialize};
 
-use super::{JOB, suitable};
-use crate::kms;
+use super::JOB;
+use crate::{kms, root};
 
 const WHAT: &str = "plan for backups";
 const INTERVAL: Duration = Duration::from_secs(20);
@@ -26,7 +26,7 @@ const AGAIN: u64 = 60 * 60;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Plan {
-    /// Folder on another disk.
+    /// Full path of the folder, best on another disk.
     pub(super) folder: PathBuf,
     /// Time of day, for example `02:30`, by the clock of the server.
     pub(super) time: String,
@@ -59,7 +59,7 @@ pub(super) fn load() -> Result<Option<Plan>, Failure> {
 
 pub(super) fn expect() -> Result<Plan, Failure> {
     load()?.ok_or_else(|| {
-        let text = "nobody has decided yet where backups go: qf backup set <folder>";
+        let text = "nobody has decided yet where backups go: qf backup set <name>";
         Failure::new(ErrorCode::Conflict, text)
     })
 }
@@ -74,7 +74,7 @@ pub(super) fn note(last: &Last) -> Result<(), Failure> {
 }
 
 fn parse(folder: &str, time: &str, kept: &str) -> Result<Plan, Failure> {
-    suitable(folder)?;
+    let folder = place(folder)?;
     let invalid = |text| Failure::new(ErrorCode::Invalid, text);
     let kept = kept.parse().ok().filter(|kept| (1..=366).contains(kept));
     let kept = kept.ok_or_else(|| invalid("between 1 and 366 backups can be kept"))?;
@@ -82,11 +82,23 @@ fn parse(folder: &str, time: &str, kept: &str) -> Result<Plan, Failure> {
         return Err(invalid("a time of day looks like this: 02:30"));
     }
     Ok(Plan {
-        folder: folder.into(),
+        folder,
         time: time.to_owned(),
         kept,
         since: now(),
     })
+}
+
+/// The folder of this name. The present one may stay where it is, wherever that is.
+fn place(folder: &str) -> Result<PathBuf, Failure> {
+    let present = load()?.map(|plan| plan.folder);
+    match present.filter(|present| present == Path::new(folder)) {
+        Some(present) => {
+            Place::new(&present).check()?;
+            Ok(present)
+        }
+        None => root::inside(folder),
+    }
 }
 
 fn is_time(text: &str) -> bool {
@@ -111,11 +123,13 @@ pub(super) fn preview(folder: &str, time: &str, kept: &str) -> Result<String, Fa
     });
     let mut text = format!(
         "Back up   all Cubes with their volumes and the settings of this server\n\
-         Into      {folder}/qubefabric\n\
+         Into      {}/qubefabric{}\n\
          When      every day at {time}\n\
          Kept      the latest {} of this server{before}\n\
          Effect    Cubes keep running. A program that writes to its volume waits\n\
          \u{20}         meanwhile, about a second for every GiB in it",
+        plan.folder.display(),
+        root::note_new(&plan.folder),
         plan.kept
     );
     text.push_str(if kms::current()?.is_some() {
@@ -125,8 +139,7 @@ pub(super) fn preview(folder: &str, time: &str, kept: &str) -> Result<String, Fa
         "\nMissing   secrets and private keys of websites. This server is not connected to a\n\
          \u{20}         KMS, so they could not be encrypted"
     });
-    let device = |path: &Path| path.metadata().map(|data| data.dev()).ok();
-    if device(Path::new(folder)) == device(Path::new(DATA)) {
+    if root::is_on_own_disk(&plan.folder) {
         text.push_str(
             "\nWARNING   this is the disk of the server itself. If it fails, the backups are\n\
              \u{20}         lost as well",
@@ -138,6 +151,7 @@ pub(super) fn preview(folder: &str, time: &str, kept: &str) -> Result<String, Fa
 /// Makes backups according to this plan from now on.
 pub(super) fn set(folder: &str, time: &str, kept: &str) -> Result<String, Failure> {
     let plan = parse(folder, time, kept)?;
+    root::create(&plan.folder)?;
     Place::new(&plan.folder).prepare()?;
     keep_file("plan.json", &plan)?;
     Ok(format!("a backup is made every day at {time}"))

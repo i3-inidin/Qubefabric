@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use qf_runtime::{Cube, consumed};
+use qf_runtime::{Consumed, Cube, consumed, gateway_use};
 use qf_service::{DATA, RUN, store};
 use qf_types::{ErrorCode, Failure, Id, OrFail, now};
 use rustix::fs::statvfs;
@@ -79,11 +79,16 @@ fn look(meters: &mut BTreeMap<String, Meter>) -> Result<(), Failure> {
         meter.note(SERVER, now)?;
         all.insert(SERVER.to_owned(), now);
     }
-    for cube in Cube::all()? {
+    let cubes = Cube::all()?;
+    let cubes = cubes.iter().map(|cube| (cube.name().clone(), consumed(cube)));
+    // Its name is reserved, so no Cube has it.
+    let gateway = (Id::internet(), gateway_use());
+    let everybody: Vec<(Id, Option<Consumed>)> = cubes.chain([gateway]).collect();
+    for (id, used) in everybody {
         // Names of Cubes have no dot, so this one is always free.
-        let name = format!("cube.{}", cube.name());
+        let name = format!("cube.{id}");
         names.push(name.clone());
-        let Some(used) = consumed(&cube) else {
+        let Some(used) = used else {
             continue;
         };
         let meter = meters.entry(name.clone()).or_default();

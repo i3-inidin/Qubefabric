@@ -176,6 +176,10 @@ impl<E: Executor, J: Journal> Control<E, J> {
                 let data = self.data(&["backups", "data"])?;
                 Ok(Reply::Data { data })
             }
+            Command::Storage => {
+                let data = self.data(&["storage"])?;
+                Ok(Reply::Data { data })
+            }
             Command::Updates => self.look(&["updates"]),
             Command::Server => self.look(&["server"]),
             Command::Overview => self.overview(caller),

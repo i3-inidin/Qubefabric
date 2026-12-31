@@ -3,6 +3,7 @@
 import { moment, size } from "./format.js";
 import { give } from "./orders.js";
 import { button, element, extra, facts, field, notice, section, table, tell } from "./page.js";
+import { rootFolder } from "./root.js";
 import { data, type Overview } from "./server.js";
 
 /** One backup in the folder. */
@@ -38,10 +39,12 @@ function latest({ server }: Overview, refresh: () => void): HTMLElement | null {
 
 function plan(overview: Overview, refresh: () => void): HTMLElement {
   const { plan, keys } = overview.server.backup;
+  const root = `${overview.server.storage}/`;
+  const present = plan?.folder.startsWith(root) ? plan.folder.slice(root.length) : plan?.folder;
   const folder = field(
-    "Folder on another disk",
-    { placeholder: "/srv/backup", required: true, value: plan?.folder ?? "" },
-    "It must exist already. A network folder is fine as well",
+    "Name of the folder",
+    { required: true, value: present ?? "backups" },
+    `It is created in ${overview.server.storage} if it is missing`,
   );
   const time = field("Every day at", { type: "time", required: true, value: plan?.time ?? "02:30" });
   const kept = field("Keep the latest", {
@@ -152,6 +155,7 @@ export function backupsPage(overview: Overview, refresh: () => void): Node[] {
     element("h1", {}, "Backups"),
     ...(now ? [now] : []),
     plan(overview, refresh),
+    section("Where backups and logs go", rootFolder(refresh)),
     ...(overview.server.backup.plan
       ? [
           section(

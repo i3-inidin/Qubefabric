@@ -2,7 +2,10 @@
 
 No Cube reaches the internet, and none is reached from there, until you allow it.
 Everything below needs the role `internet`. Permitting needs a fresh proof as well,
-withdrawing does not. The page **Internet** of the web interface offers the same.
+withdrawing does not.
+
+In the web interface, the page **Egress** shows the way out and the page **Ingress** the
+way in. Everything below can be done there as well.
 
 ```
 qf role activate internet
@@ -48,9 +51,12 @@ its open ports, and the addresses at which clouds hand out secrets.
 A website needs three things: a name that leads to this server, a certificate for it,
 and one Cube that receives the visitors.
 
-**1. Start the Cube `ingress`.** It is an ordinary Cube with this reserved name. The
-program is [Envoy](https://www.envoyproxy.io). Fetch the image `envoyproxy/envoy` in its
-variant `distroless`, look at it, accept it and start it like
+**1. Start the Cube `ingress`.** The page **Ingress** leads through it in three steps:
+fetch the image, look at it and accept it, start it.
+
+It is an ordinary Cube with this reserved name. The program is
+[Envoy](https://www.envoyproxy.io). On the command line, fetch the image
+`envoyproxy/envoy` in its variant `distroless`, look at it, accept it and start it like
 [any other one](try-a-cube.md), for example with this manifest:
 
 ```json
@@ -144,6 +150,23 @@ qf port close 25
 Whoever connects talks to the program itself, so it has to encrypt and to ask who is
 there. It does not see the address of the visitor. If it needs that and understands the
 PROXY protocol, version 2, add `--proxy-protocol`.
+
+## Looking after the gateway
+
+The gateway carries everything in both directions. It is there by itself, needs no image
+and has limits of its own. The page **Egress** shows how it is doing. On the command line:
+
+```
+qf internet limit --memory 1024 --processor 200
+qf internet limit --memory 1024 --processor none
+qf internet restart
+```
+
+New limits take effect at once, and nobody is cut off. 100 % are one core. Without a
+decision, it may use 1024 MiB and as much of the processor as there is.
+
+A restart cuts off **all** connections with the internet, those of visitors as well, and
+needs the role `forced-end`. It is only meant for the case that something hangs.
 
 ## What happened
 

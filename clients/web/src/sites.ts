@@ -139,7 +139,7 @@ function authority(change: Change): HTMLElement {
   );
 }
 
-/** The part of the page about the internet. */
+/** The part of the page about the way in. */
 export function websites({ server }: Overview, names: string[], change: Change): HTMLElement {
   const remove = (name: string) => () =>
     change({ order: "removeSite", name }, `Remove the website ${name}`);
@@ -177,6 +177,11 @@ export function websites({ server }: Overview, names: string[], change: Change):
       : null;
   return section(
     "Websites",
+    element(
+      "p",
+      { class: "quiet" },
+      "The name has to lead to this server, and its ports 80 and 443 have to be reachable.",
+    ),
     missing,
     table(["Name", "Pages from", "Certificate", ""], rows, "None."),
     form("Publish", publish, name.whole, cube.whole, port.whole, ...proof.parts),

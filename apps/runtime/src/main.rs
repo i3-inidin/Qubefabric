@@ -11,6 +11,7 @@ mod alerts;
 mod backup;
 mod certificates;
 mod connections;
+mod egress;
 mod envoy;
 mod fetch;
 mod hidden;
@@ -25,6 +26,7 @@ mod overview;
 mod ports;
 mod proof;
 mod removal;
+mod root;
 mod secrets;
 mod server;
 mod signer;
@@ -102,7 +104,10 @@ fn base(words: &[&str]) -> Result<String, Failure> {
             Ok(format!("{} {}", server()?, library::revision(image)?))
         }
         ["kms-set"] => kms::revision(),
+        ["storage-set", _] => root::revision(),
         ["log-move", _] => logs::revision(),
+        ["gateway-limit", ..] => Ok(egress::limits_revision()),
+        ["gateway-restart"] => Ok(egress::revision()),
         ["volume-delete", cube, name] => volumes::revision(cube, name),
         ["trust"] | ["distrust", _] | ["allow" | "withdraw", ..] => server(),
         [
@@ -149,7 +154,10 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["image-accept", image] => library::preview_accept(image),
         ["image-remove", image] => library::preview_remove(image),
         ["kms-set"] => kms::preview(&kms::parse(&input()?)?),
+        ["storage-set", to] => root::preview(to),
         ["log-move", to] => logs::preview(to),
+        ["gateway-limit", memory, processor] => egress::preview_limits(memory, processor),
+        ["gateway-restart"] => egress::preview_restart(),
         ["volume-delete", cube, name] => volumes::preview_delete(cube, name),
         ["trust"] => keys::preview_trust(&PublicKey::from_pem(&input()?)?),
         ["distrust", key] => keys::preview_distrust(&Fingerprint::parse(key)?),
@@ -223,6 +231,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["image-accept", image] => say(&library::accept(image)?),
         ["image-remove", image] => say(&library::remove(image)?),
         ["usage"] => say(&usage::course(None).to_string()),
+        ["usage", "internet"] => say(&usage::course(Some(&Id::internet())).to_string()),
         ["usage", name] => say(&usage::course(Some(cube(name)?.name())).to_string()),
         ["output", name, last, find] => {
             let last = last
@@ -304,7 +313,11 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["sites-anew"] => sites::prepare(&Id::ingress()).map(|()| ExitCode::SUCCESS),
         ["internet"] => say(&internet::list()?),
         ["kms-set"] => say(&kms::set(&kms::parse(&input()?)?)?),
+        ["storage"] => say(&root::data()?.to_string()),
+        ["storage-set", to] => say(&root::set(to)?),
         ["log-move", to] => say(&logs::relocate(to)?),
+        ["gateway-limit", memory, processor] => say(&egress::limit(memory, processor)?),
+        ["gateway-restart"] => say(&egress::restart()?),
         ["kms"] => say(&kms::status()?),
         ["kms-access"] => say(&kms::repair()?),
         ["kms-certificate"] => say(&kms::certificate()?),

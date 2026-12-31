@@ -2,6 +2,7 @@
 import { size } from "./format.js";
 import { give } from "./orders.js";
 import { area, button, element, extra, facts, field, section, table } from "./page.js";
+import { rootFolder } from "./root.js";
 import { secretsSection } from "./secrets.js";
 import { text } from "./server.js";
 function kms(overview, refresh) {
@@ -32,7 +33,7 @@ function kms(overview, refresh) {
 }
 /** The page. */
 export function storagePage(overview, refresh) {
-    const { volumes, logs } = overview.server;
+    const { volumes, logs, storage } = overview.server;
     const change = (order, title) => () => give(order, title).then(refresh);
     const data = volumes.map(({ cube, name, sizeMib, filledMib, inUse, key }) => [
         cube,
@@ -44,12 +45,13 @@ export function storagePage(overview, refresh) {
             ? null
             : button("Delete", change({ order: "deleteVolume", cube, volume: name }, `Delete ${name} of ${cube}`), "danger"),
     ]);
-    const place = field("Folder on another disk", { placeholder: "/srv/logs", required: true });
+    const place = field("Name of the folder", { value: "logs", required: true }, `It is created in ${storage}`);
     return [
         element("h1", {}, "Storage"),
         section("Volumes", table(["Cube", "Name", "Size", "", "Key", ""], data, "There are no volumes.")),
         secretsSection(overview, refresh),
         kms(overview, refresh),
+        section("Folder for backups and logs", element("p", { class: "quiet" }, "Backups and logs get folders of their own in it. Best on another disk than the server."), rootFolder(refresh)),
         section("Logs", facts([["Folder", element("code", {}, logs.folder || "unknown")], ["Room", logs.detail]]), extra("Move them", "Look at what will happen", [place.whole], () => change({ order: "moveLogs", to: place.input.value.trim() }, "Move the logs")())),
     ];
 }

@@ -4,16 +4,13 @@ mod plan;
 mod restore;
 mod work;
 
-use std::path::Path;
-
-use qf_audit::location;
 use qf_backup::{Name, Place};
-use qf_types::{ErrorCode, Failure, OrFail, date, now};
+use qf_types::{Failure, date, now};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::job::Job;
-use crate::unknown;
+use crate::{root, unknown};
 
 pub use plan::keep;
 pub use work::work;
@@ -44,10 +41,13 @@ struct State {
 /// Changes with everything that an order depends on.
 pub fn base(words: &[&str]) -> Result<String, Failure> {
     match words {
-        ["backup-set", ..] | ["backup-off"] => Ok(plan::load()?.map_or_else(
-            || "no plan".to_owned(),
-            |plan| format!("{} {} {}", plan.folder.display(), plan.time, plan.kept),
-        )),
+        ["backup-set", ..] | ["backup-off"] => {
+            let present = plan::load()?.map_or_else(
+                || "no plan".to_owned(),
+                |plan| format!("{} {} {}", plan.folder.display(), plan.time, plan.kept),
+            );
+            Ok(format!("{} {present}", root::revision()?))
+        }
         ["backup-now"] => Ok("backup".to_owned()),
         ["backup-cancel"] => Ok(JOB
             .read::<State>()
@@ -104,7 +104,7 @@ pub fn run(words: &[&str]) -> Result<String, Failure> {
 /// Lists all backups in the folder for people.
 fn list() -> Result<String, Failure> {
     let Some(plan) = plan::load()? else {
-        return Ok("no backups are made. To change that: qf backup set <folder>".to_owned());
+        return Ok("no backups are made. To change that: qf backup set <name>".to_owned());
     };
     let mut lines = vec![format!(
         "Folder    {}\nMade      every day at {}, the latest {} are kept",
@@ -194,20 +194,4 @@ pub fn warning() -> Result<Option<String>, Failure> {
         return Ok(Some(text));
     }
     Ok(None)
-}
-
-/// Fails if the folder is of no use.
-fn suitable(folder: &str) -> Result<(), Failure> {
-    let path = Path::new(folder);
-    let real = path.canonicalize();
-    let real = real.or_fail(ErrorCode::Invalid, &format!("there is no folder {folder}"))?;
-    if !path.is_absolute() || real != path || !real.is_dir() {
-        let text = format!("{folder} is not the full path of a folder");
-        return Err(Failure::new(ErrorCode::Invalid, text));
-    }
-    if path.starts_with(qf_service::DATA) || path.starts_with(location()?) {
-        let text = "this folder belongs to Qubefabric itself, please choose another one";
-        return Err(Failure::new(ErrorCode::Invalid, text));
-    }
-    Ok(())
 }

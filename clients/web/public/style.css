@@ -129,6 +129,53 @@ section > button {
   margin-bottom: 1.25rem;
 }
 
+/* Templates to choose from. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1.25rem;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.card:hover {
+  border-color: var(--accent);
+  background: var(--ground);
+}
+
+/* The way to something, one step after the other. */
+.steps {
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.steps .title {
+  margin-bottom: 0.75rem;
+}
+
+.steps .later > .title {
+  opacity: 0.6;
+}
+
+section > details {
+  margin-top: 1.25rem;
+}
+
 .quiet,
 .hint {
   color: var(--quiet);

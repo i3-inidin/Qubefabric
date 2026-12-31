@@ -234,9 +234,23 @@ pub enum Order {
         /// Its name.
         volume: String,
     },
-    /// Moves the logs to another disk.
+    /// Changes what the gateway to the internet may use.
+    LimitGateway {
+        /// Memory in MiB.
+        memory: String,
+        /// Processor time in percent of one core, or `none` for no limit.
+        processor: String,
+    },
+    /// Replaces it by a new one. All its connections are cut off.
+    RestartGateway,
+    /// Chooses the folder in which backups and logs get their places.
+    SetStorage {
+        /// Full path. What is missing is created.
+        folder: String,
+    },
+    /// Moves the logs to another place, for example on another disk.
     MoveLogs {
-        /// Full path of an existing folder there.
+        /// Name of a folder for them in the one for backups and logs.
         to: String,
     },
     /// Decides who is told when something is wrong.
@@ -260,7 +274,7 @@ pub enum Order {
     TestAlerts,
     /// Makes a backup every day from now on.
     SetBackup {
-        /// Full path of an existing folder on another disk.
+        /// Name of a folder for them in the one for backups and logs.
         folder: String,
         /// Time of day, for example `02:30`.
         time: String,

@@ -75,10 +75,13 @@ Change, after a preview and your confirmation:
                                   after that, unless you want to be asked,
                                   role operation
   qf window clear                 let them begin at any time, role operation
-  qf backup set <folder> [--at <time>] [--keep <number>]
+  qf storage set <folder>         choose the folder in which backups and logs get
+                                  their places, best on another disk. What is
+                                  missing is created, role operation
+  qf backup set <name> [--at <time>] [--keep <number>]
                                   make a backup of all Cubes every day in a folder
-                                  on another disk, at 02:30 and 14 of them if you
-                                  do not say otherwise, role operation
+                                  of this name there, at 02:30 and 14 of them if
+                                  you do not say otherwise, role operation
   qf backup off                   make no more, role operation
   qf backup now                   make one now, role operation
   qf backup cancel                end what is under way, role operation
@@ -116,6 +119,11 @@ Change, after a preview and your confirmation:
   qf internet withdraw <cube> [--to <target>]
                                   no longer allow it and cut off what is open,
                                   role internet
+  qf internet limit --memory <MiB> --processor <percent>|none
+                                  limit what the gateway to the internet may use,
+                                  100 percent are one core, role internet
+  qf internet restart             replace the gateway by a new one and cut off all
+                                  its connections, role forced-end
   qf port open <port> --to <cube>:<port> [--proxy-protocol]
                                   lead everybody who connects to this port of the
                                   server to a Cube, role internet
@@ -144,7 +152,8 @@ Change, after a preview and your confirmation:
                                   computer, role keys
   qf volume delete <cube> <name>  delete a volume with its data for good,
                                   role data-deletion
-  qf log move --to <folder>       move the logs to another disk, role logs
+  qf log move --to <name>         move the logs to a folder of this name in the one
+                                  for backups and logs, role logs
   qf passkey add <name>           add a passkey for the web interface to your
                                   account, role accounts
   qf passkey remove <name>        no longer accept it, role accounts
