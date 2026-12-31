@@ -23,8 +23,8 @@ check() { # check <text> <command...>
     fi
 }
 # Without the text that is replaced again and again on the same line.
-seen() { sed 's/\r*$//' "$work/seen" | tr '\r' '\n' | sed 's/\x1b\[[0-9;]*[mK]//g' | grep -v '^  \.\.\. ' | cat -s; }
-shown() { seen | grep -q -- "$1"; }
+seen() { sed 's/\r*$//' "$work/seen" | tr '\r' '\n' | sed 's/\x1b\[[0-9;]*[mK]//g' | grep -av '^  \.\.\. ' | cat -s; }
+shown() { seen | grep -aq -- "$1"; }
 person() { # person <choice>: runs the script at a real terminal
     expect "$here/person.exp" "$1" ssh -tt -i "$work/key" -p 2222 -o StrictHostKeyChecking=no \
         -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "$person@127.0.0.1" \
@@ -40,8 +40,10 @@ with_browser() {
     script=$!
     invitation=''
     for _ in $(seq 1500); do
-        invitation=$(seen | grep -o "$2/#invite=[0-9a-f]*" | head -n 1)
+        invitation=$(seen | grep -ao "$2/#invite=[0-9a-f]*" | head -n 1)
         [ -z "$invitation" ] || break
+        # It leads somewhere else, so nobody will come.
+        ! shown '#invite=' || break
         kill -0 "$script" 2>/dev/null || break
         sleep 1
     done
@@ -56,6 +58,7 @@ opened() { curl -fsS --cacert "$work/root.pem" -o /dev/null "https://$name:7443/
 
 begin_machine "$2" 2048 12G ,hostfwd=tcp:127.0.0.1:5080-:80,hostfwd=tcp:127.0.0.1:7443-:7443 || exit 1
 check "the authority is there" begin_authority
+[ "$failed" = 0 ] || exit 1
 vm 'cat >install.sh' <"$here/../../install.sh"
 vm 'cat >authority.pem' <"$work/pebble.pem"
 as_root "echo 10.0.2.15 $name >>/etc/hosts"
