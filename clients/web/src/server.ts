@@ -227,6 +227,7 @@ export interface Cube {
   instance?: string;
   image?: string;
   signer?: string;
+  label?: string;
   identity?: string | null;
   memoryLimitMib?: number;
   memoryMib?: number | null;

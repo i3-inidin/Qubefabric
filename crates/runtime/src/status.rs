@@ -5,6 +5,7 @@ use qf_types::{ErrorCode, Failure};
 
 use crate::cube::{Cube, Lock};
 use crate::group::{is_occupied, memory, processor};
+use crate::label::Label;
 use crate::process::Process;
 use crate::record::{End, Phase, Record, now};
 use crate::wanted;
@@ -36,6 +37,8 @@ pub enum State {
 pub struct Report {
     /// Name of this particular run.
     pub instance: String,
+    /// How much protection its data needs.
+    pub label: Label,
     /// Digest of the image.
     pub image: String,
     /// The key that signed the image.
@@ -81,6 +84,7 @@ pub fn status(cube: &Cube) -> Result<Report, Failure> {
     };
     Ok(Report {
         instance,
+        label: record.label,
         image: record.image,
         signer: record.signer,
         identity: record.identity,
@@ -208,6 +212,7 @@ impl std::fmt::Display for Report {
             writeln!(f, "Waiting   {}", reason.replace('\n', "\n          "))?;
         }
         writeln!(f, "Instance  {}", self.instance)?;
+        writeln!(f, "Label     {}, {}", self.label, self.label.boundary())?;
         writeln!(f, "Image     {}", self.image)?;
         write!(f, "Signed by {}", self.signer)?;
         if let Some(identity) = &self.identity {

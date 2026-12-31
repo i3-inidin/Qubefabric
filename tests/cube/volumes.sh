@@ -144,6 +144,22 @@ check "it still remembers" patiently remembers
 
 . "$here/backup.sh"
 
+echo "A volume of a Cube with a kernel of its own"
+install -m 755 "$images/kernel/usr/bin/runsc" /usr/bin/runsc
+keeps() { # keeps <text>: an L2 Cube adds it to its volume and shows everything in there
+    manifest box "$(jq -n --arg script "echo $1 >>/data/notes && sync && echo have \$(cat /data/notes)" \
+        '["/bin/sh", "-c", $script]')"
+    internal box
+    jq '.volumes = [{ name: "data", path: "/data", sizeMib: 64 }]' "$work/box.json" >"$work/inner.json"
+    qf cube start inner --manifest "$work/inner.json" --images "$images/box"
+}
+check "it starts" keeps one
+check "it can write" eventually grep -q "^have one$" "$data/inner/output.log"
+eventually says inner "State     ended" >/dev/null
+check "it starts again" keeps two
+check "its data is still there" eventually grep -q "^have one two$" "$data/inner/output.log"
+check "its volume can be deleted" eventually qf volume delete inner data
+
 echo "Limits"
 check "it stops" qf cube stop db
 refuses "another size is not possible yet" 3 database 1024

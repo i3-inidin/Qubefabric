@@ -80,6 +80,7 @@ EOF
 
 | Field | Meaning |
 |---|---|
+| `label` | How much protection the data needs, `L1` or `L2`, see [labels](labels.md). |
 | `image` | Digest of the image. A name such as `nginx:latest` is refused, because its content can change. |
 | `command` | Optional. Replaces the command of the image. |
 | `environment` | Optional. Variables for the program, for example `{ "MODE": "test" }`. They replace those of the image. |

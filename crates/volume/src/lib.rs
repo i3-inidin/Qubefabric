@@ -19,6 +19,7 @@
 
 mod copy;
 mod disk;
+mod owner;
 mod store;
 mod tools;
 

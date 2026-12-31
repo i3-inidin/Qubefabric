@@ -67,9 +67,7 @@ fn is_due(name: &str) -> bool {
     }
     let certificate = Certificate::from_pem(stored.certificate.as_bytes());
     // None at all, or one that nobody can read, is replaced as well.
-    certificate
-        .and_then(|one| one.is_ending())
-        .unwrap_or(true)
+    certificate.and_then(|one| one.is_ending()).unwrap_or(true)
 }
 
 fn attempt(name: &str) {

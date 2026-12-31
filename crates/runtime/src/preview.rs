@@ -14,6 +14,7 @@ use crate::given::PLACE;
 use crate::manifest::Manifest;
 use crate::record::{Phase, Record};
 use crate::remove::latest_generation;
+use crate::runc;
 use crate::start::check_server;
 use crate::status::{Observed, observe, unclear};
 
@@ -75,6 +76,7 @@ pub(crate) fn contents(
     manifest: &Manifest,
     approval: &Approval,
 ) -> Result<String, Failure> {
+    runc::check(manifest.label)?;
     let program = manifest.command.as_ref().map_or_else(
         || "as set in the image".to_owned(),
         |command| format!("{command:?}"),
@@ -83,11 +85,14 @@ pub(crate) fn contents(
         "Image     {}\n\
          Signed by {}\n\
          {}\n\
+         Label     {}, {}\n\
          Program   {program}\n\
          Limits    {} MiB memory, {} % of one processor core, {} processes",
         approval.digest(),
         approval.signer(),
         approval.acceptance(),
+        manifest.label,
+        manifest.label.boundary(),
         manifest.memory_mib,
         manifest.cpu_percent,
         manifest.processes,
@@ -97,6 +102,10 @@ pub(crate) fn contents(
     } else {
         "never by itself"
     };
+    let more = manifest.label.own_memory();
+    if more > 0 {
+        text = format!("{text},\n          and {more} MiB for its kernel");
+    }
     text = format!("{text}\nAgain     {again}");
     if let Some(user) = &manifest.user {
         text = format!("{text}\nUser      {user:?}");

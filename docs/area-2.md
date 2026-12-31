@@ -61,8 +61,7 @@ For this, gVisor uses the network of the Cube that the endpoint has prepared
 (`--network=host` from its point of view). Its own network stack would not reach the
 endpoint.
 
-`runc` stays the default for now. Which one a protection label requires is decided
-together with the labels L2 to L4. Until then only L1 is accepted.
+This has become the [label L2](labels.md).
 
 ## Boundaries
 

@@ -38,6 +38,7 @@ mod group;
 mod guard;
 mod keeper;
 mod log;
+mod label;
 mod manifest;
 mod network;
 mod post;
@@ -69,6 +70,7 @@ pub use gateway::{
     end_gateway, gateway_problem, has_gateway, internet_log, keep_gateway, next_gateway,
 };
 pub use given::{Safe, Use};
+pub use label::Label;
 pub use manifest::Manifest;
 pub use preview::{preview_start, preview_stop, revision};
 pub use refresh::{Refreshed, refresh};

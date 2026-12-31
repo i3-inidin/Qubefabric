@@ -53,11 +53,14 @@ check "it is complete" patiently backed_up "db came back"
 check "it starts by itself, with its earlier data" patiently remembers
 
 echo "Everything comes back"
+numbers=$(jq .firstUser "$data/db/state.json")
 for name in db app; do
     qf cube stop "$name" >/dev/null 2>&1
     qf cube remove "$name" >"$work/removed" 2>&1 || cat "$work/removed"
 done
 qf secret remove word >/dev/null 2>&1
+# It takes the user numbers that the database had, so that one gets others.
+shell squatter true >/dev/null 2>&1
 check "nothing is left" sh -c "[ ! -e '$volumes/db' ] && [ ! -e '$data/db' ] && [ ! -e '$data/app' ]"
 check "it is brought back" qf backup restore "$first"
 cp "$work/check" "$work/shown"
@@ -65,6 +68,7 @@ check "the preview names the secret" grep -q "^Secrets   word come back" "$work/
 check "and the permission" grep -q "^Permitted app -> db:5432" "$work/shown"
 check "it is complete" patiently backed_up "came back"
 check "the database runs with its data" patiently remembers
+check "with other user numbers than before" test "$(jq .firstUser "$data/db/state.json")" != "$numbers"
 check "the other Cube runs as well" patiently says app "State     running"
 qf connection list >"$work/check" 2>&1
 check "it may reach the database again" grep -q "^app -> db:5432" "$work/check"

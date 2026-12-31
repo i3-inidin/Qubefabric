@@ -172,9 +172,7 @@ pub fn decide(arguments: &[String]) -> Action {
         ["account", "roles", name, roles] => {
             Action::Change(Draft::SetRoles([name, roles].map(|&word| word.to_owned())))
         }
-        ["account", "replace-key", file] => {
-            Action::Change(Draft::ReplaceKey((*file).to_owned()))
-        }
+        ["account", "replace-key", file] => Action::Change(Draft::ReplaceKey((*file).to_owned())),
         ["account", "remove", name] => Action::Change(Draft::RemoveAccount((*name).to_owned())),
         ["passkey", "add", name] => Action::Change(Draft::InvitePasskey((*name).to_owned())),
         ["passkey", "remove", name] => Action::Change(Draft::RemovePasskey((*name).to_owned())),

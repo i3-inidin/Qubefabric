@@ -2,6 +2,11 @@
 import { chooser } from "./choice.js";
 import { area, button, element, field, section } from "./page.js";
 import { secretForm } from "./secrets.js";
+/** Labels that this server can protect, and what for. */
+const LABELS = [
+    ["L1", "L1 · public or uncritical data"],
+    ["L2", "L2 · internal data, with a kernel of its own"],
+];
 /** What a new Cube gets unless somebody chooses otherwise. */
 const USUAL = { memoryMib: 256, cpuPercent: 100, processes: 100, stopTimeoutSeconds: 30 };
 /** A list of entries that can be extended. */
@@ -107,6 +112,8 @@ export function settings(name, before, { server }) {
     const command = area("Command", 3, "", "Program and arguments, one per line. Empty: as set in the image");
     command.input.required = false;
     command.input.value = before?.command ? show(before.command) : "";
+    const label = element("select", {}, ...LABELS.map(([value, words]) => element("option", { value }, words)));
+    label.value = before?.label ?? "L1";
     const user = field("User", { value: before?.user ?? "" }, "Name or number from the image");
     const again = element("input", { type: "checkbox", checked: before?.restart ?? true });
     const environment = rows("Add a variable", Object.entries(before?.environment ?? {}), variable);
@@ -127,6 +134,7 @@ export function settings(name, before, { server }) {
             section("Program", fields(command.whole, user.whole, patience.whole), element("label", { class: "check" }, again, "Start it again after its end and after a restart")),
             section("Variables", quiet("They replace those of the image."), environment.whole),
             section("Secrets", quiet("Passwords do not belong into variables: those can be read by everybody here."), secrets.whole, secretForm("Store a new secret", stored)),
+            section("Protection", quiet("L2 separates it better from the server. It takes 64 MiB more and is a bit slower."), fields(element("label", {}, element("span", {}, "Label"), label))),
             section("Limits", fields(memory.whole, processor.whole, processes.whole)),
             section("Data", quiet("Volumes are encrypted and kept. They need a KMS."), volumes.whole, quiet("Temporary folders are empty after every start."), writable.whole),
             others.length
@@ -135,7 +143,7 @@ export function settings(name, before, { server }) {
         ].filter((part) => part !== ""),
         values: () => ({
             version: 1,
-            label: before?.label ?? "L1",
+            label: label.value,
             ...(command.input.value.trim() ? { command: read(command.input.value) } : {}),
             environment: Object.fromEntries(environment.values()),
             secrets: secrets.values(),

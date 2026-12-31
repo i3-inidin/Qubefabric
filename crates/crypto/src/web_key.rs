@@ -136,10 +136,8 @@ mod tests {
         let signature = key.sign(b"text").unwrap();
         assert_eq!(signature.len(), 64);
         let number = |bytes: &[u8]| BigNum::from_slice(bytes).unwrap();
-        let parts = EcdsaSig::from_private_components(
-            number(&signature[..32]),
-            number(&signature[32..]),
-        );
+        let parts =
+            EcdsaSig::from_private_components(number(&signature[..32]), number(&signature[32..]));
         assert!(parts.unwrap().verify(&sha256(b"text"), &same.0).unwrap());
         assert!(WebKey::from_pem(b"nothing").is_err());
     }

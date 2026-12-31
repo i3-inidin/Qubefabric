@@ -50,7 +50,7 @@ pub(crate) fn build(
         &root,
     )?;
     for volume in volumes {
-        volume.hand_over(first_user + user.user, first_user + user.group)?;
+        volume.hand_over(first_user, user.user, user.group)?;
     }
     let settings = settings(cube.name(), first_user + user.group)?;
     let place = given::lay_out(cube, secrets, first_user + user.group)?;

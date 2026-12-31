@@ -11,6 +11,7 @@ use qf_types::{ErrorCode, Failure, OrFail};
 use serde::{Deserialize, Serialize};
 
 use crate::cube::{Cube, create_private};
+use crate::label::Label;
 
 /// Everything remembered about the latest run.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -22,6 +23,9 @@ pub(crate) struct Record {
     pub(crate) instance: String,
     /// Identifies the server start in which this run took place.
     pub(crate) boot: String,
+    /// Decides what separates it from the server, and so who can end it.
+    #[serde(default)]
+    pub(crate) label: Label,
     pub(crate) image: String,
     /// The key that signed the image.
     pub(crate) signer: String,
@@ -31,6 +35,7 @@ pub(crate) struct Record {
     pub(crate) first_user: u32,
     /// The program's user as a number of the server. Known once unpacked.
     pub(crate) user: Option<u32>,
+    /// Memory limit with what the boundary itself needs.
     pub(crate) memory_mib: u64,
     pub(crate) stop_signal: i32,
     pub(crate) stop_timeout_seconds: u32,

@@ -45,6 +45,7 @@ Packages for Windows appear in `Cargo.lock` but are never built.
 |---|---|---|
 | OpenSSL 3.5 or newer | Apache-2.0 | Signatures that withstand quantum computers. Taken from the distribution, which also delivers its security updates. |
 | `runc` | Apache-2.0 | Creates the isolated process. Taken from the distribution. |
+| `runsc` (gVisor) | Apache-2.0 | The same with a kernel in user space, for the label L2. Optional, installed by the administrator from its makers. |
 | `ip` (iproute2) | GPL-2.0-or-later | Gives a Cube its internal addresses. Taken from the distribution, called as a program. |
 | `nft` (nftables) | GPL-2.0-only | Leads connections of a Cube to its endpoint. Taken from the distribution, called as a program. |
 | `setpriv` (util-linux) | GPL-2.0-or-later | Starts the gateway to the internet with the single right to open low ports. Taken from the distribution, called as a program. |

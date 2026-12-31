@@ -158,6 +158,7 @@ export function cubePage(name: string, overview: Overview, refresh: () => void):
         ["Now", detail(cube) || cube.state],
         ["Run", cube.instance ?? null],
         ["Image", digest(cube.image)],
+        ["Label", cube.label ?? null],
         ["Signed by", digest(cube.signer)],
         ["Identity", digest(cube.identity)],
         ["Again", cube.wanted ? "starts by itself after its end and after a restart" : "never by itself"],

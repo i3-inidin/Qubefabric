@@ -109,7 +109,10 @@ pub fn set(address: &str, trusted: &[u8]) -> Result<String, Failure> {
     let new = Authority::parse(address, trusted)?;
     let data = serde_json::to_vec(&new).or_fail(ErrorCode::Invalid, WHAT)?;
     keep("authority.json", &data)?;
-    Ok(format!("certificates come from {} from now on", new.address))
+    Ok(format!(
+        "certificates come from {} from now on",
+        new.address
+    ))
 }
 
 /// The key with which authorities recognize this server, in PEM form. If it cannot

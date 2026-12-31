@@ -168,7 +168,8 @@ else. Availability, backup and maintenance are set separately.
 A higher label requires stronger isolation and a server that can prove it. L0 is
 reserved for replaceable parts of the platform itself, such as the entrance.
 
-**The prototype accepts only L1 so far, and only for trying things out.**
+The prototype accepts L1 and L2 so far, and only for trying things out. What separates
+them is explained in [labels](docs/labels.md).
 
 <br>
 
@@ -196,7 +197,7 @@ reserved for replaceable parts of the platform itself, such as the entrance.
 | Signatures | ML-DSA-65, made to withstand quantum computers |
 | Connections | TLS 1.3 with X25519MLKEM768, ML-DSA-65 and AES-256-GCM |
 | Volumes | LUKS2 with AES-256-XTS, keys wrapped by an external key management service |
-| Containers | OCI images, started with `runc` |
+| Containers | OCI images, started with `runc`, or with gVisor for L2 |
 | Server | Debian 13 for the prototype, Ubuntu 24.04 is planned as well |
 
 Tests run on GitHub with every change, including a complete virtual machine that is

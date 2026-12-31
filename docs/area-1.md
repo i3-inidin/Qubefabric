@@ -33,9 +33,8 @@ A Cube has its own user numbers, processes, network, host name and resource
 group. Its image is read-only, it has no special rights, cannot gain any and may
 only call listed kernel functions.
 
-It still shares the kernel with the server. The stronger boundary planned for
-each tenant (a kernel in user space) is **not built yet**. Therefore only the
-label L1 is accepted, and only for trying things out. L2 to L4 are refused.
+It still shares the kernel with the server, unless it has the [label L2](labels.md).
+L3 and L4 are refused, because their stronger boundary does not exist yet.
 
 ## Done when
 

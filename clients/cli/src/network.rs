@@ -87,9 +87,7 @@ pub fn site(words: &[&str]) -> Action {
                 proof: None,
             })
         }
-        ["certificate", name, "--automatic"] => {
-            Ok(Draft::SetCertificate((*name).to_owned(), None))
-        }
+        ["certificate", name, "--automatic"] => Ok(Draft::SetCertificate((*name).to_owned(), None)),
         ["authority", address] => Ok(Draft::SetAuthority((*address).to_owned(), None)),
         ["authority", address, "--certificate", file] => Ok(Draft::SetAuthority(
             (*address).to_owned(),

@@ -154,7 +154,9 @@ pub fn set_roles(name: &str, input: &[u8]) -> Result<String, Failure> {
 
 /// Says what another personal key means.
 pub fn preview_key(name: &str, input: &[u8]) -> Result<String, Failure> {
-    let present = Account::from_record(&find(&read()?, name)?)?.key.fingerprint();
+    let present = Account::from_record(&find(&read()?, name)?)?
+        .key
+        .fingerprint();
     let key = PublicKey::from_pem(input)?.fingerprint();
     if key == present {
         let text = "this is the key in use already";

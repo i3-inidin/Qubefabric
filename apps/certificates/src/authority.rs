@@ -67,10 +67,12 @@ impl<'a> Authority<'a> {
                 continue;
             }
             let mut offered = found["challenges"].as_array().into_iter().flatten();
-            let chosen = offered.find(|one| one["type"] == "http-01").ok_or_else(|| {
-                let text = "the authority does not accept a proof through port 80";
-                Failure::new(ErrorCode::Unavailable, text)
-            })?;
+            let chosen = offered
+                .find(|one| one["type"] == "http-01")
+                .ok_or_else(|| {
+                    let text = "the authority does not accept a proof through port 80";
+                    Failure::new(ErrorCode::Unavailable, text)
+                })?;
             let token = text(chosen, "token")?;
             challenges.push(Challenge {
                 answer: self.line.proof(&token)?,

@@ -15,6 +15,7 @@ use crate::cleanup::clean_up;
 use crate::cube::{Cube, Lock, STOCK};
 use crate::given::{Safe, fetch};
 use crate::group::{self, EndpointGroup};
+use crate::label::Label;
 use crate::manifest::Manifest;
 use crate::process::stop_signal;
 use crate::record::{End, Phase, Record};
@@ -194,6 +195,7 @@ fn run(
     previous: Option<&Record>,
     about_to_run: impl FnOnce(&str) -> Result<(), Failure>,
 ) -> Result<String, Failure> {
+    runc::check(manifest.label)?;
     let stock = Path::new(STOCK);
     let approval = trust.approve(stock, &manifest.image)?;
     let image = Image::open(stock, &approval)?;
@@ -251,7 +253,8 @@ pub(crate) fn check_server() -> Result<(), Failure> {
         let text = format!("no Cube can run at the moment: {reason}, see: qf server");
         return Err(Failure::new(ErrorCode::Blocked, text));
     }
-    runc::check()?;
+    // Needed for most Cubes. What a single one needs is checked with it.
+    runc::check(Label::L1)?;
     network::check()?;
     group::prepare()
 }
@@ -294,12 +297,13 @@ fn reserve(
         generation: generation.get(),
         instance: random_name()?,
         boot: boot()?,
+        label: manifest.label,
         image: approval.digest().to_string(),
         signer: approval.signer().to_string(),
         identity: None,
         first_user,
         user: None,
-        memory_mib: manifest.memory_mib,
+        memory_mib: manifest.memory_mib + manifest.label.own_memory(),
         stop_signal,
         stop_timeout_seconds: manifest.stop_timeout_seconds,
         phase: Phase::Starting,

@@ -1,4 +1,6 @@
-//! Calls the container runtime `runc`, a separate program.
+//! Calls the container runtime, a separate program: `runc` for a Cube that shares
+//! the kernel of the server, `runsc` for one with a kernel of its own (gVisor).
+//! Both take the same orders.
 
 use std::fs;
 use std::io::PipeWriter;
@@ -8,15 +10,40 @@ use std::process::{Command, Stdio};
 use qf_types::{ErrorCode, Failure, OrFail};
 
 use crate::cube::Cube;
+use crate::label::Label;
+use crate::record::Record;
 
-/// Fixed places. A search path could be changed to point to another program.
-const PLACES: [&str; 2] = ["/usr/sbin/runc", "/usr/bin/runc"];
-/// The runtime's own state. It vanishes when the server restarts.
-const ROOT: &str = "/run/qubefabric-prototype/runc";
+/// One of the two.
+struct Tool {
+    /// Fixed places. A search path could be changed to point to another program.
+    places: [&'static str; 2],
+    /// Its own state. It vanishes when the server restarts.
+    root: &'static str,
+    /// What it needs to know in addition.
+    options: &'static [&'static str],
+    /// What to do if it is missing.
+    advice: &'static str,
+}
 
-/// Whether the runtime is installed.
-pub(crate) fn check() -> Result<(), Failure> {
-    program().map(|_| ())
+const RUNC: Tool = Tool {
+    places: ["/usr/sbin/runc", "/usr/bin/runc"],
+    root: "/run/qubefabric-prototype/runc",
+    options: &[],
+    advice: "runc is not installed",
+};
+const RUNSC: Tool = Tool {
+    places: ["/usr/bin/runsc", "/usr/local/bin/runsc"],
+    root: "/run/qubefabric-prototype/runsc",
+    // The network that the endpoint has prepared, not one of its own that would
+    // lead past the endpoint.
+    options: &["--network=host"],
+    advice: "the label L2 needs gVisor, and runsc is not installed. How to install it is \
+             written in docs/labels.md",
+};
+
+/// Whether the runtime for this label is installed.
+pub(crate) fn check(label: Label) -> Result<(), Failure> {
+    program(&tool(label)).map(|_| ())
 }
 
 /// Prepares the process. It waits inside its finished boundary and has not
@@ -32,10 +59,10 @@ pub(crate) fn create(cube: &Cube, instance: &str, output: PipeWriter) -> Result<
     command.stdout(output).stderr(errors);
     run(cube, command)?;
     fs::read_to_string(&pid_file)
-        .or_fail(ErrorCode::UnknownOutcome, "runc named no process")?
+        .or_fail(ErrorCode::UnknownOutcome, "the runtime named no process")?
         .trim()
         .parse()
-        .or_fail(ErrorCode::UnknownOutcome, "runc named no process")
+        .or_fail(ErrorCode::UnknownOutcome, "the runtime named no process")
 }
 
 /// Lets the prepared process run the program of the image.
@@ -53,22 +80,32 @@ pub(crate) fn delete(cube: &Cube, instance: &str) -> Result<(), Failure> {
     run(cube, command)
 }
 
-fn program() -> Result<&'static str, Failure> {
-    PLACES
-        .into_iter()
-        .find(|place| Path::new(place).is_file())
-        .ok_or_else(|| Failure::new(ErrorCode::Unavailable, "runc is not installed"))
+const fn tool(label: Label) -> Tool {
+    match label {
+        Label::L1 => RUNC,
+        Label::L2 => RUNSC,
+    }
 }
 
+fn program(tool: &Tool) -> Result<&'static str, Failure> {
+    let mut places = tool.places.into_iter();
+    places
+        .find(|place| Path::new(place).is_file())
+        .ok_or_else(|| Failure::new(ErrorCode::Unavailable, tool.advice))
+}
+
+/// The runtime of the latest run, with everything that every order needs.
 fn command(cube: &Cube) -> Result<Command, Failure> {
-    let mut command = Command::new(program()?);
+    let label = Record::load(cube)?.map_or_else(Label::default, |record| record.label);
+    let tool = tool(label);
+    let mut command = Command::new(program(&tool)?);
     command
         .env_clear()
         .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin");
     command.stdin(Stdio::null());
     command.stdout(Stdio::null()).stderr(Stdio::null());
-    command.args(["--root", ROOT, "--log-format", "json", "--log"]);
-    command.arg(cube.runc_log());
+    command.args(["--root", tool.root, "--log-format", "json", "--log"]);
+    command.arg(cube.runc_log()).args(tool.options);
     Ok(command)
 }
 
@@ -76,12 +113,12 @@ fn run(cube: &Cube, mut command: Command) -> Result<(), Failure> {
     let _ = fs::remove_file(cube.runc_log());
     let status = command
         .status()
-        .or_fail(ErrorCode::Unavailable, "cannot run runc")?;
+        .or_fail(ErrorCode::Unavailable, "cannot run the runtime")?;
     if status.success() {
         return Ok(());
     }
     let log = fs::read_to_string(cube.runc_log()).unwrap_or_default();
-    let reason = last_error(&log).unwrap_or_else(|| format!("runc failed ({status})"));
+    let reason = last_error(&log).unwrap_or_else(|| format!("the runtime failed ({status})"));
     Err(Failure::new(ErrorCode::Invalid, reason))
 }
 

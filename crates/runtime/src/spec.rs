@@ -73,7 +73,8 @@ pub(crate) fn describe(plan: &Plan<'_>) -> Result<Value, Failure> {
     };
     let none: [&str; 0] = [];
     let users = json!([{ "containerID": 0, "hostID": plan.first_user, "size": USERS }]);
-    let memory = plan.manifest.memory_mib * 1024 * 1024;
+    let label = plan.manifest.label;
+    let memory = (plan.manifest.memory_mib + label.own_memory()) * 1024 * 1024;
     Ok(json!({
         "ociVersion": "1.0.2",
         "hostname": plan.name.as_str(),
@@ -107,7 +108,7 @@ pub(crate) fn describe(plan: &Plan<'_>) -> Result<Value, Failure> {
                 // Memory and swap together: no additional swap space.
                 "memory": { "limit": memory, "swap": memory },
                 "cpu": { "period": 100_000, "quota": plan.manifest.cpu_percent * 1000 },
-                "pids": { "limit": plan.manifest.processes }
+                "pids": { "limit": label.threads(plan.manifest.processes) }
             },
             "seccomp": crate::seccomp::filter(),
             "maskedPaths": MASKED,
@@ -190,10 +191,16 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
+    use crate::label::Label;
     use qf_types::Digest;
 
     fn describe_with(command: Option<Vec<String>>) -> Result<Value, Failure> {
+        describe_as(Label::L1, command)
+    }
+
+    fn describe_as(label: Label, command: Option<Vec<String>>) -> Result<Value, Failure> {
         let manifest = Manifest {
+            label,
             image: Digest::from_sha256([0; 32]),
             command,
             environment: BTreeMap::from([("MODE".to_owned(), "own".to_owned())]),
@@ -253,6 +260,17 @@ mod tests {
             64 * 1024 * 1024
         );
         assert_eq!(spec["linux"]["resources"]["cpu"]["quota"], 50_000);
+    }
+
+    #[test]
+    fn a_kernel_of_its_own_gets_room_in_addition() {
+        let limits = |label| {
+            let spec = describe_as(label, Some(vec!["/run".to_owned()])).unwrap();
+            let limits = &spec["linux"]["resources"];
+            (limits["memory"]["limit"].clone(), limits["pids"]["limit"].clone())
+        };
+        assert_eq!(limits(Label::L1), (json!(64 << 20), json!(32)));
+        assert_eq!(limits(Label::L2), (json!(128 << 20), json!(384)));
     }
 
     #[test]

@@ -7,10 +7,13 @@ use qf_volume::Spec;
 use serde::Deserialize;
 
 use crate::given::{self, Use};
+use crate::label::Label;
 
 /// A checked Cube manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Manifest {
+    /// How much protection its data needs.
+    pub label: Label,
     /// The image to run.
     pub image: Digest,
     /// Program and arguments, if the image's own command is not wanted.
@@ -103,15 +106,16 @@ impl Manifest {
         if document.version != 1 {
             return Err(invalid("version must be 1"));
         }
-        match document.label.as_str() {
-            "L1" => {}
+        let label = match document.label.as_str() {
+            "L1" => Label::L1,
+            "L2" => Label::L2,
             // Their stronger separation is missing, so they must not start.
-            "L0" | "L2" | "L3" | "L4" => {
+            "L0" | "L3" | "L4" => {
                 let what = format!("protection label {}", document.label);
                 return Err(Failure::not_available_yet(&what));
             }
             _ => return Err(invalid("label must be one of L0 to L4")),
-        }
+        };
         if !document.capabilities.is_empty() {
             return Err(Failure::not_available_yet("additional capabilities"));
         }
@@ -143,6 +147,7 @@ impl Manifest {
         let needs = document.needs.iter().map(|name| Id::parse(name));
         let needs: Result<Vec<Id>, _> = needs.collect();
         Ok(Self {
+            label,
             image: Digest::parse(&document.image).or_fail(ErrorCode::Invalid, "image")?,
             command: document.command,
             environment: document.environment,
@@ -235,6 +240,15 @@ mod tests {
         let once = Manifest::parse(&document(&[("restart", false.into())])).unwrap();
         assert!(!once.restart);
         assert_eq!(Manifest::parse(&once.source).unwrap(), once);
+    }
+
+    #[test]
+    fn labels_with_a_boundary_are_accepted() {
+        for (name, label) in [("L1", Label::L1), ("L2", Label::L2)] {
+            let manifest = Manifest::parse(&document(&[("label", name.into())])).unwrap();
+            assert_eq!(manifest.label, label);
+            assert_eq!(label.to_string(), name);
+        }
     }
 
     #[test]

@@ -29,6 +29,12 @@ interface Folder {
   sizeMib: number;
 }
 
+/** Labels that this server can protect, and what for. */
+const LABELS = [
+  ["L1", "L1 · public or uncritical data"],
+  ["L2", "L2 · internal data, with a kernel of its own"],
+] as const;
+
 /** What a new Cube gets unless somebody chooses otherwise. */
 const USUAL = { memoryMib: 256, cpuPercent: 100, processes: 100, stopTimeoutSeconds: 30 };
 
@@ -163,6 +169,12 @@ export function settings(name: string, before: Manifest | undefined, { server }:
   );
   command.input.required = false;
   command.input.value = before?.command ? show(before.command) : "";
+  const label = element(
+    "select",
+    {},
+    ...LABELS.map(([value, words]) => element("option", { value }, words)),
+  );
+  label.value = before?.label ?? "L1";
   const user = field("User", { value: before?.user ?? "" }, "Name or number from the image");
   const again = element("input", { type: "checkbox", checked: before?.restart ?? true });
   const environment = rows(
@@ -200,6 +212,11 @@ export function settings(name: string, before: Manifest | undefined, { server }:
         secrets.whole,
         secretForm("Store a new secret", stored),
       ),
+      section(
+        "Protection",
+        quiet("L2 separates it better from the server. It takes 64 MiB more and is a bit slower."),
+        fields(element("label", {}, element("span", {}, "Label"), label)),
+      ),
       section("Limits", fields(memory.whole, processor.whole, processes.whole)),
       section(
         "Data",
@@ -214,7 +231,7 @@ export function settings(name: string, before: Manifest | undefined, { server }:
     ].filter((part): part is HTMLElement => part !== ""),
     values: (): Omit<Manifest, "image"> => ({
       version: 1,
-      label: before?.label ?? "L1",
+      label: label.value,
       ...(command.input.value.trim() ? { command: read(command.input.value) } : {}),
       environment: Object.fromEntries(environment.values()),
       secrets: secrets.values(),

@@ -48,6 +48,9 @@ manifest() { # manifest <image> <command as JSON or null>
         writable: [{ path: "/tmp", sizeMib: 32 }], stopTimeoutSeconds: 5, restart: false
     }' >"$work/$1.json"
 }
+internal() { # internal <name>: the manifest with this name asks for the label L2
+    jq '.label = "L2"' "$work/$1.json" >"$work/$1.new" && mv "$work/$1.new" "$work/$1.json"
+}
 start() { qf cube start "$1" --manifest "$work/$2.json" --images "$images/$2"; }
 shell() { # shell <name> <script>: runs a script as a Cube
     manifest box "$(jq -n --arg script "$2" '["/bin/sh", "-c", $script]')"

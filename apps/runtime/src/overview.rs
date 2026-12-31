@@ -115,6 +115,7 @@ fn cube(cube: &Cube) -> Value {
 fn running(report: &Report) -> Value {
     let mut data = json!({
         "instance": report.instance,
+        "label": report.label,
         "image": report.image,
         "signer": report.signer,
         "identity": report.identity,

@@ -13,6 +13,7 @@ use qf_types::{ErrorCode, Failure, Id, OrFail};
 use rustix::fs::{FallocateFlags, fallocate, statvfs};
 
 use crate::copy::go_on;
+use crate::owner::move_along;
 use crate::store::{Keys, Note, Spec, Volume, create_folder, folder, mounts, purpose, use_keys};
 use crate::tools::{Tool, run};
 
@@ -37,19 +38,21 @@ pub struct Opened {
 
 impl Opened {
     /// Gives a new, empty volume to the user of the program. Later on, the Cube
-    /// decides about its files itself.
+    /// decides about its files itself. They only move along if its user numbers
+    /// begin with another one than before.
     ///
     /// # Errors
     ///
     /// Fails if the disk does.
-    pub fn hand_over(&self, user: u32, group: u32) -> Result<(), Failure> {
+    pub fn hand_over(&self, first_user: u32, user: u32, group: u32) -> Result<(), Failure> {
         let what = "cannot hand over the volume";
         let data = self.source.symlink_metadata();
         if data.or_fail(ErrorCode::Unavailable, what)?.uid() != 0 {
-            return Ok(());
+            let moved = move_along(&self.source, first_user);
+            return moved.or_fail(ErrorCode::Unavailable, what);
         }
         fs::set_permissions(&self.source, Permissions::from_mode(0o750))
-            .and_then(|()| chown(&self.source, Some(user), Some(group)))
+            .and_then(|()| chown(&self.source, Some(first_user + user), Some(first_user + group)))
             .or_fail(ErrorCode::Unavailable, what)
     }
 }

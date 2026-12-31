@@ -9,6 +9,7 @@ removes it again. Both show first what they would do and wait for your `yes`.
 |---|---|
 | Debian 13 with systemd | The only system this is tested on |
 | The package `runc` | Creates the isolated processes |
+| The program `runsc` (gVisor) | Only for Cubes with the [label L2](labels.md#install-gvisor) |
 | The packages `iproute2` and `nftables` | Lead the connections of a Cube to its endpoint |
 | The program `setpriv`, part of every Debian | Starts the gateway to the internet with a single right |
 | The packages `cryptsetup-bin` and `e2fsprogs` | Create and open encrypted [volumes](volumes.md) |

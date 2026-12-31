@@ -18,3 +18,9 @@ echo "34595d915bbc2fc827affb3f58593034824df57e95353b031c8d5185724485ce  $folder/
     sha256sum --check --quiet
 tar -xzf "$folder/authority/pebble.tar.gz" -C "$folder/authority" --strip-components 3 \
     pebble-linux-amd64/linux/amd64/pebble
+mkdir "$folder/kernel"
+curl -fsSL --proto '=https' --retry 3 -o "$folder/kernel/runsc.deb" \
+    https://storage.googleapis.com/gvisor/releases/pool/20261229.0/binary-amd64/runsc.deb
+echo "8055d070336022be770d6a24916b0528c381ca7a1210f7bfb23912384e274ae5  $folder/kernel/runsc.deb" |
+    sha256sum --check --quiet
+dpkg-deb -x "$folder/kernel/runsc.deb" "$folder/kernel"
