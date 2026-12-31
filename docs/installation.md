@@ -83,6 +83,7 @@ their connections end after five minutes if nobody can confirm them any more.
 ## Restart of the server
 
 Before a shutdown, every Cube is asked to finish and gets the time from its manifest.
+Whoever is still running then is ended, and unsaved work is lost.
 After the start, all Cubes that were running before start again by themselves, without
 anybody signing in. A Cube you have stopped stays stopped.
 

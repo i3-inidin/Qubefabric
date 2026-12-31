@@ -10,6 +10,12 @@ if [ "${QF_THROWAWAY_MACHINE:-}" != yes ]; then
     echo "set QF_THROWAWAY_MACHINE=yes to confirm that this machine is disposable"
     exit 1
 fi
+# Other programs of a test machine may use the ports for websites. A network of its
+# own keeps them apart. This part plays the internet itself and needs no other one.
+if [ "${3:-}" = internet ] && [ "${QF_OWN_NETWORK:-}" != yes ]; then
+    exec unshare --net env QF_OWN_NETWORK=yes sh "$0" "$@"
+fi
+[ "${QF_OWN_NETWORK:-}" != yes ] || ip link set lo up
 here=$(cd "$(dirname "$0")" && pwd)
 data=/var/lib/qubefabric-prototype/cubes
 audit=/var/lib/qubefabric-prototype/audit

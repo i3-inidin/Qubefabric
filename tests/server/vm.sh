@@ -43,13 +43,20 @@ boot() {
 restart() { # restart [<part>]: restarts the machine and proves that it really happened
     before=$(vm cat /proc/sys/kernel/random/boot_id)
     if [ -n "${1:-}" ]; then part "$1"; else vm sudo systemctl reboot; fi
+    begin=$(date +%s)
     for _ in $(seq 120); do
         now=$(vm cat /proc/sys/kernel/random/boot_id) && [ -n "$before" ] &&
-            [ -n "$now" ] && [ "$now" != "$before" ] && return 0
+            [ -n "$now" ] && [ "$now" != "$before" ] && break
         sleep 0.5
     done
-    echo "  FAIL  the machine did not restart"
-    failed=1
+    took=$(($(date +%s) - begin))
+    if [ -z "${now:-}" ] || [ "$now" = "$before" ]; then
+        echo "  FAIL  the machine did not restart"
+        failed=1
+    elif [ "$took" -gt 60 ]; then
+        echo "  FAIL  the restart took $took seconds"
+        failed=1
+    fi
 }
 part() { # part <name>: runs one part of the test inside the machine
     vm "sudo sh test/inside.sh $1" || failed=1

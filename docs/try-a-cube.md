@@ -169,8 +169,7 @@ qf cube log guest
 ```
 
 `trap exit TERM` lets the script end when it is asked to. A program that ignores this
-keeps running after `qf cube stop`, and delays a restart of the server by a minute and a
-half.
+keeps running after `qf cube stop`, until you add `--force`.
 
 The guest gets no answer, because nobody has allowed it. Allow it, wait a moment and look again:
 

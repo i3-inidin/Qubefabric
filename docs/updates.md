@@ -98,8 +98,8 @@ If the restart is broken off, Cubes that were stopped for it start again. Those 
 manifest says that they are not started by themselves stay stopped. The answer names
 them.
 
-A plain `reboot` still works. Every program is asked to stop then, but nobody waits for
-open connections.
+A plain `reboot` still works. Every program is asked to stop then and ended when the time
+from its manifest is up, but nobody waits for open connections.
 
 ## A new version of Qubefabric
 

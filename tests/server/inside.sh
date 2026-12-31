@@ -215,6 +215,9 @@ database)
     check "it starts" qf cube start db --manifest "$PWD/db.json" --images "$PWD/images/postgres"
     check "it is ready" patiently ask "select 1"
     check "it remembers something" ask "create table notes (text text); insert into notes values ('kept')"
+    jq '.restart = false | .command = ["/bin/sh", "-c", "trap \"\" TERM; while :; do sleep 1; done"]' web.json >deaf.json
+    chmod a+r deaf.json
+    check "a Cube that never ends by itself starts" qf cube start deaf --manifest "$PWD/deaf.json" --images "$PWD/images/web"
     ;;
 continued)
     check "once the KMS is ready, the database starts by itself" patiently remembers
@@ -272,6 +275,7 @@ restarted)
     check "the administrator signs in" login
     check "the Cube runs again, without anybody ordering it" eventually says web "State     running"
     check "it is a new run" says web "Instance  web-2"
+    check "the one that did not end in time was ended" says deaf "killed (signal 9)"
     check "the database waits for the KMS" eventually says db "Waiting   .*sealed or not ready"
     qf cube log web >/tmp/output 2>&1
     check "its earlier output is still there" names "^--- web-1, "

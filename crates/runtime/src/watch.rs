@@ -213,7 +213,10 @@ pub(crate) fn is_closing() -> bool {
 }
 
 /// Asks all Cubes to finish their work, because the server is shutting down.
-/// They are started again after that. Returns what did not end in time.
+/// Whoever is still running when the time from the manifest is up is ended. The
+/// system would do the same, only a minute and a half later, and with open volumes.
+///
+/// They are started again after that. Returns who had to be ended.
 ///
 /// # Errors
 ///
@@ -231,11 +234,15 @@ pub fn shut_down() -> Result<Vec<String>, Failure> {
 
 fn end(cube: &Cube) -> Option<String> {
     // Never started, or being started: the system ends the rest.
-    Record::load(cube).ok()??;
-    match halt(cube, false) {
+    let seconds = Record::load(cube).ok()??.stop_timeout_seconds;
+    match halt(cube, true) {
+        Ok(Stopped::Ended(End::Signal(9))) => Some(format!(
+            "cube {} did not end within {seconds} s and was ended",
+            cube.name()
+        )),
         Ok(Stopped::Ended(_) | Stopped::NeverRan) => None,
-        Ok(Stopped::StillRunning { seconds, .. }) => Some(format!(
-            "cube {} is still running after {seconds} s, the system ends it",
+        Ok(Stopped::StillRunning { .. }) => Some(format!(
+            "cube {} cannot be ended, the system tries it",
             cube.name()
         )),
         Err(failure) => Some(failure.to_string()),

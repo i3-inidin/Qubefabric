@@ -160,5 +160,5 @@ program waits in vain.
 - Certificates are not fetched automatically yet.
 - At most 2048 connections in each direction, 768 of them for one Cube, and 512 visitors
   from one address. The Cube `ingress` receives up to 450 visitors at once.
-- The firewalls on and in front of this server remain your matter: Qubefabric opens no port there, and so are the name servers
-  that the server uses.
+- Firewalls on this server and in front of it remain your matter. Qubefabric opens no port
+  there. The same is true for the name servers that the server uses.
