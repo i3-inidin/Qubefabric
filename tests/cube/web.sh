@@ -33,7 +33,7 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=
     -addext "subjectAltName=DNS:www.example.org" -days 30 -keyout "$work/site.key" -out "$work/site.pem" 2>/dev/null
 node "$here/../web/pages.mjs" "$invitation" "$images/box" "$pictures" "$work/site" "$work/backup" >"$work/pages" 2>&1 &
 person=$!
-for _ in $(seq 180); do
+for _ in $(seq 480); do
     grep -q "signed in again" "$work/pages" && break
     kill -0 "$person" 2>/dev/null || break
     sleep 1

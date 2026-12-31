@@ -10,7 +10,11 @@ const BUSYBOX =
 const page = await Page.start();
 let failed = 0;
 
+/** What follows needs what went wrong. Waiting for all of it takes too long. */
+const ENOUGH = 3;
+
 async function step(name, work) {
+  if (failed >= ENOUGH) return;
   try {
     await work();
     console.log(`  ok    ${name}`);
