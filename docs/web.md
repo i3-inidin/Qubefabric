@@ -31,7 +31,7 @@ browser that is to have the passkey.
 
 Every device can have one of its own. `qf passkey remove <name>` ends sessions that
 were opened with it at once. Whoever is signed in can also do this on the page
-**Account**.
+**Account**, which opens with a click on your name at the top.
 
 ## What a passkey can do
 
