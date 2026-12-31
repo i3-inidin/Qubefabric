@@ -238,7 +238,7 @@ await step("everything is backed up", async () => {
   await confirm("Confirm", "a backup is made every day at 02:30");
   await page.press("Back up now");
   await confirm("Confirm", "a backup is being made");
-  await page.sees("1 Cubes, 0 MiB in their volumes", 60_000);
+  await page.sees("2 Cubes, 0 MiB in their volumes", 60_000);
   await page.sees("without secrets");
   await page.picture(join(pictures, "backups.png"));
   await visit("cube/page");
