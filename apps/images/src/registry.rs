@@ -58,11 +58,7 @@ impl<'a> Registry<'a> {
             (found, data) = self.document(&wanted.to_string(), Some(&wanted))?;
             document = Document::read(&data)?;
         }
-        let Some(config) = document.config else {
-            let text = "the registry has something of this name, but it is no image";
-            return Err(Failure::new(ErrorCode::Invalid, text));
-        };
-        self.parts(&config, &document.layers)?;
+        self.parts(document.image()?, &document.layers)?;
         let stored = fs::write(self.blob(&found), &data);
         stored.or_fail(ErrorCode::Unavailable, STORE)?;
         let usual = "application/vnd.oci.image.manifest.v1+json".to_owned();

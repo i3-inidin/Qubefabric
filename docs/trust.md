@@ -64,6 +64,9 @@ It takes the image for this kind of computer and compares every part with its ch
 Then you see the same as with `qf image sign` and decide. The [web interface](web.md)
 offers the same.
 
+Helm charts are packages for Kubernetes and do not run here. The server recognises them
+and refuses them. Fetch the image that the chart would install.
+
 | | Accepted on the server | Signed elsewhere |
 |---|---|---|
 | Key | Belongs to the server, created with the first image | Yours, never on the server |

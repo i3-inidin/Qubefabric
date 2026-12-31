@@ -35,7 +35,7 @@ function fetching(overview, refresh) {
             refresh();
         }
     };
-    return section("Fetch an image", element("div", { class: "fields" }, name.whole), element("details", {}, element("summary", {}, "More"), element("div", { class: "fields" }, account.whole, password), element("label", { class: "check" }, ask, "Ask osv.dev for known weaknesses. It gets names and versions of packages")), element("div", { class: "buttons left" }, button("Fetch", send)));
+    return section("Fetch an image", element("p", { class: "quiet" }, "Looking for a web server or PostgreSQL? ", element("a", { href: "#create" }, "The templates"), " know the right image and its settings. Helm charts are packages for Kubernetes and do not run here."), element("div", { class: "fields" }, name.whole), element("details", {}, element("summary", {}, "More"), element("div", { class: "fields" }, account.whole, password), element("label", { class: "check" }, ask, "Ask osv.dev for known weaknesses. It gets names and versions of packages")), element("div", { class: "buttons left" }, button("Fetch", send)));
 }
 function known(image) {
     if (image.packages === 0)

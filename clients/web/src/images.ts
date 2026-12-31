@@ -58,6 +58,13 @@ function fetching(overview: Overview, refresh: () => void): HTMLElement {
   };
   return section(
     "Fetch an image",
+    element(
+      "p",
+      { class: "quiet" },
+      "Looking for a web server or PostgreSQL? ",
+      element("a", { href: "#create" }, "The templates"),
+      " know the right image and its settings. Helm charts are packages for Kubernetes and do not run here.",
+    ),
     element("div", { class: "fields" }, name.whole),
     element(
       "details",

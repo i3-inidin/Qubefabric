@@ -13,6 +13,13 @@ pub const TYPES: &str = "application/vnd.oci.image.index.v1+json, \
     application/vnd.oci.image.manifest.v1+json, \
     application/vnd.docker.distribution.manifest.v2+json";
 
+/// Types of the configuration of an image. Old registries do not name it.
+const IMAGES: [&str; 3] = [
+    "application/vnd.oci.image.config.v1+json",
+    "application/vnd.docker.container.image.v1+json",
+    "",
+];
+
 /// Points to a further document or a part of an image.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -44,6 +51,8 @@ pub struct Document {
     pub layers: Vec<Part>,
     #[serde(default)]
     pub media_type: Option<String>,
+    #[serde(default)]
+    pub artifact_type: Option<String>,
 }
 
 impl Document {
@@ -70,6 +79,29 @@ impl Document {
             let text = format!("there is no such image for linux/{}", architecture());
             Failure::new(ErrorCode::Invalid, text)
         })
+    }
+
+    /// The configuration of the image. Registries also keep other things, which
+    /// are recognised here before anything of them is fetched.
+    pub fn image(&self) -> Result<&Part, Failure> {
+        let kind = self.config.as_ref().map(|one| one.media_type.as_str());
+        if let Some(config) = &self.config
+            && IMAGES.contains(&config.media_type.as_str())
+        {
+            return Ok(config);
+        }
+        let kinds = [kind, self.artifact_type.as_deref()];
+        let is = |word: &str| kinds.iter().flatten().any(|kind| kind.contains(word));
+        let text = if is("helm") {
+            "this is a Helm chart, which is a package for Kubernetes, and no image. \
+             Fetch the image that the chart would install"
+        } else if is("signature") || is("sigstore") || is("cosign") {
+            "this is only the signature of something, and no image. \
+             Fetch the image by its name and version"
+        } else {
+            "the registry has something of this name, but it is no image"
+        };
+        Err(Failure::new(ErrorCode::Invalid, text))
     }
 }
 
@@ -118,5 +150,27 @@ mod tests {
         let one = json!({ "config": { "digest": "c", "size": 1 }, "layers": [] });
         let one = Document::read(one.to_string().as_bytes()).unwrap();
         assert!(one.choose().unwrap().is_none());
+        assert_eq!(one.image().unwrap().digest, "c");
+    }
+
+    #[test]
+    fn what_is_no_image_is_named() {
+        let said = |config: &str, artifact: Option<&str>| {
+            let data = json!({ "artifactType": artifact,
+                "config": { "mediaType": config, "digest": "c", "size": 2 } });
+            let document = Document::read(data.to_string().as_bytes()).unwrap();
+            match document.image() {
+                Ok(_) => "image".to_owned(),
+                Err(failure) => failure.to_string(),
+            }
+        };
+        assert_eq!(said(IMAGES[0], None), "image");
+        assert_eq!(said(IMAGES[1], None), "image");
+        let chart = said("application/vnd.cncf.helm.config.v1+json", None);
+        assert!(chart.contains("Helm chart"));
+        let empty = "application/vnd.oci.empty.v1+json";
+        let signature = said(empty, Some("application/vnd.cncf.notary.signature"));
+        assert!(signature.contains("signature"));
+        assert!(said(empty, None).contains("no image"));
     }
 }
