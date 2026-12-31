@@ -38,8 +38,10 @@ connect_browser() {
     title "Your browser"
     ask_name "Name of the device with your browser, for example laptop" laptop
     device=$reply
+    number=2
     while has_passkey "$device"; do
-        ask_name "There is a passkey of this name already. Another one" "$device-2"
+        while has_passkey "$reply-$number"; do number=$((number + 1)); done
+        ask_name "There is a passkey of this name already. Another one" "$reply-$number"
         device=$reply
     done
     while :; do
