@@ -44,10 +44,17 @@ export function warnings({ server }) {
         const link = element("a", { href: "#internet" }, "Look at it");
         all.push(notice("bad", `${server.gatewayProblem}. `, link, "."));
     }
-    for (const { name, daysLeft, problem } of server.sites) {
+    for (const { name, daysLeft, automatic, trouble, problem } of server.sites) {
         if (problem) {
             const text = `${name} does not work: ${problem}. To try again, restart the Cube ingress.`;
             all.push(notice("bad", text));
+            continue;
+        }
+        if (automatic) {
+            const link = element("a", { href: "#internet" }, "Look at it");
+            const text = `The certificate of ${name} could not be fetched: ${trouble}. `;
+            if (trouble)
+                all.push(notice(daysLeft === null ? "bad" : "warn", text, link, "."));
             continue;
         }
         if (daysLeft !== null && daysLeft > 14)

@@ -253,8 +253,8 @@ impl Place {
         let sealed: Sealed = read(&folder.join("private.json"))?;
         let damaged = || Failure::new(ErrorCode::Denied, "the backup is damaged");
         let key = open(&sealed.key)?.try_into().map_err(|_| damaged())?;
-        let content: Content =
-            serde_json::from_slice(&reveal(&key, &sealed.data)?).or_fail(ErrorCode::Invalid, READ)?;
+        let content: Content = serde_json::from_slice(&reveal(&key, &sealed.data)?)
+            .or_fail(ErrorCode::Invalid, READ)?;
         if content.sheet != digest(&data).to_string() {
             let text = "somebody has changed the settings in this backup";
             return Err(Failure::new(ErrorCode::Denied, text));

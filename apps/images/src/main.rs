@@ -4,7 +4,6 @@
 //! started with a user number of its own and can only write to one folder. What
 //! it finds is checked again before anybody relies on it.
 
-mod curl;
 mod documents;
 mod registry;
 

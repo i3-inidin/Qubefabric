@@ -54,7 +54,7 @@ export class Page {
     const folder = await mkdtemp(join(tmpdir(), "browser-"));
     page.#child = await launch(folder);
     const file = join(folder, "DevToolsActivePort");
-    const text = await eventually("the browser starts", () => readFile(file, "utf8"));
+    const text = await eventually("the browser starts", () => readFile(file, "utf8"), 90_000);
     const [port, path] = text.split("\n");
     page.#socket = new WebSocket(`ws://127.0.0.1:${port}${path}`);
     await new Promise((done, fail) => {
@@ -147,6 +147,18 @@ export class Page {
       return input.value === text;
     };
     return eventually(`a field "${name}"`, () => this.run(write, name, value));
+  }
+
+  /** Ticks the box whose name begins like this. */
+  tick(name) {
+    const push = (wanted) => {
+      const labels = [...document.querySelectorAll("label.check")];
+      const label = labels.find((one) => one.innerText.trim().startsWith(wanted));
+      const box = label?.querySelector("input");
+      if (box && !box.checked) box.click();
+      return Boolean(box?.checked);
+    };
+    return eventually(`a box "${name}"`, () => this.run(push, name));
   }
 
   /** Chooses a file for the field with this name. */

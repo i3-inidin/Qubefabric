@@ -22,19 +22,33 @@ pub struct Ready {
     pub key: String,
 }
 
-/// The files for these websites, by name.
-pub fn files(sites: &[Ready]) -> Vec<(&'static str, Vec<u8>)> {
+/// What an authority wants to see before it issues a certificate.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub struct Shown {
+    /// Name of the website.
+    pub name: String,
+    /// Last part of the address.
+    pub token: String,
+    /// What is found there.
+    pub answer: String,
+}
+
+/// The files for these websites, by name. Those that are not ready only show what
+/// is wanted for their certificate.
+pub fn files(all: &[Site], sites: &[Ready], shown: &[Shown]) -> Vec<(&'static str, Vec<u8>)> {
     let list = |resources: Vec<Value>| json!({ "resources": resources });
     let mut places: Vec<(String, Value)> = sites.iter().map(|one| place(&one.site)).collect();
     // Two websites can lead to the same pages.
     places.sort_by(|one, other| one.0.cmp(&other.0));
     places.dedup_by(|one, other| one.0 == other.0);
     let places = places.into_iter().map(|(_, place)| place).collect();
-    let doors = if sites.is_empty() {
-        Vec::new()
-    } else {
-        vec![plain(sites), secure(sites)]
-    };
+    let mut doors = Vec::new();
+    if !all.is_empty() {
+        doors.push(plain(all, shown));
+    }
+    if !sites.is_empty() {
+        doors.push(secure(sites));
+    }
     [
         // First where requests go, then who may send some.
         ("clusters.json", list(places)),
@@ -133,16 +147,32 @@ fn listener(name: &str, port: u16, inspect: bool, chains: &Value) -> Value {
     })
 }
 
-/// Sends everybody on to the encrypted website.
-fn plain(sites: &[Ready]) -> Value {
-    let names: Vec<String> = sites.iter().flat_map(|one| names(&one.site)).collect();
-    let hosts = json!([{
-        "name": "plain", "domains": names,
-        "routes": [{
-            "match": { "prefix": "/" },
-            "redirect": { "https_redirect": true }
-        }]
-    }]);
+/// Sends everybody on to the encrypted website, except for an authority that wants
+/// to see a proof.
+fn plain(sites: &[Site], shown: &[Shown]) -> Value {
+    let hosts: Vec<Value> = sites
+        .iter()
+        .map(|site| {
+            let own = shown.iter().filter(|shown| shown.name == site.name);
+            let mut routes: Vec<Value> = own
+                .map(|shown| {
+                    json!({
+                        "match": { "path": format!("/.well-known/acme-challenge/{}", shown.token) },
+                        "direct_response": {
+                            "status": 200,
+                            "body": { "inline_string": shown.answer }
+                        }
+                    })
+                })
+                .collect();
+            routes.push(json!({
+                "match": { "prefix": "/" },
+                "redirect": { "https_redirect": true }
+            }));
+            json!({ "name": site.name, "domains": names(site), "routes": routes })
+        })
+        .collect();
+    let hosts = hosts.into();
     let [entry, _] = Site::entries();
     listener(
         "plain",
@@ -281,7 +311,8 @@ mod tests {
     }
 
     fn file(sites: &[Ready], name: &str) -> Value {
-        let files = files(sites);
+        let all: Vec<Site> = sites.iter().map(|one| one.site.clone()).collect();
+        let files = files(&all, sites, &[]);
         let data = &files.iter().find(|file| file.0 == name).unwrap().1;
         serde_json::from_slice(data).unwrap()
     }
@@ -302,6 +333,24 @@ mod tests {
         assert!(!chains[1].to_string().contains("a.example.org"));
         let clusters = file(&sites, "clusters.json");
         assert_eq!(clusters["resources"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_new_website_only_shows_its_proof() {
+        let site = ready("new.example.org", "web").site;
+        let shown = Shown {
+            name: site.name.clone(),
+            token: "abc".to_owned(),
+            answer: "abc.def".to_owned(),
+        };
+        let files = files(&[site], &[], &[shown]);
+        let data = &files.iter().find(|file| file.0 == "listeners.json");
+        let data: Value = serde_json::from_slice(&data.unwrap().1).unwrap();
+        let doors = data["resources"].as_array().unwrap();
+        assert_eq!(doors.len(), 1);
+        let text = doors[0].to_string();
+        assert!(text.contains("/.well-known/acme-challenge/abc"));
+        assert!(text.contains("abc.def"));
     }
 
     #[test]

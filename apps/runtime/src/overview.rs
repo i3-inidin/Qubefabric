@@ -9,7 +9,9 @@ use qf_types::{ErrorCode, Failure, now};
 use qf_volume::Volume;
 use serde_json::{Value, json};
 
-use crate::{backup, fetch, kms, library, logs, secrets, signer, sites, updates, usage};
+use crate::{
+    backup, certificates, fetch, kms, library, logs, proof, secrets, signer, sites, updates, usage,
+};
 
 /// Describes everything.
 pub fn describe() -> Result<String, Failure> {
@@ -50,11 +52,14 @@ pub fn describe() -> Result<String, Failure> {
     let sites = confirmed.sites.iter();
     let sites: Vec<Value> = sites
         .map(|site| {
+            let automatic = proof::load(&site.name).is_ok_and(|stored| stored.automatic);
             json!({
                 "name": site.name,
                 "cube": site.cube.as_str(),
                 "port": site.port.get(),
-                "daysLeft": sites::days_left(&site.name).ok(),
+                "daysLeft": proof::days_left(&site.name).ok(),
+                "automatic": automatic,
+                "trouble": certificates::trouble(&site.name).filter(|_| automatic),
                 "problem": sites::problem(&site.name),
             })
         })

@@ -5,21 +5,18 @@ use std::fs::{self, DirBuilder, File};
 use std::io::ErrorKind;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
-use std::thread::sleep;
-use std::time::Duration;
 
 use qf_backup::Pair;
 use qf_capability::Site;
-use qf_crypto::{Certificate, digest};
 use qf_quorum::{Change, State, change, read};
 use qf_runtime::{Cube, State as CubeState, status, write_settings};
-use qf_service::{DATA, RUN, store};
-use qf_types::{ErrorCode, Failure, Id, OrFail, date};
-use serde::{Deserialize, Serialize};
+use qf_service::{RUN, store};
+use qf_types::{ErrorCode, Failure, Id, OrFail};
 
+use crate::certificates;
 use crate::envoy::{Ready, files};
-use crate::hidden::Hidden;
 use crate::ports;
+use crate::proof::{Proof, days_left, file, folder, lifetime, load, open};
 use crate::tell::{tell, unknown_cube};
 
 /// From here on, everybody who looks at the server is told that a certificate
@@ -28,88 +25,8 @@ const SOON: i64 = 14;
 
 /// If another website shows the same pages.
 const LINGERING: &str = "visitors who are connected already may continue for up to ten minutes";
-/// How often the security chip is asked again if it is busy.
-const ATTEMPTS: u32 = 5;
-
-/// A certificate with its private key, in PEM form, as it comes with an order.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Proof {
-    certificate: String,
-    key: String,
-}
-
-/// The same as it is stored.
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Stored {
-    certificate: String,
-    key: Hidden,
-}
-
-impl Proof {
-    /// Reads and checks it for the website with this name.
-    pub fn parse(data: &[u8], name: &str) -> Result<Self, Failure> {
-        let proof: Self =
-            serde_json::from_slice(data).or_fail(ErrorCode::Invalid, "certificate")?;
-        let certificate = Certificate::from_pem(proof.certificate.as_bytes())?;
-        certificate.check_key(proof.key.as_bytes())?;
-        if !certificate.covers(name) {
-            let text = format!("the certificate is not made for {name}");
-            return Err(Failure::new(ErrorCode::Invalid, text));
-        }
-        match certificate.days_left()? {
-            Some(0..) => Ok(proof),
-            Some(_) => Err(Failure::new(
-                ErrorCode::Invalid,
-                "the certificate has expired",
-            )),
-            None => Err(Failure::new(
-                ErrorCode::Invalid,
-                "the certificate is not valid yet",
-            )),
-        }
-    }
-
-    /// Takes one from a backup. It may have expired since then, which is better
-    /// than none.
-    pub fn from_backup(pair: &Pair) -> Self {
-        Self {
-            certificate: pair.certificate.clone(),
-            key: pair.key.clone(),
-        }
-    }
-
-    fn describe(&self) -> Result<String, Failure> {
-        lifetime(&self.certificate)
-    }
-
-    fn store(&self, name: &str) -> Result<(), Failure> {
-        let what = "cannot store the certificate";
-        let stored = Stored {
-            certificate: self.certificate.clone(),
-            key: Hidden::new(self.key.as_bytes())?,
-        };
-        let data = serde_json::to_vec(&stored).or_fail(ErrorCode::Invalid, what)?;
-        store(&file(name), &data).or_fail(ErrorCode::Unavailable, what)
-    }
-}
-
-/// Names can be longer than a file name may be.
-fn file(name: &str) -> PathBuf {
-    let name = digest(name.as_bytes()).to_string();
-    folder().join(name.trim_start_matches("sha256:"))
-}
-
-fn folder() -> PathBuf {
-    Path::new(DATA).join("sites")
-}
-
-fn load(name: &str) -> Result<Stored, Failure> {
-    let what = "cannot read the certificate";
-    let data = fs::read(file(name)).or_fail(ErrorCode::Unavailable, what)?;
-    serde_json::from_slice(&data).or_fail(ErrorCode::UnknownOutcome, what)
-}
+/// Why a website does not work until its first certificate was fetched.
+const WAITING: &str = "its certificate is still being fetched";
 
 /// Only one process at a time changes certificates and settings.
 fn alone() -> Result<File, Failure> {
@@ -161,13 +78,18 @@ pub fn preview_add(site: &Site, proof: &Proof) -> Result<String, Failure> {
     } else {
         ""
     };
+    let renewal = if proof.automatic {
+        ""
+    } else {
+        ", a new certificate in time"
+    };
     Ok(format!(
         "Publish   https://{name} for everybody who can reach this server\n\
          Pages     come from {cube}:{port}\n\
          Proof     certificate {}{effect}\n\
          Encrypted with TLS 1.3 up to the Cube ingress, and again from there to {cube}.\n\
          \u{20}         Its program sees everything in between\n\
-         Yours     that the name leads to this server, a new certificate in time, and\n\
+         Yours     that the name leads to this server{renewal}, and\n\
          \u{20}         the firewalls on and in front of this server{missing}{}",
         proof.describe()?,
         unknown_cube(cube)?
@@ -186,7 +108,7 @@ pub fn preview_certificate(name: &str, proof: &Proof) -> Result<String, Failure>
          \u{20}         for up to ten minutes. What takes longer then has to connect again",
         load(name)
             .and_then(|stored| lifetime(&stored.certificate))
-            .unwrap_or_else(|failure| failure.to_string()),
+            .unwrap_or_else(|_| "none that works".to_owned()),
         proof.describe()?
     ))
 }
@@ -209,6 +131,32 @@ pub fn preview_remove(name: &str) -> Result<String, Failure> {
     ))
 }
 
+/// Uses the certificate that this server has fetched itself.
+pub fn renew(name: &str, proof: &Proof) -> Result<(), Failure> {
+    let _lock = alone()?;
+    let state = read()?;
+    find(&state, name)?;
+    if !load(name)?.automatic {
+        let text = "a person has given the website another certificate in the meantime";
+        return Err(Failure::new(ErrorCode::Conflict, text));
+    }
+    proof.store(name)?;
+    settle(&state);
+    Ok(())
+}
+
+/// Whether somebody receives the visitors.
+pub fn is_receiving() -> bool {
+    status(&ingress()).is_ok_and(|report| matches!(report.state, CubeState::Running { .. }))
+}
+
+/// Writes the settings anew, for example because a proof has to be shown.
+pub fn publish() -> Result<(), Failure> {
+    let _lock = alone()?;
+    settle(&read()?);
+    Ok(())
+}
+
 /// Publishes a website.
 pub fn add(site: &Site, proof: &Proof) -> Result<String, Failure> {
     let lock = alone()?;
@@ -217,6 +165,7 @@ pub fn add(site: &Site, proof: &Proof) -> Result<String, Failure> {
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
     proof.store(&site.name)?;
+    certificates::forget(&site.name);
     let state = match change(Change::AddSite(site.clone())) {
         Ok(state) => state,
         Err(failure) => {
@@ -232,7 +181,12 @@ pub fn add(site: &Site, proof: &Proof) -> Result<String, Failure> {
     let left = settle(&state);
     drop(lock);
     let told = told.and(tell(&[&Id::internet()]));
-    let text = format!("published: {site}{}", receiver());
+    let fetching = if proof.automatic && proof.certificate.is_empty() {
+        "\nNote      its certificate is being fetched, see: qf site list"
+    } else {
+        ""
+    };
+    let text = format!("published: {site}{fetching}{}", receiver());
     let ports = Site::entries().map(|entry| entry.port);
     told.permitted(&with(&text, &left), &ports)
 }
@@ -243,8 +197,14 @@ pub fn replace(name: &str, proof: &Proof) -> Result<String, Failure> {
     let state = read()?;
     find(&state, name)?;
     proof.store(name)?;
+    certificates::forget(name);
     let left = settle(&state);
-    let text = format!("https://{name} has a new certificate{}", receiver());
+    let text = if proof.automatic {
+        format!("the certificate of https://{name} is being fetched, see: qf site list")
+    } else {
+        format!("https://{name} has a new certificate")
+    };
+    let text = format!("{text}{}", receiver());
     Ok(with(&text, &left))
 }
 
@@ -285,10 +245,10 @@ fn ingress() -> Cube {
 
 /// A note if nobody would receive the visitors.
 fn receiver() -> &'static str {
-    match status(&ingress()).map(|report| report.state) {
-        Ok(CubeState::Running { .. }) => "",
-        _ => "\nNote      the Cube ingress is not running. Without it nobody gets the pages",
+    if is_receiving() {
+        return "";
     }
+    "\nNote      the Cube ingress is not running. Without it nobody gets the pages"
 }
 
 /// Writes the settings anew before the Cube that receives visitors starts.
@@ -321,11 +281,14 @@ fn settle(state: &State) -> Vec<String> {
     }
     let mut problems: Vec<String> = left
         .iter()
+        // That one is under way, and nothing is wrong yet.
+        .filter(|(_, why)| *why != WAITING)
         .map(|(name, why)| {
             format!("{name} does not work: {why}. To try again, restart the Cube ingress")
         })
         .collect();
-    if let Err(failure) = write_settings(&Id::ingress(), &files(&sites)) {
+    let files = files(&state.sites, &sites, &certificates::shown());
+    if let Err(failure) = write_settings(&Id::ingress(), &files) {
         problems.push(failure.to_string());
     }
     if let Err(error) = clean_up(state) {
@@ -354,47 +317,30 @@ fn left_out() -> PathBuf {
 }
 
 fn ready(site: &Site) -> Result<Ready, Failure> {
-    let mut attempts = 0;
-    let key = loop {
-        attempts += 1;
-        match load(&site.name)?.key.open() {
-            Err(_) if attempts < ATTEMPTS => sleep(Duration::from_millis(300)),
-            key => break key?,
-        }
-    };
-    let stored = load(&site.name)?;
-    let key = String::from_utf8(key);
+    let pair = open(&site.name)?;
+    if pair.certificate.is_empty() {
+        return Err(Failure::new(ErrorCode::Unavailable, WAITING));
+    }
     Ok(Ready {
         site: site.clone(),
-        certificate: stored.certificate,
-        key: key.or_fail(ErrorCode::Invalid, "private key")?,
+        certificate: pair.certificate,
+        key: pair.key,
     })
 }
 
-/// The certificates of all websites that work, for a backup.
+/// The certificates of all websites, for a backup. One that is damaged must not
+/// prevent it.
 pub fn pairs(state: &State) -> BTreeMap<String, Pair> {
-    let pair = |site: &Site| {
-        let Ready {
-            certificate, key, ..
-        } = ready(site).ok()?;
-        Some((site.name.clone(), Pair { certificate, key }))
-    };
+    let pair = |site: &Site| Some((site.name.clone(), open(&site.name).ok()?));
     state.sites.iter().filter_map(pair).collect()
 }
 
 /// Why a website does not work, if it had to be left out.
 pub fn problem(name: &str) -> Option<String> {
-    let left: BTreeMap<String, String> =
+    let mut left: BTreeMap<String, String> =
         serde_json::from_slice(&fs::read(left_out()).ok()?).ok()?;
-    left.get(name).cloned()
-}
-
-/// The certificate in a preview. It names no days that are left, because their
-/// number may change before the answer.
-fn lifetime(certificate: &str) -> Result<String, Failure> {
-    let certificate = Certificate::from_pem(certificate.as_bytes())?;
-    let end = date(certificate.expires()?);
-    Ok(format!("from {}, valid until {end}", certificate.issuer()))
+    // That one is still on its way.
+    left.remove(name).filter(|why| why != WAITING)
 }
 
 /// How long the certificate is still valid, for people.
@@ -402,17 +348,22 @@ fn validity(name: &str) -> String {
     if let Some(problem) = problem(name) {
         return format!("NOT WORKING: {problem}. To try again, restart the Cube ingress");
     }
-    match days_left(name) {
-        Ok(days @ 0..) => format!("certificate valid for {days} more days"),
-        Ok(_) => "CERTIFICATE EXPIRED".to_owned(),
-        Err(failure) => format!("NO CERTIFICATE: {failure}"),
+    let automatic = load(name).is_ok_and(|stored| stored.automatic);
+    let trouble = certificates::trouble(name).filter(|_| automatic);
+    match (days_left(name), trouble) {
+        (Err(_), Some(trouble)) => format!("NO CERTIFICATE YET: {trouble}"),
+        (Err(_), None) if automatic => "its certificate is being fetched".to_owned(),
+        (Ok(days @ 0..), Some(trouble)) => {
+            format!("certificate valid for {days} more days. NOT RENEWED: {trouble}")
+        }
+        (Ok(_), Some(trouble)) => format!("CERTIFICATE EXPIRED: {trouble}"),
+        (Ok(days @ 0..), None) if automatic => {
+            format!("certificate valid for {days} more days, renewed in time")
+        }
+        (Ok(days @ 0..), None) => format!("certificate valid for {days} more days"),
+        (Ok(_), None) => "CERTIFICATE EXPIRED".to_owned(),
+        (Err(failure), None) => format!("NO CERTIFICATE: {failure}"),
     }
-}
-
-/// For how many days the certificate of a website is still valid.
-pub fn days_left(name: &str) -> Result<i64, Failure> {
-    let certificate = Certificate::from_pem(load(name)?.certificate.as_bytes())?;
-    Ok(certificate.days_left()?.unwrap_or_default())
 }
 
 /// Lists all websites.
@@ -430,18 +381,20 @@ pub fn list() -> Result<String, Failure> {
 
 /// Warnings for everybody who looks at the server.
 pub fn warnings(state: &State) -> Vec<String> {
-    let soon = |site: &&Site| {
-        problem(&site.name).is_some() || !days_left(&site.name).is_ok_and(|days| days > SOON)
-    };
-    let sites = state.sites.iter().filter(soon);
-    sites
-        .map(|site| {
-            format!(
-                "WARNING   {}: {}\n\
-                 \u{20}         Replace it: qf site certificate {0} --certificate <file> --key <file>",
-                site.name,
-                validity(&site.name)
-            )
+    let warning = |site: &Site| {
+        let name = &site.name;
+        let days = days_left(name);
+        let (needs, advice) = if load(name).is_ok_and(|stored| stored.automatic) {
+            let trouble = certificates::trouble(name).is_some();
+            (trouble, "Try again: qf site certificate {} --automatic")
+        } else {
+            let advice = "Replace it: qf site certificate {} --certificate <file> --key <file>";
+            (!days.is_ok_and(|days| days > SOON), advice)
+        };
+        (needs || problem(name).is_some()).then(|| {
+            let advice = advice.replace("{}", name);
+            format!("WARNING   {name}: {}\n          {advice}", validity(name))
         })
-        .collect()
+    };
+    state.sites.iter().filter_map(warning).collect()
 }

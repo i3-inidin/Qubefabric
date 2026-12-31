@@ -72,8 +72,8 @@ systemd starts `qf-host` together with the server, without anybody signing in.
 | `qf-keys` | Talks to the [key management service](volumes.md) | none, and it stores nothing |
 | `qf-web` | Hands out the [web interface](web.md) and passes messages on to `qf-api` | none, and it stores nothing |
 
-While an image is fetched, `qf-images` runs without any rights and can only write to one
-folder.
+While an image or a certificate is fetched, `qf-images` or `qf-certificates` runs without
+any rights and can only write to one folder.
 
 In addition, every running Cube has a `qf-endpoint` for its
 [connections](connections.md).

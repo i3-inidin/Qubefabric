@@ -79,19 +79,35 @@ fn place(text: &str, example: &str) -> Result<[String; 2], String> {
 /// Websites.
 pub fn site(words: &[&str]) -> Action {
     let draft = match words {
+        ["add", name, "--to", to, "--automatic"] => {
+            let to = place(to, SITE_EXAMPLE);
+            to.map(|to| Draft::AddSite {
+                name: (*name).to_owned(),
+                to,
+                proof: None,
+            })
+        }
+        ["certificate", name, "--automatic"] => {
+            Ok(Draft::SetCertificate((*name).to_owned(), None))
+        }
+        ["authority", address] => Ok(Draft::SetAuthority((*address).to_owned(), None)),
+        ["authority", address, "--certificate", file] => Ok(Draft::SetAuthority(
+            (*address).to_owned(),
+            Some((*file).to_owned()),
+        )),
         ["add", name, rest @ ..] => {
             let values = options(rest, ["--to", "--certificate", "--key"], SITE_EXAMPLE);
             values.and_then(|[to, certificate, key]| {
                 Ok(Draft::AddSite {
                     name: (*name).to_owned(),
                     to: place(&to, SITE_EXAMPLE)?,
-                    proof: [certificate, key],
+                    proof: Some([certificate, key]),
                 })
             })
         }
         ["certificate", name, rest @ ..] => {
             let files = options(rest, ["--certificate", "--key"], CERTIFICATE_EXAMPLE);
-            files.map(|files| Draft::SetCertificate((*name).to_owned(), files))
+            files.map(|files| Draft::SetCertificate((*name).to_owned(), Some(files)))
         }
         ["remove", name] => Ok(Draft::RemoveSite((*name).to_owned())),
         ["list"] => return Action::Ask(Command::Sites),

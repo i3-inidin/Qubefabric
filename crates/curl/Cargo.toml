@@ -1,0 +1,13 @@
+[package]
+name = "qf-curl"
+description = "Encrypted requests to web servers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+qf-types.workspace = true
+
+[lints]
+workspace = true

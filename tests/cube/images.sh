@@ -1,5 +1,6 @@
 #!/bin/sh
-# Fetches the test images in a fixed version into the given folder.
+# Fetches the test images in a fixed version into the given folder, and a program
+# that plays an authority for certificates.
 set -eu
 folder=$1
 
@@ -10,3 +11,10 @@ fetch web "nginxinc/nginx-unprivileged@sha256:f5116ed4606f3eb015dd4a8e28cb9b3514
 fetch box "library/busybox@sha256:3c6ae8008e2c2eedd141725c30b20d9c36b026eb796688f88205845ef17aa213"
 fetch postgres "library/postgres@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5"
 fetch envoy "envoyproxy/envoy@sha256:09ca6f2140a61ad8df11779a4a30d52b48433d444466328494f9188c9c35eded"
+mkdir "$folder/authority"
+curl -fsSL --proto '=https' --retry 3 -o "$folder/authority/pebble.tar.gz" \
+    https://github.com/letsencrypt/pebble/releases/download/v2.8.0/pebble-linux-amd64.tar.gz
+echo "34595d915bbc2fc827affb3f58593034824df57e95353b031c8d5185724485ce  $folder/authority/pebble.tar.gz" |
+    sha256sum --check --quiet
+tar -xzf "$folder/authority/pebble.tar.gz" -C "$folder/authority" --strip-components 3 \
+    pebble-linux-amd64/linux/amd64/pebble

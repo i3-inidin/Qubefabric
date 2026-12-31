@@ -26,6 +26,8 @@ const FIRST_ENDPOINT: u32 = FIRST_USER + 0x1000;
 pub const ENDPOINTS: u32 = FIRST_ENDPOINT - 1;
 /// User and group of the program that fetches images and looks into them.
 pub const IMAGES: u32 = FIRST_ENDPOINT - 2;
+/// User and group of the program that fetches certificates.
+pub const CERTIFICATES: u32 = FIRST_ENDPOINT - 3;
 
 /// User number of the gateway to the internet. For others it is an endpoint.
 pub const GATEWAY: u32 = FIRST_ENDPOINT + CUBE_LIMIT;
@@ -172,7 +174,7 @@ mod tests {
         }
         for service in Service::STARTED {
             assert!(!is_endpoint(service.user()) && service.user() != ENDPOINTS);
-            assert!(service.user() < IMAGES);
+            assert!(service.user() < CERTIFICATES);
         }
     }
 }

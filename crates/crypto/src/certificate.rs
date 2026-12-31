@@ -87,6 +87,24 @@ impl Certificate {
         Ok((begins <= 0).then(|| left.div_euclid(DAY)))
     }
 
+    /// Whether only the last third of its validity is left. That is the time to
+    /// fetch the next one.
+    ///
+    /// # Errors
+    ///
+    /// Fails if it names no date.
+    pub fn is_ending(&self) -> Result<bool, Failure> {
+        let what = "validity of the certificate";
+        let certificate = &self.chain[0];
+        let whole = certificate.not_before().diff(certificate.not_after());
+        let whole = whole.or_fail(ErrorCode::Invalid, what)?;
+        let whole = i64::from(whole.days) * DAY + i64::from(whole.secs);
+        let left = Asn1Time::days_from_now(0).and_then(|now| now.diff(certificate.not_after()));
+        let left = left.or_fail(ErrorCode::Invalid, what)?;
+        let left = i64::from(left.days) * DAY + i64::from(left.secs);
+        Ok(left * 3 < whole)
+    }
+
     /// When it expires, in seconds since 1970.
     ///
     /// # Errors
@@ -155,6 +173,7 @@ mod tests {
         }
         assert_eq!(certificate.issuer(), "Test");
         assert!(matches!(certificate.days_left(), Ok(Some(29 | 30))));
+        assert!(!certificate.is_ending().unwrap());
         let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs();
         let left = certificate.expires().unwrap() - now;
         assert!(left.abs_diff(30 * 24 * 60 * 60) < 60, "{left}");

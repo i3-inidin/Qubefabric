@@ -65,7 +65,9 @@ pub fn check(words: &[&str]) -> Result<String, Failure> {
         ["backup-now"] => plan::preview_now(),
         ["backup-cancel"] => {
             JOB.expect_running()?;
-            let about = JOB.read().map_or_else(String::new, |state: State| state.about);
+            let about = JOB
+                .read()
+                .map_or_else(String::new, |state: State| state.about);
             Ok(format!(
                 "End       {about}\n\
                  Effect    earlier backups stay as they are. What is half done is not used"

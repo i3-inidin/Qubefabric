@@ -9,7 +9,7 @@
 | 5.1 Way out | A Cube reaches the internet, or named places there, once it is allowed. | built |
 | 5.2 Way in | A port of the server leads to a Cube. | built |
 | 5.3 Websites | Names with certificates, received by Envoy in a Cube. | built |
-| 5.4 Certificates | Fetched and renewed automatically. | later |
+| 5.4 Certificates | Fetched and renewed automatically, or your own. | built |
 
 This is not a release. Use it on machines without real data only.
 

@@ -71,22 +71,52 @@ pages come from.
 **2. Publish the website.**
 
 ```
-qf site add www.example.org --to web:8080 --certificate www.pem --key www.key
+qf site add www.example.org --to web:8080 --automatic
+qf site list
 ```
 
 `web` is the Cube with the pages, `8080` the port at which it listens, without
-encryption of its own. The certificate file contains the certificate first and then
-those that vouch for it, as authorities deliver it. The ports 80 and 443 of the server
-open with the first website and close with the last one.
+encryption of its own. The ports 80 and 443 of the server open with the first website and
+close with the last one.
 
-**3. Replace the certificate in time.** From 14 days before its end, `qf server` and the
-web interface warn. Visitors who are connected keep the former certificate for up to ten
-minutes. What takes longer than that, such as a large download, has to connect again.
+The server fetches the certificate from Let's Encrypt and renews it in time. You accept
+the terms of that authority with the order. After a minute or two the website works.
+
+### Certificates
+
+| | Fetched by the server | Your own |
+|---|---|---|
+| Order | `--automatic` | `--certificate www.pem --key www.key` |
+| Needs | The name leads to this server, and port 80 can be reached from the internet | Two files in PEM form: the certificate followed by those that vouch for it, and its private key |
+| Renewal | When only a third of its time is left | By you. From 14 days before its end, `qf server` and the web interface warn |
+| If it fails | The next attempts follow after 1, 2, 4, 8 and 16 hours. `qf site list` names the reason | |
+
+Change a certificate, or from one way to the other, at any time:
 
 ```
-qf site list
+qf site certificate www.example.org --automatic
 qf site certificate www.example.org --certificate new.pem --key new.key
 ```
+
+The first line also tries again at once. Visitors who are connected keep the former
+certificate for up to ten minutes. What takes longer than that, such as a large download,
+has to connect again.
+
+**How the server proves that the name is its own.** The authority asks for a certain text
+under the name, on port 80. The Cube `ingress` shows it, so it has to run. `qf-certificates`
+talks to the authority. It has no rights and never learns the private key of the website.
+The authority learns the name and the address of the server, and publishes every
+certificate it issues.
+
+**Another authority.** Every one that speaks ACME (RFC 8555) with a proof through port 80
+is possible, also one of your own. A file is only needed if the server does not know it:
+
+```
+qf site authority https://ca.example.org/acme/directory --certificate ca.pem
+qf site authority default
+```
+
+This choice is not part of a [backup](backup.md).
 
 ### What a visitor gets
 
@@ -157,7 +187,7 @@ program waits in vain.
 - TCP only, so no HTTP/3 and no other protocol over UDP. Questions for names work.
 - Cubes reach IPv4 addresses only. Visitors can come with IPv4 and IPv6.
 - Services in your own network cannot be reached yet.
-- Certificates are not fetched automatically yet.
+- Certificates for whole groups of names (`*.example.org`) are not fetched. Give your own.
 - At most 2048 connections in each direction, 768 of them for one Cube, and 512 visitors
   from one address. The Cube `ingress` receives up to 450 visitors at once.
 - Firewalls on this server and in front of it remain your matter. Qubefabric opens no port

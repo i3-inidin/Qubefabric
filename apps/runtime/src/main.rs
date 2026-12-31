@@ -7,6 +7,7 @@
 mod accounts;
 mod admission;
 mod backup;
+mod certificates;
 mod connections;
 mod envoy;
 mod fetch;
@@ -20,6 +21,7 @@ mod library;
 mod logs;
 mod overview;
 mod ports;
+mod proof;
 mod removal;
 mod secrets;
 mod server;
@@ -38,6 +40,7 @@ use std::sync::Arc;
 use admission::{Desk, admit_gateway};
 use keys::trust;
 use kms::Vault;
+use proof::Proof;
 use qf_audit::{Entry, Journal, Step, Writer};
 use qf_capability::{Connection, Entry as Door, Exit, Site};
 use qf_crypto::{Fingerprint, PublicKey};
@@ -46,7 +49,6 @@ use qf_runtime::{
     shut_down, start, status, stop, supervise, watch,
 };
 use qf_types::{ErrorCode, Failure, Id, OrFail};
-use sites::Proof;
 
 /// Exit codes that `qf` passes on.
 const FAILED: u8 = 1;
@@ -106,6 +108,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
             ..,
         ] => server(),
         ["site-add" | "site-certificate" | "site-remove", ..] => server(),
+        ["site-authority", _] => certificates::revision(),
         [
             "account-add" | "account-roles" | "account-key" | "account-remove" | "passkey-invite"
             | "passkey-remove",
@@ -167,6 +170,7 @@ fn check(words: &[&str]) -> Result<String, Failure> {
             sites::preview_certificate(&name, &Proof::parse(&input()?, &name)?)
         }
         ["site-remove", name] => sites::preview_remove(&Site::name(name)?),
+        ["site-authority", address] => certificates::preview(address, &input()?),
         ["account-add", name] => accounts::preview_add(name, &input()?),
         ["account-roles", name] => accounts::preview_roles(name, &input()?),
         ["account-key", name] => accounts::preview_key(name, &input()?),
@@ -219,6 +223,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["watch"] => {
             std::thread::spawn(usage::keep);
             std::thread::spawn(backup::keep);
+            std::thread::spawn(certificates::keep);
             watch(Arc::new(logs::Disk)).map(|()| ExitCode::SUCCESS)
         }
         ["resume", name] => {
@@ -275,6 +280,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
             say(&sites::replace(&name, &Proof::parse(&input()?, &name)?)?)
         }
         ["site-remove", name] => say(&sites::remove(&Site::name(name)?)?),
+        ["site-authority", address] => say(&certificates::set(address, &input()?)?),
         ["sites"] => say(&sites::list()?),
         ["sites-anew"] => sites::prepare(&Id::ingress()).map(|()| ExitCode::SUCCESS),
         ["internet"] => say(&internet::list()?),

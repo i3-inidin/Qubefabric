@@ -50,6 +50,15 @@ impl<'a> Checked<'a> {
                 let words = vec!["log-move", to];
                 Ok(Self::plain(Action::MoveLogs, "logs", words))
             }
+            Order::SetAuthority {
+                address,
+                certificate,
+            } => {
+                let words = vec!["site-authority", address];
+                let mut order = Self::plain(Action::SetAuthority, "certificates", words);
+                order.input = certificate.as_bytes().into();
+                Ok(order)
+            }
             Order::SetBackup { folder, time, kept } => {
                 let words = vec!["backup-set", folder, time, kept];
                 Ok(Self::plain(Action::SetBackup, "backup", words))

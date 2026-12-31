@@ -155,6 +155,7 @@ await step("a website is published", async () => {
   await page.fill("Name", "www.example.org");
   await page.fill("Cube with the pages", "page");
   await page.fill("Its port", "8080");
+  await page.tick("I have a certificate of my own");
   await page.attach("Certificate", `${proof}.pem`);
   await page.attach("Its private key", `${proof}.key`);
   await page.press("Publish");

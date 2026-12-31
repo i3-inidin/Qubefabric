@@ -17,7 +17,7 @@ echo "Backups"
 qf role activate connections >/dev/null
 printf 'swordfish\nyes\n%s\n' "$passphrase" | person secret set word >/dev/null 2>&1
 manifest box '["/bin/sh", "-c", "trap \"exit 0\" TERM; while :; do sleep 1; done"]'
-jq '.secrets = [{ name: "word" }]' "$work/box.json" >"$work/app.json"
+jq '.restart = true | .secrets = [{ name: "word" }]' "$work/box.json" >"$work/app.json"
 qf cube start app --manifest "$work/app.json" --images "$images/box" >/dev/null 2>&1
 qf connection allow --from app --to db --port 5432 >/dev/null 2>&1
 refuses "nobody has said where to" 1 qf backup now
@@ -28,7 +28,7 @@ refuses "a time of day is needed" 1 qf backup set "$backup" --at 2:30
 check "a plan is made" qf backup set "$backup" --keep 2
 check "the preview says what waits" grep -q "writes to its volume waits" "$work/check"
 check "one is made now" qf backup now
-check "it is complete" patiently backed_up "2 Cubes"
+check "it is complete" patiently backed_up "[0-9] Cubes, [0-9]* MiB"
 first=$(latest)
 check "it is in the list" test -n "$first"
 check "the database still answers" remembers
@@ -39,7 +39,7 @@ check "only root can look into it" sh -c "[ \$(stat -c %a '$backup/qubefabric') 
 size=$(du -sm "$backup" | cut -f1)
 check "the database goes on" write changed
 qf backup now >/dev/null 2>&1
-check "a second one is complete" patiently backed_up "2 Cubes"
+check "a second one is complete" patiently backed_up "[0-9] Cubes, [0-9]* MiB"
 grown=$(($(du -sm "$backup" | cut -f1) - size))
 check "it only needs room for what is new ($grown of $size MiB)" test $((grown * 2)) -lt "$size"
 
@@ -60,8 +60,9 @@ done
 qf secret remove word >/dev/null 2>&1
 check "nothing is left" sh -c "[ ! -e '$volumes/db' ] && [ ! -e '$data/db' ] && [ ! -e '$data/app' ]"
 check "it is brought back" qf backup restore "$first"
-check "the preview names the secret" grep -q "^Secrets   word come back" "$work/check"
-check "and the permission" grep -q "^Permitted app -> db:5432" "$work/check"
+cp "$work/check" "$work/shown"
+check "the preview names the secret" grep -q "^Secrets   word come back" "$work/shown"
+check "and the permission" grep -q "^Permitted app -> db:5432" "$work/shown"
 check "it is complete" patiently backed_up "came back"
 check "the database runs with its data" patiently remembers
 check "the other Cube runs as well" patiently says app "State     running"

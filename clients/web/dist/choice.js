@@ -1,10 +1,24 @@
-// Parts that several pages share: a choice of Cubes, and what has happened.
-import { button, element, section, tell } from "./page.js";
+// Parts that several pages share: forms, a choice of Cubes, and what has happened.
+import { button, element, field, section, tell } from "./page.js";
 import { text } from "./server.js";
 /** A list to choose from. */
 export function chooser(label, names) {
     const input = element("select", { required: true }, ...names.map((name) => element("option", {}, name)));
     return { whole: element("label", {}, element("span", {}, label), input), input };
+}
+/** A form that never leaves the page. `send` only runs for complete fields. */
+export function form(label, send, ...fields) {
+    const whole = element("form", { class: "fields" }, ...fields);
+    whole.addEventListener("submit", (event) => event.preventDefault());
+    whole.append(button(label, async () => {
+        if (whole.reportValidity())
+            await send();
+    }));
+    return whole;
+}
+/** An input for a port. */
+export function number(label, hint = "") {
+    return field(label, { type: "number", min: 1, max: 65535, required: true }, hint);
 }
 /** The latest connections of one of these. */
 export function events(names) {

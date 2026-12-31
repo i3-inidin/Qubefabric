@@ -93,6 +93,8 @@ check "it starts again" qf cube start ingress --manifest "$work/ingress.json" --
 check "both websites are there" patiently serves www.example.org nginx
 check "the second one as well" patiently serves blog.example.org "another page"
 
+. "$here/certificates.sh"
+
 echo "The end of a website"
 check "it is removed" qf site remove www.example.org
 gone() { ! site www.example.org -o /dev/null https://www.example.org/; }

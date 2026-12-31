@@ -17,6 +17,7 @@ qf-capability = { path = "crates/capability" }
 qf-chip = { path = "crates/chip" }
 qf-control = { path = "crates/control" }
 qf-crypto = { path = "crates/crypto" }
+qf-curl = { path = "crates/curl" }
 qf-desk = { path = "crates/desk" }
 qf-flow = { path = "crates/flow" }
 qf-identity = { path = "crates/identity" }

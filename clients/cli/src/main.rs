@@ -52,8 +52,6 @@ fn main() -> ExitCode {
 /// Replaces file names by what the files contain. The server never opens a file
 /// just because its name was mentioned, except for the image folder.
 fn complete(draft: Draft) -> Result<Order, Failure> {
-    let read =
-        |file: &str, what: &str| std::fs::read_to_string(file).or_fail(ErrorCode::Invalid, what);
     Ok(match draft {
         Draft::Start {
             cube,
@@ -104,18 +102,31 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
         Draft::AddSite {
             name,
             to: [cube, port],
-            proof: [certificate, key],
-        } => Order::AddSite {
-            name,
-            cube,
-            port,
-            certificate: read(&certificate, "certificate")?,
-            key: read(&key, "private key")?,
-        },
-        Draft::SetCertificate(name, [certificate, key]) => Order::SetCertificate {
-            name,
-            certificate: read(&certificate, "certificate")?,
-            key: read(&key, "private key")?,
+            proof,
+        } => {
+            let [certificate, key] = pair(proof)?;
+            Order::AddSite {
+                name,
+                cube,
+                port,
+                certificate,
+                key,
+            }
+        }
+        Draft::SetCertificate(name, proof) => {
+            let [certificate, key] = pair(proof)?;
+            Order::SetCertificate {
+                name,
+                certificate,
+                key,
+            }
+        }
+        Draft::SetAuthority(address, file) => Order::SetAuthority {
+            address,
+            certificate: match file {
+                Some(file) => read(&file, "certificate of the authority")?,
+                None => String::new(),
+            },
         },
         Draft::RemoveSite(name) => Order::RemoveSite { name },
         Draft::SetKms([address, authority, key]) => Order::SetKms {
@@ -144,6 +155,22 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
         Draft::RemoveAccount(account) => Order::RemoveAccount { account },
         Draft::Withdraw([from, to, port]) => Order::Withdraw { from, to, port },
     })
+}
+
+fn read(file: &str, what: &str) -> Result<String, Failure> {
+    std::fs::read_to_string(file).or_fail(ErrorCode::Invalid, what)
+}
+
+/// The content of a certificate and its private key. Without files both are empty,
+/// and the server fetches a certificate.
+fn pair(files: Option<[String; 2]>) -> Result<[String; 2], Failure> {
+    let Some([certificate, key]) = files else {
+        return Ok([const { String::new() }; 2]);
+    };
+    Ok([
+        read(&certificate, "certificate")?,
+        read(&key, "private key")?,
+    ])
 }
 
 /// Names between commas. `none` stands for an empty list.

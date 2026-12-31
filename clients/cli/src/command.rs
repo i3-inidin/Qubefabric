@@ -110,11 +110,14 @@ pub enum Draft {
         name: String,
         /// Name of the Cube and its port.
         to: [String; 2],
-        /// Files with the certificate and its private key.
-        proof: [String; 2],
+        /// Files with the certificate and its private key. Without them the
+        /// server fetches a certificate.
+        proof: Option<[String; 2]>,
     },
     /// Replace its certificate: name, and both files.
-    SetCertificate(String, [String; 2]),
+    SetCertificate(String, Option<[String; 2]>),
+    /// Ask this authority for certificates: address, file with its certificate.
+    SetAuthority(String, Option<String>),
     /// End a website.
     RemoveSite(String),
     /// Connect the server to a KMS: address, file with its certificate, key.
@@ -378,6 +381,10 @@ mod tests {
             "site add www.example.org --to web:8080 --certificate a --key b",
             "site certificate www.example.org --certificate a --key b",
             "site remove www.example.org",
+            "site add www.example.org --to web:8080 --automatic",
+            "site certificate www.example.org --automatic",
+            "site authority https://ca.example.org/directory --certificate ca.pem",
+            "site authority default",
         ] {
             assert!(matches!(run(line), Action::Change(_)), "{line}");
         }

@@ -70,4 +70,7 @@ pub struct Pair {
     pub certificate: String,
     /// Its private key.
     pub key: String,
+    /// Whether the server renews it by itself.
+    #[serde(default)]
+    pub automatic: bool,
 }

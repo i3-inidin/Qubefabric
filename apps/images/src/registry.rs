@@ -5,11 +5,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use qf_crypto::digest;
+use qf_curl::{Proof, Request, header, send};
 use qf_supply::Reference;
 use qf_types::{Digest, ErrorCode, Failure, OrFail};
 use serde_json::Value;
 
-use crate::curl::{self, Proof, Request, send};
 use crate::documents::{Document, Part, TYPES, complete, progress};
 
 /// Largest document.
@@ -150,6 +150,8 @@ impl<'a> Registry<'a> {
                 accept,
                 to,
                 limit,
+                send: None,
+                authority: None,
             };
             match send(&request, watch)? {
                 200 => return Ok(()),
@@ -163,7 +165,7 @@ impl<'a> Registry<'a> {
     /// Gets a token from the place that the registry has named.
     fn sign_in(&self, answer: &Path) -> Result<(), Failure> {
         self.token.replace(None);
-        let demand = curl::header(answer, "www-authenticate").unwrap_or_default();
+        let demand = header(answer, "www-authenticate").unwrap_or_default();
         let Some(fields) = demand.strip_prefix("Bearer ") else {
             // It wants name and password with every request.
             return Ok(());
@@ -186,6 +188,8 @@ impl<'a> Registry<'a> {
             accept: "application/json",
             to: &to,
             limit: DOCUMENT_LIMIT,
+            send: None,
+            authority: None,
         };
         let status = send(&request, |_| {})?;
         let data = fs::read(&to);

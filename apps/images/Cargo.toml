@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 qf-crypto.workspace = true
+qf-curl.workspace = true
 qf-supply.workspace = true
 qf-types.workspace = true
 qf-weakness.workspace = true

@@ -108,7 +108,10 @@ mod tests {
         }
         let digest = format!("sha256:{}", "a".repeat(64));
         let exact = Reference::parse(&format!("nginx@{digest}")).unwrap();
-        assert_eq!(exact.to_string(), format!("docker.io/library/nginx@{digest}"));
+        assert_eq!(
+            exact.to_string(),
+            format!("docker.io/library/nginx@{digest}")
+        );
         assert_eq!(exact.digest.unwrap().to_string(), digest);
         assert_eq!(Reference::parse(&exact.to_string()).unwrap(), exact);
     }

@@ -19,7 +19,7 @@ check "the preview says that it is started again" grep -q "^Again     after its 
 mv "$images/box" "$images/box.away"
 kill -KILL "$(pid steady)"
 check "is started again, without its image folder" eventually run_of steady 2
-check "its output tells both runs apart" said steady "^--- steady-2, "
+check "its output tells both runs apart" eventually said steady "^--- steady-2, "
 check "and shows what the first one said" said steady "^--- steady-1, "
 mv "$images/box.away" "$images/box"
 qf audit --last 300 >"$work/check" 2>&1

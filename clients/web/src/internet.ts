@@ -1,39 +1,12 @@
 // What Cubes may reach on the internet, and what can be reached from there.
 
-import { chooser, events } from "./choice.js";
+import { chooser, events, form, number } from "./choice.js";
 import { give, type Order } from "./orders.js";
-import { badge, button, element, field, notice, section, table } from "./page.js";
+import { button, element, field, notice, section, table } from "./page.js";
 import type { Overview } from "./server.js";
-
-/** Days from which on an old certificate is worth a warning. */
-const SOON = 14;
+import { websites } from "./sites.js";
 
 type Change = (order: Order, title: string) => Promise<void>;
-
-/** A form that never leaves the page. `send` only runs for complete fields. */
-function form(label: string, send: () => Promise<void>, ...fields: Node[]): HTMLFormElement {
-  const whole = element("form", { class: "fields" }, ...fields);
-  whole.addEventListener("submit", (event) => event.preventDefault());
-  whole.append(
-    button(label, async () => {
-      if (whole.reportValidity()) await send();
-    }),
-  );
-  return whole;
-}
-
-function number(label: string, hint = "") {
-  return field(label, { type: "number", min: 1, max: 65535, required: true }, hint);
-}
-
-function file(label: string) {
-  return field(label, { type: "file", required: true, accept: ".pem,.crt,.cer,.key" }, "PEM");
-}
-
-/** Reads a chosen file. */
-async function chosen(input: HTMLInputElement): Promise<string> {
-  return (await input.files?.[0]?.text()) ?? "";
-}
 
 function outward({ server }: Overview, names: string[], change: Change): HTMLElement {
   const withdraw = (cube: string, to: string) => () =>
@@ -57,81 +30,6 @@ function outward({ server }: Overview, names: string[], change: Change): HTMLEle
     "Cubes that may reach the internet",
     table(["Cube", "Target", ""], rows, "None. Every Cube is cut off from the internet."),
     form("Allow", allow, cube.whole, target.whole),
-  );
-}
-
-function validity(days: number | null): HTMLElement {
-  if (days === null) return badge("no certificate", "bad");
-  if (days < 0) return badge("certificate expired", "bad");
-  return badge(`certificate valid for ${days} days`, days > SOON ? "good" : "warn");
-}
-
-function replacement(name: string, change: Change): HTMLElement {
-  const certificate = file("New certificate");
-  const key = file("Its private key");
-  const send = async () => {
-    const order = {
-      order: "setCertificate",
-      name,
-      certificate: await chosen(certificate.input),
-      key: await chosen(key.input),
-    };
-    await change(order, `Replace the certificate of ${name}`);
-  };
-  return element(
-    "details",
-    {},
-    element("summary", {}, "Replace the certificate"),
-    form("Replace", send, certificate.whole, key.whole),
-  );
-}
-
-function sites({ server }: Overview, names: string[], change: Change): HTMLElement {
-  const remove = (name: string) => () =>
-    change({ order: "removeSite", name }, `Remove the website ${name}`);
-  const rows = server.sites.map(({ name, cube, port, daysLeft, problem }) => [
-    element("a", { href: `https://${name}`, rel: "noreferrer", target: "_blank" }, name),
-    `${cube}:${port}`,
-    element("div", {}, problem ? `not working: ${problem}` : validity(daysLeft), replacement(name, change)),
-    button("Remove", remove(name), "danger"),
-  ]);
-  const name = field("Name", { required: true, placeholder: "www.example.org" });
-  const cube = chooser(
-    "Cube with the pages",
-    names.filter((other) => other !== "ingress"),
-  );
-  const port = number("Its port");
-  const certificate = file("Certificate");
-  const key = file("Its private key");
-  const publish = async () => {
-    const order = {
-      order: "addSite",
-      name: name.input.value.trim(),
-      cube: cube.input.value,
-      port: port.input.value,
-      certificate: await chosen(certificate.input),
-      key: await chosen(key.input),
-    };
-    await change(order, "Publish a website");
-  };
-  const receiver = server.cubes.find((other) => other.name === "ingress");
-  const missing =
-    server.sites.length > 0 && receiver?.state !== "running"
-      ? notice("warn", "The Cube ingress is not running. Without it nobody gets the pages.")
-      : null;
-  return section(
-    "Websites",
-    missing,
-    table(["Name", "Pages from", "", ""], rows, "None."),
-    form(
-      "Publish",
-      publish,
-      name.whole,
-      cube.whole,
-      port.whole,
-      certificate.whole,
-      key.whole,
-    ),
   );
 }
 
@@ -200,7 +98,7 @@ export function internetPage(overview: Overview, refresh: () => void): Node[] {
     ),
     ...stopped,
     outward(overview, names, change),
-    sites(overview, names, change),
+    websites(overview, names, change),
     ports(overview, names, change),
     events(["internet"]),
   ];

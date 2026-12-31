@@ -178,7 +178,8 @@ pub enum Order {
         cube: String,
         /// The TCP port at which it listens.
         port: String,
-        /// Certificate for the name and those that vouch for it, in PEM form.
+        /// Certificate for the name and those that vouch for it, in PEM form. If it
+        /// is empty like its key, the server fetches one and renews it.
         certificate: String,
         /// Its private key in PEM form. **Secret.**
         key: String,
@@ -187,7 +188,8 @@ pub enum Order {
     SetCertificate {
         /// Name of the website.
         name: String,
-        /// The new certificate, in PEM form.
+        /// The new certificate, in PEM form. If it is empty like its key, the server
+        /// fetches one and renews it.
         certificate: String,
         /// Its private key in PEM form. **Secret.**
         key: String,
@@ -196,6 +198,13 @@ pub enum Order {
     RemoveSite {
         /// Its name.
         name: String,
+    },
+    /// Chooses the authority that the server asks for certificates.
+    SetAuthority {
+        /// Address of its table of contents, or `default`.
+        address: String,
+        /// Its own certificate in PEM form, empty if the system knows it.
+        certificate: String,
     },
     /// Connects the server to a key management service.
     SetKms {

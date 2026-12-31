@@ -112,10 +112,18 @@ Change, after a preview and your confirmation:
                                   lead everybody who connects to this port of the
                                   server to a Cube, role internet
   qf port close <port>            close it and cut off its visitors, role internet
+  qf site add <name> --to <cube>:<port> --automatic
+                                  publish a website, role internet. The server
+                                  fetches its certificate and renews it
   qf site add <name> --to <cube>:<port> --certificate <file> --key <file>
-                                  publish a website, role internet
+                                  the same with a certificate of your own
+  qf site certificate <name> --automatic
+                                  fetch its certificate now, role internet
   qf site certificate <name> --certificate <file> --key <file>
                                   replace its certificate, role internet
+  qf site authority <https://...> [--certificate <file>]
+                                  ask this authority for certificates instead of
+                                  Let's Encrypt, role internet
   qf site remove <name>           end it, role internet
   qf kms set --address <https://...> --certificate <file> --key <name>
                                   connect the server to a KMS on another

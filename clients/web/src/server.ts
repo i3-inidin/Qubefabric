@@ -139,7 +139,12 @@ export interface Overview {
       name: string;
       cube: string;
       port: number;
+      /** For how long its certificate is valid, if there is one. */
       daysLeft: number | null;
+      /** Whether the server renews it. */
+      automatic: boolean;
+      /** Why it could not be fetched. */
+      trouble: string | null;
       /** Why it does not work, if it had to be left out. */
       problem: string | null;
     }[];

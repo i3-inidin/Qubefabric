@@ -15,7 +15,7 @@ use qf_volume::{Keys, Volume, bring_back};
 use super::work::{Progress, purpose};
 use super::{JOB, plan};
 use crate::kms::Vault;
-use crate::sites::Proof;
+use crate::proof::Proof;
 use crate::{connections, internet, keys, ports, removal, secrets, sites};
 
 /// A backup that was opened, and what of it is wanted.
@@ -241,7 +241,10 @@ pub(super) fn carry_out(words: &[&str], progress: &mut Progress) -> Result<Strin
     }
     let [back, _, missing] = chosen.secrets()?;
     if !missing.is_empty() {
-        let text = format!("these secrets have to be stored first: {}", missing.join(", "));
+        let text = format!(
+            "these secrets have to be stored first: {}",
+            missing.join(", ")
+        );
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
     for name in back {
@@ -260,17 +263,24 @@ pub(super) fn carry_out(words: &[&str], progress: &mut Progress) -> Result<Strin
         progress.say(format!("cube {}", copy.name))?;
         let manifest = Manifest::parse(copy.manifest.as_bytes())?;
         let cube = Cube::new(copy.name.clone());
-        adopt(&cube, &manifest, &chosen.images, &trust, copy.wanted, || {
-            for part in &copy.volumes {
-                let volume = open_volume(copy, part)?;
-                let what = format!("volume {} of cube {}", volume.name, copy.name);
-                bring_back(&volume, &Vault, |file| {
-                    let mut step = |bytes| progress.step(bytes, &what);
-                    chosen.blocks.bring(&part.map, file, &mut step)
-                })?;
-            }
-            Ok(())
-        })?;
+        adopt(
+            &cube,
+            &manifest,
+            &chosen.images,
+            &trust,
+            copy.wanted,
+            || {
+                for part in &copy.volumes {
+                    let volume = open_volume(copy, part)?;
+                    let what = format!("volume {} of cube {}", volume.name, copy.name);
+                    bring_back(&volume, &Vault, |file| {
+                        let mut step = |bytes| progress.step(bytes, &what);
+                        chosen.blocks.bring(&part.map, file, &mut step)
+                    })?;
+                }
+                Ok(())
+            },
+        )?;
     }
     let names: Vec<&str> = chosen.cubes.iter().map(|copy| copy.name.as_str()).collect();
     let mut text = if names.is_empty() {

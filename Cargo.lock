@@ -299,6 +299,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "qf-certificates"
+version = "0.0.1"
+dependencies = [
+ "qf-crypto",
+ "qf-curl",
+ "qf-types",
+ "rustix",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "qf-chip"
 version = "0.0.1"
 dependencies = [
@@ -339,6 +351,13 @@ dependencies = [
  "openssl",
  "qf-types",
  "serde",
+]
+
+[[package]]
+name = "qf-curl"
+version = "0.0.1"
+dependencies = [
+ "qf-types",
 ]
 
 [[package]]
@@ -416,6 +435,7 @@ name = "qf-images"
 version = "0.0.1"
 dependencies = [
  "qf-crypto",
+ "qf-curl",
  "qf-supply",
  "qf-types",
  "qf-weakness",

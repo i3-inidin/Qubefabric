@@ -17,6 +17,7 @@ mod channel;
 mod key;
 mod locked;
 pub mod secret;
+mod web_key;
 
 use openssl::rand::rand_bytes;
 use openssl::sha::sha256;
@@ -26,6 +27,7 @@ pub use browser::BrowserKey;
 pub use certificate::Certificate;
 pub use channel::{Channel, ChannelKey, Step};
 pub use key::{Fingerprint, PublicKey, SigningKey};
+pub use web_key::{WebKey, request};
 
 /// Joins fields into one text to be signed or hashed. Every field is preceded
 /// by its length, so different fields can never lead to the same bytes.

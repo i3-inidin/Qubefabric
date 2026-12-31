@@ -93,10 +93,7 @@ impl Blocks {
         let written = target
             .parent()
             .map_or(Ok(()), |folder| {
-                DirBuilder::new()
-                    .recursive(true)
-                    .mode(0o700)
-                    .create(folder)
+                DirBuilder::new().recursive(true).mode(0o700).create(folder)
             })
             .and_then(|()| {
                 File::options()
@@ -204,7 +201,10 @@ fn entries(folder: &Path) -> std::io::Result<Vec<PathBuf>> {
 }
 
 fn damaged(name: &str) -> Failure {
-    let text = format!("a part of the backup is damaged: {}", qf_types::quoted(name));
+    let text = format!(
+        "a part of the backup is damaged: {}",
+        qf_types::quoted(name)
+    );
     Failure::new(ErrorCode::Denied, text)
 }
 

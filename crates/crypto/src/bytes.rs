@@ -13,13 +13,19 @@ pub fn web_text(bytes: &[u8]) -> String {
     text.trim_end_matches('=').to_owned()
 }
 
+/// The usual form.
+#[must_use]
+pub fn text(bytes: &[u8]) -> String {
+    encode_block(bytes)
+}
+
 /// Writes bytes as text.
 ///
 /// # Errors
 ///
 /// Fails if the serializer does.
 pub fn serialize<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
-    serializer.serialize_str(&encode_block(bytes))
+    serializer.serialize_str(&text(bytes))
 }
 
 /// Reads bytes from text.
@@ -28,7 +34,7 @@ pub fn serialize<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S:
 ///
 /// Fails if the text is no Base64.
 pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<u8>, D::Error> {
-    let text = String::deserialize(deserializer)?;
+    let encoded = String::deserialize(deserializer)?;
     // The library's own message is left out. It could describe the content.
-    decode_block(&text).map_err(|_| D::Error::custom("this is no Base64"))
+    decode_block(&encoded).map_err(|_| D::Error::custom("this is no Base64"))
 }

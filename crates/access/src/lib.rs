@@ -124,6 +124,8 @@ pub enum Action {
     ClosePort,
     /// Publish a website.
     AddSite,
+    /// Choose the authority for certificates.
+    SetAuthority,
     /// Replace its certificate.
     SetCertificate,
     /// End it.
@@ -192,9 +194,11 @@ impl Action {
             Self::DistrustKey => (Role::ImageTrust, false, true),
             Self::Allow => (Role::Connections, true, false),
             Self::Withdraw => (Role::Connections, false, true),
-            Self::AllowExit | Self::OpenPort | Self::AddSite | Self::SetCertificate => {
-                (Role::Internet, true, false)
-            }
+            Self::AllowExit
+            | Self::OpenPort
+            | Self::AddSite
+            | Self::SetCertificate
+            | Self::SetAuthority => (Role::Internet, true, false),
             Self::WithdrawExit | Self::ClosePort | Self::RemoveSite => {
                 (Role::Internet, false, true)
             }
@@ -246,6 +250,7 @@ impl Action {
             Self::OpenPort => "open-port",
             Self::ClosePort => "close-port",
             Self::AddSite => "add-website",
+            Self::SetAuthority => "set-authority",
             Self::SetCertificate => "set-certificate",
             Self::RemoveSite => "remove-website",
             Self::SetKms => "set-kms",
@@ -316,6 +321,7 @@ mod tests {
             Action::OpenPort,
             Action::ClosePort,
             Action::AddSite,
+            Action::SetAuthority,
             Action::SetCertificate,
             Action::RemoveSite,
             Action::SetKms,

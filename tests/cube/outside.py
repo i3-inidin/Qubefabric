@@ -14,6 +14,9 @@ NAMES = {
     "shop.example.org": FIRST,
     "other.example.org": SECOND,
     "inside.example.org": "10.0.0.1",
+    # This server, and another one.
+    "auto.example.org": "203.0.113.1",
+    "lost.example.org": SECOND,
 }
 
 
