@@ -117,9 +117,21 @@ qf role activate internet
 qf port open 8080 --to web:8080
 ```
 
-The page is at `http://<server>:8080`. If it does not answer, look at the firewall of
-your provider. For a real website with a certificate, see
-[internet](internet.md#publishing-a-website).
+The page is at `http://<server>:8080`. Qubefabric does not change the firewall. If there is
+one on the server or at your provider, open the port there as well, for example:
+
+```sh
+sudo ufw allow 8080/tcp
+```
+
+Without opening the firewall, a tunnel shows the page at `http://localhost:8080` on your own
+computer, as long as this runs there:
+
+```sh
+ssh -L 8080:localhost:8080 <server>
+```
+
+For a real website with a certificate, see [internet](internet.md#publishing-a-website).
 
 ```sh
 qf port close 8080

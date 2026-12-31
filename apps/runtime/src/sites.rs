@@ -158,7 +158,7 @@ pub fn preview_add(site: &Site, proof: &Proof) -> Result<String, Failure> {
          Encrypted with TLS 1.3 up to the Cube ingress, and again from there to {cube}.\n\
          \u{20}         Its program sees everything in between\n\
          Yours     that the name leads to this server, a new certificate in time, and\n\
-         \u{20}         the firewall in front of this server{missing}{}",
+         \u{20}         the firewalls on and in front of this server{missing}{}",
         proof.describe()?,
         unknown_cube(cube)?
     ))

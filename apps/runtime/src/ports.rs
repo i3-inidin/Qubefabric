@@ -43,8 +43,8 @@ pub fn preview_open(entry: &Entry) -> Result<String, Failure> {
          Leads to  {cube}:{at}\n\
          Effect    whoever connects talks to the program of {cube}\n\
          Visitors  {known}\n\
-         Yours     whether the program encrypts and asks who is there, and the firewall\n\
-         \u{20}         in front of this server{}",
+         Yours     whether the program encrypts and asks who is there, and the firewalls\n\
+         \u{20}         on and in front of this server{}",
         unknown_cube(cube)?
     ))
 }

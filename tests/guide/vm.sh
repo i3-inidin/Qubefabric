@@ -66,6 +66,12 @@ part build "$branch"
 part install
 part cube
 visit "the page is there from outside" "Welcome to nginx" http://127.0.0.1:18080/
+# The way without opening a firewall: through a tunnel.
+ssh -q -i "$work/key" -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+    -N -L 8080:localhost:8080 admin@127.0.0.1 &
+echo $! >"$work/page.pid"
+visit "the page is there through a tunnel" "Welcome to nginx" http://localhost:8080/
+kill "$(cat "$work/page.pid")"
 part guest
 part site
 visit "the website is there from outside" "Welcome to nginx" -k \
