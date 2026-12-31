@@ -133,6 +133,8 @@ await step("a new version is ordered", async () => {
   await page.sees("Nobody new is let in. Who is connected may finish.");
   // Its program does not react to the signal.
   await confirm("Confirm", "its time is up and it still runs");
+  // The page of the Cube follows by itself. Going on before that would be undone.
+  await page.sees("Read again");
 });
 await step("the first page and the page for updates say so", async () => {
   await visit("");

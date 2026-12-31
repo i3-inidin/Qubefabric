@@ -34,7 +34,8 @@ qf whoami
 
 Your session is kept in a private folder in memory, which the system provides when you
 sign in to the server directly. After `su` or `sudo -i` it is missing. `qf` then names
-the command that provides it, and it stays until the next restart in that case.
+the command that provides it. From then on it exists all the time, so end your session
+with `qf logout` when you leave.
 
 Who may do what is explained in [permission](permission.md).
 
