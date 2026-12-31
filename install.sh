@@ -390,7 +390,7 @@ sign_in() {
 load_tools() {
     # Those of an earlier version do not have all parts.
     [ -e "$source/tools/manage.sh" ] || must "source code" get_source
-    for part in address browser example firewall manage; do
+    for part in address browser example manage; do
         # shellcheck source=/dev/null
         . "$source/tools/$part.sh"
     done
