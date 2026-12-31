@@ -51,6 +51,6 @@ jobs:
             cloud-image-utils expect qemu-system-x86 qemu-utils >/dev/null
           sudo chmod 666 /dev/kvm
       - name: Check the scripts
-        run: shellcheck --severity=warning install.sh tools/example.sh
+        run: shellcheck --severity=warning install.sh tools/example.sh tools/browser.sh
       - name: Install and use it
         run: sh tests/install/vm.sh "$GITHUB_REF_NAME" ${{ matrix.person }}

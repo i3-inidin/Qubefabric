@@ -12,11 +12,7 @@ set -u
 
 branch=${QF_BRANCH:-area-6}
 origin=https://github.com/i3-inidin/Qubefabric.git
-base=$HOME/qubefabric
-source=$base/source
-log=$base/install.log
 installed=/opt/qubefabric-prototype
-page=http://localhost:7480
 
 passphrase=''
 session=''
@@ -101,7 +97,6 @@ must() { # the same for everything that cannot be left out
     tail -n 15 "$log" | sed 's/^/    /'
     stop "This did not work. Once the reason is solved, start this script again. It continues with what is there."
 }
-make_folder() { [ -d "$base" ] || mkdir -m 700 "$base" || stop "The folder $base cannot be created."; }
 as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
 qf() { XDG_RUNTIME_DIR=$session /usr/local/bin/qf "$@"; }
 # The person has agreed to all of it at the beginning. What needs no answer ignores it.
@@ -119,6 +114,51 @@ leave() {
 interrupted() {
     printf '\n\nInterrupted. Start this script again to continue.\n'
     exit 130
+}
+
+# --- The folder for source code, key and log ---
+
+use_folder() {
+    base=$1
+    source=$base/source
+    log=$base/install.log
+}
+is_ours() { [ -e "$1/install.log" ]; }
+find_folder() { # what an earlier run has left, in the usual place or around this script
+    for folder in "$(cd "$(dirname "$0")/.." && pwd)" /srv/qubefabric "$HOME/qubefabric"; do
+        is_ours "$folder" && use_folder "$folder" && return
+    done
+    use_folder /srv/qubefabric
+    return 1
+}
+choose_folder() {
+    find_folder
+    title "Folder"
+    say "The source code, your personal key, the tools for building and a log go into one"
+    say "folder of your choice. The installed programs and all data of Qubefabric have"
+    say "fixed places: /opt/qubefabric-prototype and /var/lib/qubefabric-prototype."
+    say
+    while :; do
+        ask "Folder" "$base"
+        folder=${reply%/}
+        if ! printf '%s' "$folder" | LC_ALL=C grep -Eqx '(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+'; then
+            say "  Please give a full path like /srv/qubefabric, without spaces."
+            continue
+        fi
+        # A folder with other things, such as /srv, gets one of its own in it.
+        [ ! -e "$folder" ] || is_ours "$folder" || folder=$folder/qubefabric
+        if [ -e "$folder" ] && ! is_ours "$folder"; then
+            say "  $folder is used for something else."
+            continue
+        fi
+        use_folder "$folder"
+        return
+    done
+}
+make_folder() { # only for the person who runs this
+    [ -d "$base" ] || as_root install -d -m 700 -o "$(id -u)" -g "$(id -g)" "$base" ||
+        stop "The folder $base cannot be created."
+    touch "$log" || stop "Nothing can be written to $base."
 }
 
 # --- Before anything is changed ---
@@ -143,7 +183,8 @@ look_at_room() {
     memory=$(awk '/^MemTotal/ { print int($2 / 1024) }' /proc/meminfo)
     [ "$memory" -ge 1700 ] || tight="$tight
   Memory: $memory MiB. 2 GB are needed, 4 GB are better."
-    for folder in "$HOME" /var/lib; do
+    for folder in "$base" /var/lib; do
+        while [ ! -d "$folder" ]; do folder=$(dirname "$folder"); done
         free=$(df -Pm "$folder" | awk 'NR == 2 { print $4 }')
         [ "$free" -ge 6000 ] || tight="$tight
   Disk: $free MiB free at $folder. 6 GB are needed."
@@ -210,7 +251,7 @@ ask_everything() {
     say "  Packages  from Debian:"
     say "$packages" | fold -s -w 66 | sed 's/^/            /'
     [ "$gvisor" = no ] || say "            from Google: runsc"
-    say "  Files     $base, with your key, the source code and a log"
+    say "  Files     $base, for you only"
     say "  Programs  are built on this server, which takes a few minutes"
     say "  Services  one entry in systemd. Data in /var/lib/qubefabric-prototype"
     say "  Network   no port is opened. The web interface only answers on this server,"
@@ -259,7 +300,9 @@ build() {
     cores=$(nproc)
     [ "$jobs" -ge 1 ] || jobs=1
     [ "$jobs" -le "$cores" ] || jobs=$cores
-    (cd "$source" && cargo build --workspace --release --locked --jobs "$jobs")
+    (cd "$source" && \
+        RUSTUP_HOME=$base/tools/rustup CARGO_HOME=$base/tools/cargo \
+        cargo build --workspace --release --locked --jobs "$jobs")
 }
 create_key() {
     printf '%s\n%s\n' "$passphrase" "$passphrase" | "$source/target/release/qf" account key "$key"
@@ -287,95 +330,11 @@ sign_in() {
     good "sign in as $account"
 }
 
-# --- The browser ---
-
-tunnel() { # the command that leads from another computer to the web interface
-    user=$(logname 2>/dev/null) || user=$(id -un)
-    # shellcheck disable=SC2086
-    set -- ${SSH_CONNECTION:-}
-    address=${3:-$(hostname -I | cut -d ' ' -f 1)}
-    port=''
-    [ "${4:-22}" = 22 ] || port=" -p $4"
-    printf 'ssh%s -L 7480:localhost:7480 %s@%s' "$port" "$user" "$address"
-}
-has_passkey() { qf whoami 2>/dev/null | awk -v name="$1" '$1 == "Passkey" && $2 == name { found = 1 } END { exit !found }'; }
-connect_browser() {
-    title "Your browser"
-    ask_name "Name of the device with your browser, for example laptop" laptop
-    device=$reply
-    while has_passkey "$device"; do
-        ask_name "There is a passkey of this name already. Another one" "$device-2"
-        device=$reply
-    done
-    while :; do
-        order role activate accounts >>"$log" 2>&1
-        # The address is a secret and does not belong into the log.
-        answer=$(order passkey add "$device" 2>&1)
-        invitation=$(printf '%s' "$answer" | grep -o "$page/#invite=[0-9a-f]*")
-        [ -n "$invitation" ] || stop "No passkey can be added: $answer"
-        title "Now open Qubefabric in your browser"
-        say "  1. On your own computer, open a second terminal, on Windows the PowerShell."
-        say "     Enter this and leave the window open:"
-        say
-        say "       $(tunnel)"
-        say
-        say "     It is your usual SSH command with -L 7480:localhost:7480 added. If you sign in"
-        say "     with another address or a key file, use those here as well."
-        if as_root sshd -T 2>/dev/null | grep -qi '^allowtcpforwarding no'; then
-            say
-            say "     Your SSH server does not permit this yet. Set AllowTcpForwarding to local in"
-            say "     /etc/ssh/sshd_config and reload it: systemctl reload ssh"
-        fi
-        say
-        say "  2. Open this address in the browser there. It works once, for ten minutes:"
-        say
-        say "       $invitation"
-        say
-        say "  3. Choose \"Create passkey\" and confirm with your finger, face or PIN."
-        say
-        still "waiting for your passkey"
-        attempts=0
-        while [ "$attempts" -lt 300 ]; do
-            if has_passkey "$device"; then
-                calm
-                good "the passkey $device works"
-                return
-            fi
-            attempts=$((attempts + 1))
-            sleep 2
-        done
-        calm
-        say
-        agrees "The address is not valid any more. Show a new one?" Y || return
-    done
-}
-farewell() {
-    title "Qubefabric is ready"
-    say "  Open it      $page"
-    say "               as long as this runs on your computer:"
-    say "               $(tunnel)"
-    if [ "$example" = yes ]; then
-        say
-        say "  Try this     Cubes, guest: its output says \"no answer\", because nobody has"
-        say "               allowed the visit. Connections: allow guest to reach web at port"
-        say "               8080. Look at guest again: now it gets the page."
-    fi
-    say
-    say "  Your key     $key"
-    say "               Copy it to a safe place. With its passphrase it lets you in if you"
-    say "               lose your passkey."
-    say
-    say "  Later        sh $source/install.sh"
-    say "               updates Qubefabric, connects another browser or removes everything"
-    say
-    say "  Guides       $source/docs"
-    say
-}
-
 # --- What the script does ---
 
 install() {
     tight=''
+    choose_folder
     look_at_room
     ask_everything
     make_folder
@@ -397,6 +356,8 @@ install() {
     sign_in
     # shellcheck source=tools/example.sh
     . "$source/tools/example.sh"
+    # shellcheck source=tools/browser.sh
+    . "$source/tools/browser.sh"
     if [ "$example" = yes ] && ! try "example with two Cubes" set_up_example; then
         example=no
         tail -n 3 "$log" | sed 's/^/        /'
@@ -406,6 +367,7 @@ install() {
     farewell
 }
 update() {
+    find_folder || choose_folder
     make_folder
     title "Updating"
     must "packages from Debian" get_packages
@@ -415,6 +377,7 @@ update() {
     as_root "$source/target/release/qf-setup" update <&3 || stop "The update was not carried out."
 }
 another_browser() {
+    find_folder || choose_folder
     ask_name "Name of your account" admin
     account=$reply
     ask "File with your personal key" "$base/$account.key"
@@ -423,15 +386,20 @@ another_browser() {
     ask_hidden "Its passphrase"
     passphrase=$reply
     make_folder
+    [ -e "$source/tools/browser.sh" ] || must "source code" get_source
+    # shellcheck source=tools/browser.sh
+    . "$source/tools/browser.sh"
     sign_in
     connect_browser
 }
 remove() {
+    find_folder
     say
     as_root /usr/local/sbin/qf-setup remove <&3 || stop "Qubefabric was not removed."
     say
     say "Still there: the packages, and $base with your personal key."
-    say "If you do not need that folder any more: rm -rf $base"
+    if [ "$(id -u)" = 0 ]; then sudo=''; else sudo='sudo '; fi
+    say "If you do not need that folder any more: ${sudo}rm -rf $base"
 }
 
 main() {

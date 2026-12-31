@@ -31,6 +31,9 @@ begin_machine "$2" 2048 12G || exit 1
 vm 'cat >install.sh' <"$here/../../install.sh"
 
 echo "== The first installation, by $2"
+# Somebody without root rights names a folder that is there already.
+if [ "$2" = root ]; then FOLDER=''; else FOLDER=/srv; fi
+export FOLDER
 person none &
 script=$!
 for _ in $(seq 1500); do
@@ -55,9 +58,11 @@ check "it noticed the passkey" shown "the passkey laptop works"
 check "it names the way to the server" shown "ssh -L 7480:localhost:7480 $person@"
 check "nothing went wrong on the way" sh -c "! grep -q FAIL '$work/seen'"
 check "the passphrase was never shown" sh -c "! grep -q 'a passphrase for tests' '$work/seen'"
-check "nor is it in the log, and no invitation" vm "! grep -rq 'a passphrase for tests\|#invite=' qubefabric/install.log"
-check "nobody else can look into the folder" test "$(vm stat -c %a qubefabric)" = 700
+check "nor is it in the log, and no invitation" vm "! grep -rq 'a passphrase for tests\|#invite=' /srv/qubefabric/install.log"
+check "nobody else can look into the folder" test "$(vm stat -c %a /srv/qubefabric)" = 700
+check "nothing lies in the home directory" vm "! ls -d qubefabric .cargo .rustup 2>/dev/null"
 check "no session is left" vm "! ls -d /dev/shm/qubefabric* 2>/dev/null"
+export FOLDER=''
 
 echo "== Called again: update"
 person 1
@@ -71,7 +76,7 @@ vm 'ls -d /opt/qubefabric* /var/lib/qubefabric* /run/qubefabric* /usr/local/bin/
     /usr/local/sbin/qf-setup /etc/systemd/system/qubefabric* 2>/dev/null' >"$work/left"
 check "nothing is left" sh -c "! grep . '$work/left'"
 check "nothing is mounted any more" vm "! grep qubefabric /proc/self/mountinfo"
-check "the key is still there" vm test -s qubefabric/admin.key
+check "the key is still there" vm test -s /srv/qubefabric/admin.key
 
 echo "== Installed anew, and interrupted before the browser"
 person stop

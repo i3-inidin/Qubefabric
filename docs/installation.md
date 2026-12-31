@@ -15,17 +15,21 @@ If `curl` is missing: `apt install curl`. The script asks everything at the begi
 shows what will happen before it changes anything. Then it
 
 1. installs the packages listed below,
-2. fetches the source code to `~/qubefabric/source` and builds it,
-3. creates your personal key in `~/qubefabric` and installs Qubefabric,
+2. fetches the source code and builds it,
+3. creates your personal key and installs Qubefabric,
 4. adds [gVisor](labels.md#install-gvisor), if you want Cubes with the label L2,
 5. starts two example Cubes, if you want them,
 6. shows how to open the web interface, and waits until your passkey works.
 
-It opens no port and changes no firewall. What it did is written to
-`~/qubefabric/install.log`. If it is interrupted, start it again.
+Source code, tools for building, your personal key and a log go into one folder of your
+choice, `/srv/qubefabric` if you do not say otherwise. Only you can look into it. The
+installed programs and the data have [fixed places](#what-it-adds).
+
+It opens no port and changes no firewall. If it is interrupted, start it again. What it did
+is written to `install.log` in the folder.
 
 Called later, it offers to update Qubefabric, to connect another browser, or to remove
-everything. The packages and the folder `~/qubefabric` stay then.
+everything. The packages and the folder stay then.
 
 Everything below explains the way by hand, and what an installation consists of.
 
