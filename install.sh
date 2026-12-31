@@ -101,6 +101,7 @@ must() { # the same for everything that cannot be left out
     tail -n 15 "$log" | sed 's/^/    /'
     stop "This did not work. Once the reason is solved, start this script again. It continues with what is there."
 }
+make_folder() { [ -d "$base" ] || mkdir -m 700 "$base" || stop "The folder $base cannot be created."; }
 as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
 qf() { XDG_RUNTIME_DIR=$session /usr/local/bin/qf "$@"; }
 # The person has agreed to all of it at the beginning. What needs no answer ignores it.
@@ -376,7 +377,7 @@ install() {
     tight=''
     look_at_room
     ask_everything
-    mkdir -p -m 700 "$base"
+    make_folder
     title "Installing. You can lean back"
     must "packages from Debian" get_packages
     must "source code" get_source
@@ -404,7 +405,7 @@ install() {
     farewell
 }
 update() {
-    mkdir -p -m 700 "$base"
+    make_folder
     title "Updating"
     must "packages from Debian" get_packages
     must "source code" get_source
@@ -420,7 +421,7 @@ another_browser() {
     [ -r "$key" ] || stop "There is no file $key."
     ask_hidden "Its passphrase"
     passphrase=$reply
-    mkdir -p -m 700 "$base"
+    make_folder
     sign_in
     connect_browser
 }
