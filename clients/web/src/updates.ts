@@ -1,15 +1,8 @@
 // New versions of Cubes, the restart of the server, and when both may begin.
 
-import { short } from "./format.js";
 import { give, type Order } from "./orders.js";
-import { area, button, element, facts, field, notice, section } from "./page.js";
-import { data, type Overview, type Update, text } from "./server.js";
-
-/** What an image folder contains, as far as it matters here. */
-interface Image {
-  image: string;
-  about: string;
-}
+import { button, element, field, notice, section } from "./page.js";
+import type { Overview, Update } from "./server.js";
 
 function name({ cube }: Update): string {
   return cube ? `Cube ${cube}` : "This server";
@@ -108,50 +101,4 @@ export function updatesPage(overview: Overview, refresh: () => void): Node[] {
     ),
     period(overview, change),
   ];
-}
-
-/** The page on which a Cube gets a new version. */
-export async function updatePage(cube: string, done: () => void): Promise<Node[]> {
-  const images = field(
-    "Image folder on the server",
-    { placeholder: `/srv/images/${cube}`, required: true },
-    "It must be signed with a trusted key",
-  );
-  const manifest = area("Manifest", 18);
-  manifest.input.value = await text({ ask: "manifest", cube });
-  const about = element("div", {});
-  const inspect = async () => {
-    const image = await data<Image>({ ask: "image", folder: images.input.value.trim() });
-    const fields = JSON.parse(manifest.input.value);
-    manifest.input.value = JSON.stringify({ ...fields, image: image.image }, null, 2);
-    about.replaceChildren(
-      facts([
-        ["Image", element("code", { title: image.image }, short(image.image))],
-        ["About", element("pre", {}, image.about)],
-      ]),
-    );
-  };
-  const form = element("form", {});
-  const send = async () => {
-    if (!form.reportValidity()) return;
-    await inspect();
-    const order = {
-      order: "updateCube",
-      cube,
-      manifest: manifest.input.value,
-      images: images.input.value.trim(),
-    };
-    if (await give(order, `Update ${cube}`)) done();
-  };
-  form.addEventListener("submit", (event) => event.preventDefault());
-  form.append(
-    section(
-      "New version",
-      element("div", { class: "fields" }, images.whole, manifest.whole),
-      button("Look at the image", inspect, "plain"),
-      about,
-    ),
-    element("div", { class: "buttons" }, button("Look at what will happen", send, "large")),
-  );
-  return [element("h1", {}, `Update ${cube}`), form];
 }

@@ -16,6 +16,8 @@ mod kms;
 mod logs;
 mod overview;
 mod ports;
+mod removal;
+mod secrets;
 mod server;
 mod sites;
 mod tell;
@@ -78,6 +80,8 @@ fn base(words: &[&str]) -> Result<String, Failure> {
     match words {
         ["start", name, ..] => Ok(format!("{} {}", server()?, revision(&cube(name)?)?)),
         ["stop" | "force-end", name] => revision(&cube(name)?),
+        ["cube-remove", name] => Ok(format!("{} {}", server()?, removal::revision(&cube(name)?)?)),
+        ["secret-set" | "secret-remove", name] => secrets::revision(name),
         ["kms-set"] => kms::revision(),
         ["log-move", _] => logs::revision(),
         ["volume-delete", cube, name] => volumes::revision(cube, name),
@@ -104,11 +108,15 @@ fn check(words: &[&str]) -> Result<String, Failure> {
             if !manifest.volumes.is_empty() {
                 kms::needed()?;
             }
+            secrets::needed(&manifest)?;
             let text = preview_start(&cube, &manifest, Path::new(images), &trust()?)?;
             Ok(format!("{text}\n{}", connections::about(cube.name())?))
         }
         ["stop", name] => preview_stop(&cube(name)?, false),
         ["force-end", name] => preview_stop(&cube(name)?, true),
+        ["cube-remove", name] => removal::preview(&cube(name)?),
+        ["secret-set", name] => secrets::preview_set(name, &input()?),
+        ["secret-remove", name] => secrets::preview_remove(name),
         ["kms-set"] => kms::preview(&kms::parse(&input()?)?),
         ["log-move", to] => logs::preview(to),
         ["volume-delete", cube, name] => volumes::preview_delete(cube, name),
@@ -159,6 +167,10 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         }
         ["stop", name] => stopped(name, false),
         ["force-end", name] => stopped(name, true),
+        ["cube-remove", name] => say(&removal::carry_out(&cube(name)?)?),
+        ["secret-set", name] => say(&secrets::set(name, &input()?)?),
+        ["secret-remove", name] => say(&secrets::remove(name)?),
+        ["secrets"] => say(&secrets::list()?),
         ["output", name, last] => {
             let last = last
                 .parse()

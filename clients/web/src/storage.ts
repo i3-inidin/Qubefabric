@@ -2,17 +2,9 @@
 
 import { short, size } from "./format.js";
 import { give } from "./orders.js";
-import { area, button, element, facts, field, section, table } from "./page.js";
+import { area, button, element, extra, facts, field, section, table } from "./page.js";
+import { secretsSection } from "./secrets.js";
 import { type Overview, text } from "./server.js";
-
-/** A part that is opened when needed. */
-function extra(title: string, label: string, inputs: Node[], work: () => unknown): HTMLElement {
-  const form = element("form", { class: "fields" }, ...inputs);
-  const send = button(label, () => (form.reportValidity() ? work() : undefined));
-  form.addEventListener("submit", (event) => event.preventDefault());
-  form.append(element("div", { class: "all" }, send));
-  return element("details", {}, element("summary", {}, title), form);
-}
 
 function kms(overview: Overview, refresh: () => void): HTMLElement {
   const current = overview.server.kms;
@@ -91,6 +83,7 @@ export function storagePage(overview: Overview, refresh: () => void): Node[] {
       "Volumes",
       table(["Cube", "Name", "Size", "", "Key", ""], data, "There are no volumes."),
     ),
+    secretsSection(overview, refresh),
     kms(overview, refresh),
     section(
       "Trusted image keys",

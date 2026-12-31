@@ -18,7 +18,7 @@ pub struct Cube {
 }
 
 /// Copies of all images that were ever started here.
-pub(crate) const STOCK: &str = "/var/lib/qubefabric-prototype/images";
+pub const STOCK: &str = "/var/lib/qubefabric-prototype/images";
 
 /// The two jobs that exclude each other or prove that somebody is at work.
 #[derive(Debug, Clone, Copy)]
@@ -111,6 +111,23 @@ impl Cube {
     /// Messages of the container runtime.
     pub(crate) fn runc_log(&self) -> PathBuf {
         self.folder.join("runc.log")
+    }
+
+    /// Whether anything is known about it here.
+    #[must_use]
+    pub fn exists(&self) -> bool {
+        self.folder.is_dir()
+    }
+
+    /// Removes the folder. First it gets a name that no Cube can have, so that
+    /// an interruption never leaves half a Cube.
+    pub(crate) fn discard(&self) -> std::io::Result<()> {
+        let rest = Path::new(BASE).join(format!(".removed-{}", self.name));
+        match fs::remove_dir_all(&rest) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
+            _ => fs::rename(&self.folder, &rest)?,
+        }
+        fs::remove_dir_all(&rest)
     }
 
     /// Creates the folder. Others may pass through it, but not look inside:

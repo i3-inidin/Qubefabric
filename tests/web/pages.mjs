@@ -54,21 +54,33 @@ await step("a Cube is described", async () => {
   await visit("create");
   await page.fill("Name", "page");
   await page.fill("Image folder on the server", images);
-  await page.fill("Command", JSON.stringify(["/bin/sh", "-c", 'echo "hello page"; exec sleep 1000']));
+  await page.fill("Command", JSON.stringify(["/bin/sh", "-c", 'echo "hello page, $GREETING, ${#PASSWORD} letters"; exec sleep 1000']));
   await page.fill("Seconds for an orderly stop", "2");
   await page.press("Look at the image");
   await page.sees("Origin");
-  await page.press("Look at what will happen");
-  await page.sees("This needs the role operation");
 });
-await step("a role is activated on the way", async () => {
+await step("it gets a new secret", async () => {
+  await page.press("Store a new secret");
+  await page.fill("Name of the secret", "password");
+  await page.press("Make up a random one");
+  await page.press("Store it");
   await page.press("Activate operation for 60 minutes");
+  await confirm("Confirm", "the secret password is stored");
+  await page.fill("As the variable", "PASSWORD");
+  await page.press("Add a variable");
+  await page.fill("Variable", "GREETING");
+  await page.fill("Value", "good morning");
+});
+await step("everything is shown before the start", async () => {
+  await page.picture(join(pictures, "create.png"));
+  await page.press("Look at what will happen");
   await page.sees("cube page as page-1");
+  await page.sees("password, as the file /run/secrets/password and as PASSWORD");
 });
 await step("the Cube starts", () => confirm("Confirm", "cube page is running as page-1"));
 await step("its page shows state and output", async () => {
   await page.sees("running");
-  await page.sees("hello page");
+  await page.sees("hello page, good morning, 32 letters");
   await page.picture(join(pictures, "cube.png"));
 });
 await step("a connection is allowed", async () => {
@@ -127,10 +139,13 @@ await step("all of it is taken back", async () => {
 });
 await step("a new version is ordered", async () => {
   await visit("cube/page");
-  await page.press("Update");
-  await page.fill("Image folder on the server", images);
+  await page.press("Change");
+  await page.sees("Empty: the image stays as it is");
+  await page.fill("Memory in MiB", "128");
   await page.press("Look at what will happen");
   await page.sees("Nobody new is let in. Who is connected may finish.");
+  await page.sees("128 MiB memory");
+  await page.sees("password, as the file");
   // Its program does not react to the signal.
   await confirm("Confirm", "its time is up and it still runs");
   // The page of the Cube follows by itself. Going on before that would be undone.
@@ -163,6 +178,27 @@ await step("a forced end is confirmed with the passkey", async () => {
   await page.press("End by force");
   await confirm("Confirm with passkey", "has ended");
   await page.sees("ended");
+});
+await step("one button starts it again as it was", async () => {
+  await page.press("Start");
+  await page.sees("128 MiB memory");
+  await confirm("Confirm", "is running as page-3");
+  await page.press("End by force");
+  await confirm("Confirm with passkey", "has ended");
+  await page.sees("Delete");
+});
+await step("it is deleted", async () => {
+  await page.press("Delete");
+  await page.press("Activate data-deletion for 60 minutes");
+  await confirm("Confirm with passkey", "cube page was deleted");
+  await page.sees("New Cube");
+});
+await step("then its secret is not needed any more", async () => {
+  await visit("storage");
+  await page.sees("no Cube");
+  await page.press("Delete");
+  await confirm("Confirm with passkey", "the secret password was deleted");
+  await page.sees("There are no secrets.");
 });
 await step("the audit shows all of it", async () => {
   await visit("audit");

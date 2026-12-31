@@ -64,6 +64,8 @@ pub enum Draft {
     },
     /// An order without any files.
     Plain(Order),
+    /// Store a secret of this name.
+    SetSecret(String),
     /// Ask a Cube to stop.
     Stop {
         /// Name of the Cube.
@@ -195,6 +197,11 @@ pub fn decide(arguments: &[String]) -> Action {
         ["log", "move", "--to", to] => Action::Change(Draft::MoveLogs {
             to: (*to).to_owned(),
         }),
+        ["secret", "list"] => Action::Ask(Command::Secrets),
+        ["secret", "set", name] => Action::Change(Draft::SetSecret((*name).to_owned())),
+        ["secret", "remove", name] => plain(Order::RemoveSecret {
+            name: (*name).to_owned(),
+        }),
         ["volume", "list"] => Action::Ask(Command::Volumes),
         ["volume", "delete", cube, volume] => Action::Change(Draft::DeleteVolume {
             cube: (*cube).to_owned(),
@@ -322,6 +329,7 @@ mod tests {
             "kms status",
             "kms certificate",
             "volume list",
+            "secret list",
         ] {
             assert!(matches!(run(line), Action::Ask(_)), "{line}");
         }
@@ -336,6 +344,9 @@ mod tests {
             "cube stop web --force",
             "cube update web --manifest m.json --images img",
             "cube back web",
+            "cube remove web",
+            "secret set password",
+            "secret remove password",
             "server restart",
             "update force web",
             "update force --server",

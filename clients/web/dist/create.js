@@ -1,55 +1,19 @@
-// A form that writes the manifest of a new Cube.
+// The page on which a new Cube is described, and on which an existing one gets
+// other settings or a new version.
 import { short } from "./format.js";
+import { settings } from "./manifest.js";
 import { give } from "./orders.js";
 import { button, element, facts, field, notice, section } from "./page.js";
-import { data } from "./server.js";
-/** A list of entries that can be extended. */
-function rows(label, one) {
-    let all = [];
-    const list = element("div", {});
-    const add = () => {
-        const row = one();
-        const remove = button("Remove", () => {
-            all = all.filter((other) => other !== row);
-            whole.remove();
-        }, "plain");
-        const whole = element("div", { class: "row" }, row.whole, remove);
-        all.push(row);
-        list.append(whole);
-    };
-    return { whole: element("div", {}, list, button(label, add, "plain")), all: () => all };
-}
-function folder(named) {
-    const name = field("Name", { value: "data", required: true });
-    const path = field("Folder in the Cube", { placeholder: "/tmp", required: true });
-    const room = field("MiB", { type: "number", min: 1, value: named ? 1024 : 16, required: true });
-    const inputs = [named ? name.whole : null, path.whole, room.whole];
-    return {
-        whole: element("div", { class: "fields" }, ...inputs),
-        values: () => ({
-            ...(named ? { name: name.input.value.trim() } : {}),
-            path: path.input.value.trim(),
-            sizeMib: room.input.valueAsNumber,
-        }),
-    };
-}
-/** The page. */
-export function createPage(preset, started) {
-    const name = field("Name", { value: preset, required: true }, "Lowercase letters, digits and -");
-    const images = field("Image folder on the server", { placeholder: "/srv/images/web", required: true }, "It must be signed with a trusted key");
-    const number = (label, value, min, hint = "") => field(label, { type: "number", value, min, required: true }, hint);
-    const memory = number("Memory in MiB", 256, 16);
-    const processor = number("Processor in percent", 100, 1, "100 is one complete core");
-    const processes = number("Processes", 100, 1);
-    const patience = number("Seconds for an orderly stop", 30, 1);
-    const command = field("Command", {}, 'As JSON, for example ["/bin/app", "--verbose"]');
-    const user = field("User", {}, "Name or number from the image");
-    const again = element("input", { type: "checkbox", checked: true });
-    const writable = rows("Add a temporary folder", () => folder(false));
-    const volumes = rows("Add a volume", () => folder(true));
+import { data, text } from "./server.js";
+/** Chooses the image: the present one, or one from a folder. */
+function source(present, stock) {
+    const folder = field("Image folder on the server", { placeholder: "/srv/images/web", ...(present ? {} : { required: true }) }, present ? "Empty: the image stays as it is" : "It must be signed with a trusted key");
     const about = element("div", {});
-    const inspect = async () => {
-        const image = await data({ ask: "image", folder: images.input.value.trim() });
+    const look = async () => {
+        const images = folder.input.value.trim();
+        if (!images && present)
+            return { image: present, images: stock };
+        const image = await data({ ask: "image", folder: images });
         about.replaceChildren(facts([
             ["Image", element("code", { title: image.image }, short(image.image))],
             ["Signed by", element("code", { title: image.signer }, short(image.signer))],
@@ -57,34 +21,38 @@ export function createPage(preset, started) {
             ["Program", element("code", {}, JSON.stringify(image.command))],
             ["User", image.user || "none named, please choose one below"],
         ]));
-        return image;
+        return { image: image.image, images };
     };
-    const manifest = (image) => ({
-        version: 1,
-        image: image.image,
-        label: "L1",
-        ...(command.input.value.trim() ? { command: JSON.parse(command.input.value) } : {}),
-        ...(user.input.value.trim() ? { user: user.input.value.trim() } : {}),
-        memoryMib: memory.input.valueAsNumber,
-        cpuPercent: processor.input.valueAsNumber,
-        processes: processes.input.valueAsNumber,
-        writable: writable.all().map((row) => row.values()),
-        volumes: volumes.all().map((row) => row.values()),
-        stopTimeoutSeconds: patience.input.valueAsNumber,
-        restart: again.checked,
-    });
+    return { folder, about, look };
+}
+/** The page. Without a name it is about a new Cube. */
+export async function formPage(preset, overview, done) {
+    const { cubes, stock } = overview.server;
+    const cube = cubes.find((one) => one.name === preset);
+    if (preset && !cube)
+        return [notice("warn", `There is no Cube ${preset}.`)];
+    const before = cube && cube.state !== "new"
+        ? JSON.parse(await text({ ask: "manifest", cube: preset }))
+        : undefined;
+    const over = !cube || ((cube.state === "ended" || cube.state === "new") && !cube.wanted);
+    const name = field("Name", { value: preset, required: true, ...(cube ? { readonly: true } : {}) }, cube ? "" : "Lowercase letters, digits and -");
+    const image = source(before?.image, stock);
+    const { parts, values } = settings(preset, before, overview);
     const form = element("form", {});
-    const start = async () => {
+    const send = async () => {
         if (!form.reportValidity())
             return;
-        const cube = name.input.value.trim();
-        const text = JSON.stringify(manifest(await inspect()), null, 2);
-        const folder = images.input.value.trim();
-        const order = { order: "startCube", cube, manifest: text, images: folder };
-        if (await give(order, `Start ${cube}`))
-            started(cube);
+        const target = name.input.value.trim();
+        const { image: digest, images } = await image.look();
+        const { version, ...rest } = values();
+        const manifest = JSON.stringify({ version, image: digest, ...rest }, null, 2);
+        const order = { order: over ? "startCube" : "updateCube", cube: target, manifest, images };
+        if (await give(order, `${over ? "Start" : "Change"} ${target}`))
+            done(target);
     };
     form.addEventListener("submit", (event) => event.preventDefault());
-    form.append(section("Image", element("div", { class: "fields" }, name.whole, images.whole), button("Look at the image", inspect, "plain"), about), section("Limits", element("div", { class: "fields" }, memory.whole, processor.whole, processes.whole)), section("Data", element("p", { class: "quiet" }, "Volumes are encrypted and kept. They need a KMS."), volumes.whole, element("p", { class: "quiet" }, "Temporary folders are empty after every start."), writable.whole), section("Program", element("div", { class: "fields" }, command.whole, user.whole, patience.whole), element("label", { class: "check" }, again, "Start it again after its end and after a restart")), notice("", "Connections to other Cubes are allowed separately, after the start or before."), element("div", { class: "buttons" }, button("Look at what will happen", start, "large")));
-    return [element("h1", {}, "New Cube"), form];
+    form.append(section("Image", element("div", { class: "fields" }, name.whole, image.folder.whole), button("Look at the image", image.look, "plain"), image.about), ...parts, over
+        ? notice("", "Connections to other Cubes are allowed separately, after the start or before.")
+        : notice("", "It restarts with the new settings once nobody is connected to it any more."), element("div", { class: "buttons" }, button("Look at what will happen", send, "large")));
+    return [element("h1", {}, cube ? `Change ${preset}` : "New Cube"), form];
 }

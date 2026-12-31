@@ -74,6 +74,10 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
             images: full_path(&images, "image folder")?,
         },
         Draft::Plain(order) => order,
+        Draft::SetSecret(name) => Order::SetSecret {
+            value: terminal::secret(&format!("Content of the secret {name}: "))?,
+            name,
+        },
         Draft::Stop { cube } => Order::StopCube { cube },
         Draft::ForceEnd { cube } => Order::ForceEnd { cube },
         Draft::Trust { file } => Order::TrustKey {

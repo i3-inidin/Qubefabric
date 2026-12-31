@@ -10,8 +10,10 @@ use qf_types::{ErrorCode, Failure, Id, OrFail};
 use qf_volume::Volume;
 
 use crate::cube::Cube;
+use crate::given::PLACE;
 use crate::manifest::Manifest;
 use crate::record::{Phase, Record};
+use crate::remove::latest_generation;
 use crate::start::check_server;
 use crate::status::{Observed, observe, unclear};
 
@@ -58,7 +60,7 @@ pub fn preview_start(
             return Err(Failure::new(ErrorCode::Conflict, text));
         }
     }
-    let next = previous.map_or(1, |record| record.generation + 1);
+    let next = latest_generation(cube, previous.as_ref())? + 1;
     Ok(format!(
         "Start     cube {} as {}\n{}",
         cube.name(),
@@ -98,6 +100,15 @@ pub(crate) fn contents(
     text = format!("{text}\nAgain     {again}");
     if let Some(user) = &manifest.user {
         text = format!("{text}\nUser      {user:?}");
+    }
+    for (name, value) in &manifest.environment {
+        text = format!("{text}\nVariable  {name} = {value:?}");
+    }
+    for secret in &manifest.secrets {
+        let name = &secret.name;
+        let variable = secret.variable.as_ref();
+        let variable = variable.map_or_else(String::new, |variable| format!(" and as {variable}"));
+        text = format!("{text}\nSecret    {name}, as the file {PLACE}/{name}{variable}");
     }
     if !manifest.needs.is_empty() {
         let needs: Vec<&str> = manifest.needs.iter().map(Id::as_str).collect();

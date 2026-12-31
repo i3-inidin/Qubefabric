@@ -22,6 +22,23 @@ pub enum Order {
         /// Absolute path of the image folder on the server.
         images: String,
     },
+    /// Deletes a Cube that does not run, with its volumes and permissions.
+    RemoveCube {
+        /// Name of the Cube.
+        cube: String,
+    },
+    /// Stores a secret that Cubes can get.
+    SetSecret {
+        /// Its name.
+        name: String,
+        /// Its content. **Secret.**
+        value: String,
+    },
+    /// Deletes a secret that no Cube uses.
+    RemoveSecret {
+        /// Its name.
+        name: String,
+    },
     /// Asks a Cube to stop.
     StopCube {
         /// Name of the Cube.

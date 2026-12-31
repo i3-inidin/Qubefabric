@@ -140,6 +140,17 @@ pub fn preview_update(
     check_update(cube)?;
     let approval = trust.approve(images, &manifest.image)?;
     let name = cube.name();
+    if wanted::is_latest(cube, &manifest.source) {
+        return Ok(format!(
+            "Restart   cube {name}\n{}\n\
+             Begins    {}\n\
+             Effect    1. Nobody new is let in. Who is connected may finish.\n\
+             \u{20}         2. Its program is asked to stop.\n\
+             \u{20}         3. It starts again as before and lets everybody in",
+            contents(cube, manifest, &approval)?,
+            beginning()?,
+        ));
+    }
     let former = match Record::load(cube)? {
         Some(record) if record.image == approval.digest().to_string() => {
             "\nBefore    the same image".to_owned()

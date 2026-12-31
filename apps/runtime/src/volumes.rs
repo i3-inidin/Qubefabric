@@ -59,7 +59,7 @@ pub fn remove(cube: &str, name: &str) -> Result<String, Failure> {
 }
 
 /// A Cube that is only waiting to be started again needs its data as well.
-fn unused(volume: &Volume) -> Result<(), Failure> {
+pub fn unused(volume: &Volume) -> Result<(), Failure> {
     let cube = Cube::new(volume.cube.clone());
     let idle = match status(&cube) {
         Ok(report) => matches!(report.state, State::Ended(_)) && !cube.is_wanted(),

@@ -74,6 +74,12 @@ impl Role {
 pub enum Action {
     /// Start a Cube.
     StartCube,
+    /// Delete a Cube with its volumes.
+    RemoveCube,
+    /// Store a secret for Cubes.
+    SetSecret,
+    /// Delete one.
+    RemoveSecret,
     /// Ask a Cube to stop.
     StopCube,
     /// End a Cube that does not stop in time.
@@ -148,6 +154,7 @@ impl Action {
     pub const fn rule(self) -> Rule {
         let (role, fresh_proof, protective) = match self {
             Self::StartCube
+            | Self::SetSecret
             | Self::UpdateCube
             | Self::RevertCube
             | Self::RestartServer
@@ -166,7 +173,9 @@ impl Action {
                 (Role::Internet, false, true)
             }
             Self::SetKms => (Role::Keys, true, false),
-            Self::DeleteVolume => (Role::DataDeletion, true, false),
+            Self::DeleteVolume | Self::RemoveCube | Self::RemoveSecret => {
+                (Role::DataDeletion, true, false)
+            }
             // Solves the very problem that nothing can be recorded.
             Self::MoveLogs => (Role::Logs, true, true),
             Self::InvitePasskey | Self::AddAccount => (Role::Accounts, true, false),
@@ -184,6 +193,9 @@ impl Action {
     pub const fn name(self) -> &'static str {
         match self {
             Self::StartCube => "start-cube",
+            Self::RemoveCube => "remove-cube",
+            Self::SetSecret => "set-secret",
+            Self::RemoveSecret => "remove-secret",
             Self::StopCube => "stop-cube",
             Self::ForceEnd => "force-end",
             Self::UpdateCube => "update-cube",
@@ -241,6 +253,9 @@ mod tests {
     fn every_action_needs_its_own_role() {
         for action in [
             Action::StartCube,
+            Action::RemoveCube,
+            Action::SetSecret,
+            Action::RemoveSecret,
             Action::StopCube,
             Action::ForceEnd,
             Action::UpdateCube,
@@ -282,6 +297,7 @@ mod tests {
         for action in [
             Action::ForceEnd,
             Action::ForceUpdate,
+            Action::RemoveCube,
             Action::TrustKey,
             Action::Allow,
         ] {

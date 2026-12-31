@@ -7,13 +7,13 @@ use std::time::{Duration, Instant};
 use qf_flow::{Door, Opening};
 use qf_supply::Trust;
 use qf_types::{ErrorCode, Failure};
-use qf_volume::Keys;
 
 use super::job::{Job, Phase, Target, change, expect};
 use super::report::note;
 use super::steps::{Next, close, end, go};
 use crate::cube::{Cube, Lock, STOCK};
 use crate::door::{describe, open_door};
+use crate::given::Safe;
 use crate::manifest::Manifest;
 use crate::record::{End, Record};
 use crate::status::{Observed, observe};
@@ -166,7 +166,7 @@ fn run(cube: &Cube) -> Result<Option<String>, Failure> {
 /// # Errors
 ///
 /// Fails like [`start`](crate::start()), or if nothing is to be replaced.
-pub fn renew(cube: &Cube, trust: &Trust, keys: &dyn Keys) -> Result<String, Failure> {
+pub fn renew(cube: &Cube, trust: &Trust, keys: &dyn Safe) -> Result<String, Failure> {
     let job = expect(&Target::Cube(cube.name().clone()))?;
     let manifest = job.manifest.as_ref();
     let Some(manifest) = manifest.filter(|_| job.phase == Phase::Finishing) else {

@@ -8,15 +8,17 @@ use qf_crypto::random_name;
 use qf_service::{CUBE_LIMIT, CUBE_USERS, FIRST_CUBE_USER, boot};
 use qf_supply::{Approval, Image, Trust};
 use qf_types::{ErrorCode, Failure, Generation, OrFail};
-use qf_volume::{Keys, close_all, open_all};
+use qf_volume::{close_all, open_all};
 
 use crate::bundle;
 use crate::cleanup::clean_up;
 use crate::cube::{Cube, Lock, STOCK};
+use crate::given::{Safe, fetch};
 use crate::group::{self, EndpointGroup};
 use crate::manifest::Manifest;
 use crate::process::stop_signal;
 use crate::record::{End, Phase, Record};
+use crate::remove::latest_generation;
 use crate::room::halted;
 use crate::status::{Observed, observe_alone, unclear};
 use crate::supervise::STARTED;
@@ -41,7 +43,7 @@ pub fn start(
     manifest: &Manifest,
     images: &Path,
     trust: &Trust,
-    keys: &dyn Keys,
+    keys: &dyn Safe,
 ) -> Result<String, Failure> {
     refuse_held(cube.name())?;
     replace(cube, manifest, images, trust, keys, None)
@@ -54,7 +56,7 @@ pub(crate) fn replace(
     manifest: &Manifest,
     images: &Path,
     trust: &Trust,
-    keys: &dyn Keys,
+    keys: &dyn Safe,
     job: Option<&Job>,
 ) -> Result<String, Failure> {
     check_server()?;
@@ -107,7 +109,7 @@ pub(crate) fn replace(
 pub fn resume(
     cube: &Cube,
     trust: &Trust,
-    keys: &dyn Keys,
+    keys: &dyn Safe,
     about_to_run: impl FnOnce(&str) -> Result<(), Failure>,
 ) -> Result<String, Failure> {
     check_server()?;
@@ -137,7 +139,7 @@ pub fn resume(
 }
 
 /// The latest run. It is certain that it is over, and nothing of it is left.
-fn previous(cube: &Cube) -> Result<Option<Record>, Failure> {
+pub(crate) fn previous(cube: &Cube) -> Result<Option<Record>, Failure> {
     let previous = Record::load(cube)?;
     if let Some(record) = &previous {
         clear(cube, record)?;
@@ -149,7 +151,7 @@ fn run(
     cube: &Cube,
     manifest: &Manifest,
     trust: &Trust,
-    keys: &dyn Keys,
+    keys: &dyn Safe,
     previous: Option<&Record>,
     about_to_run: impl FnOnce(&str) -> Result<(), Failure>,
 ) -> Result<String, Failure> {
@@ -157,6 +159,7 @@ fn run(
     let approval = trust.approve(stock, &manifest.image)?;
     let image = Image::open(stock, &approval)?;
     let signal = stop_signal(image.defaults().stop_signal.as_deref())?;
+    let secrets = fetch(manifest, keys)?;
     // Before anything is noted: waiting for the KMS is not a failed run.
     let volumes = open_all(cube.name(), &manifest.volumes, keys)?;
     let mut record = match reserve(cube, previous, manifest, &approval, signal) {
@@ -170,7 +173,16 @@ fn run(
     wanted::begin(cube, manifest)?;
 
     let first_user = record.first_user;
-    let result = bundle::build(cube, &instance, &image, manifest, &volumes, first_user)
+    let built = bundle::build(
+        cube,
+        &instance,
+        &image,
+        manifest,
+        &volumes,
+        &secrets,
+        first_user,
+    );
+    let result = built
         .and_then(|user| {
             record.user = Some(user);
             record.save(cube)
@@ -242,7 +254,7 @@ fn reserve(
         Some(record) => record.first_user,
         None => free_users(cube)?,
     };
-    let generation = Generation::new(previous.map_or(0, |record| record.generation))
+    let generation = Generation::new(latest_generation(cube, previous)?)
         .next()
         .ok_or_else(|| Failure::new(ErrorCode::Exhausted, "no more generations"))?;
     let record = Record {

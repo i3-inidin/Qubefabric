@@ -32,6 +32,7 @@ Look, always possible:
   qf kms status                   show whether the key management service answers
   qf kms certificate              show the certificate the KMS has to accept
   qf volume list                  list the volumes of all Cubes
+  qf secret list                  list the names of all secrets
   qf order <name>                 show what became of an order
   qf audit [--last <number>]      show who did what, 20 entries without a number
 
@@ -47,6 +48,11 @@ Change, after a preview and your confirmation:
                                   is cut off, role operation
   qf cube back <name>             return to the former version in the same way,
                                   role operation
+  qf cube remove <name>           delete a stopped Cube with its volumes and
+                                  permissions, role data-deletion
+  qf secret set <name>            store a password or another secret for Cubes, it
+                                  is asked for, role operation
+  qf secret remove <name>         delete one that no Cube uses, role data-deletion
   qf server restart               stop all Cubes one after the other without
                                   cutting anybody off, and restart the server,
                                   role operation

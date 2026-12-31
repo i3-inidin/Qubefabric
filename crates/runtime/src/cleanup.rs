@@ -7,7 +7,7 @@ use qf_volume::close_all;
 use crate::cube::Cube;
 use crate::group::{EndpointGroup, is_occupied};
 use crate::refresh::remove_places;
-use crate::{bundle, runc};
+use crate::{bundle, given, runc};
 
 /// Ends every process of the run and removes its files. Only after this
 /// succeeded, a run may be called ended.
@@ -21,5 +21,6 @@ pub(crate) fn clean_up(cube: &Cube, instance: &str) -> Result<(), Failure> {
     EndpointGroup::of(instance).end()?;
     remove_places(cube.name())?;
     close_all(cube.name())?;
+    given::remove(cube)?;
     bundle::remove(cube)
 }

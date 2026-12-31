@@ -3,7 +3,7 @@
 import { accountPage } from "./account.js";
 import { auditPage } from "./audit.js";
 import { connectionsPage } from "./connections.js";
-import { createPage } from "./create.js";
+import { formPage } from "./create.js";
 import { cubePage } from "./cube.js";
 import { forget, invitationPage, restore, signInPage } from "./enter.js";
 import { internetPage } from "./internet.js";
@@ -11,7 +11,7 @@ import { overviewPage } from "./overview.js";
 import { button, element, informWith, notice, tell } from "./page.js";
 import { data, type Overview, SignedOut, text } from "./server.js";
 import { storagePage } from "./storage.js";
-import { updatePage, updatesPage } from "./updates.js";
+import { updatesPage } from "./updates.js";
 
 const PAGES: [string, string][] = [
   ["", "Cubes"],
@@ -44,7 +44,7 @@ async function leave(): Promise<void> {
 }
 
 function frame(page: string, account: string, content: Node[]): void {
-  const here = ["cube", "create", "update"].includes(page) ? "" : page;
+  const here = ["cube", "create", "change"].includes(page) ? "" : page;
   const links = PAGES.map(([target, label]) =>
     element(
       "a",
@@ -81,7 +81,8 @@ async function content(page: string, detail: string, overview: Overview): Promis
     case "cube":
       return cubePage(detail, overview, refresh);
     case "create":
-      return createPage(detail, (cube) => {
+    case "change":
+      return formPage(detail, overview, (cube) => {
         location.hash = `cube/${cube}`;
       });
     case "connections":
@@ -92,10 +93,6 @@ async function content(page: string, detail: string, overview: Overview): Promis
       return storagePage(overview, refresh);
     case "updates":
       return updatesPage(overview, refresh);
-    case "update":
-      return updatePage(detail, () => {
-        location.hash = `cube/${detail}`;
-      });
     case "audit":
       return auditPage();
     case "account":

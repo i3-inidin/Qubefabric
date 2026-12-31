@@ -66,6 +66,18 @@ sign in. They create their key themselves with `qf account key <file>` and only
 hand over the public part. This is always optional. Whoever removes accounts can
 never remove the last one that decides about accounts.
 
+## Working with a Cube
+
+| Button | What it does |
+|---|---|
+| Start | Starts a stopped Cube with the settings and the image of its latest run |
+| Restart | The same for a running one, once nobody is connected to it any more |
+| Change | Opens its settings as a form. Another image can be chosen there as well |
+| Delete | Deletes a stopped Cube with its volumes and everything permitted to it |
+
+Passwords are stored under **Storage and keys**, or while a Cube is described. They are
+never shown again.
+
 ## Limits
 
 - The interface is as trustworthy as the computer it is opened on. A program that

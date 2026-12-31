@@ -60,6 +60,21 @@ impl<'a> Checked<'a> {
                 let words = vec!["start", name(cube)?, absolute(images)?];
                 (Action::StartCube, cube, words, manifest.as_bytes())
             }
+            Order::RemoveCube { cube } => {
+                let words = vec!["cube-remove", name(cube)?];
+                (Action::RemoveCube, cube, words, &[][..])
+            }
+            Order::SetSecret {
+                name: secret,
+                value,
+            } => {
+                let words = vec!["secret-set", name(secret)?];
+                return Ok(Self::secret(Action::SetSecret, words, value.as_bytes()));
+            }
+            Order::RemoveSecret { name: secret } => {
+                let words = vec!["secret-remove", name(secret)?];
+                return Ok(Self::secret(Action::RemoveSecret, words, &[]));
+            }
             Order::StopCube { cube } => {
                 (Action::StopCube, cube, vec!["stop", name(cube)?], &[][..])
             }
@@ -250,6 +265,16 @@ impl<'a> Checked<'a> {
         Self {
             action,
             target: "image keys".to_owned(),
+            words,
+            input: input.into(),
+        }
+    }
+
+    /// The second word is its name.
+    fn secret(action: Action, words: Vec<&'a str>, input: &'a [u8]) -> Self {
+        Self {
+            action,
+            target: format!("secret {}", words[1]),
             words,
             input: input.into(),
         }

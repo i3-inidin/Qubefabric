@@ -4,12 +4,12 @@
 //! reached is therefore a question of its own.
 
 use qf_quorum::{State as Confirmed, read};
-use qf_runtime::{Cube, Report, Room, State, gateway_problem, halted, has_gateway, status};
+use qf_runtime::{Cube, Report, Room, STOCK, State, gateway_problem, halted, has_gateway, status};
 use qf_types::{ErrorCode, Failure, now};
 use qf_volume::Volume;
 use serde_json::{Value, json};
 
-use crate::{kms, logs, sites, updates};
+use crate::{kms, logs, secrets, sites, updates};
 
 /// Describes everything.
 pub fn describe() -> Result<String, Failure> {
@@ -57,6 +57,8 @@ pub fn describe() -> Result<String, Failure> {
         "halted": halted(),
         "cubes": cubes,
         "volumes": volumes,
+        "secrets": secrets::data()?,
+        "stock": STOCK,
         "connections": connections,
         "gateway": has_gateway(),
         "gatewayProblem": gateway_problem(),

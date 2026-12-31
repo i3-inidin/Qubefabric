@@ -1,16 +1,9 @@
 // Volumes, the key management service, trusted image keys and the logs.
 import { short, size } from "./format.js";
 import { give } from "./orders.js";
-import { area, button, element, facts, field, section, table } from "./page.js";
+import { area, button, element, extra, facts, field, section, table } from "./page.js";
+import { secretsSection } from "./secrets.js";
 import { text } from "./server.js";
-/** A part that is opened when needed. */
-function extra(title, label, inputs, work) {
-    const form = element("form", { class: "fields" }, ...inputs);
-    const send = button(label, () => (form.reportValidity() ? work() : undefined));
-    form.addEventListener("submit", (event) => event.preventDefault());
-    form.append(element("div", { class: "all" }, send));
-    return element("details", {}, element("summary", {}, title), form);
-}
 function kms(overview, refresh) {
     const current = overview.server.kms;
     const answer = element("pre", {});
@@ -60,6 +53,7 @@ export function storagePage(overview, refresh) {
     return [
         element("h1", {}, "Storage and keys"),
         section("Volumes", table(["Cube", "Name", "Size", "", "Key", ""], data, "There are no volumes.")),
+        secretsSection(overview, refresh),
         kms(overview, refresh),
         section("Trusted image keys", table(["Key", ""], trusted, "No key is trusted, so no image can be started."), extra("Trust another key", "Look at what will happen", [key.whole], () => change({ order: "trustKey", key: key.input.value }, "Trust a key")())),
         section("Logs", facts([["Folder", element("code", {}, logs.folder || "unknown")], ["Room", logs.detail]]), extra("Move them", "Look at what will happen", [place.whole], () => change({ order: "moveLogs", to: place.input.value.trim() }, "Move the logs")())),

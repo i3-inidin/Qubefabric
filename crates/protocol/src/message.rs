@@ -152,6 +152,8 @@ pub enum Command {
     KmsCertificate,
     /// Lists all volumes.
     Volumes,
+    /// Lists the names of all secrets.
+    Secrets,
     /// Lists updates that are not over, and the maintenance window.
     Updates,
     /// Shows how the server itself is doing.

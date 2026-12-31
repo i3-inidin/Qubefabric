@@ -59,6 +59,7 @@ if [ "$part" = internet ] || [ "$part" = all ]; then
     . "$here/internet.sh"
 fi
 if [ "$part" = updates ] || [ "$part" = all ]; then
+    . "$here/given.sh"
     . "$here/updates.sh"
 fi
 if [ "$part" = web ] || [ "$part" = all ]; then

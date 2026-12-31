@@ -82,6 +82,8 @@ EOF
 |---|---|
 | `image` | Digest of the image. A name such as `nginx:latest` is refused, because its content can change. |
 | `command` | Optional. Replaces the command of the image. |
+| `environment` | Optional. Variables for the program, for example `{ "MODE": "test" }`. They replace those of the image. |
+| `secrets` | Optional. Names of secrets, see [below](#passwords-and-other-secrets). |
 | `user` | Optional. A user of the image. Needed for images that begin as root and change the user themselves, because a Cube cannot do that. |
 | `memoryMib`, `cpuPercent`, `processes` | Limits. 100 percent is one processor core. |
 | `writable` | Temporary folders. Everything else is read-only. |
@@ -89,6 +91,24 @@ EOF
 | `stopTimeoutSeconds` | How long `qf cube stop` waits. Afterwards the Cube keeps running. |
 | `restart` | Optional. With `false`, the Cube is not started again by itself. |
 | `needs` | Optional. Names of Cubes that start before this one and stop after it, see [updates](updates.md#restart-of-the-server). |
+
+### Passwords and other secrets
+
+A manifest can be read by everybody who may look at this server. So a password does
+not belong into it. Store it on its own and only name it in the manifest:
+
+```sh
+qf role activate operation
+qf secret set db-password
+```
+
+```json
+"secrets": [{ "name": "db-password", "variable": "POSTGRES_PASSWORD" }]
+```
+
+The program finds it in the file `/run/secrets/db-password` and, because a variable is
+named here, in this variable as well. Several Cubes can use the same secret. Its content
+is never shown again. After a change, a Cube gets the new content with its next start.
 
 ## 5. Start, look, stop
 
@@ -140,6 +160,15 @@ qf port close 8080
 From now on, the Cube is supposed to run. If its program ends or the server restarts,
 it is started again until you stop it. If that does not work, `qf cube status web` says
 why. The server keeps a copy of the image for this.
+
+A Cube that nobody needs any more is deleted together with its volumes and everything
+that was permitted to it:
+
+```sh
+qf role activate data-deletion
+qf cube stop web
+qf cube remove web
+```
 
 All of this is possible in the browser as well, see [web interface](web.md). How to bring
 a new version is explained in [updates](updates.md).

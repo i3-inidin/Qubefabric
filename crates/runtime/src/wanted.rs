@@ -80,6 +80,23 @@ pub(crate) fn latest(cube: &Cube) -> Option<Manifest> {
     Manifest::parse(&fs::read(cube.current_file()).ok()?).ok()
 }
 
+/// Whether this is how the latest run was started, only perhaps with other
+/// space at the end.
+pub(crate) fn is_latest(cube: &Cube, manifest: &[u8]) -> bool {
+    let latest = fs::read(cube.current_file());
+    latest.is_ok_and(|latest| latest.trim_ascii_end() == manifest.trim_ascii_end())
+}
+
+/// The manifests that a Cube runs with or would be started with.
+#[must_use]
+pub fn manifests_in_use(cube: &Cube) -> Vec<Manifest> {
+    let files = [cube.current_file(), cube.wanted_file()];
+    let found = files.iter().filter_map(|file| fs::read(file).ok());
+    found
+        .filter_map(|data| Manifest::parse(&data).ok())
+        .collect()
+}
+
 /// The manifest of the latest run, as written.
 ///
 /// # Errors
@@ -109,7 +126,8 @@ pub(crate) fn former(cube: &Cube) -> Result<Manifest, Failure> {
 
 /// An update has taken place.
 pub(crate) fn succeed(cube: &Cube, former: Option<&str>) -> Result<(), Failure> {
-    let Some(former) = former else {
+    // After a mere restart the way back still leads to the version before.
+    let Some(former) = former.filter(|former| !is_latest(cube, former.as_bytes())) else {
         return Ok(());
     };
     let what = "cannot keep the former Cube manifest";

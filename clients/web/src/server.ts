@@ -118,6 +118,9 @@ export interface Overview {
     halted: string | null;
     cubes: Cube[];
     volumes: Volume[];
+    secrets: Secret[];
+    /** Folder with the images that Cubes of this server use. */
+    stock: string;
     connections: { from: string; to: string; port: number }[];
     gateway: boolean;
     /** What does not work at the gateway. */
@@ -166,6 +169,15 @@ export interface Cube {
   memoryMib?: number | null;
   seconds?: number;
   supervised?: boolean;
+}
+
+/** One secret. Its content is never shown. */
+export interface Secret {
+  name: string;
+  /** When it was set, unless it is damaged. */
+  changed: number | null;
+  /** Cubes that use it. */
+  cubes: string[];
 }
 
 /** One volume. */

@@ -33,6 +33,7 @@ mod cube;
 mod door;
 mod endpoint;
 mod gateway;
+mod given;
 mod group;
 mod guard;
 mod keeper;
@@ -44,6 +45,7 @@ mod preview;
 mod process;
 mod record;
 mod refresh;
+mod remove;
 mod room;
 mod runc;
 mod seccomp;
@@ -62,13 +64,15 @@ mod wanted;
 mod watch;
 
 pub use admission::{Admission, Papers, Run};
-pub use cube::Cube;
+pub use cube::{Cube, STOCK};
 pub use gateway::{
     end_gateway, gateway_problem, has_gateway, internet_log, keep_gateway, next_gateway,
 };
+pub use given::{Safe, Use};
 pub use manifest::Manifest;
 pub use preview::{preview_start, preview_stop, revision};
 pub use refresh::{Refreshed, refresh};
+pub use remove::{removable, remove};
 pub use room::{ENOUGH, Level, Logs, Room, halted, space};
 pub use settings::write_settings;
 pub use start::{resume, start};
@@ -82,5 +86,5 @@ pub use update::{
     renew, set_window, window,
 };
 pub use version::outdated;
-pub use wanted::{manifest_of as manifest, output};
+pub use wanted::{manifest_of as manifest, manifests_in_use, output};
 pub use watch::{shut_down, watch};

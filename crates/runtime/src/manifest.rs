@@ -1,8 +1,12 @@
 //! The Cube manifest: what a Cube consists of and what it may use.
 
+use std::collections::BTreeMap;
+
 use qf_types::{Digest, ErrorCode, Failure, Id, OrFail};
 use qf_volume::Spec;
 use serde::Deserialize;
+
+use crate::given::{self, Use};
 
 /// A checked Cube manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -11,6 +15,10 @@ pub struct Manifest {
     pub image: Digest,
     /// Program and arguments, if the image's own command is not wanted.
     pub command: Option<Vec<String>>,
+    /// Variables for the program. They replace those of the image.
+    pub environment: BTreeMap<String, String>,
+    /// Secrets for the program. Only their names are written here.
+    pub secrets: Vec<Use>,
     /// User of the program, if not the one named by the image. A name or number
     /// from the image, optionally with `:group`.
     pub user: Option<String>,
@@ -56,6 +64,10 @@ struct Document {
     label: String,
     #[serde(default)]
     command: Option<Vec<String>>,
+    #[serde(default)]
+    environment: BTreeMap<String, String>,
+    #[serde(default)]
+    secrets: Vec<Use>,
     #[serde(default)]
     user: Option<String>,
     memory_mib: u64,
@@ -106,6 +118,7 @@ impl Manifest {
         if document.command.as_ref().is_some_and(Vec::is_empty) {
             return Err(invalid("command must not be empty"));
         }
+        given::check(&document.environment, &document.secrets).map_err(|text| invalid(&text))?;
         within("memoryMib", document.memory_mib, 16, 1024 * 1024)?;
         within("cpuPercent", document.cpu_percent, 1, 100_000)?;
         within("processes", document.processes.into(), 1, 32_768)?;
@@ -132,6 +145,8 @@ impl Manifest {
         Ok(Self {
             image: Digest::parse(&document.image).or_fail(ErrorCode::Invalid, "image")?,
             command: document.command,
+            environment: document.environment,
+            secrets: document.secrets,
             user: document.user,
             memory_mib: document.memory_mib,
             cpu_percent: document.cpu_percent,
@@ -268,6 +283,9 @@ mod tests {
             ("volumes", volumes("data", "/sys/data", 64)),
             ("volumes", serde_json::json!(["data"])),
             ("command", serde_json::json!([])),
+            ("environment", serde_json::json!({ "PORT": 80 })),
+            ("environment", serde_json::json!({ "A=B": "c" })),
+            ("secrets", serde_json::json!(["password"])),
         ] {
             let failure = Manifest::parse(&document(&[(name, value.clone())])).unwrap_err();
             assert_eq!(failure.code(), ErrorCode::Invalid, "{name}: {value}");

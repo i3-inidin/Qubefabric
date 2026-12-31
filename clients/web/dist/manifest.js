@@ -1,0 +1,153 @@
+// The settings of a Cube: what its manifest says, as a form.
+import { chooser } from "./choice.js";
+import { area, button, element, field, section } from "./page.js";
+import { secretForm } from "./secrets.js";
+/** What a new Cube gets unless somebody chooses otherwise. */
+const USUAL = { memoryMib: 256, cpuPercent: 100, processes: 100, stopTimeoutSeconds: 30 };
+/** A list of entries that can be extended. */
+function rows(label, before, one) {
+    let all = [];
+    const list = element("div", {});
+    const add = (value) => {
+        const row = one(value);
+        const remove = button("Remove", () => {
+            all = all.filter((other) => other !== row);
+            whole.remove();
+        }, "plain");
+        const whole = element("div", { class: "row" }, row.whole, remove);
+        all.push(row);
+        list.append(whole);
+    };
+    for (const value of before)
+        add(value);
+    const more = button(label, () => add(), "plain");
+    const whole = element("div", {}, list, more);
+    return { whole, add, values: () => all.map((row) => row.value()) };
+}
+function fields(...inputs) {
+    return element("div", { class: "fields" }, ...inputs);
+}
+function folder(before) {
+    const path = field("Folder in the Cube", {
+        value: before?.path ?? "",
+        placeholder: "/tmp",
+        required: true,
+    });
+    const room = field("MiB", {
+        type: "number",
+        min: 1,
+        value: before?.sizeMib ?? 16,
+        required: true,
+    });
+    return {
+        whole: fields(path.whole, room.whole),
+        value: () => ({ path: path.input.value.trim(), sizeMib: room.input.valueAsNumber }),
+    };
+}
+function volume(before) {
+    const name = field("Name", { value: before?.name ?? "data", required: true });
+    const rest = folder(before ?? { path: "", sizeMib: 1024 });
+    return {
+        whole: fields(name.whole, ...rest.whole.childNodes),
+        value: () => ({ name: name.input.value.trim(), ...rest.value() }),
+    };
+}
+function variable(before) {
+    const name = field("Variable", { value: before?.[0] ?? "", required: true });
+    const lines = before?.[1].includes("\n") ? area("Value", 4) : undefined;
+    if (lines && before) {
+        lines.input.value = before[1];
+        lines.input.required = false;
+    }
+    const value = lines ?? field("Value", { value: before?.[1] ?? "" });
+    return {
+        whole: fields(name.whole, value.whole),
+        value: () => [name.input.value.trim(), value.input.value],
+    };
+}
+function secret(known, before) {
+    const names = before && !known.includes(before.name) ? [before.name, ...known] : known;
+    const name = chooser("Secret", names);
+    if (before)
+        name.input.value = before.name;
+    const target = field("As the variable", { value: before?.variable ?? "" }, "It is always there as the file /run/secrets/ with its name");
+    return {
+        whole: fields(name.whole, target.whole),
+        value: () => {
+            const variable = target.input.value.trim();
+            return { name: name.input.value, ...(variable ? { variable } : {}) };
+        },
+    };
+}
+function needed(known, before) {
+    const names = before && !known.includes(before) ? [before, ...known] : known;
+    const name = chooser("Cube", names);
+    if (before)
+        name.input.value = before;
+    return { whole: fields(name.whole), value: () => name.input.value };
+}
+/** One argument per line, unless one of them could be misunderstood. */
+function show(command) {
+    const plain = command.every((word) => word !== "" && !/^\s|\s$|\n/.test(word));
+    return plain && !command[0]?.startsWith("[") ? command.join("\n") : JSON.stringify(command);
+}
+function read(command) {
+    if (command.trimStart().startsWith("["))
+        return JSON.parse(command);
+    return command.split("\n").map((word) => word.trim()).filter(Boolean);
+}
+/** The settings as a form. `values` returns them, except for the image. */
+export function settings(name, before, { server }) {
+    const number = (label, value, min, hint = "") => field(label, { type: "number", value, min, required: true }, hint);
+    const usual = before ?? USUAL;
+    const memory = number("Memory in MiB", usual.memoryMib, 16);
+    const processor = number("Processor in percent", usual.cpuPercent, 1, "100 is one complete core");
+    const processes = number("Processes", usual.processes, 1);
+    const patience = number("Seconds for an orderly stop", usual.stopTimeoutSeconds, 1);
+    const command = area("Command", 3, "", "Program and arguments, one per line. Empty: as set in the image");
+    command.input.required = false;
+    command.input.value = before?.command ? show(before.command) : "";
+    const user = field("User", { value: before?.user ?? "" }, "Name or number from the image");
+    const again = element("input", { type: "checkbox", checked: before?.restart ?? true });
+    const environment = rows("Add a variable", Object.entries(before?.environment ?? {}), variable);
+    const known = server.secrets.map((one) => one.name);
+    const secrets = rows("Add a secret", before?.secrets ?? [], (one) => secret(known, one));
+    const writable = rows("Add a temporary folder", before?.writable ?? [], folder);
+    const volumes = rows("Add a volume", before?.volumes ?? [], volume);
+    const others = server.cubes.map((cube) => cube.name).filter((other) => other !== name);
+    const needs = rows("Add a Cube", before?.needs ?? [], (one) => needed(others, one));
+    const stored = (secret) => {
+        if (!known.includes(secret))
+            known.push(secret);
+        secrets.add({ name: secret });
+    };
+    const quiet = (words) => element("p", { class: "quiet" }, words);
+    return {
+        parts: [
+            section("Program", fields(command.whole, user.whole, patience.whole), element("label", { class: "check" }, again, "Start it again after its end and after a restart")),
+            section("Variables", quiet("They replace those of the image."), environment.whole),
+            section("Secrets", quiet("Passwords do not belong into variables: those can be read by everybody here."), secrets.whole, secretForm("Store a new secret", stored)),
+            section("Limits", fields(memory.whole, processor.whole, processes.whole)),
+            section("Data", quiet("Volumes are encrypted and kept. They need a KMS."), volumes.whole, quiet("Temporary folders are empty after every start."), writable.whole),
+            others.length
+                ? section("Needs", quiet("Cubes that start before it and stop after it."), needs.whole)
+                : "",
+        ].filter((part) => part !== ""),
+        values: () => ({
+            version: 1,
+            label: before?.label ?? "L1",
+            ...(command.input.value.trim() ? { command: read(command.input.value) } : {}),
+            environment: Object.fromEntries(environment.values()),
+            secrets: secrets.values(),
+            ...(user.input.value.trim() ? { user: user.input.value.trim() } : {}),
+            memoryMib: memory.input.valueAsNumber,
+            cpuPercent: processor.input.valueAsNumber,
+            processes: processes.input.valueAsNumber,
+            writable: writable.values(),
+            volumes: volumes.values(),
+            stopTimeoutSeconds: patience.input.valueAsNumber,
+            restart: again.checked,
+            needs: needs.values(),
+        }),
+    };
+}

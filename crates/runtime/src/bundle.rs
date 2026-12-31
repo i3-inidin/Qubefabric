@@ -2,13 +2,14 @@
 
 use std::fs::{self, DirBuilder, Permissions};
 use std::io;
-use std::os::unix::fs::{DirBuilderExt, PermissionsExt, chown};
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt, chown, symlink};
 
 use qf_supply::Image;
 use qf_types::{ErrorCode, Failure, OrFail};
 use qf_volume::Opened;
 
 use crate::cube::Cube;
+use crate::given::{self, Secret};
 use crate::manifest::Manifest;
 use crate::settings::settings;
 use crate::spec::{self, Plan};
@@ -22,6 +23,7 @@ pub(crate) fn build(
     image: &Image,
     manifest: &Manifest,
     volumes: &[Opened],
+    secrets: &[Secret],
     first_user: u32,
 ) -> Result<u32, Failure> {
     remove(cube)?;
@@ -51,8 +53,11 @@ pub(crate) fn build(
         volume.hand_over(first_user + user.user, first_user + user.group)?;
     }
     let settings = settings(cube.name(), first_user + user.group)?;
+    let place = given::lay_out(cube, secrets, first_user + user.group)?;
     let plan = Plan {
         settings: settings.as_deref(),
+        secrets,
+        secrets_folder: place.as_deref(),
         name: cube.name(),
         instance,
         manifest,
@@ -64,7 +69,9 @@ pub(crate) fn build(
     let what = "cannot write Cube configuration";
     let config = serde_json::to_vec_pretty(&spec::describe(&plan)?);
     let config = config.or_fail(ErrorCode::Invalid, what)?;
-    fs::write(folder.join("config.json"), config).or_fail(ErrorCode::Unavailable, what)?;
+    given::configure(cube, &config)
+        .and_then(|file| symlink(file, folder.join("config.json")))
+        .or_fail(ErrorCode::Unavailable, what)?;
     Ok(first_user + user.user)
 }
 

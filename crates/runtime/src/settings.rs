@@ -61,7 +61,8 @@ pub(crate) fn settings(cube: &Id, group: u32) -> Result<Option<PathBuf>, Failure
     Ok(Some(folder))
 }
 
-fn hand_over(file: &Path, group: u32) -> io::Result<()> {
+/// Lets the group with this number read a file, and nobody change it.
+pub(crate) fn hand_over(file: &Path, group: u32) -> io::Result<()> {
     chown(file, Some(0), Some(group))?;
     fs::set_permissions(file, Permissions::from_mode(0o440))
 }

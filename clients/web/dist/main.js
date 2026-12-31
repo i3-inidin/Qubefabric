@@ -2,7 +2,7 @@
 import { accountPage } from "./account.js";
 import { auditPage } from "./audit.js";
 import { connectionsPage } from "./connections.js";
-import { createPage } from "./create.js";
+import { formPage } from "./create.js";
 import { cubePage } from "./cube.js";
 import { forget, invitationPage, restore, signInPage } from "./enter.js";
 import { internetPage } from "./internet.js";
@@ -10,7 +10,7 @@ import { overviewPage } from "./overview.js";
 import { button, element, informWith, notice, tell } from "./page.js";
 import { data, SignedOut, text } from "./server.js";
 import { storagePage } from "./storage.js";
-import { updatePage, updatesPage } from "./updates.js";
+import { updatesPage } from "./updates.js";
 const PAGES = [
     ["", "Cubes"],
     ["connections", "Connections"],
@@ -37,7 +37,7 @@ async function leave() {
     enter();
 }
 function frame(page, account, content) {
-    const here = ["cube", "create", "update"].includes(page) ? "" : page;
+    const here = ["cube", "create", "change"].includes(page) ? "" : page;
     const links = PAGES.map(([target, label]) => element("a", { href: `#${target}`, ...(target === here ? { "aria-current": "page" } : {}) }, label));
     const parts = [
         element("header", {}, element("a", { href: "#", class: "brand" }, element("img", { src: "/icon.svg", alt: "" }), "Qubefabric"), element("nav", { "aria-label": "Pages" }, ...links), element("span", { class: "quiet" }, account)),
@@ -63,7 +63,8 @@ async function content(page, detail, overview) {
         case "cube":
             return cubePage(detail, overview, refresh);
         case "create":
-            return createPage(detail, (cube) => {
+        case "change":
+            return formPage(detail, overview, (cube) => {
                 location.hash = `cube/${cube}`;
             });
         case "connections":
@@ -74,10 +75,6 @@ async function content(page, detail, overview) {
             return storagePage(overview, refresh);
         case "updates":
             return updatesPage(overview, refresh);
-        case "update":
-            return updatePage(detail, () => {
-                location.hash = `cube/${detail}`;
-            });
         case "audit":
             return auditPage();
         case "account":

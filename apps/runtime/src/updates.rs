@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use crate::keys::trust;
 use crate::kms::{Vault, needed};
-use crate::{cube, input, sites, unknown};
+use crate::{cube, input, secrets, sites, unknown};
 
 /// Names the state an order depends on.
 pub fn base(words: &[&str]) -> Result<String, Failure> {
@@ -48,6 +48,7 @@ pub fn check(words: &[&str]) -> Result<String, Failure> {
             if !manifest.volumes.is_empty() {
                 needed()?;
             }
+            secrets::needed(&manifest)?;
             preview_update(&cube(name)?, &manifest, Path::new(images), &trust()?)
         }
         ["cube-back", name] => preview_back(&cube(name)?, &trust()?),

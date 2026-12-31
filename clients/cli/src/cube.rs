@@ -44,6 +44,10 @@ pub fn cube(words: &[&str]) -> Action {
             let cube = (*name).to_owned();
             (name, plain(Order::RevertCube { cube }))
         }
+        ["remove", name] => {
+            let cube = (*name).to_owned();
+            (name, plain(Order::RemoveCube { cube }))
+        }
         ["status", name] => {
             let cube = (*name).to_owned();
             (name, Action::Ask(Command::Status { cube }))

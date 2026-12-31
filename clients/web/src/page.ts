@@ -41,6 +41,20 @@ export function section(title: string, ...children: Child[]): HTMLElement {
   return element("section", {}, element("h2", {}, title), ...children);
 }
 
+/** A part that is opened when needed, with a form in it. */
+export function extra(
+  title: string,
+  label: string,
+  inputs: Child[],
+  work: () => unknown,
+): HTMLElement {
+  const form = element("form", { class: "fields" }, ...inputs);
+  const send = button(label, () => (form.reportValidity() ? work() : undefined));
+  form.addEventListener("submit", (event) => event.preventDefault());
+  form.append(element("div", { class: "all" }, send));
+  return element("details", {}, element("summary", {}, title), form);
+}
+
 /** Names and values below each other. Values that are missing are left out. */
 export function facts(rows: [string, Child][]): HTMLElement {
   const known = rows.filter(([, value]) => value);
@@ -94,9 +108,12 @@ export function area(
   label: string,
   rows: number,
   placeholder = "",
+  hint = "",
 ): { whole: HTMLElement; input: HTMLTextAreaElement } {
   const input = element("textarea", { rows, required: true, spellcheck: "false", placeholder });
-  return { whole: element("label", { class: "all" }, element("span", {}, label), input), input };
+  const explanation = hint ? element("span", { class: "hint" }, hint) : null;
+  const name = element("span", {}, label);
+  return { whole: element("label", { class: "all" }, name, input, explanation), input };
 }
 
 let inform: (error: unknown) => void = () => {};

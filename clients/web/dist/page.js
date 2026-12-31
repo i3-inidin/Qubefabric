@@ -35,6 +35,14 @@ export function button(label, work, look = "") {
 export function section(title, ...children) {
     return element("section", {}, element("h2", {}, title), ...children);
 }
+/** A part that is opened when needed, with a form in it. */
+export function extra(title, label, inputs, work) {
+    const form = element("form", { class: "fields" }, ...inputs);
+    const send = button(label, () => (form.reportValidity() ? work() : undefined));
+    form.addEventListener("submit", (event) => event.preventDefault());
+    form.append(element("div", { class: "all" }, send));
+    return element("details", {}, element("summary", {}, title), form);
+}
 /** Names and values below each other. Values that are missing are left out. */
 export function facts(rows) {
     const known = rows.filter(([, value]) => value);
@@ -62,9 +70,11 @@ export function field(label, attributes, hint = "") {
     return { whole: element("label", {}, element("span", {}, label), input, explanation), input };
 }
 /** An input for many lines. */
-export function area(label, rows, placeholder = "") {
+export function area(label, rows, placeholder = "", hint = "") {
     const input = element("textarea", { rows, required: true, spellcheck: "false", placeholder });
-    return { whole: element("label", { class: "all" }, element("span", {}, label), input), input };
+    const explanation = hint ? element("span", { class: "hint" }, hint) : null;
+    const name = element("span", {}, label);
+    return { whole: element("label", { class: "all" }, name, input, explanation), input };
 }
 let inform = () => { };
 /** Decides where messages about failures go. */

@@ -13,22 +13,42 @@ function digest(name: string | null | undefined): HTMLElement | null {
   return name ? element("code", { title: name }, short(name)) : null;
 }
 
-function actions(cube: Cube, refresh: () => void): HTMLElement {
+function actions(cube: Cube, stock: string, refresh: () => void): HTMLElement {
   const order = (order: string, title: string) => () =>
     give({ order, cube: cube.name }, title).then(refresh);
   const over = (cube.state === "ended" || cube.state === "new") && !cube.wanted;
-  const start = element("a", { href: `#create/${cube.name}`, class: "button" }, "Start again");
+  // With the settings and the image of its latest run.
+  const again = (order: string, title: string) => async () => {
+    const manifest = await text({ ask: "manifest", cube: cube.name });
+    await give({ order, cube: cube.name, manifest, images: stock }, title);
+    refresh();
+  };
+  const remove = async () => {
+    if (await give({ order: "removeCube", cube: cube.name }, `Delete ${cube.name}`)) {
+      location.hash = "";
+    } else refresh();
+  };
+  const change = element("a", { href: `#change/${cube.name}`, class: "button plain" }, "Change");
+  if (over) {
+    const start = again("startCube", `Start ${cube.name}`);
+    return element(
+      "div",
+      { class: "buttons" },
+      cube.state === "new" ? null : button("Start", start),
+      change,
+      button("Delete", remove, "danger"),
+    );
+  }
   return element(
     "div",
     { class: "buttons" },
-    cube.former && !over
+    cube.former
       ? button("Return to the former version", order("revertCube", `Return ${cube.name}`), "plain")
       : null,
-    over ? null : element("a", { href: `#update/${cube.name}`, class: "button plain" }, "Update"),
-    over ? start : button("Stop", order("stopCube", `Stop ${cube.name}`)),
-    over
-      ? null
-      : button("End by force", order("forceEnd", `End ${cube.name} by force`), "danger"),
+    change,
+    button("Restart", again("updateCube", `Restart ${cube.name}`), "plain"),
+    button("Stop", order("stopCube", `Stop ${cube.name}`)),
+    button("End by force", order("forceEnd", `End ${cube.name} by force`), "danger"),
   );
 }
 
@@ -45,7 +65,7 @@ function output(cube: Cube): HTMLElement {
 
 /** The page. */
 export function cubePage(name: string, overview: Overview, refresh: () => void): Node[] {
-  const { cubes, connections, volumes } = overview.server;
+  const { cubes, connections, volumes, stock } = overview.server;
   const cube = cubes.find((one) => one.name === name);
   if (!cube) return [notice("warn", `There is no Cube ${name}.`)];
   const links = connections
@@ -64,7 +84,7 @@ export function cubePage(name: string, overview: Overview, refresh: () => void):
     cube.supervised === false
       ? notice("warn", "Nobody watches this Cube. Please stop it and start it again.")
       : "",
-    actions(cube, refresh),
+    actions(cube, stock, refresh),
     section(
       "State",
       facts([
