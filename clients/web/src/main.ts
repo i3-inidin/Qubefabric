@@ -141,7 +141,8 @@ async function content(page: string, detail: string, overview: Overview): Promis
   }
 }
 
-async function show(): Promise<void> {
+/** Renews the page. By itself, it does so only if nobody would lose anything. */
+async function show(asked = true): Promise<void> {
   shown += 1;
   const mine = shown;
   const [page = "", detail = ""] = place();
@@ -151,6 +152,11 @@ async function show(): Promise<void> {
     if (mine !== shown) return;
     const parts = await content(page, detail, overview);
     if (mine !== shown) return;
+    // Somebody may have begun to type in the meantime.
+    if (!asked && busy()) {
+      setTimeout(() => void again(mine), INTERVAL);
+      return;
+    }
     frame(page, overview, parts);
     if (earlier !== location.hash) scrollTo(0, 0);
     earlier = location.hash;
@@ -187,7 +193,7 @@ async function again(mine: number): Promise<void> {
   const places = () => [...document.querySelectorAll<HTMLElement>("a, button, summary")];
   const before = places();
   const place = before.findIndex((one) => one === document.activeElement);
-  await show();
+  await show(false);
   const after = places();
   if (place >= 0 && after.length === before.length) after[place]?.focus();
 }

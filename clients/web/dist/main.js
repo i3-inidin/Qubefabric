@@ -119,7 +119,8 @@ async function content(page, detail, overview) {
             return [notice("warn", "There is no such page.")];
     }
 }
-async function show() {
+/** Renews the page. By itself, it does so only if nobody would lose anything. */
+async function show(asked = true) {
     shown += 1;
     const mine = shown;
     const [page = "", detail = ""] = place();
@@ -131,6 +132,11 @@ async function show() {
         const parts = await content(page, detail, overview);
         if (mine !== shown)
             return;
+        // Somebody may have begun to type in the meantime.
+        if (!asked && busy()) {
+            setTimeout(() => void again(mine), INTERVAL);
+            return;
+        }
         frame(page, overview, parts);
         if (earlier !== location.hash)
             scrollTo(0, 0);
@@ -171,7 +177,7 @@ async function again(mine) {
     const places = () => [...document.querySelectorAll("a, button, summary")];
     const before = places();
     const place = before.findIndex((one) => one === document.activeElement);
-    await show();
+    await show(false);
     const after = places();
     if (place >= 0 && after.length === before.length)
         after[place]?.focus();

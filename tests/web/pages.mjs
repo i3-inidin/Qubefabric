@@ -335,6 +335,7 @@ await step("a web server comes from a template", async () => {
 });
 await step("its pages are published", async () => {
   await visit("ingress");
+  await page.sees("The way in.");
   await page.fill("Name", "www.example.org");
   await page.fill("Cube with the pages", "web");
   await page.fill("Its port", "8080");
@@ -361,8 +362,9 @@ await step("a database comes from a template", async () => {
   await page.sees("database system is ready to accept connections", 60_000);
 });
 await step("a tool box comes from a template", async () => {
+  // An image of this name has been accepted before, so there is nothing to fetch.
   await visit("template/tool");
-  await fetched();
+  await page.sees("New Cube: Tool box");
   await page.press("Look at what will happen");
   await confirm("Confirm", "cube tool is running as tool-1");
   await page.sees("ready");

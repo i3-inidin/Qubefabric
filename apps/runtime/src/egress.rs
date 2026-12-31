@@ -61,13 +61,11 @@ pub fn preview_restart() -> Result<String, Failure> {
         let text = "the gateway is not running, and starts by itself as soon as it can";
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
-    Ok(
-        "Restart   the gateway to the internet\n\
+    Ok("Restart   the gateway to the internet\n\
         Effect    a new one takes over within a few seconds, with the same permissions\n\
         Lost      all connections between Cubes and the internet are cut off, those of\n\
         \u{20}         visitors as well. What was under way has to be tried again"
-            .to_owned(),
-    )
+        .to_owned())
 }
 
 /// Replaces it by a new one.

@@ -80,7 +80,9 @@ fn look(meters: &mut BTreeMap<String, Meter>) -> Result<(), Failure> {
         all.insert(SERVER.to_owned(), now);
     }
     let cubes = Cube::all()?;
-    let cubes = cubes.iter().map(|cube| (cube.name().clone(), consumed(cube)));
+    let cubes = cubes
+        .iter()
+        .map(|cube| (cube.name().clone(), consumed(cube)));
     // Its name is reserved, so no Cube has it.
     let gateway = (Id::internet(), gateway_use());
     let everybody: Vec<(Id, Option<Consumed>)> = cubes.chain([gateway]).collect();

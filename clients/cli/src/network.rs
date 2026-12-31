@@ -45,14 +45,12 @@ pub fn internet(words: &[&str]) -> Action {
         ["allow", cube, "--to", to] => Action::Change(Draft::AllowInternet(target(cube, to))),
         ["withdraw", cube] => Action::Change(Draft::WithdrawInternet(target(cube, "*"))),
         ["withdraw", cube, "--to", to] => Action::Change(Draft::WithdrawInternet(target(cube, to))),
-        ["limit", rest @ ..] => {
-            match options(rest, ["--memory", "--processor"], LIMIT_EXAMPLE) {
-                Ok([memory, processor]) => {
-                    Action::Change(Draft::Plain(Order::LimitGateway { memory, processor }))
-                }
-                Err(text) => Action::Refuse(text),
+        ["limit", rest @ ..] => match options(rest, ["--memory", "--processor"], LIMIT_EXAMPLE) {
+            Ok([memory, processor]) => {
+                Action::Change(Draft::Plain(Order::LimitGateway { memory, processor }))
             }
-        }
+            Err(text) => Action::Refuse(text),
+        },
         ["restart"] => Action::Change(Draft::Plain(Order::RestartGateway)),
         ["list"] => Action::Ask(Command::Internet),
         ["log"] => Action::Ask(Command::ConnectionLog {
