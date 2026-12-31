@@ -114,6 +114,12 @@ The program finds it in the file `/run/secrets/db-password` and, because a varia
 named here, in this variable as well. Several Cubes can use the same secret. Its content
 is never shown again. After a change, a Cube gets the new content with its next start.
 
+### Ports
+
+A program may use every port in the network of its Cube, also those below 1024. It needs no
+right for that, because nobody else uses this network. The ports of the server are not
+affected.
+
 ## 5. Start, look, stop
 
 ```sh

@@ -17,6 +17,9 @@ use rustix::thread::{LinkNameSpaceType, move_into_link_name_space};
 /// Fixed places. A search path could be changed to point to other programs.
 const IP: [&str; 2] = ["/usr/sbin/ip", "/usr/bin/ip"];
 const NFT: [&str; 2] = ["/usr/sbin/nft", "/usr/bin/nft"];
+/// The first port that everybody may use. Every network has a setting of its own,
+/// and the kernel shows that of whoever asks.
+const LOW_PORTS: &str = "/proc/sys/net/ipv4/ip_unprivileged_port_start";
 
 /// Whether the needed programs are installed.
 pub(crate) fn check() -> Result<(), Failure> {
@@ -53,6 +56,9 @@ pub(crate) fn prepare() -> Result<(), Failure> {
         ip.args(words);
         run(ip, "")?;
     }
+    // Nobody else uses this network, so its low ports need no special right. Without
+    // this, a program could only have them with rights that no Cube gets.
+    fs::write(LOW_PORTS, "0").or_fail(ErrorCode::Unavailable, "cannot open the low ports")?;
     let mut nft = Command::new(find(NFT, "nftables")?);
     nft.args(["-f", "-"]);
     run(nft, &rules())

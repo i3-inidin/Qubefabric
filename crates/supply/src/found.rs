@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 use crate::acceptance::Acceptance;
+use crate::hints::Hints;
 use crate::places::Places;
 use crate::trust::Approval;
 
@@ -19,12 +20,18 @@ pub struct Found {
     pub list: String,
     /// The program it wants to run.
     pub command: Vec<String>,
+    /// How many of these words stay if somebody gives other arguments.
+    #[serde(default)]
+    pub entrypoint: usize,
     /// The user it wants to have.
     pub user: String,
     /// Folders in which it wants to store something.
     pub folders: Vec<String>,
     /// Where it can be reached, for example `8080/tcp`.
     pub ports: Vec<String>,
+    /// What its files give away. Earlier versions did not look for that.
+    #[serde(default)]
+    pub hints: Option<Hints>,
     /// Bytes to fetch.
     pub size: u64,
 }

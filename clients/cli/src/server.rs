@@ -189,6 +189,14 @@ fn show(reply: &Reply) -> Result<u8, Failure> {
             warn(text);
             Ok(*code)
         }
+        // A manifest made from an image. What it does not say goes elsewhere, so that
+        // the manifest can be written to a file.
+        Reply::Data { data } if data["manifest"].is_object() => {
+            for note in data["notes"].as_array().into_iter().flatten() {
+                warn(note.as_str().unwrap_or_default());
+            }
+            say(&format!("{:#}", data["manifest"])).map(|()| 0)
+        }
         _ => {
             let text = "the server gave an unexpected answer";
             Err(Failure::new(ErrorCode::UnknownOutcome, text))

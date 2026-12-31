@@ -8,6 +8,9 @@ import { Page, eventually } from "./browser.mjs";
 const [invitation, images, pictures, proof, storage] = process.argv.slice(2);
 const BUSYBOX =
   "mirror.gcr.io/library/busybox@sha256:3c6ae8008e2c2eedd141725c30b20d9c36b026eb796688f88205845ef17aa213";
+const REDIS = "mirror.gcr.io/library/redis@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2";
+const POSTGRES =
+  "mirror.gcr.io/library/postgres@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5";
 const page = await Page.start();
 let failed = 0;
 
@@ -96,6 +99,8 @@ await step("it is accepted with the passkey", async () => {
 });
 await step("a Cube is described", async () => {
   await page.press("Use it");
+  // Its settings are filled in from what the image says.
+  await page.sees("New Cube: mirror.gcr.io/library/busybox");
   await page.fill("Name", "page");
   await page.fill("Command", JSON.stringify(["/bin/sh", "-c", 'echo "hello page, $GREETING, ${#PASSWORD} letters"; exec sleep 1000']));
   await page.fill("Seconds for an orderly stop", "2");
@@ -136,7 +141,7 @@ await step("what it uses is measured", async () => {
   await page.sees("Qubefabric version");
   await page.sees("free");
   // The first average is there after a minute.
-  await page.sees("of 256 MiB");
+  await page.sees("of 512 MiB");
   await page.picture(join(pictures, "overview.png"));
   await visit("cube/page");
   await page.sees("Last 24 hours");
@@ -369,6 +374,39 @@ await step("a tool box comes from a template", async () => {
   await confirm("Confirm", "cube tool is running as tool-1");
   await page.sees("ready");
 });
+await step("a docker run line becomes a Cube", async () => {
+  await visit("create");
+  await page.fill(
+    "Image or docker run line",
+    `docker run -d --name cache -p 6379:6379 -e MODE=test ${REDIS} --maxmemory 32mb`,
+  );
+  await page.press("Fetch and set up");
+  await confirm("Confirm", "is being fetched");
+  await page.press("Look and accept", 180_000);
+  await confirm("Confirm with passkey", "is accepted");
+  await page.sees("In a Cube it is redis from the beginning.");
+  await page.sees("docker-entrypoint.sh --maxmemory 32mb");
+  await page.sees("Opening ports (6379:6379) is a step of its own");
+  await page.sees("EVERYTHING IN /data IS LOST AT EVERY STOP");
+  await page.picture(join(pictures, "docker.png"));
+  await page.press("Start it");
+  await confirm("Confirm", "cube cache is running as cache-1");
+  await page.sees("Ready to accept connections");
+});
+await step("a database needs nothing but its password", async () => {
+  await visit("create");
+  await page.fill("Image or docker run line", `docker run -e POSTGRES_PASSWORD=never-shown ${POSTGRES}`);
+  await page.press("Fetch and set up");
+  await confirm("Confirm", "is being fetched");
+  // The template has led to the same image, so it is accepted already.
+  await page.sees("Its password", 180_000);
+  await page.sees("EVERYTHING IN /var/lib/postgresql IS LOST AT EVERY STOP");
+  await page.picture(join(pictures, "docker-password.png"));
+  await page.press("Start it");
+  await confirm("Confirm", "the secret postgres-password is stored");
+  await confirm("Confirm", "cube postgres is running as postgres-1");
+  await page.sees("database system is ready to accept connections", 60_000);
+});
 await step("the gateway gets other limits", async () => {
   await visit("egress");
   await page.press("Change its limits");
@@ -393,6 +431,7 @@ await step("it is replaced by a new one", async () => {
 await step("the audit shows all of it", async () => {
   await visit("audit");
   await page.sees("entries, complete.");
+  await page.press("Show more");
   await page.sees("force-end");
   await page.fill("Search", "trust-nobody");
   await page.sees("There is no such entry.");

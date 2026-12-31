@@ -24,6 +24,10 @@ pub fn image(words: &[&str]) -> Action {
             }
         }
         ["list"] => Action::Ask(Command::Images),
+        ["suggest", image] => Action::Ask(Command::Suggest {
+            image: (*image).to_owned(),
+            name: String::new(),
+        }),
         ["fetch", name, rest @ ..] if !name.starts_with("--") => fetch(name, rest),
         ["cancel"] => plain(Order::CancelFetch),
         ["accept", image] => plain(Order::AcceptImage {

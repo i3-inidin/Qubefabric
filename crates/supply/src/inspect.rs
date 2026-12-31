@@ -10,6 +10,7 @@ use crate::acceptance::{Acceptance, Weaknesses};
 use crate::components::{Collector, Contents};
 use crate::found::{Found, store};
 use crate::image::{Defaults, Image};
+use crate::layout::Layout;
 use crate::trust::Approval;
 
 /// An image of which every byte has been read and checked.
@@ -20,6 +21,7 @@ pub struct Inspected {
     claims: BTreeMap<String, String>,
     contents: Contents,
     defaults: Defaults,
+    layout: Layout,
     size: u64,
 }
 
@@ -40,6 +42,7 @@ pub fn inspect(images: &Path) -> Result<Inspected, Failure> {
         claims: image.claims().clone(),
         contents: collector.contents(),
         defaults: image.defaults().clone(),
+        layout: collector.layout,
         size: image.parts().filter_map(|(_, size)| size).sum(),
     })
 }
@@ -98,6 +101,8 @@ impl Inspected {
             user: self.defaults.user.clone(),
             folders: self.defaults.folders.clone(),
             ports: self.defaults.ports.clone(),
+            entrypoint: self.defaults.entrypoint,
+            hints: Some(self.layout.hints(source, &self.defaults)),
             size: self.size,
         })
     }

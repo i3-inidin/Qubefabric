@@ -61,9 +61,9 @@ function fetching(overview: Overview, refresh: () => void): HTMLElement {
     element(
       "p",
       { class: "quiet" },
-      "Looking for a web server or PostgreSQL? ",
-      element("a", { href: "#create" }, "The templates"),
-      " know the right image and its settings. Helm charts are packages for Kubernetes and do not run here.",
+      "To run something from Docker Hub, begin with ",
+      element("a", { href: "#create" }, "New Cube"),
+      ": it fetches the image and finds the right settings. Helm charts are packages for Kubernetes and do not run here.",
     ),
     element("div", { class: "fields" }, name.whole),
     element(
@@ -100,7 +100,7 @@ function all(overview: Overview, refresh: () => void): HTMLElement {
       "div",
       { class: "buttons left" },
       image.accepted
-        ? element("a", { href: `#create/${image.image}`, class: "button" }, "Use it")
+        ? element("a", { href: `#adapt/${image.image}`, class: "button" }, "Use it")
         : button("Look and accept", change("acceptImage", image, "Accept an image")),
       button("Remove", change("removeImage", image, "Remove an image"), "danger"),
     ),

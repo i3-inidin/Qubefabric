@@ -44,7 +44,7 @@ wait "$person" || failed=1
 cat "$work/pages"
 check "the folder for backups was created" test -d "$work/storage/daily/qubefabric"
 qf role activate operation >/dev/null
-for name in ingress web db tool; do
+for name in ingress web db tool cache postgres; do
     check "$name stops" qf cube stop "$name"
 done
 

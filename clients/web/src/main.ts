@@ -7,6 +7,7 @@ import { backupsPage } from "./backups.js";
 import { connectionsPage } from "./connections.js";
 import { formPage } from "./create.js";
 import { cubePage } from "./cube.js";
+import { adaptPage, dockerPage, dockerSection } from "./docker.js";
 import { egressPage } from "./egress.js";
 import { forget, invitationPage, restore, signInPage } from "./enter.js";
 import { imagesPage } from "./images.js";
@@ -56,7 +57,7 @@ async function leave(): Promise<void> {
 }
 
 function frame(page: string, overview: Overview | null, content: Node[]): void {
-  const here = ["cube", "create", "change", "template"].includes(page) ? "" : page;
+  const here = ["cube", "create", "change", "template", "docker", "adapt"].includes(page) ? "" : page;
   const links = PAGES.map(([target, label]) =>
     element(
       "a",
@@ -107,7 +108,7 @@ async function content(page: string, detail: string, overview: Overview): Promis
     case "cube":
       return cubePage(detail, overview, refresh);
     case "create":
-      if (!detail) return templatesPage(overview);
+      if (!detail) return templatesPage(overview, dockerSection(overview));
       return formPage(detail === "own" ? {} : { image: detail }, overview, done, refresh);
     case "change":
       return formPage({ cube: detail }, overview, done, refresh);
@@ -116,6 +117,10 @@ async function content(page: string, detail: string, overview: Overview): Promis
       if (!chosen) return [notice("warn", "There is no such template.")];
       return formPage({ template: chosen }, overview, done, refresh);
     }
+    case "docker":
+      return dockerPage(detail, overview, done, refresh);
+    case "adapt":
+      return adaptPage(detail, overview, done, refresh);
     case "images":
       return imagesPage(overview, refresh);
     case "connections":
@@ -145,7 +150,9 @@ async function content(page: string, detail: string, overview: Overview): Promis
 async function show(asked = true): Promise<void> {
   shown += 1;
   const mine = shown;
-  const [page = "", detail = ""] = place();
+  const [page = "", ...rest] = place();
+  // The name of an image contains slashes.
+  const detail = rest.join("/");
   try {
     const overview = await data<Overview>({ ask: "overview" });
     // Somebody may have gone on to another page in the meantime.

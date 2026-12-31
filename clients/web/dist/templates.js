@@ -98,8 +98,24 @@ function plain(name) {
         parts.shift();
     return parts.join("/");
 }
+/** The complete name of an image, as the server writes it. */
+export function whole(name) {
+    const [path = "", digest] = name.trim().replace(/^docker:\/\//, "").split("@");
+    const [first = "", ...others] = path.split("/");
+    const named = others.length > 0 && /[.:]|^localhost$/.test(first);
+    const registry = named ? first : "docker.io";
+    let rest = named ? others.join("/") : path;
+    if (registry === "docker.io" && !rest.includes("/"))
+        rest = `library/${rest}`;
+    const tagged = rest.includes(":");
+    if (digest)
+        return `${registry}/${rest.replace(/:latest$/, "")}@${digest}`;
+    return `${registry}/${rest}${tagged ? "" : ":latest"}`;
+}
 /** The latest image for a template that is on this server, best an accepted one. */
-export function matching({ image }, { server }) {
+export function matching({ image, exact }, { server }) {
+    if (exact)
+        return server.images.find(({ name }) => name === whole(image));
     const all = server.images.filter(({ name }) => plain(name) === plain(image));
     return all.find(({ accepted }) => accepted) ?? all[0];
 }
@@ -147,11 +163,12 @@ export function steps(one, overview, refresh, last) {
     return element("ol", { class: "steps" }, ...all);
 }
 /** The page on which a new Cube begins. */
-export function templatesPage(overview) {
+export function templatesPage(overview, docker) {
     const card = ({ key, title, about }, href = `#template/${key}`) => element("a", { href, class: "card" }, element("strong", {}, title), element("span", { class: "quiet" }, about));
     const ingress = overview.server.cubes.some(({ name }) => name === INGRESS.name);
     return [
         element("h1", {}, "New Cube"),
+        docker,
         section("Begin with a template", element("p", { class: "quiet" }, "The settings are filled in already. You can change all of them before the start."), element("div", { class: "cards" }, ...TEMPLATES.map((one) => card(one)), ingress ? null : card(INGRESS, "#ingress"))),
         section("Begin with an image of your own", element("p", { class: "quiet" }, "Fetch and accept it on the page Images. Then describe the Cube yourself, or read its " +
             "settings from a manifest file."), element("div", { class: "buttons left" }, element("a", { href: "#create/own", class: "button" }, "Describe it yourself"), element("a", { href: "#images", class: "button plain" }, "Fetch an image"))),

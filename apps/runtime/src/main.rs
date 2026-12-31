@@ -31,6 +31,7 @@ mod secrets;
 mod server;
 mod signer;
 mod sites;
+mod suggest;
 mod tell;
 mod updates;
 mod usage;
@@ -326,6 +327,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["server"] => say(&server::describe()?),
         ["overview"] => say(&overview::describe()?),
         ["image", folder] => say(&image::describe(folder)?),
+        ["suggest", image, name] => say(&suggest::describe(image, name)?),
         ["account-add", name] => say(&accounts::add(name, &input()?)?),
         ["account-roles", name] => say(&accounts::set_roles(name, &input()?)?),
         ["account-key", name] => say(&accounts::replace_key(name, &input()?)?),

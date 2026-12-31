@@ -112,6 +112,14 @@ pub fn preview_accept(image: &str) -> Result<String, Failure> {
     Ok(text)
 }
 
+/// Where an image lies, and everything known about it.
+pub fn found(image: &str) -> Result<(PathBuf, Found), Failure> {
+    let folder = expect(image)?;
+    let found: Found = parse(&read(&folder.join("found.json"))?)?;
+    found.image()?;
+    Ok((folder, found))
+}
+
 /// Accepts an image.
 pub fn accept(image: &str) -> Result<String, Failure> {
     let folder = expect(image)?;

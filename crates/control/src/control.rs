@@ -187,6 +187,10 @@ impl<E: Executor, J: Journal> Control<E, J> {
                 let data = self.data(&["image", &folder])?;
                 Ok(Reply::Data { data })
             }
+            Command::Suggest { image, name } => {
+                let data = self.data(&["suggest", &image, &name])?;
+                Ok(Reply::Data { data })
+            }
             Command::Usage { cube } => {
                 let data = match &cube {
                     Some(cube) => self.data(&["usage", name(cube)?])?,

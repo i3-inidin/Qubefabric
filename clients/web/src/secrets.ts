@@ -9,7 +9,8 @@ import type { Overview, Secret } from "./server.js";
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 const LENGTH = 32;
 
-function random(): string {
+/** A password that nobody can guess. */
+export function random(): string {
   // Numbers beyond the last complete round would make some letters more likely.
   const limit = 256 - (256 % LETTERS.length);
   let word = "";

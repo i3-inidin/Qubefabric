@@ -187,6 +187,13 @@ pub enum Command {
         /// Absolute path on the server.
         folder: String,
     },
+    /// Settings for a Cube, made from what a fetched image says, as data.
+    Suggest {
+        /// Digest of the image.
+        image: String,
+        /// Name for the Cube. Empty: that of the image.
+        name: String,
+    },
     /// The latest entries of the audit, as data.
     Entries {
         /// How many.

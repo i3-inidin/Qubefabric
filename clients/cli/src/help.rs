@@ -24,6 +24,7 @@ Look, always possible:
                                   without a number, or only lines with this text
   qf image list                   list the images this server has fetched, and how
                                   far it is with the next one
+  qf image suggest <digest>       show a manifest made from what a fetched image says
   qf image trusted                list the accepted image keys
   qf connection list              show which Cubes may reach each other
   qf connection log <name>        show which connections of a Cube were opened,

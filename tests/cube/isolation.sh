@@ -3,6 +3,7 @@
 
 password="only for tests"
 kernel=$(uname -r)
+low=$(cat /proc/sys/net/ipv4/ip_unprivileged_port_start)
 page() { nsenter -t "$(pid web)" -n curl -fsS -o /dev/null http://127.0.0.1:8080/; }
 said() { grep -q -- "$2" "$data/$1/output.log"; }
 last() { tail -n 1 "$data/$1/output.log" | grep -q -- "$2"; }
@@ -25,6 +26,15 @@ internal web
 refuses "without gVisor there is no L2" 1 start web web
 check "the reason is named" grep -q "the label L2 needs gVisor" "$work/answer"
 gvisor
+manifest box '["/bin/httpd", "-f", "-p", "80", "-h", "/etc"]'
+for label in L1 L2; do
+    jq --arg label "$label" '.label = $label' "$work/box.json" >"$work/low.json"
+    check "a program without rights may use a low port with $label" \
+        qf cube start low --manifest "$work/low.json" --images "$images/box"
+    check "it answers there" patiently nsenter -t "$(pid low)" -n curl -fsS -o /dev/null http://127.0.0.1/passwd
+    qf cube stop low --force >/dev/null 2>&1
+done
+check "that changes nothing for the server" test "$(cat /proc/sys/net/ipv4/ip_unprivileged_port_start)" = "$low"
 check "a web server starts" start web web
 check "the preview names its kernel" grep -q "^Label     L2, it has a kernel of its own" "$work/check"
 check "it answers" patiently page

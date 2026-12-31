@@ -31,6 +31,8 @@ pub struct Defaults {
     pub environment: Vec<String>,
     /// Program and arguments.
     pub command: Vec<String>,
+    /// How many of these words stay if somebody gives other arguments.
+    pub entrypoint: usize,
     /// Working directory.
     pub directory: String,
     /// Signal that asks the program to stop, for example `SIGQUIT`.
@@ -125,6 +127,7 @@ impl Image {
         claims.extend(manifest.annotations.unwrap_or_default());
         claims.retain(|name, value| name.starts_with(CLAIMS) && is_plain(name) && is_plain(value));
         let mut command = process.entrypoint.unwrap_or_default();
+        let entrypoint = command.len();
         command.extend(process.cmd.unwrap_or_default());
         Ok(Self {
             digest: *digest,
@@ -134,6 +137,7 @@ impl Image {
                 user: process.user.unwrap_or_default(),
                 environment: process.env.unwrap_or_default(),
                 command,
+                entrypoint,
                 directory: process.working_dir.unwrap_or_default(),
                 stop_signal: process.stop_signal.filter(|name| !name.is_empty()),
                 folders: names(process.volumes),

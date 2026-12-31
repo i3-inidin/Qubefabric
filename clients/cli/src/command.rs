@@ -313,6 +313,7 @@ mod tests {
             "cube log web --last 5",
             "image trusted",
             "image list",
+            "image suggest sha256:abc",
             "connection list",
             "connection log db",
             "internet list",

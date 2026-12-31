@@ -11,6 +11,7 @@ use qf_types::{Digest, ErrorCode, Failure, OrFail};
 use serde_json::json;
 
 use crate::checked::LayerReader;
+use crate::layout::Layout;
 
 /// Most that is kept in memory, for all package lists of an image together.
 const LIMIT: u64 = 64 * 1024 * 1024;
@@ -89,6 +90,8 @@ impl Contents {
 pub(crate) struct Collector {
     files: BTreeMap<String, Vec<u8>>,
     limit: u64,
+    /// Names of all files, for guesses about the program.
+    pub(crate) layout: Layout,
 }
 
 impl Default for Collector {
@@ -96,6 +99,7 @@ impl Default for Collector {
         Self {
             files: BTreeMap::new(),
             limit: LIMIT,
+            layout: Layout::default(),
         }
     }
 }
@@ -108,6 +112,7 @@ impl Collector {
         let mut added = BTreeMap::new();
         let sizes = self.files.values().map(|data| data.len() as u64 + ENTRY);
         let mut held: u64 = sizes.sum();
+        let mut seen = self.layout.next();
         for entry in archive.entries().or_fail(ErrorCode::Denied, what)? {
             let mut entry = entry.or_fail(ErrorCode::Denied, what)?;
             let path = {
@@ -119,9 +124,17 @@ impl Collector {
             // A layer hides files of the layers below it with these names.
             if name == ".wh..wh..opq" {
                 self.hide(folder);
-            } else if let Some(name) = name.strip_prefix(".wh.") {
-                self.hide(format!("{folder}/{name}").trim_start_matches('/'));
-            } else if matters(&path) {
+                seen.hide(folder, false);
+                continue;
+            }
+            if let Some(name) = name.strip_prefix(".wh.") {
+                let hidden = format!("{folder}/{name}");
+                self.hide(hidden.trim_start_matches('/'));
+                seen.hide(hidden.trim_start_matches('/'), true);
+                continue;
+            }
+            seen.note(&path, entry.header());
+            if matters(&path) {
                 self.hide(&path);
                 if entry.header().entry_type().is_file() {
                     held = held.saturating_add(entry.size()).saturating_add(ENTRY);
@@ -135,9 +148,13 @@ impl Collector {
                         .or_fail(ErrorCode::Denied, what)?;
                     added.insert(path, data);
                 }
+            } else {
+                seen.read(&path, &mut entry)
+                    .or_fail(ErrorCode::Denied, what)?;
             }
         }
         self.files.extend(added);
+        self.layout.put(seen);
         archive
             .into_inner()
             .finish()

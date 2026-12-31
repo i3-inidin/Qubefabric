@@ -129,7 +129,8 @@ see [installation](installation.md).
 A Cube needs an image. On the page **Images** you give its name, for example
 `docker.io/library/nginx:1.29`. The server fetches it, lists its packages and asks for
 their known weaknesses. **Look and accept** shows all of that. Only when you have
-confirmed it with your passkey may the image run. **Use it** leads to a new Cube.
+confirmed it with your passkey may the image run. **Use it** leads to a new Cube, with
+the settings that the image needs.
 
 For a new version of a Cube, fetch and accept the new image, press **Change** on the
 page of the Cube and choose it there. For images that are not public, store the
@@ -137,9 +138,46 @@ password of your account at the registry under **Storage** first.
 
 More about it is explained in [trust](trust.md#images-that-the-server-fetches).
 
+## From Docker
+
+Under **New Cube** you give the name of an image, such as `redis:8`, or a complete
+`docker run` line from its instructions. Qubefabric fetches the image and lets you look at
+it and accept it. Then it shows the settings that it has found, and **Start it** starts the
+Cube with them. **Change something first** opens them as a form.
+
+| Setting | Where it comes from |
+|---|---|
+| User | The image. If it wants to begin as root, the user that was made for its program |
+| Folders to write to | Those the image names, and empty ones that belong to its program |
+| Password | Made up, if the start script of the image wants one. You see it once, before the start |
+| Limits | 512 MiB memory, or 1024 MiB for a large image |
+| Name, variables, user, memory, command | The `docker run` line, if there is one |
+
+Images are made for platforms on which a program may do more, so these are good guesses and
+no promises. If a Cube ends right after its start, its output usually names what is missing.
+
+| Not taken over | What to do |
+|---|---|
+| Files from your computer (`-v ./site:/…`) | Build an image that contains them |
+| Ports (`-p`) | Publish a website or open the port on the page **Ingress** |
+| Networks and links | Allow the connection on the page **Connections** |
+| Compose files and Helm charts | Create each Cube on its own |
+
+A folder whose content is to be kept needs a [volume](volumes.md), and so a KMS. Without one,
+its content is lost at every stop. The page says so before the start.
+
+On the command line, fetch and accept the image first:
+
+```
+qf image suggest <digest> > redis.json
+qf cube start redis --manifest redis.json --images <folder>
+```
+
+`qf image list` shows digest and folder.
+
 ## Templates
 
-**New Cube** offers settings that are filled in already: a web server, the database
+**New Cube** also offers settings that are filled in already: a web server, the database
 PostgreSQL and a tool box for trying things. Each one leads in three steps to a running
 Cube: fetch the image, look at it and accept it, describe the Cube. You can change
 everything before the start.

@@ -16,6 +16,8 @@ export interface Template {
   about: string;
   /** Name of the image to fetch. */
   image: string;
+  /** Only this very version counts. */
+  exact?: boolean;
   /** Suggested name of the Cube. */
   name: string;
   /** Everything but the image. It may depend on the server. */
@@ -122,8 +124,22 @@ function plain(name: string): string {
   return parts.join("/");
 }
 
+/** The complete name of an image, as the server writes it. */
+export function whole(name: string): string {
+  const [path = "", digest] = name.trim().replace(/^docker:\/\//, "").split("@");
+  const [first = "", ...others] = path.split("/");
+  const named = others.length > 0 && /[.:]|^localhost$/.test(first);
+  const registry = named ? first : "docker.io";
+  let rest = named ? others.join("/") : path;
+  if (registry === "docker.io" && !rest.includes("/")) rest = `library/${rest}`;
+  const tagged = rest.includes(":");
+  if (digest) return `${registry}/${rest.replace(/:latest$/, "")}@${digest}`;
+  return `${registry}/${rest}${tagged ? "" : ":latest"}`;
+}
+
 /** The latest image for a template that is on this server, best an accepted one. */
-export function matching({ image }: Template, { server }: Overview): FetchedImage | undefined {
+export function matching({ image, exact }: Template, { server }: Overview): FetchedImage | undefined {
+  if (exact) return server.images.find(({ name }) => name === whole(image));
   const all = server.images.filter(({ name }) => plain(name) === plain(image));
   return all.find(({ accepted }) => accepted) ?? all[0];
 }
@@ -201,7 +217,7 @@ export function steps(
 }
 
 /** The page on which a new Cube begins. */
-export function templatesPage(overview: Overview): Node[] {
+export function templatesPage(overview: Overview, docker: HTMLElement): Node[] {
   const card = ({ key, title, about }: Pick<Template, "key" | "title" | "about">, href = `#template/${key}`) =>
     element(
       "a",
@@ -212,6 +228,7 @@ export function templatesPage(overview: Overview): Node[] {
   const ingress = overview.server.cubes.some(({ name }) => name === INGRESS.name);
   return [
     element("h1", {}, "New Cube"),
+    docker,
     section(
       "Begin with a template",
       element(

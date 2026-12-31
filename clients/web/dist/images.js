@@ -35,7 +35,7 @@ function fetching(overview, refresh) {
             refresh();
         }
     };
-    return section("Fetch an image", element("p", { class: "quiet" }, "Looking for a web server or PostgreSQL? ", element("a", { href: "#create" }, "The templates"), " know the right image and its settings. Helm charts are packages for Kubernetes and do not run here."), element("div", { class: "fields" }, name.whole), element("details", {}, element("summary", {}, "More"), element("div", { class: "fields" }, account.whole, password), element("label", { class: "check" }, ask, "Ask osv.dev for known weaknesses. It gets names and versions of packages")), element("div", { class: "buttons left" }, button("Fetch", send)));
+    return section("Fetch an image", element("p", { class: "quiet" }, "To run something from Docker Hub, begin with ", element("a", { href: "#create" }, "New Cube"), ": it fetches the image and finds the right settings. Helm charts are packages for Kubernetes and do not run here."), element("div", { class: "fields" }, name.whole), element("details", {}, element("summary", {}, "More"), element("div", { class: "fields" }, account.whole, password), element("label", { class: "check" }, ask, "Ask osv.dev for known weaknesses. It gets names and versions of packages")), element("div", { class: "buttons left" }, button("Fetch", send)));
 }
 function known(image) {
     if (image.packages === 0)
@@ -51,7 +51,7 @@ function all(overview, refresh) {
         known(image),
         image.accepted ? badge("accepted", "good") : badge("not accepted", "warn"),
         element("div", { class: "buttons left" }, image.accepted
-            ? element("a", { href: `#create/${image.image}`, class: "button" }, "Use it")
+            ? element("a", { href: `#adapt/${image.image}`, class: "button" }, "Use it")
             : button("Look and accept", change("acceptImage", image, "Accept an image")), button("Remove", change("removeImage", image, "Remove an image"), "danger")),
     ]);
     return section("Images on this server", element("p", { class: "quiet" }, "Nothing runs before somebody has looked at it and accepted it."), table(["Name", "Fetched", "Content", "", ""], rows, "No image has been fetched yet."));

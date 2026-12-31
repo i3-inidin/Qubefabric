@@ -5,7 +5,8 @@ import { button, element, field, section, table } from "./page.js";
 /** Characters that no program and no address misunderstands. */
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 const LENGTH = 32;
-function random() {
+/** A password that nobody can guess. */
+export function random() {
     // Numbers beyond the last complete round would make some letters more likely.
     const limit = 256 - (256 % LETTERS.length);
     let word = "";
