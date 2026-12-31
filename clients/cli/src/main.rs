@@ -3,6 +3,7 @@
 //! It needs no root rights and decides nothing: it shows what the server
 //! answers and passes on what the person confirms.
 
+mod alert;
 mod backup;
 mod command;
 mod cube;
@@ -129,6 +130,21 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
             },
         },
         Draft::RemoveSite(name) => Order::RemoveSite { name },
+        Draft::SetAlerts(receiver) => Order::SetAlerts {
+            password: if receiver.account.is_empty() {
+                String::new()
+            } else {
+                terminal::secret(&format!("Password of {}: ", receiver.account))?
+            },
+            address: receiver.address,
+            from: receiver.from,
+            to: receiver.to,
+            account: receiver.account,
+            certificate: match receiver.certificate {
+                Some(file) => read(&file, "certificate")?,
+                None => String::new(),
+            },
+        },
         Draft::SetKms([address, authority, key]) => Order::SetKms {
             address,
             authority: read(&authority, "certificate of the KMS")?,

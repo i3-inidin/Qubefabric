@@ -227,6 +227,25 @@ pub enum Order {
         /// Full path of an existing folder there.
         to: String,
     },
+    /// Decides who is told when something is wrong.
+    SetAlerts {
+        /// `https://` for a web address, `smtps://` or `smtp://` for a mail server.
+        address: String,
+        /// Address of the sender. For a web address it is empty like the next three.
+        from: String,
+        /// Addresses of those who get it, with commas between them.
+        to: String,
+        /// Name at the mail server, empty if it does not ask for one.
+        account: String,
+        /// Its password. **Secret.**
+        password: String,
+        /// Certificate of the other side in PEM form, empty if the system knows it.
+        certificate: String,
+    },
+    /// Tells nobody any more.
+    ClearAlerts,
+    /// Sends a message to see whether it arrives.
+    TestAlerts,
     /// Makes a backup every day from now on.
     SetBackup {
         /// Full path of an existing folder on another disk.

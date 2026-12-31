@@ -1,5 +1,6 @@
 // Decides which page is shown.
 import { accountPage, activeRoles } from "./account.js";
+import { alertsPage } from "./alerts.js";
 import { auditPage } from "./audit.js";
 import { backupsPage } from "./backups.js";
 import { connectionsPage } from "./connections.js";
@@ -20,6 +21,7 @@ const PAGES = [
     ["images", "Images"],
     ["storage", "Storage"],
     ["backups", "Backups"],
+    ["alerts", "Alerts"],
     ["updates", "Updates"],
     ["audit", "Audit"],
     ["account", "Account"],
@@ -85,6 +87,8 @@ async function content(page, detail, overview) {
             return storagePage(overview, refresh);
         case "backups":
             return backupsPage(overview, refresh);
+        case "alerts":
+            return alertsPage(overview, refresh);
         case "updates":
             return updatesPage(overview, refresh);
         case "audit":

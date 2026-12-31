@@ -152,6 +152,7 @@ impl<'a> Registry<'a> {
                 limit,
                 send: None,
                 authority: None,
+                user: None,
             };
             match send(&request, watch)? {
                 200 => return Ok(()),
@@ -190,6 +191,7 @@ impl<'a> Registry<'a> {
             limit: DOCUMENT_LIMIT,
             send: None,
             authority: None,
+            user: None,
         };
         let status = send(&request, |_| {})?;
         let data = fs::read(&to);

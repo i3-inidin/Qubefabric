@@ -19,7 +19,7 @@ use super::plan::{self, Last, Plan};
 use super::{JOB, State, restore};
 use crate::keys::trust;
 use crate::kms::{Vault, current};
-use crate::{secrets, sites};
+use crate::{secrets, sites, usage};
 
 const MIB: u64 = 1024 * 1024;
 /// The other disk never gets completely full.
@@ -173,7 +173,7 @@ fn back_up(progress: &mut Progress) -> Result<String, Failure> {
     let filled = volumes.map(|volume| volume.map.filled()).sum::<u64>();
     let has_kms = current()?.is_some();
     let about = About {
-        host: host(),
+        host: usage::host(),
         ended: now(),
         cubes: cubes.iter().map(|cube| cube.name.to_string()).collect(),
         filled_mib: filled.div_ceil(MIB),
@@ -301,9 +301,4 @@ fn tidy(place: &Place, name: &Name, server: &Id, kept: usize) -> Result<(), Fail
         sweep(&place.images(name), &images)?;
     }
     Ok(())
-}
-
-fn host() -> String {
-    let name = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
-    name.trim().to_owned()
 }

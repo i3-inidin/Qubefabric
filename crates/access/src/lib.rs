@@ -136,6 +136,10 @@ pub enum Action {
     DeleteVolume,
     /// Move the logs to another disk.
     MoveLogs,
+    /// Decide who is told when something is wrong.
+    SetAlerts,
+    /// Send them a test.
+    TestAlerts,
     /// Decide where backups go, and when.
     SetBackup,
     /// Make one now.
@@ -184,6 +188,8 @@ impl Action {
             | Self::RestartServer
             | Self::ContinueUpdate
             | Self::SetWindow
+            | Self::SetAlerts
+            | Self::TestAlerts
             | Self::SetBackup
             | Self::BackUp => (Role::Operation, false, false),
             Self::StopCube | Self::CancelUpdate | Self::CancelFetch | Self::CancelBackup => {
@@ -256,6 +262,8 @@ impl Action {
             Self::SetKms => "set-kms",
             Self::DeleteVolume => "delete-volume",
             Self::MoveLogs => "move-logs",
+            Self::SetAlerts => "set-alerts",
+            Self::TestAlerts => "test-alerts",
             Self::SetBackup => "set-backup",
             Self::BackUp => "back-up",
             Self::CancelBackup => "cancel-backup",
@@ -327,6 +335,8 @@ mod tests {
             Action::SetKms,
             Action::DeleteVolume,
             Action::MoveLogs,
+            Action::SetAlerts,
+            Action::TestAlerts,
             Action::SetBackup,
             Action::BackUp,
             Action::CancelBackup,

@@ -140,6 +140,7 @@ impl<'a> Line<'a> {
             limit: LIMIT,
             send: body.map(|file| (file, "application/jose+json")),
             authority: self.trusted.as_deref(),
+            user: None,
         };
         let status = send(&request, |_| {})?;
         let answer = Answer {

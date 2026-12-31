@@ -1,15 +1,20 @@
 //! Asks a web server. The connection is made by `curl`, a separate program, with
 //! the certificates of the system. It is always encrypted.
 
+mod mail;
+
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
+use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread::sleep;
 use std::time::Duration;
 
 use qf_types::{ErrorCode, Failure, OrFail};
+
+pub use mail::{Mail, mail};
 
 const WHAT: &str = "cannot run curl";
 const PAUSE: Duration = Duration::from_millis(500);
@@ -40,6 +45,8 @@ pub struct Request<'a> {
     pub send: Option<(&'a Path, &'a str)>,
     /// Only trusts the authority in this file. Otherwise those of the system.
     pub authority: Option<&'a Path>,
+    /// User number for curl, if it is not to be that of the caller.
+    pub user: Option<u32>,
 }
 
 /// Sends a request and returns the status of the answer. `watch` learns now and
@@ -94,8 +101,28 @@ pub fn send(request: &Request<'_>, watch: impl Fn(u64)) -> Result<u16, Failure> 
     if let Some(authority) = request.authority {
         curl.arg("--cacert").arg(authority);
     }
+    let status = run(curl, request.user, &settings, || {
+        watch(fs::metadata(request.to).map_or(0, |data| data.len()));
+    })?;
+    let status = status.trim().parse();
+    status.or_fail(ErrorCode::Unavailable, "status of the answer")
+}
+
+/// Runs curl to its end and returns what it says. `settings` come after the
+/// arguments, `look` is called now and then.
+fn run(
+    mut curl: Command,
+    user: Option<u32>,
+    settings: &str,
+    look: impl Fn(),
+) -> Result<String, Failure> {
+    if let Some(user) = user {
+        // Also takes away all further groups.
+        curl.uid(user).gid(user);
+    }
     let mut child = curl
         .env_clear()
+        .current_dir("/")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -110,7 +137,7 @@ pub fn send(request: &Request<'_>, watch: impl Fn(u64)) -> Result<u16, Failure> 
         .or_fail(ErrorCode::Unavailable, WHAT)?
         .is_none()
     {
-        watch(fs::metadata(request.to).map_or(0, |data| data.len()));
+        look();
         sleep(PAUSE);
     }
     let output = child
@@ -121,9 +148,7 @@ pub fn send(request: &Request<'_>, watch: impl Fn(u64)) -> Result<u16, Failure> 
         let reason = reason.trim().trim_start_matches("curl: ").to_owned();
         return Err(Failure::new(ErrorCode::Unavailable, reason));
     }
-    let status = String::from_utf8_lossy(&output.stdout);
-    let status = status.trim().parse();
-    status.or_fail(ErrorCode::Unavailable, "status of the answer")
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 /// The value of a header in the last answer.

@@ -63,6 +63,9 @@ if [ "$part" = updates ] || [ "$part" = all ]; then
     . "$here/library.sh"
     . "$here/updates.sh"
 fi
+if [ "$part" = alerts ] || [ "$part" = all ]; then
+    . "$here/alerts.sh"
+fi
 if [ "$part" = web ] || [ "$part" = all ]; then
     . "$here/web.sh"
 fi

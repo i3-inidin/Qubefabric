@@ -11,7 +11,7 @@ use crate::start::sibling;
 const WHAT: &str = "cannot run qf-runtime";
 
 /// What `qf-api` may ask for. Everything else the helper can do is internal.
-const ALLOWED: [&str; 64] = [
+const ALLOWED: [&str; 68] = [
     "check",
     "start",
     "stop",
@@ -45,6 +45,10 @@ const ALLOWED: [&str; 64] = [
     "site-certificate",
     "site-remove",
     "site-authority",
+    "alerts",
+    "alerts-set",
+    "alerts-off",
+    "alerts-test",
     "log-move",
     "kms",
     "kms-certificate",

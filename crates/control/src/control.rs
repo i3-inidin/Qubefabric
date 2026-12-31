@@ -170,6 +170,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
             Command::Volumes => self.look(&["volumes"]),
             Command::Secrets => self.look(&["secrets"]),
             Command::Images => self.look(&["images"]),
+            Command::Alerts => self.look(&["alerts"]),
             Command::Backups => self.look(&["backups"]),
             Command::BackupList => {
                 let data = self.data(&["backups", "data"])?;

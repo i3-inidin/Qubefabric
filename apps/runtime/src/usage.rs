@@ -188,6 +188,21 @@ pub fn server() -> Value {
     })
 }
 
+/// The disk of the server: how much of it is used in percent, and how many MiB are
+/// free.
+pub fn disk() -> Option<(u64, u64)> {
+    let disk = statvfs(DATA).ok()?;
+    let used = disk.f_blocks.saturating_sub(disk.f_bfree);
+    // What only root may use counts as used, as other programs show it.
+    let percent = (used * 100).checked_div(used + disk.f_bavail)?;
+    Some((percent, disk.f_bavail.saturating_mul(disk.f_frsize) / MIB))
+}
+
+/// Name of the server in its network.
+pub fn host() -> String {
+    line("/proc/sys/kernel/hostname").unwrap_or_default()
+}
+
 /// Name of the folder that the programs of this version are in.
 fn version() -> Option<String> {
     let program = std::env::current_exe().ok()?;

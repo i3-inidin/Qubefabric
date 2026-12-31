@@ -550,6 +550,7 @@ dependencies = [
  "qf-capability",
  "qf-chip",
  "qf-crypto",
+ "qf-curl",
  "qf-identity",
  "qf-kms",
  "qf-login",

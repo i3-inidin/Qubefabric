@@ -1,0 +1,87 @@
+//! Everything that somebody should hear of.
+
+use std::collections::BTreeMap;
+
+use qf_quorum::read;
+use qf_runtime::{Cube, Level, Room, State, gateway_problem, halted, has_gateway, status};
+use qf_types::now;
+
+use crate::{backup, logs, sites, usage};
+
+/// A Cube that runs for so many seconds has started well.
+const STEADY: u64 = 30;
+/// Part of the disk that is used, in percent.
+const FULL: u64 = 90;
+
+/// What was seen before.
+#[derive(Default)]
+pub(super) struct Watch {
+    gateway_was_there: bool,
+}
+
+impl Watch {
+    /// What is wrong right now, with a name for each.
+    pub(super) fn look(&mut self) -> BTreeMap<String, String> {
+        let mut all = BTreeMap::new();
+        if let Some(reason) = halted() {
+            all.insert("halted".to_owned(), format!("No Cube runs: {reason}"));
+        } else {
+            for cube in Cube::all().unwrap_or_default() {
+                if let Some(text) = cube_down(&cube) {
+                    all.insert(format!("cube {}", cube.name()), text);
+                }
+            }
+        }
+        match Room::of(&logs::Disk, now()) {
+            Ok(room) if matches!(room.level(), Level::Fine) => {}
+            Ok(room) => {
+                let text = format!("The disk with the logs fills up, {}", room.describe());
+                all.insert("logs".to_owned(), text);
+            }
+            Err(failure) => {
+                all.insert("logs".to_owned(), format!("The logs: {failure}"));
+            }
+        }
+        if let Some((used, free)) = usage::disk()
+            && used >= FULL
+        {
+            let text = format!("The disk of the server is {used} % full, {free} MiB are free");
+            all.insert("disk".to_owned(), text);
+        }
+        if let Ok(Some(text)) = backup::warning() {
+            all.insert("backup".to_owned(), format!("Backups: {text}"));
+        }
+        for (name, text) in read().map(|state| sites::concerns(&state)).unwrap_or_default() {
+            all.insert(format!("website {name}"), format!("Website {name}: {text}"));
+        }
+        self.gateway_was_there |= has_gateway();
+        if let Some(problem) = gateway_problem() {
+            all.insert("gateway".to_owned(), format!("Internet: {problem}"));
+        } else if self.gateway_was_there && !has_gateway() {
+            let text = "The gateway is not running. Nobody gets in or out";
+            all.insert("gateway".to_owned(), text.to_owned());
+        }
+        all
+    }
+}
+
+/// Why a Cube is not running although it is supposed to.
+fn cube_down(cube: &Cube) -> Option<String> {
+    if !cube.is_wanted() {
+        return None;
+    }
+    let name = cube.name();
+    let report = match status(cube) {
+        Ok(report) => report,
+        Err(failure) => return Some(format!("Cube {name}: {failure}")),
+    };
+    let reason = match report.state {
+        State::Running { seconds, .. } if seconds >= STEADY => return None,
+        // One that ends again and again is always just starting.
+        State::Running { .. } | State::Starting | State::Ending => None,
+        State::Ended(end) => Some(end.to_string()),
+    };
+    let reason = report.waiting.or(reason);
+    let reason = reason.unwrap_or_else(|| "it does not get beyond its start".to_owned());
+    Some(format!("Cube {name} is not running: {reason}"))
+}

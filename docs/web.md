@@ -111,6 +111,11 @@ never shown again.
 On the page **Backups** you decide once where they go and when. The same page brings a
 Cube back, or everything that is missing. More about it: [backups](backup.md).
 
+## Alerts
+
+On the page **Alerts** you decide who gets a mail or a message when something is wrong.
+More about it: [alerts](alerts.md).
+
 ## What is going on
 
 | Page | What it shows |

@@ -379,22 +379,36 @@ pub fn list() -> Result<String, Failure> {
     Ok(format!("{}{}", lines.join("\n"), receiver()))
 }
 
+/// What is wrong with websites: the name of each, and what a person has to know.
+pub fn concerns(state: &State) -> Vec<(String, String)> {
+    let sites = state.sites.iter();
+    let names = sites.map(|site| &site.name).filter(|name| is_concern(name));
+    names
+        .map(|name| (name.clone(), validity(name)))
+        .collect()
+}
+
+fn is_concern(name: &str) -> bool {
+    if problem(name).is_some() {
+        return true;
+    }
+    if load(name).is_ok_and(|stored| stored.automatic) {
+        return certificates::trouble(name).is_some();
+    }
+    !days_left(name).is_ok_and(|days| days > SOON)
+}
+
 /// Warnings for everybody who looks at the server.
 pub fn warnings(state: &State) -> Vec<String> {
-    let warning = |site: &Site| {
-        let name = &site.name;
-        let days = days_left(name);
-        let (needs, advice) = if load(name).is_ok_and(|stored| stored.automatic) {
-            let trouble = certificates::trouble(name).is_some();
-            (trouble, "Try again: qf site certificate {} --automatic")
-        } else {
-            let advice = "Replace it: qf site certificate {} --certificate <file> --key <file>";
-            (!days.is_ok_and(|days| days > SOON), advice)
-        };
-        (needs || problem(name).is_some()).then(|| {
-            let advice = advice.replace("{}", name);
-            format!("WARNING   {name}: {}\n          {advice}", validity(name))
+    let concerns = concerns(state).into_iter();
+    concerns
+        .map(|(name, text)| {
+            let advice = if load(&name).is_ok_and(|stored| stored.automatic) {
+                format!("Try again: qf site certificate {name} --automatic")
+            } else {
+                format!("Replace it: qf site certificate {name} --certificate <file> --key <file>")
+            };
+            format!("WARNING   {name}: {text}\n          {advice}")
         })
-    };
-    state.sites.iter().filter_map(warning).collect()
+        .collect()
 }

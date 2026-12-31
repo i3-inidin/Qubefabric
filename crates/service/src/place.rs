@@ -28,6 +28,8 @@ pub const ENDPOINTS: u32 = FIRST_ENDPOINT - 1;
 pub const IMAGES: u32 = FIRST_ENDPOINT - 2;
 /// User and group of the program that fetches certificates.
 pub const CERTIFICATES: u32 = FIRST_ENDPOINT - 3;
+/// User and group for sending alerts.
+pub const ALERTS: u32 = FIRST_ENDPOINT - 4;
 
 /// User number of the gateway to the internet. For others it is an endpoint.
 pub const GATEWAY: u32 = FIRST_ENDPOINT + CUBE_LIMIT;
@@ -174,7 +176,7 @@ mod tests {
         }
         for service in Service::STARTED {
             assert!(!is_endpoint(service.user()) && service.user() != ENDPOINTS);
-            assert!(service.user() < CERTIFICATES);
+            assert!(service.user() < ALERTS);
         }
     }
 }

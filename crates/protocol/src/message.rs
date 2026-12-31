@@ -163,6 +163,8 @@ pub enum Command {
     Secrets,
     /// Lists the images that the server has fetched.
     Images,
+    /// Shows who is told when something is wrong, and what is.
+    Alerts,
     /// Shows when backups are made, and lists them.
     Backups,
     /// The same list as data.

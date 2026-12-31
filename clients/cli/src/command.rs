@@ -2,6 +2,7 @@
 
 use qf_protocol::{Command, Order};
 
+use crate::alert::{Receiver, alert};
 use crate::backup::backup;
 use crate::cube::cube;
 use crate::help::HELP;
@@ -120,6 +121,8 @@ pub enum Draft {
     SetAuthority(String, Option<String>),
     /// End a website.
     RemoveSite(String),
+    /// Decide who is told when something is wrong.
+    SetAlerts(Receiver),
     /// Connect the server to a KMS: address, file with its certificate, key.
     SetKms([String; 3]),
     /// Delete a volume.
@@ -192,6 +195,7 @@ pub fn decide(arguments: &[String]) -> Action {
         ["update", rest @ ..] => update(rest),
         ["window", rest @ ..] => window(rest),
         ["backup", rest @ ..] => backup(rest),
+        ["alert", rest @ ..] => alert(rest),
         ["order", name] => Action::Ask(Command::Order {
             order: (*name).to_owned(),
         }),
@@ -320,6 +324,7 @@ mod tests {
             "volume list",
             "secret list",
             "backup list",
+            "alert list",
             "cube log web --find error --last 5",
         ] {
             assert!(matches!(run(line), Action::Ask(_)), "{line}");
@@ -349,6 +354,10 @@ mod tests {
             "backup set /srv/backup",
             "backup set /srv/backup --at 02:30 --keep 14",
             "backup off",
+            "alert set https://hooks.example.org/one",
+            "alert set smtps://mail.example.org --from a@example.org --to b@example.org --account a",
+            "alert off",
+            "alert test",
             "backup now",
             "backup cancel",
             "backup restore one/1",

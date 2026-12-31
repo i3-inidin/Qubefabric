@@ -152,10 +152,19 @@ export interface Overview {
     accounts: { name: string; roles: string[] }[];
     kms: { address: string; key: string } | null;
     backup: Backup;
+    alerts: Alerts;
     updates: Update[];
     window: { times: string; ask: boolean } | null;
     logs: { folder: string; level: "fine" | "early" | "urgent" | "full"; detail: string };
   };
+}
+
+/** Who is told when something is wrong. */
+export interface Alerts {
+  target: { about: string; mail: boolean } | null;
+  sent: number | null;
+  /** Why the latest message could not be sent. */
+  failure: string | null;
 }
 
 /** When backups are made, and how the latest one went. */

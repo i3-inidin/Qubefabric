@@ -37,6 +37,7 @@ Look, always possible:
   qf volume list                  list the volumes of all Cubes
   qf secret list                  list the names of all secrets
   qf backup list                  show when backups are made, and list them
+  qf alert list                   show who is told when something is wrong
   qf order <name>                 show what became of an order
   qf audit [--last <number>]      show who did what, 20 entries without a number
 
@@ -84,6 +85,13 @@ Change, after a preview and your confirmation:
   qf backup restore <backup> [--cube <name>]
                                   bring a Cube back, or everything that is missing
                                   here, role data-deletion
+  qf alert set <https://...>      tell this web address when something is wrong,
+                                  role operation
+  qf alert set <smtps://...> --from <address> --to <address,address>
+           [--account <name>]     the same by mail, role operation
+  qf alert test                   send a message to see whether it arrives,
+                                  role operation
+  qf alert off                    tell nobody any more, role operation
   qf image fetch <name> [--account <name> --secret <secret>] [--offline]
                                   fetch an image, for example
                                   docker.io/library/nginx:1.29, and look at what

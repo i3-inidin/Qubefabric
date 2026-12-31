@@ -59,6 +59,34 @@ impl<'a> Checked<'a> {
                 order.input = certificate.as_bytes().into();
                 Ok(order)
             }
+            Order::SetAlerts {
+                address,
+                from,
+                to,
+                account,
+                password,
+                certificate,
+            } => {
+                let fields = json!({
+                    "address": address,
+                    "from": from,
+                    "to": to,
+                    "account": account,
+                    "password": password,
+                    "certificate": certificate,
+                });
+                let mut order = Self::plain(Action::SetAlerts, "alerts", vec!["alerts-set"]);
+                order.input = fields.to_string().into_bytes().into();
+                Ok(order)
+            }
+            Order::ClearAlerts => {
+                let words = vec!["alerts-off"];
+                Ok(Self::plain(Action::SetAlerts, "alerts", words))
+            }
+            Order::TestAlerts => {
+                let words = vec!["alerts-test"];
+                Ok(Self::plain(Action::TestAlerts, "alerts", words))
+            }
             Order::SetBackup { folder, time, kept } => {
                 let words = vec!["backup-set", folder, time, kept];
                 Ok(Self::plain(Action::SetBackup, "backup", words))

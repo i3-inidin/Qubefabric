@@ -6,6 +6,7 @@
 
 mod accounts;
 mod admission;
+mod alerts;
 mod backup;
 mod certificates;
 mod connections;
@@ -109,6 +110,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
         ] => server(),
         ["site-add" | "site-certificate" | "site-remove", ..] => server(),
         ["site-authority", _] => certificates::revision(),
+        ["alerts-set" | "alerts-off" | "alerts-test"] => alerts::revision(),
         [
             "account-add" | "account-roles" | "account-key" | "account-remove" | "passkey-invite"
             | "passkey-remove",
@@ -171,6 +173,8 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         }
         ["site-remove", name] => sites::preview_remove(&Site::name(name)?),
         ["site-authority", address] => certificates::preview(address, &input()?),
+        ["alerts-set"] => alerts::check(words, &input()?),
+        ["alerts-off" | "alerts-test"] => alerts::check(words, &[]),
         ["account-add", name] => accounts::preview_add(name, &input()?),
         ["account-roles", name] => accounts::preview_roles(name, &input()?),
         ["account-key", name] => accounts::preview_key(name, &input()?),
@@ -224,6 +228,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
             std::thread::spawn(usage::keep);
             std::thread::spawn(backup::keep);
             std::thread::spawn(certificates::keep);
+            std::thread::spawn(alerts::keep);
             watch(Arc::new(logs::Disk)).map(|()| ExitCode::SUCCESS)
         }
         ["resume", name] => {
@@ -282,6 +287,8 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["site-remove", name] => say(&sites::remove(&Site::name(name)?)?),
         ["site-authority", address] => say(&certificates::set(address, &input()?)?),
         ["sites"] => say(&sites::list()?),
+        ["alerts-set"] => say(&alerts::run(words, &input()?)?),
+        ["alerts" | "alerts-off" | "alerts-test"] => say(&alerts::run(words, &[])?),
         ["sites-anew"] => sites::prepare(&Id::ingress()).map(|()| ExitCode::SUCCESS),
         ["internet"] => say(&internet::list()?),
         ["kms-set"] => say(&kms::set(&kms::parse(&input()?)?)?),
