@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use flate2::read::MultiGzDecoder;
 use qf_types::{Digest, ErrorCode, Failure, OrFail, quoted};
+use serde::de::IgnoredAny;
 
 use crate::acceptance::is_plain;
 use crate::checked::{Checked, LayerReader};
@@ -34,6 +35,10 @@ pub struct Defaults {
     pub directory: String,
     /// Signal that asks the program to stop, for example `SIGQUIT`.
     pub stop_signal: Option<String>,
+    /// Folders in which it wants to store something. Only a hint for people.
+    pub folders: Vec<String>,
+    /// Where it can be reached, for example `8080/tcp`. Only a hint as well.
+    pub ports: Vec<String>,
 }
 
 /// An image whose documents have been verified.
@@ -131,6 +136,8 @@ impl Image {
                 command,
                 directory: process.working_dir.unwrap_or_default(),
                 stop_signal: process.stop_signal.filter(|name| !name.is_empty()),
+                folders: names(process.volumes),
+                ports: names(process.exposed_ports),
             },
             claims,
             layers,
@@ -181,6 +188,12 @@ impl Image {
             Ok(LayerReader(Box::new(checked)))
         })
     }
+}
+
+/// Documents write lists of names as objects without any content.
+fn names(all: Option<BTreeMap<String, IgnoredAny>>) -> Vec<String> {
+    let names = all.unwrap_or_default().into_keys();
+    names.filter(|name| is_plain(name)).collect()
 }
 
 fn layer(descriptor: &Descriptor, unpacked: &str) -> Result<Layer, Failure> {

@@ -15,13 +15,14 @@ pub const MARK: &str = "/opt/qubefabric-prototype/installed-by-qf-setup";
 pub const GROUPS: &str = "/sys/fs/cgroup/qubefabric-prototype";
 
 /// Every program of the server.
-pub const NAMES: [&str; 13] = [
+pub const NAMES: [&str; 14] = [
     "qf",
     "qf-api",
     "qf-audit",
     "qf-endpoint",
     "qf-gateway",
     "qf-host",
+    "qf-images",
     "qf-issuer",
     "qf-keys",
     "qf-local",

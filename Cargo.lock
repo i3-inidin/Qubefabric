@@ -398,6 +398,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "qf-images"
+version = "0.0.1"
+dependencies = [
+ "qf-crypto",
+ "qf-supply",
+ "qf-types",
+ "qf-weakness",
+ "rustix",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "qf-issuer-app"
 version = "0.0.1"
 dependencies = [
@@ -511,6 +524,7 @@ dependencies = [
  "qf-supply",
  "qf-types",
  "qf-volume",
+ "rustix",
  "serde",
  "serde_json",
 ]
@@ -549,7 +563,7 @@ dependencies = [
  "qf-crypto",
  "qf-supply",
  "qf-types",
- "serde_json",
+ "qf-weakness",
 ]
 
 [[package]]
@@ -592,6 +606,15 @@ dependencies = [
  "qf-crypto",
  "qf-protocol",
  "qf-service",
+ "qf-types",
+ "serde_json",
+]
+
+[[package]]
+name = "qf-weakness"
+version = "0.0.1"
+dependencies = [
+ "qf-supply",
  "qf-types",
  "serde_json",
 ]

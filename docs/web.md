@@ -66,6 +66,19 @@ sign in. They create their key themselves with `qf account key <file>` and only
 hand over the public part. This is always optional. Whoever removes accounts can
 never remove the last one that decides about accounts.
 
+## Images
+
+A Cube needs an image. On the page **Images** you give its name, for example
+`docker.io/library/nginx:1.29`. The server fetches it, lists its packages and asks for
+their known weaknesses. **Look and accept** shows all of that. Only when you have
+confirmed it with your passkey may the image run. **Use it** leads to a new Cube.
+
+For a new version of a Cube, fetch and accept the new image, press **Change** on the
+page of the Cube and choose it there. For images that are not public, store the
+password of your account at the registry under **Storage** first.
+
+More about it is explained in [trust](trust.md#images-that-the-server-fetches).
+
 ## Working with a Cube
 
 | Button | What it does |
@@ -75,8 +88,10 @@ never remove the last one that decides about accounts.
 | Change | Opens its settings as a form. Another image can be chosen there as well |
 | Delete | Deletes a stopped Cube with its volumes and everything permitted to it |
 
-Passwords are stored under **Storage and keys**, or while a Cube is described. They are
+Passwords are stored under **Storage**, or while a Cube is described. They are
 never shown again.
+
+Pages renew themselves every few seconds, unless you are filling something in.
 
 ## Limits
 

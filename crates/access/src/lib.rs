@@ -80,6 +80,14 @@ pub enum Action {
     SetSecret,
     /// Delete one.
     RemoveSecret,
+    /// Fetch an image from a registry.
+    FetchImage,
+    /// End that.
+    CancelFetch,
+    /// Let a fetched image run.
+    AcceptImage,
+    /// Remove a fetched image.
+    RemoveImage,
     /// Ask a Cube to stop.
     StopCube,
     /// End a Cube that does not stop in time.
@@ -155,14 +163,18 @@ impl Action {
         let (role, fresh_proof, protective) = match self {
             Self::StartCube
             | Self::SetSecret
+            | Self::FetchImage
+            | Self::RemoveImage
             | Self::UpdateCube
             | Self::RevertCube
             | Self::RestartServer
             | Self::ContinueUpdate
             | Self::SetWindow => (Role::Operation, false, false),
-            Self::StopCube | Self::CancelUpdate => (Role::Operation, false, true),
+            Self::StopCube | Self::CancelUpdate | Self::CancelFetch => {
+                (Role::Operation, false, true)
+            }
             Self::ForceEnd | Self::ForceUpdate => (Role::ForcedEnd, true, false),
-            Self::TrustKey => (Role::ImageTrust, true, false),
+            Self::TrustKey | Self::AcceptImage => (Role::ImageTrust, true, false),
             Self::DistrustKey => (Role::ImageTrust, false, true),
             Self::Allow => (Role::Connections, true, false),
             Self::Withdraw => (Role::Connections, false, true),
@@ -196,6 +208,10 @@ impl Action {
             Self::RemoveCube => "remove-cube",
             Self::SetSecret => "set-secret",
             Self::RemoveSecret => "remove-secret",
+            Self::FetchImage => "fetch-image",
+            Self::CancelFetch => "cancel-fetch",
+            Self::AcceptImage => "accept-image",
+            Self::RemoveImage => "remove-image",
             Self::StopCube => "stop-cube",
             Self::ForceEnd => "force-end",
             Self::UpdateCube => "update-cube",
@@ -256,6 +272,10 @@ mod tests {
             Action::RemoveCube,
             Action::SetSecret,
             Action::RemoveSecret,
+            Action::FetchImage,
+            Action::CancelFetch,
+            Action::AcceptImage,
+            Action::RemoveImage,
             Action::StopCube,
             Action::ForceEnd,
             Action::UpdateCube,

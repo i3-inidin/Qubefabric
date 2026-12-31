@@ -175,10 +175,7 @@ fn mounts(plan: &Plan<'_>) -> Vec<Value> {
         })
     }));
     // Last, so that nothing else can cover them.
-    let folders = [
-        (PLACE, plan.settings),
-        (given::PLACE, plan.secrets_folder),
-    ];
+    let folders = [(PLACE, plan.settings), (given::PLACE, plan.secrets_folder)];
     mounts.extend(folders.into_iter().filter_map(|(place, folder)| {
         Some(json!({
             "destination": place, "type": "bind", "source": folder?,

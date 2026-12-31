@@ -154,6 +154,8 @@ pub enum Command {
     Volumes,
     /// Lists the names of all secrets.
     Secrets,
+    /// Lists the images that the server has fetched.
+    Images,
     /// Lists updates that are not over, and the maintenance window.
     Updates,
     /// Shows how the server itself is doing.

@@ -10,6 +10,7 @@ kept_apart() { ! grep -rqF --exclude="output*.log" "$1" "$data" "$audit"; }
 
 echo "Variables and secrets"
 for role in operation connections data-deletion; do qf role activate "$role" >/dev/null; done
+accept box "$work/operator.pem" --offline >/dev/null
 manifest box "$(jq -n '["/bin/sh", "-c", "trap \"exit 0\" TERM
     echo \"mode is $MODE, variable is $PASSWORD, file is $(cat /run/secrets/password)\"
     while :; do sleep 1; done"]')"

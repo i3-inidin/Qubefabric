@@ -24,6 +24,10 @@ const ROUNDS: usize = 100;
 const OUTDATED: (&str, &str) = ("openssl", "1.0.0-r0");
 
 /// Looks for known weaknesses of everything in the image.
+///
+/// # Errors
+///
+/// Fails if the database does not answer or cannot be understood.
 pub fn look_up(contents: &Contents) -> Result<Weaknesses, Failure> {
     look_up_with(contents, ask)
 }
@@ -134,7 +138,7 @@ fn misunderstood(why: &str) -> Failure {
 }
 
 fn ask(question: &Value) -> Result<Value, Failure> {
-    let what = "cannot ask for known weaknesses. To accept the image without that, add --offline";
+    let what = "cannot ask for known weaknesses";
     let mut child = Command::new("/usr/bin/curl")
         .args(["--proto", "=https", "--fail", "--silent", "--show-error"])
         .args(["--max-time", "60", "--retry", "2"])

@@ -11,7 +11,11 @@ use crate::{connections, internet, ports, sites, volumes};
 pub fn revision(cube: &Cube) -> Result<String, Failure> {
     let volumes = Volume::of(cube.name())?;
     let volumes: Vec<&str> = volumes.iter().map(Volume::id).collect();
-    Ok(format!("{} {}", qf_runtime::revision(cube)?, volumes.join(" ")))
+    Ok(format!(
+        "{} {}",
+        qf_runtime::revision(cube)?,
+        volumes.join(" ")
+    ))
 }
 
 /// Says what would be lost.

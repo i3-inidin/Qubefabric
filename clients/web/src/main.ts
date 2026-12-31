@@ -6,6 +6,7 @@ import { connectionsPage } from "./connections.js";
 import { formPage } from "./create.js";
 import { cubePage } from "./cube.js";
 import { forget, invitationPage, restore, signInPage } from "./enter.js";
+import { imagesPage } from "./images.js";
 import { internetPage } from "./internet.js";
 import { overviewPage } from "./overview.js";
 import { button, element, informWith, notice, tell } from "./page.js";
@@ -17,13 +18,16 @@ const PAGES: [string, string][] = [
   ["", "Cubes"],
   ["connections", "Connections"],
   ["internet", "Internet"],
-  ["storage", "Storage and keys"],
+  ["images", "Images"],
+  ["storage", "Storage"],
   ["updates", "Updates"],
   ["audit", "Audit"],
   ["account", "Account"],
 ];
-/** The first page looks again by itself after so many milliseconds. */
+/** Pages look again by themselves after so many milliseconds. */
 const INTERVAL = 5000;
+/** Except for these. */
+const CALM = ["create", "change", "audit"];
 
 let shown = 0;
 let earlier = "";
@@ -81,10 +85,14 @@ async function content(page: string, detail: string, overview: Overview): Promis
     case "cube":
       return cubePage(detail, overview, refresh);
     case "create":
-    case "change":
-      return formPage(detail, overview, (cube) => {
+    case "change": {
+      const preset = page === "create" ? { image: detail } : { cube: detail };
+      return formPage(preset, overview, (cube) => {
         location.hash = `cube/${cube}`;
       });
+    }
+    case "images":
+      return imagesPage(overview, refresh);
     case "connections":
       return connectionsPage(overview, refresh);
     case "internet":
@@ -115,7 +123,7 @@ async function show(): Promise<void> {
     frame(page, overview.me.account, parts);
     if (earlier !== location.hash) scrollTo(0, 0);
     earlier = location.hash;
-    if (page === "") setTimeout(() => void again(mine), INTERVAL);
+    if (!CALM.includes(page)) setTimeout(() => void again(mine), INTERVAL);
   } catch (error) {
     if (mine !== shown) return;
     if (error instanceof SignedOut) return tell(error);
@@ -124,13 +132,30 @@ async function show(): Promise<void> {
   }
 }
 
+/** Whether somebody is doing something that a new page would undo. */
+function busy(): boolean {
+  if (document.hidden || document.querySelector("dialog, details[open]")) return true;
+  const here = document.activeElement;
+  if (here?.matches("input, textarea, select, pre") || !getSelection()?.isCollapsed) return true;
+  const texts = [...document.querySelectorAll<HTMLInputElement>("input, textarea")];
+  return texts.some(
+    (one) => one.value !== one.defaultValue || one.checked !== one.defaultChecked,
+  );
+}
+
 async function again(mine: number): Promise<void> {
   if (mine !== shown) return;
-  if (document.hidden || document.querySelector("dialog")) {
+  if (busy()) {
     setTimeout(() => void again(mine), INTERVAL);
     return;
   }
+  // Whoever uses the keyboard stays where they were.
+  const places = () => [...document.querySelectorAll<HTMLElement>("a, button, summary")];
+  const before = places();
+  const place = before.findIndex((one) => one === document.activeElement);
   await show();
+  const after = places();
+  if (place >= 0 && after.length === before.length) after[place]?.focus();
 }
 
 informWith((error) => {

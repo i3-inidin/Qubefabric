@@ -21,6 +21,8 @@ Look, always possible:
   qf cube log <name> [--last <number>]
                                   show what the Cube has written, 100 lines
                                   without a number
+  qf image list                   list the images this server has fetched, and how
+                                  far it is with the next one
   qf image trusted                list the accepted image keys
   qf connection list              show which Cubes may reach each other
   qf connection log <name>        show which connections of a Cube were opened,
@@ -70,6 +72,13 @@ Change, after a preview and your confirmation:
                                   after that, unless you want to be asked,
                                   role operation
   qf window clear                 let them begin at any time, role operation
+  qf image fetch <name> [--account <name> --secret <secret>] [--offline]
+                                  fetch an image, for example
+                                  docker.io/library/nginx:1.29, and look at what
+                                  is in it, role operation
+  qf image cancel                 end that, role operation
+  qf image accept <digest>        let a fetched image run here, role image-trust
+  qf image remove <digest>        remove a fetched image, role operation
   qf image trust <public key>     accept images signed with this key,
                                   role image-trust
   qf image distrust <key name>    no longer accept them, role image-trust

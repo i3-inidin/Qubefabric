@@ -50,7 +50,7 @@ Packages for Windows appear in `Cargo.lock` but are never built.
 | `setpriv` (util-linux) | GPL-2.0-or-later | Starts the gateway to the internet with the single right to open low ports. Taken from the distribution, called as a program. |
 | `cryptsetup` | GPL-2.0-or-later WITH cryptsetup-OpenSSL-exception | Encrypts volumes. Taken from the distribution, called as a program. |
 | `mkfs.ext4` (e2fsprogs) | GPL-2.0-only | Creates the file system of a volume. Taken from the distribution, called as a program. |
-| `curl` | curl | Asks osv.dev for known weaknesses when an image is accepted. Taken from the distribution, only needed there. |
+| `curl` | curl | Fetches images and asks osv.dev for known weaknesses. Taken from the distribution, called as a program. |
 
 ## For tests only
 

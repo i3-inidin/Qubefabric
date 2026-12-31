@@ -25,6 +25,8 @@ pub fn describe(folder: &str) -> Result<String, Failure> {
         "about": approval.acceptance().to_string(),
         "command": defaults.command,
         "user": defaults.user,
+        "folders": defaults.folders,
+        "ports": defaults.ports,
     })
     .to_string())
 }

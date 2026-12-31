@@ -8,17 +8,20 @@ mod accounts;
 mod admission;
 mod connections;
 mod envoy;
+mod fetch;
 mod hidden;
 mod image;
 mod internet;
 mod keys;
 mod kms;
+mod library;
 mod logs;
 mod overview;
 mod ports;
 mod removal;
 mod secrets;
 mod server;
+mod signer;
 mod sites;
 mod tell;
 mod updates;
@@ -80,8 +83,17 @@ fn base(words: &[&str]) -> Result<String, Failure> {
     match words {
         ["start", name, ..] => Ok(format!("{} {}", server()?, revision(&cube(name)?)?)),
         ["stop" | "force-end", name] => revision(&cube(name)?),
-        ["cube-remove", name] => Ok(format!("{} {}", server()?, removal::revision(&cube(name)?)?)),
+        ["cube-remove", name] => Ok(format!(
+            "{} {}",
+            server()?,
+            removal::revision(&cube(name)?)?
+        )),
         ["secret-set" | "secret-remove", name] => secrets::revision(name),
+        ["image-fetch", _] => Ok("fetch".to_owned()),
+        ["image-cancel"] => Ok(fetch::revision()),
+        ["image-accept" | "image-remove", image] => {
+            Ok(format!("{} {}", server()?, library::revision(image)?))
+        }
         ["kms-set"] => kms::revision(),
         ["log-move", _] => logs::revision(),
         ["volume-delete", cube, name] => volumes::revision(cube, name),
@@ -117,6 +129,10 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["cube-remove", name] => removal::preview(&cube(name)?),
         ["secret-set", name] => secrets::preview_set(name, &input()?),
         ["secret-remove", name] => secrets::preview_remove(name),
+        ["image-fetch", name] => fetch::preview(name, &input()?),
+        ["image-cancel"] => fetch::preview_cancel(),
+        ["image-accept", image] => library::preview_accept(image),
+        ["image-remove", image] => library::preview_remove(image),
         ["kms-set"] => kms::preview(&kms::parse(&input()?)?),
         ["log-move", to] => logs::preview(to),
         ["volume-delete", cube, name] => volumes::preview_delete(cube, name),
@@ -171,6 +187,12 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["secret-set", name] => say(&secrets::set(name, &input()?)?),
         ["secret-remove", name] => say(&secrets::remove(name)?),
         ["secrets"] => say(&secrets::list()?),
+        ["images"] => say(&library::list()?),
+        ["image-fetch", name] => say(&fetch::begin(name, &input()?)?),
+        ["image-work", name] => fetch::work(name, &input()?).map(|()| ExitCode::SUCCESS),
+        ["image-cancel"] => say(&fetch::cancel()?),
+        ["image-accept", image] => say(&library::accept(image)?),
+        ["image-remove", image] => say(&library::remove(image)?),
         ["output", name, last] => {
             let last = last
                 .parse()

@@ -39,6 +39,29 @@ pub enum Order {
         /// Its name.
         name: String,
     },
+    /// Fetches an image from a registry and examines it.
+    FetchImage {
+        /// Its name, for example `docker.io/library/nginx:1.29`.
+        name: String,
+        /// Account at the registry. Empty if the image is public.
+        account: String,
+        /// Name of the secret with its password.
+        secret: String,
+        /// Do not ask for known weaknesses.
+        offline: bool,
+    },
+    /// Ends the fetch that is under way.
+    CancelFetch,
+    /// Lets a fetched image run here.
+    AcceptImage {
+        /// Its digest.
+        image: String,
+    },
+    /// Removes a fetched image.
+    RemoveImage {
+        /// Its digest.
+        image: String,
+    },
     /// Asks a Cube to stop.
     StopCube {
         /// Name of the Cube.

@@ -3,13 +3,13 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use qf_crypto::{Purpose, SigningKey, digest};
+use qf_crypto::{SigningKey, digest};
 use qf_types::{Digest, ErrorCode, Failure, OrFail};
 
 use crate::acceptance::{Acceptance, Weaknesses};
 use crate::components::{Collector, Contents};
-use crate::image::Image;
-use crate::places::Places;
+use crate::found::{Found, store};
+use crate::image::{Defaults, Image};
 use crate::trust::Approval;
 
 /// An image of which every byte has been read and checked.
@@ -19,6 +19,8 @@ pub struct Inspected {
     digest: Digest,
     claims: BTreeMap<String, String>,
     contents: Contents,
+    defaults: Defaults,
+    size: u64,
 }
 
 /// Reads the only image in a folder completely.
@@ -37,6 +39,8 @@ pub fn inspect(images: &Path) -> Result<Inspected, Failure> {
         digest: *image.digest(),
         claims: image.claims().clone(),
         contents: collector.contents(),
+        defaults: image.defaults().clone(),
+        size: image.parts().filter_map(|(_, size)| size).sum(),
     })
 }
 
@@ -76,13 +80,25 @@ impl Inspected {
     ///
     /// Fails if it cannot be stored.
     pub fn sign(&self, acceptance: Acceptance, key: &SigningKey) -> Result<Approval, Failure> {
-        let signer = key.public()?.fingerprint();
-        let places = Places::new(&self.images, &self.digest, &signer);
-        let document = serde_json::to_vec_pretty(&acceptance);
-        let document = document.or_fail(ErrorCode::Invalid, "acceptance")?;
-        let signature = key.sign(Purpose::ImageApproval, &document)?;
         let list = self.contents.to_list(&self.digest)?;
-        places.store(&list, &document, &signature)?;
-        Ok(Approval::new(self.digest, signer, acceptance))
+        store(&self.images, &self.digest, acceptance, &list, key)
+    }
+
+    /// Everything about the image, for somebody who decides later.
+    ///
+    /// # Errors
+    ///
+    /// Fails like [`accept`](Self::accept).
+    pub fn found(&self, source: &str, weaknesses: Weaknesses) -> Result<Found, Failure> {
+        let list = String::from_utf8(self.contents.to_list(&self.digest)?);
+        Ok(Found {
+            acceptance: self.accept(source, weaknesses)?,
+            list: list.or_fail(ErrorCode::Invalid, "list of packages")?,
+            command: self.defaults.command.clone(),
+            user: self.defaults.user.clone(),
+            folders: self.defaults.folders.clone(),
+            ports: self.defaults.ports.clone(),
+            size: self.size,
+        })
     }
 }

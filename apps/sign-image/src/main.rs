@@ -6,9 +6,6 @@
 //! It needs no root rights and no server. It is best used on a computer that
 //! runs no Cubes, because whoever has the key decides what may run.
 
-mod weakness;
-
-use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
@@ -16,7 +13,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use qf_crypto::SigningKey;
-use qf_supply::{Acceptance, Weaknesses, inspect};
+use qf_supply::{Weaknesses, inspect};
 use qf_types::{ErrorCode, Failure, OrFail, printable};
 
 /// Exit code that `qf` promises for functions that are still missing.
@@ -77,37 +74,26 @@ fn sign(images: &Path, file: &Path, source: &str, online: bool) -> Result<String
     let key = SigningKey::from_pem(&fs::read(file).or_fail(ErrorCode::Invalid, what)?)?;
     let image = inspect(images)?;
     let weaknesses = if online {
-        weakness::look_up(image.contents())?
+        qf_weakness::look_up(image.contents()).map_err(|failure| {
+            let text = format!("{failure}\nTo accept the image without that, add --offline");
+            Failure::new(failure.code(), text)
+        })?
     } else {
         let reason = "the operator chose --offline".to_owned();
         Weaknesses::NotChecked { reason }
     };
     let acceptance = image.accept(source, weaknesses)?;
-    confirm(&describe(&acceptance))?;
+    confirm(&format!(
+        "Image     {}\n{}",
+        acceptance.image,
+        acceptance.details()
+    ))?;
     let approval = image.sign(acceptance, &key)?;
     Ok(format!(
         "signed image {}\nwith key     {}",
         approval.digest(),
         approval.signer()
     ))
-}
-
-/// Everything the operator should know before deciding.
-fn describe(acceptance: &Acceptance) -> String {
-    let mut text = format!("Image     {}\n{acceptance}", acceptance.image);
-    if let Weaknesses::Checked { found, .. } = &acceptance.weaknesses {
-        let mut counts = BTreeMap::new();
-        for one in found {
-            *counts.entry((&one.component, &one.version)).or_insert(0) += 1;
-        }
-        for ((name, version), count) in counts {
-            text = format!("{text}\n          {count:>4} in {name} {version}");
-        }
-    }
-    for (name, value) in &acceptance.claims {
-        text = format!("{text}\nClaims    {name} = {value}");
-    }
-    text
 }
 
 fn confirm(text: &str) -> Result<(), Failure> {

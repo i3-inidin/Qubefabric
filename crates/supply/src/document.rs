@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 
 /// Points to a blob by checksum and size.
 #[derive(Debug, Deserialize)]
@@ -58,4 +59,6 @@ pub(crate) struct ProcessDocument {
     pub(crate) working_dir: Option<String>,
     pub(crate) stop_signal: Option<String>,
     pub(crate) labels: Option<BTreeMap<String, String>>,
+    pub(crate) volumes: Option<BTreeMap<String, IgnoredAny>>,
+    pub(crate) exposed_ports: Option<BTreeMap<String, IgnoredAny>>,
 }

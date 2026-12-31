@@ -12,6 +12,7 @@ removes it again. Both show first what they would do and wait for your `yes`.
 | The packages `iproute2` and `nftables` | Lead the connections of a Cube to its endpoint |
 | The program `setpriv`, part of every Debian | Starts the gateway to the internet with a single right |
 | The packages `cryptsetup-bin` and `e2fsprogs` | Create and open encrypted [volumes](volumes.md) |
+| The packages `curl` and `ca-certificates` | Fetch images over connections that prove who answers |
 | The packages `rustup`, `gcc`, `libssl-dev`, `pkg-config` | Only for building. There are no finished packages yet. The first `cargo build` fetches the right version of Rust by itself |
 | A security chip (TPM 2.0) | Notices when the server is reset to an older state. Without one you have to say so, see below |
 
@@ -70,6 +71,9 @@ systemd starts `qf-host` together with the server, without anybody signing in.
 | `qf-local` | Confirms accounts, trusted keys and permitted connections | its own file and the counter |
 | `qf-keys` | Talks to the [key management service](volumes.md) | none, and it stores nothing |
 | `qf-web` | Hands out the [web interface](web.md) and passes messages on to `qf-api` | none, and it stores nothing |
+
+While an image is fetched, `qf-images` runs without any rights and can only write to one
+folder.
 
 In addition, every running Cube has a `qf-endpoint` for its
 [connections](connections.md).

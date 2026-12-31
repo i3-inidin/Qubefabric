@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { Page } from "./browser.mjs";
 
 const [invitation, images, pictures, proof] = process.argv.slice(2);
+const BUSYBOX =
+  "docker.io/library/busybox@sha256:3c6ae8008e2c2eedd141725c30b20d9c36b026eb796688f88205845ef17aa213";
 const page = await Page.start();
 let failed = 0;
 
@@ -50,10 +52,28 @@ await step("the session survives a reload", async () => {
   await page.call("Page.reload");
   await page.sees("New Cube");
 });
+await step("an image is fetched", async () => {
+  await visit("images");
+  await page.sees("No image has been fetched yet.");
+  await page.fill("Name of the image", BUSYBOX);
+  await page.press("Fetch");
+  await page.press("Activate operation for 60 minutes");
+  await page.sees("nothing runs before somebody has accepted the image");
+  await confirm("Confirm", "is being fetched");
+  // The page looks again by itself.
+  await page.sees("not accepted", 120_000);
+  await page.picture(join(pictures, "images.png"));
+});
+await step("it is accepted with the passkey", async () => {
+  await page.press("Look and accept");
+  await page.press("Activate image-trust for 60 minutes");
+  await page.sees("signed with the key of this server");
+  await confirm("Confirm with passkey", "is accepted");
+  await page.sees("this server, for images that are accepted here");
+});
 await step("a Cube is described", async () => {
-  await visit("create");
+  await page.press("Use it");
   await page.fill("Name", "page");
-  await page.fill("Image folder on the server", images);
   await page.fill("Command", JSON.stringify(["/bin/sh", "-c", 'echo "hello page, $GREETING, ${#PASSWORD} letters"; exec sleep 1000']));
   await page.fill("Seconds for an orderly stop", "2");
   await page.press("Look at the image");
@@ -64,7 +84,6 @@ await step("it gets a new secret", async () => {
   await page.fill("Name of the secret", "password");
   await page.press("Make up a random one");
   await page.press("Store it");
-  await page.press("Activate operation for 60 minutes");
   await confirm("Confirm", "the secret password is stored");
   await page.fill("As the variable", "PASSWORD");
   await page.press("Add a variable");
@@ -140,7 +159,9 @@ await step("all of it is taken back", async () => {
 await step("a new version is ordered", async () => {
   await visit("cube/page");
   await page.press("Change");
-  await page.sees("Empty: the image stays as it is");
+  // The same image, but from another program and signed by somebody else.
+  await page.fill("Image", "another folder on the server");
+  await page.fill("Image folder on the server", images);
   await page.fill("Memory in MiB", "128");
   await page.press("Look at what will happen");
   await page.sees("Nobody new is let in. Who is connected may finish.");
@@ -206,7 +227,7 @@ await step("the audit shows all of it", async () => {
   await page.sees("force-end");
   await page.picture(join(pictures, "audit.png"));
 });
-for (const [place, words] of [["storage", "Trusted image keys"], ["account", "laptop"]]) {
+for (const [place, words] of [["images", "Trusted image keys"], ["storage", "Key management service"], ["account", "laptop"]]) {
   await step(`the page ${place} opens`, async () => {
     await visit(place);
     await page.sees(words);

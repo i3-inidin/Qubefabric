@@ -28,6 +28,7 @@ qf-service = { path = "crates/service" }
 qf-supply = { path = "crates/supply" }
 qf-volume = { path = "crates/volume" }
 qf-types = { path = "crates/types" }
+qf-weakness = { path = "crates/weakness" }
 
 # Reasons and licenses: docs/dependencies.md
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }

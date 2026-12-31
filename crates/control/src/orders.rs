@@ -75,6 +75,33 @@ impl<'a> Checked<'a> {
                 let words = vec!["secret-remove", name(secret)?];
                 return Ok(Self::secret(Action::RemoveSecret, words, &[]));
             }
+            Order::FetchImage {
+                name: image,
+                account,
+                secret,
+                offline,
+            } => {
+                let how = json!({ "account": account, "secret": secret, "offline": offline });
+                return Ok(Self {
+                    action: Action::FetchImage,
+                    target: format!("image {image}"),
+                    words: vec!["image-fetch", image],
+                    input: how.to_string().into_bytes().into(),
+                });
+            }
+            Order::CancelFetch => {
+                let words = vec!["image-cancel"];
+                return Ok(Self::plain(Action::CancelFetch, "fetch of an image", words));
+            }
+            Order::AcceptImage { image } => {
+                // The same target as for keys: both change what is trusted.
+                let words = vec!["image-accept", image];
+                return Ok(Self::keys(Action::AcceptImage, words, &[]));
+            }
+            Order::RemoveImage { image } => {
+                let words = vec!["image-remove", image];
+                return Ok(Self::keys(Action::RemoveImage, words, &[]));
+            }
             Order::StopCube { cube } => {
                 (Action::StopCube, cube, vec!["stop", name(cube)?], &[][..])
             }

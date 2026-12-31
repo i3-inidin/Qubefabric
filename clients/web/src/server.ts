@@ -119,6 +119,11 @@ export interface Overview {
     cubes: Cube[];
     volumes: Volume[];
     secrets: Secret[];
+    images: FetchedImage[];
+    /** The latest fetch, unless it has gone well. */
+    fetch: { name: string; started: number; running: boolean; detail: string } | null;
+    /** The key with which this server signs what was accepted in it. */
+    ownKey: string | null;
     /** Folder with the images that Cubes of this server use. */
     stock: string;
     connections: { from: string; to: string; port: number }[];
@@ -169,6 +174,22 @@ export interface Cube {
   memoryMib?: number | null;
   seconds?: number;
   supervised?: boolean;
+}
+
+/** An image that this server has fetched. */
+export interface FetchedImage {
+  /** Its digest. */
+  image: string;
+  name: string;
+  folder: string;
+  fetched: number;
+  /** In bytes. */
+  size: number;
+  system: string | null;
+  packages: number;
+  /** Number of known weaknesses, if somebody has looked. */
+  weaknesses: number | null;
+  accepted: boolean;
 }
 
 /** One secret. Its content is never shown. */

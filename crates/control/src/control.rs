@@ -168,6 +168,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
             Command::KmsCertificate => self.look(&["kms-certificate"]),
             Command::Volumes => self.look(&["volumes"]),
             Command::Secrets => self.look(&["secrets"]),
+            Command::Images => self.look(&["images"]),
             Command::Updates => self.look(&["updates"]),
             Command::Server => self.look(&["server"]),
             Command::Overview => self.overview(caller),

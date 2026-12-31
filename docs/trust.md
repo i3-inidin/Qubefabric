@@ -51,6 +51,37 @@ Accepting a key needs the role `image-trust` and a fresh proof.
 `qf image distrust` prevents new starts. This includes a start that is under way and
 still unpacking the image. Running Cubes continue.
 
+## Images that the server fetches
+
+```sh
+qf image fetch docker.io/library/nginx:1.29
+qf image list
+qf image accept <digest>
+```
+
+`qf-images`, a program without any rights, fetches the image and looks at its content.
+It takes the image for this kind of computer and compares every part with its checksum.
+Then you see the same as with `qf image sign` and decide. The [web interface](web.md)
+offers the same.
+
+| | Accepted on the server | Signed elsewhere |
+|---|---|---|
+| Key | Belongs to the server, created with the first image | Yours, never on the server |
+| Protection of the key | Encrypted by the security chip, if there is one | Your care |
+| Who decides | The role `image-trust` with a fresh proof | Whoever has the key |
+| Somebody with root rights on the server | Can accept images as well | Can do that too, by trusting a key |
+
+If you only want images that were signed elsewhere, distrust the key of the server.
+Accepting an image on the server trusts it again, and says so before.
+
+For an image that is not public, name your account and the secret with its password:
+`--account <name> --secret <secret>`. Both go to the registry, nowhere else.
+
+Removing a fetched image does not concern Cubes. Each keeps a copy of the image it was
+started with.
+
+**Not possible yet:** images whose parts are packed with zstd.
+
 ## Identity of a run
 
 Every start creates a new key. The issuer of the server signs what the key belongs

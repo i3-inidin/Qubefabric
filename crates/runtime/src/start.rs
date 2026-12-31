@@ -174,13 +174,7 @@ fn run(
 
     let first_user = record.first_user;
     let built = bundle::build(
-        cube,
-        &instance,
-        &image,
-        manifest,
-        &volumes,
-        &secrets,
-        first_user,
+        cube, &instance, &image, manifest, &volumes, &secrets, first_user,
     );
     let result = built
         .and_then(|user| {

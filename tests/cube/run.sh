@@ -30,7 +30,7 @@ failed=0
 # and images, but nothing else needs to be open for them.
 chmod 755 "$work"
 mkdir "$bin"
-for name in qf qf-api qf-audit qf-endpoint qf-gateway qf-host qf-issuer qf-keys qf-local qf-runtime qf-setup qf-sign-image qf-web; do
+for name in qf qf-api qf-audit qf-endpoint qf-gateway qf-host qf-images qf-issuer qf-keys qf-local qf-runtime qf-setup qf-sign-image qf-web; do
     cp "$1/$name" "$bin"
 done
 cp -r "$2" "$work/images"
@@ -60,6 +60,7 @@ if [ "$part" = internet ] || [ "$part" = all ]; then
 fi
 if [ "$part" = updates ] || [ "$part" = all ]; then
     . "$here/given.sh"
+    . "$here/library.sh"
     . "$here/updates.sh"
 fi
 if [ "$part" = web ] || [ "$part" = all ]; then

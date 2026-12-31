@@ -71,6 +71,25 @@ pub struct Weakness {
 }
 
 impl Acceptance {
+    /// Everything the operator should know before deciding.
+    #[must_use]
+    pub fn details(&self) -> String {
+        let mut text = self.to_string();
+        if let Weaknesses::Checked { found, .. } = &self.weaknesses {
+            let mut counts = BTreeMap::new();
+            for one in found {
+                *counts.entry((&one.component, &one.version)).or_insert(0) += 1;
+            }
+            for ((name, version), count) in counts {
+                text = format!("{text}\n          {count:>4} in {name} {version}");
+            }
+        }
+        for (name, value) in &self.claims {
+            text = format!("{text}\nClaims    {name} = {value}");
+        }
+        text
+    }
+
     /// Reads a document whose signature has been checked.
     pub(crate) fn read(data: &[u8], image: &Digest) -> Result<Self, Failure> {
         let what = "acceptance of the image";

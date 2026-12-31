@@ -4,11 +4,9 @@ use qf_protocol::{Command, Order};
 
 use crate::cube::cube;
 use crate::help::HELP;
+use crate::image::image;
 use crate::network::{connection, internet, port, site};
 use crate::upkeep::{plain, update, window};
-
-const SIGN_EXAMPLE: &str =
-    "qf image sign images/web --key operator.pem --source docker.io/library/nginx:1.29";
 
 const ACCOUNT_EXAMPLE: &str = "qf account add kim --key kim.pub.pem --roles operation,logs";
 
@@ -211,37 +209,6 @@ pub fn decide(arguments: &[String]) -> Action {
     }
 }
 
-fn image(words: &[&str]) -> Action {
-    let sign = |words: &[&str]| Action::Sign(words.iter().map(|&w| w.to_owned()).collect());
-    match words {
-        ["key", file] => sign(&["key", file]),
-        ["sign", folder, rest @ ..] if !folder.starts_with("--") => {
-            let mode = if rest.contains(&"--offline") {
-                "offline"
-            } else {
-                "online"
-            };
-            let rest: Vec<&str> = rest
-                .iter()
-                .copied()
-                .filter(|&word| word != "--offline")
-                .collect();
-            match options(&rest, ["--key", "--source"], SIGN_EXAMPLE) {
-                Ok([key, source]) => sign(&["sign", folder, &key, &source, mode]),
-                Err(text) => Action::Refuse(text),
-            }
-        }
-        ["trust", file] => Action::Change(Draft::Trust {
-            file: (*file).to_owned(),
-        }),
-        ["distrust", key] => Action::Change(Draft::Distrust {
-            key: (*key).to_owned(),
-        }),
-        ["trusted"] => Action::Ask(Command::TrustedKeys),
-        _ => unknown(),
-    }
-}
-
 /// Reads `--name value` pairs in any order. All of them are needed.
 pub fn options<const N: usize>(
     words: &[&str],
@@ -321,6 +288,7 @@ mod tests {
             "cube log web",
             "cube log web --last 5",
             "image trusted",
+            "image list",
             "connection list",
             "connection log db",
             "internet list",
@@ -355,6 +323,12 @@ mod tests {
             "window set 22:00-04:00",
             "window set 22:00-04:00 --ask-at-end",
             "window clear",
+            "image fetch nginx:1.29",
+            "image fetch nginx:1.29 --offline",
+            "image fetch example.org/app --account kim --secret registry --offline",
+            "image cancel",
+            "image accept sha256:abc",
+            "image remove sha256:abc",
             "image trust k.pub.pem",
             "image distrust abc",
             "kms set --address https://k --certificate k.pem --key one",
@@ -429,6 +403,9 @@ mod tests {
             "window set",
             "cube status --force",
             "image sign img",
+            "image fetch",
+            "image fetch --offline",
+            "image fetch example.org/app --account kim",
             "image sign img --key k.pem",
             "cube start web --images a --images b",
             "cube start web --images a --manifest",

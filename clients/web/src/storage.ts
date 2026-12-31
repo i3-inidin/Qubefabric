@@ -1,6 +1,6 @@
-// Volumes, the key management service, trusted image keys and the logs.
+// Volumes, secrets, the key management service and the logs.
 
-import { short, size } from "./format.js";
+import { size } from "./format.js";
 import { give } from "./orders.js";
 import { area, button, element, extra, facts, field, section, table } from "./page.js";
 import { secretsSection } from "./secrets.js";
@@ -54,7 +54,7 @@ function kms(overview: Overview, refresh: () => void): HTMLElement {
 
 /** The page. */
 export function storagePage(overview: Overview, refresh: () => void): Node[] {
-  const { volumes, keys, logs } = overview.server;
+  const { volumes, logs } = overview.server;
   const change = (order: { order: string; [field: string]: unknown }, title: string) => () =>
     give(order, title).then(refresh);
   const data = volumes.map(({ cube, name, sizeMib, inUse, key }) => [
@@ -71,27 +71,15 @@ export function storagePage(overview: Overview, refresh: () => void): Node[] {
           "danger",
         ),
   ]);
-  const trusted = keys.map((key) => [
-    element("code", { title: key }, short(key)),
-    button("Distrust", change({ order: "distrustKey", key }, "Distrust a key"), "danger"),
-  ]);
-  const key = area("Public key", 5, "-----BEGIN …");
   const place = field("Folder on another disk", { placeholder: "/srv/logs", required: true });
   return [
-    element("h1", {}, "Storage and keys"),
+    element("h1", {}, "Storage"),
     section(
       "Volumes",
       table(["Cube", "Name", "Size", "", "Key", ""], data, "There are no volumes."),
     ),
     secretsSection(overview, refresh),
     kms(overview, refresh),
-    section(
-      "Trusted image keys",
-      table(["Key", ""], trusted, "No key is trusted, so no image can be started."),
-      extra("Trust another key", "Look at what will happen", [key.whole], () =>
-        change({ order: "trustKey", key: key.input.value }, "Trust a key")(),
-      ),
-    ),
     section(
       "Logs",
       facts([["Folder", element("code", {}, logs.folder || "unknown")], ["Room", logs.detail]]),

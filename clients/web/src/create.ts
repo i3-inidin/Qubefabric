@@ -1,10 +1,11 @@
 // The page on which a new Cube is described, and on which an existing one gets
 // other settings or a new version.
 
+import { chooser } from "./choice.js";
 import { short } from "./format.js";
 import { type Manifest, settings } from "./manifest.js";
 import { give } from "./orders.js";
-import { button, element, facts, field, notice, section } from "./page.js";
+import { button, element, facts, field, notice, section, tell } from "./page.js";
 import { data, type Overview, text } from "./server.js";
 
 /** What an image folder contains. */
@@ -14,19 +15,34 @@ interface Image {
   about: string;
   command: string[];
   user: string;
+  folders: string[];
+  ports: string[];
 }
 
-/** Chooses the image: the present one, or one from a folder. */
-function source(present: string | undefined, stock: string) {
+const PRESENT = "the image it has now";
+const ELSEWHERE = "another folder on the server";
+
+/** Chooses the image: the present one, one that was fetched, or a folder. */
+function source(present: string | undefined, { server }: Overview, preset: string | undefined) {
+  const accepted = server.images.filter((image) => image.accepted);
+  const names = accepted.map(({ image, name }) => `${name}, ${short(image)}`);
+  const choice = chooser("Image", [...(present ? [PRESENT] : []), ...names, ELSEWHERE]);
+  const wanted = accepted.findIndex(({ image }) => image === preset);
+  if (names[wanted]) choice.input.value = names[wanted];
   const folder = field(
     "Image folder on the server",
-    { placeholder: "/srv/images/web", ...(present ? {} : { required: true }) },
-    present ? "Empty: the image stays as it is" : "It must be signed with a trusted key",
+    { placeholder: "/srv/images/web" },
+    "It must be signed with a trusted key",
   );
   const about = element("div", {});
+  const chosen = (): string => {
+    if (choice.input.value === PRESENT) return "";
+    const place = names.indexOf(choice.input.value);
+    return accepted[place]?.folder ?? folder.input.value.trim();
+  };
   const look = async (): Promise<{ image: string; images: string }> => {
-    const images = folder.input.value.trim();
-    if (!images && present) return { image: present, images: stock };
+    const images = chosen();
+    if (!images && present) return { image: present, images: server.stock };
     const image = await data<Image>({ ask: "image", folder: images });
     about.replaceChildren(
       facts([
@@ -35,20 +51,31 @@ function source(present: string | undefined, stock: string) {
         ["About", element("pre", {}, image.about)],
         ["Program", element("code", {}, JSON.stringify(image.command))],
         ["User", image.user || "none named, please choose one below"],
+        ["Listens on", image.ports.join(", ")],
+        ["Keeps data in", image.folders.join(", ")],
       ]),
     );
     return { image: image.image, images };
   };
-  return { folder, about, look };
+  const changed = () => {
+    const other = choice.input.value === ELSEWHERE;
+    folder.whole.hidden = !other;
+    folder.input.required = other;
+    about.replaceChildren();
+    if (chosen() && !other) look().catch(tell);
+  };
+  choice.input.addEventListener("change", changed);
+  changed();
+  return { choice, folder, about, look };
 }
 
-/** The page. Without a name it is about a new Cube. */
+/** The page: for a new Cube, perhaps with a certain image, or for an existing one. */
 export async function formPage(
-  preset: string,
+  { cube: preset = "", image: wanted }: { cube?: string; image?: string },
   overview: Overview,
   done: (cube: string) => void,
 ): Promise<Node[]> {
-  const { cubes, stock } = overview.server;
+  const { cubes } = overview.server;
   const cube = cubes.find((one) => one.name === preset);
   if (preset && !cube) return [notice("warn", `There is no Cube ${preset}.`)];
   const before: Manifest | undefined =
@@ -61,7 +88,7 @@ export async function formPage(
     { value: preset, required: true, ...(cube ? { readonly: true } : {}) },
     cube ? "" : "Lowercase letters, digits and -",
   );
-  const image = source(before?.image, stock);
+  const image = source(before?.image, overview, wanted);
   const { parts, values } = settings(preset, before, overview);
 
   const form = element("form", {});
@@ -78,7 +105,8 @@ export async function formPage(
   form.append(
     section(
       "Image",
-      element("div", { class: "fields" }, name.whole, image.folder.whole),
+      element("div", { class: "fields" }, name.whole, image.choice.whole, image.folder.whole),
+      element("a", { href: "#images" }, "Fetch another image"),
       button("Look at the image", image.look, "plain"),
       image.about,
     ),
