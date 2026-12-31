@@ -40,6 +40,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
             .collect();
         let me = json!({
             "account": caller.account.name.as_str(),
+            "key": caller.account.key.fingerprint().to_string(),
             "minutesLeft": caller.session.minutes_left(),
             "roles": roles,
             "passkeys": passkeys,

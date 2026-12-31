@@ -17,16 +17,21 @@ struct Wanted {
 
 fn wanted(name: &str, input: &[u8]) -> Result<Account, Failure> {
     let wanted: Wanted = serde_json::from_slice(input).or_fail(ErrorCode::Invalid, "account")?;
-    if let Some(role) = wanted.roles.iter().find(|role| Role::parse(role).is_none()) {
-        let text = format!("there is no role {role:?}");
-        return Err(Failure::new(ErrorCode::Invalid, text));
-    }
+    known(&wanted.roles)?;
     Ok(Account {
         name: Id::parse(name).or_fail(ErrorCode::Invalid, "account")?,
         key: PublicKey::from_pem(wanted.key.as_bytes())?,
         roles: wanted.roles,
         passkeys: Vec::new(),
     })
+}
+
+fn known(roles: &[String]) -> Result<(), Failure> {
+    let Some(role) = roles.iter().find(|role| Role::parse(role).is_none()) else {
+        return Ok(());
+    };
+    let text = format!("there is no role {role:?}");
+    Err(Failure::new(ErrorCode::Invalid, text))
 }
 
 fn find(state: &State, name: &str) -> Result<AccountRecord, Failure> {
@@ -97,6 +102,78 @@ pub fn preview_remove(name: &str) -> Result<String, Failure> {
 pub fn remove(name: &str) -> Result<String, Failure> {
     change(Change::RemoveAccount(name.to_owned()))?;
     Ok(format!("{name} can no longer sign in"))
+}
+
+fn roles(input: &[u8]) -> Result<Vec<String>, Failure> {
+    let roles: Vec<String> = serde_json::from_slice(input).or_fail(ErrorCode::Invalid, "roles")?;
+    known(&roles)?;
+    Ok(roles)
+}
+
+/// Says what other roles mean.
+pub fn preview_roles(name: &str, input: &[u8]) -> Result<String, Failure> {
+    let state = read()?;
+    let present = find(&state, name)?.roles;
+    let wanted = roles(input)?;
+    let missing = |from: &[String], others: &[String]| -> Vec<String> {
+        let roles = from.iter().filter(|role| !others.contains(role));
+        roles.cloned().collect()
+    };
+    let (gained, lost) = (missing(&wanted, &present), missing(&present, &wanted));
+    if gained.is_empty() && lost.is_empty() {
+        let text = format!("{name} holds exactly these roles already");
+        return Err(Failure::new(ErrorCode::Invalid, text));
+    }
+    let administers = |one: &&AccountRecord| one.roles.iter().any(|role| role == ADMINISTERING);
+    let mut others = state.accounts.iter().filter(administers);
+    if lost.iter().any(|role| role == ADMINISTERING) && others.all(|one| one.name() == name) {
+        let text = format!("nobody else holds the role {ADMINISTERING}, so {name} has to keep it");
+        return Err(Failure::new(ErrorCode::Conflict, text));
+    }
+    let mut text = format!("Account   {name}");
+    if !gained.is_empty() {
+        text.push_str(&format!("\nGets      {}", gained.join(", ")));
+    }
+    if !lost.is_empty() {
+        text.push_str(&format!("\nLoses     {}, at once", lost.join(", ")));
+    }
+    text.push_str("\nEffect    a role only counts while it is activated. What was done stays");
+    Ok(text)
+}
+
+/// Lets an account hold exactly these roles.
+pub fn set_roles(name: &str, input: &[u8]) -> Result<String, Failure> {
+    let roles = roles(input)?;
+    let text = match roles.as_slice() {
+        [] => format!("{name} holds no role any more and can only look"),
+        roles => format!("{name} holds these roles: {}", roles.join(", ")),
+    };
+    change(Change::SetRoles(name.to_owned(), roles))?;
+    Ok(text)
+}
+
+/// Says what another personal key means.
+pub fn preview_key(name: &str, input: &[u8]) -> Result<String, Failure> {
+    let present = Account::from_record(&find(&read()?, name)?)?.key.fingerprint();
+    let key = PublicKey::from_pem(input)?.fingerprint();
+    if key == present {
+        let text = "this is the key in use already";
+        return Err(Failure::new(ErrorCode::Invalid, text));
+    }
+    Ok(format!(
+        "Replace   the personal key of account {name}\n\
+         Before    {present}, not accepted any more\n\
+         Now       {key}\n\
+         Effect    sessions opened with the former key end at once. Passkeys stay"
+    ))
+}
+
+/// Uses another personal key from now on.
+pub fn replace_key(name: &str, input: &[u8]) -> Result<String, Failure> {
+    let key = PublicKey::from_pem(input)?;
+    let pem = String::from_utf8(key.to_pem()?).or_fail(ErrorCode::Invalid, "public key")?;
+    change(Change::ReplaceKey(name.to_owned(), pem))?;
+    Ok(format!("{name} signs in with {} now", key.fingerprint()))
 }
 
 /// Says what an invitation means.

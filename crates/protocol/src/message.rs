@@ -116,6 +116,11 @@ pub enum Command {
         /// Duration.
         minutes: u32,
     },
+    /// Ends a role before its time.
+    EndRole {
+        /// Name of the role. Without it, all of them end.
+        role: Option<String>,
+    },
     /// Shows what a Cube is doing.
     Status {
         /// Name of the Cube.

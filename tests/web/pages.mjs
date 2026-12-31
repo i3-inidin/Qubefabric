@@ -278,6 +278,15 @@ for (const [place, words] of [["images", "Trusted image keys"], ["storage", "Key
     await page.sees(words);
   });
 }
+await step("roles are decided anew, and one ends early", async () => {
+  await page.press("Change roles");
+  await page.press("Look at what will happen");
+  await page.sees("holds exactly these roles already");
+  await page.press("Close");
+  await page.press("End it");
+  await page.sees("Activate for 60 minutes");
+  await page.picture(join(pictures, "account.png"));
+});
 await step("signing out ends the session", async () => {
   await page.press("Sign out");
   await page.sees("Sign in with the passkey of this device.");

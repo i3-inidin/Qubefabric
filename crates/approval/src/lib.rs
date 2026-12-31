@@ -38,6 +38,12 @@ impl Activations {
         Ok(())
     }
 
+    /// Ends this role, or all of them.
+    pub fn end(&mut self, role: Option<Role>) {
+        self.0
+            .retain(|(active, _)| role.is_some_and(|role| role != *active));
+    }
+
     /// Roles that are active now and still held.
     #[must_use]
     pub fn active(&self, held: &[Role]) -> Vec<Role> {
@@ -74,6 +80,11 @@ mod tests {
         assert!(roles.active_at(&Role::ALL, minute(6)).is_empty());
         assert_eq!(roles.minutes_left(Role::Operation), Some(5));
         assert_eq!(roles.minutes_left(Role::ForcedEnd), None);
+        roles.activate(Role::Logs, &Role::ALL, 5).unwrap();
+        roles.end(Some(Role::Operation));
+        assert_eq!(roles.active(&Role::ALL), [Role::Logs]);
+        roles.end(None);
+        assert!(roles.active(&Role::ALL).is_empty());
     }
 
     #[test]

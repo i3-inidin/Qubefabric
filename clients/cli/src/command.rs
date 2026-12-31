@@ -132,6 +132,10 @@ pub enum Draft {
     RemovePasskey(String),
     /// Let a person sign in: account, file with the public key, roles.
     AddAccount([String; 3]),
+    /// Decide which roles somebody holds: account, roles.
+    SetRoles([String; 2]),
+    /// Use another personal key: file with its public part.
+    ReplaceKey(String),
     /// No longer let them.
     RemoveAccount(String),
     /// Move the logs.
@@ -159,6 +163,12 @@ pub fn decide(arguments: &[String]) -> Action {
                 Err(text) => Action::Refuse(text),
             }
         }
+        ["account", "roles", name, roles] => {
+            Action::Change(Draft::SetRoles([name, roles].map(|&word| word.to_owned())))
+        }
+        ["account", "replace-key", file] => {
+            Action::Change(Draft::ReplaceKey((*file).to_owned()))
+        }
         ["account", "remove", name] => Action::Change(Draft::RemoveAccount((*name).to_owned())),
         ["passkey", "add", name] => Action::Change(Draft::InvitePasskey((*name).to_owned())),
         ["passkey", "remove", name] => Action::Change(Draft::RemovePasskey((*name).to_owned())),
@@ -170,6 +180,10 @@ pub fn decide(arguments: &[String]) -> Action {
         ["whoami"] => Action::Ask(Command::Account),
         ["role", "activate", role] => activate(role, "60"),
         ["role", "activate", role, "--minutes", minutes] => activate(role, minutes),
+        ["role", "end"] => Action::Ask(Command::EndRole { role: None }),
+        ["role", "end", role] => Action::Ask(Command::EndRole {
+            role: Some((*role).to_owned()),
+        }),
         ["server"] => Action::Ask(Command::Server),
         ["server", "restart"] => plain(Order::RestartServer),
         ["update", rest @ ..] => update(rest),
@@ -280,6 +294,8 @@ mod tests {
     fn looking_needs_no_confirmation() {
         for line in [
             "whoami",
+            "role end",
+            "role end operation",
             "server",
             "update list",
             "audit",
@@ -348,6 +364,8 @@ mod tests {
             "passkey add laptop",
             "passkey remove laptop",
             "account add kim --key k.pub.pem --roles operation",
+            "account roles kim operation,logs",
+            "account replace-key k.pub.pem",
             "account remove kim",
             "connection allow --from app --to db --port 5432",
             "connection withdraw --port 5432 --from app --to db",

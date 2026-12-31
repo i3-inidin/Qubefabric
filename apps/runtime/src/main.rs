@@ -107,7 +107,8 @@ fn base(words: &[&str]) -> Result<String, Failure> {
         ] => server(),
         ["site-add" | "site-certificate" | "site-remove", ..] => server(),
         [
-            "account-add" | "account-remove" | "passkey-invite" | "passkey-remove",
+            "account-add" | "account-roles" | "account-key" | "account-remove" | "passkey-invite"
+            | "passkey-remove",
             ..,
         ] => server(),
         [
@@ -167,6 +168,8 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         }
         ["site-remove", name] => sites::preview_remove(&Site::name(name)?),
         ["account-add", name] => accounts::preview_add(name, &input()?),
+        ["account-roles", name] => accounts::preview_roles(name, &input()?),
+        ["account-key", name] => accounts::preview_key(name, &input()?),
         ["account-remove", name] => accounts::preview_remove(name),
         ["passkey-invite", account, name] => accounts::preview_invite(account, name),
         ["passkey-remove", account, name] => accounts::preview_remove_passkey(account, name),
@@ -286,6 +289,8 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["overview"] => say(&overview::describe()?),
         ["image", folder] => say(&image::describe(folder)?),
         ["account-add", name] => say(&accounts::add(name, &input()?)?),
+        ["account-roles", name] => say(&accounts::set_roles(name, &input()?)?),
+        ["account-key", name] => say(&accounts::replace_key(name, &input()?)?),
         ["account-remove", name] => say(&accounts::remove(name)?),
         ["passkey-add", account] => say(&accounts::add_passkey(account, &input()?)?),
         ["passkey-remove", account, name] => say(&accounts::remove_passkey(account, name)?),

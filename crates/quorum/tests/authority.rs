@@ -107,6 +107,22 @@ fn somebody_can_always_decide_about_accounts() {
     authority
         .change(other(vec![ADMINISTERING.to_owned()]))
         .unwrap();
+    let hold = |name: &str, roles: &[&str]| {
+        let roles = roles.iter().map(|&role| role.to_owned()).collect();
+        Change::SetRoles(name.to_owned(), roles)
+    };
+    authority.change(hold("kim", &["operation"])).unwrap();
+    assert!(authority.change(remove("admin")).is_err());
+    assert!(authority.change(hold("admin", &["logs"])).is_err());
+    assert!(authority.change(hold("nobody", &["logs"])).is_err());
+    authority.change(hold("kim", &[ADMINISTERING])).unwrap();
+    let key = SigningKey::generate().unwrap().public().unwrap();
+    let pem = String::from_utf8(key.to_pem().unwrap()).unwrap();
+    let replace = || Change::ReplaceKey("kim".to_owned(), pem.clone());
+    let state = authority.change(replace()).unwrap();
+    let kim = Account::from_record(&state.accounts[1]).unwrap();
+    assert_eq!(kim.key.fingerprint(), key.fingerprint());
+    assert!(authority.change(replace()).is_err());
     assert_eq!(authority.change(remove("admin")).unwrap().accounts.len(), 1);
 }
 

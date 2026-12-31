@@ -1,5 +1,5 @@
 // Decides which page is shown.
-import { accountPage } from "./account.js";
+import { accountPage, activeRoles } from "./account.js";
 import { auditPage } from "./audit.js";
 import { backupsPage } from "./backups.js";
 import { connectionsPage } from "./connections.js";
@@ -42,11 +42,11 @@ async function leave() {
     await forget();
     enter();
 }
-function frame(page, account, content) {
+function frame(page, overview, content) {
     const here = ["cube", "create", "change"].includes(page) ? "" : page;
     const links = PAGES.map(([target, label]) => element("a", { href: `#${target}`, ...(target === here ? { "aria-current": "page" } : {}) }, label));
     const parts = [
-        element("header", {}, element("a", { href: "#", class: "brand" }, element("img", { src: "/icon.svg", alt: "" }), "Qubefabric"), element("nav", { "aria-label": "Pages" }, ...links), element("span", { class: "quiet" }, account)),
+        element("header", {}, element("a", { href: "#", class: "brand" }, element("img", { src: "/icon.svg", alt: "" }), "Qubefabric"), element("nav", { "aria-label": "Pages" }, ...links), overview ? activeRoles(overview, () => void show()) : null, element("a", { href: "#account", class: "quiet" }, overview?.me.account)),
         element("main", {}, ...content),
         element("footer", { class: "quiet" }, "Prototype, not released for operation."),
     ];
@@ -107,7 +107,7 @@ async function show() {
         const parts = await content(page, detail, overview);
         if (mine !== shown)
             return;
-        frame(page, overview.me.account, parts);
+        frame(page, overview, parts);
         if (earlier !== location.hash)
             scrollTo(0, 0);
         earlier = location.hash;
@@ -120,7 +120,7 @@ async function show() {
         if (error instanceof SignedOut)
             return tell(error);
         const words = error instanceof Error ? error.message : String(error);
-        frame(page, "", [notice("bad", words), button("Try again", () => show())]);
+        frame(page, null, [notice("bad", words), button("Try again", () => show())]);
     }
 }
 /** Whether somebody is doing something that a new page would undo. */

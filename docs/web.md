@@ -66,6 +66,21 @@ sign in. They create their key themselves with `qf account key <file>` and only
 hand over the public part. This is always optional. Whoever removes accounts can
 never remove the last one that decides about accounts.
 
+**Change roles** on the page **Account** decides anew what somebody may do. A role that is
+taken away does not count from that moment on, even if it was active. The same on the
+command line: `qf account roles kim operation,logs`.
+
+## Your roles and your key
+
+Every page shows at the top which of your roles are active. There you end one before its
+time, or all of them.
+
+Your personal key can be replaced, for example if somebody may have seen its file. Create
+a new one with `qf account key new.key` and hand over its public part, on the page
+**Account** or with `qf account replace-key new.pub.pem`. The former key is refused at once.
+If you have lost your key, sign in with a passkey to do this. Without either of them,
+see [installation](installation.md).
+
 ## Images
 
 A Cube needs an image. On the page **Images** you give its name, for example

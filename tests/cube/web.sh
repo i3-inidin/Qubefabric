@@ -49,5 +49,29 @@ refuses "an unknown role is refused" 1 qf account add kim --key "$public" --role
 check "a person is added" qf account add kim --key "$public" --roles operation
 refuses "the name is taken" 1 qf account add kim --key "$public" --roles operation
 refuses "the last administrator stays" 1 qf account remove admin
+check "they get another role" qf account roles kim operation,accounts
+check "the preview says so" grep -q "^Gets      accounts" "$work/check"
+refuses "the same again is refused" 1 qf account roles kim operation,accounts
+check "they lose all of them" qf account roles kim none
+check "that is said" grep -q "can only look" "$work/check"
+refuses "the last administrator keeps the role" 1 qf account roles admin operation
+check "the reason is named" grep -q "nobody else holds the role accounts" "$work/answer"
 check "the person is removed" qf account remove kim
 refuses "and is gone" 1 qf account remove kim
+
+echo "Another personal key"
+new=$work/session/new
+printf '%s\n%s\n' "$passphrase" "$passphrase" | person account key "$new.key" >/dev/null 2>&1
+refuses "the same key is refused" 1 qf account replace-key "$public"
+check "the key is replaced" qf account replace-key "$new.pub.pem"
+refuses "the session ends with the former key" 1 qf whoami
+refuses "nobody signs in with it any more" 1 login
+check "the new one opens a session" sh -c \
+    "printf '%s\n' '$passphrase' | runuser -u tester -- env XDG_RUNTIME_DIR='$work/session' '$bin/qf' login admin --key '$new.key'"
+qf role activate operation >/dev/null
+qf role activate logs >/dev/null
+check "a role ends before its time" qf role end logs
+qf whoami >"$work/seen" 2>&1
+check "only this one" sh -c "grep -q '^Role      logs *not active' '$work/seen' && grep -q '^Role      operation *active' '$work/seen'"
+check "or all of them" qf role end
+refuses "nothing can be changed without a role" 1 qf window clear

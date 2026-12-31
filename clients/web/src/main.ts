@@ -1,6 +1,6 @@
 // Decides which page is shown.
 
-import { accountPage } from "./account.js";
+import { accountPage, activeRoles } from "./account.js";
 import { auditPage } from "./audit.js";
 import { backupsPage } from "./backups.js";
 import { connectionsPage } from "./connections.js";
@@ -49,7 +49,7 @@ async function leave(): Promise<void> {
   enter();
 }
 
-function frame(page: string, account: string, content: Node[]): void {
+function frame(page: string, overview: Overview | null, content: Node[]): void {
   const here = ["cube", "create", "change"].includes(page) ? "" : page;
   const links = PAGES.map(([target, label]) =>
     element(
@@ -64,7 +64,8 @@ function frame(page: string, account: string, content: Node[]): void {
       {},
       element("a", { href: "#", class: "brand" }, element("img", { src: "/icon.svg", alt: "" }), "Qubefabric"),
       element("nav", { "aria-label": "Pages" }, ...links),
-      element("span", { class: "quiet" }, account),
+      overview ? activeRoles(overview, () => void show()) : null,
+      element("a", { href: "#account", class: "quiet" }, overview?.me.account),
     ),
     element("main", {}, ...content),
     element("footer", { class: "quiet" }, "Prototype, not released for operation."),
@@ -124,7 +125,7 @@ async function show(): Promise<void> {
     if (mine !== shown) return;
     const parts = await content(page, detail, overview);
     if (mine !== shown) return;
-    frame(page, overview.me.account, parts);
+    frame(page, overview, parts);
     if (earlier !== location.hash) scrollTo(0, 0);
     earlier = location.hash;
     if (!CALM.includes(page)) setTimeout(() => void again(mine), INTERVAL);
@@ -132,7 +133,7 @@ async function show(): Promise<void> {
     if (mine !== shown) return;
     if (error instanceof SignedOut) return tell(error);
     const words = error instanceof Error ? error.message : String(error);
-    frame(page, "", [notice("bad", words), button("Try again", () => show())]);
+    frame(page, null, [notice("bad", words), button("Try again", () => show())]);
   }
 }
 

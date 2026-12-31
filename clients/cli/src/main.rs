@@ -132,14 +132,27 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
         Draft::AddAccount([account, key, roles]) => Order::AddAccount {
             account,
             key: read(&key, "public key")?,
-            roles: roles
-                .split(',')
-                .map(|role| role.trim().to_owned())
-                .collect(),
+            roles: list(&roles),
+        },
+        Draft::SetRoles([account, roles]) => Order::SetRoles {
+            account,
+            roles: list(&roles),
+        },
+        Draft::ReplaceKey(file) => Order::ReplaceKey {
+            key: read(&file, "public key")?,
         },
         Draft::RemoveAccount(account) => Order::RemoveAccount { account },
         Draft::Withdraw([from, to, port]) => Order::Withdraw { from, to, port },
     })
+}
+
+/// Names between commas. `none` stands for an empty list.
+fn list(text: &str) -> Vec<String> {
+    let names = text.split(',').map(str::trim);
+    names
+        .filter(|&name| name != "none")
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The server has another working folder than this program.

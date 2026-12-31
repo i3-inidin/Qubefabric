@@ -108,6 +108,8 @@ export async function data<T>(command: Command): Promise<T> {
 export interface Overview {
   me: {
     account: string;
+    /** Name of the personal key. */
+    key: string;
     minutesLeft: number;
     roles: { name: string; minutesLeft: number | null }[];
     passkeys: { name: string; synced: boolean; inUse: boolean }[];

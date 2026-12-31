@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::path::Path;
 
-use qf_access::{Action, Role};
+use qf_access::Action;
 use qf_capability::{Connection, Entry, Exit, Site};
 use qf_crypto::Fingerprint;
 use qf_protocol::{Order, exit};
@@ -44,8 +44,8 @@ pub struct Checked<'a> {
     pub action: Action,
     /// What it is about. Two orders for the same target never overlap.
     pub target: String,
-    words: Vec<&'a str>,
-    input: Cow<'a, [u8]>,
+    pub(crate) words: Vec<&'a str>,
+    pub(crate) input: Cow<'a, [u8]>,
 }
 
 impl<'a> Checked<'a> {
@@ -220,72 +220,12 @@ impl<'a> Checked<'a> {
                     input: fields.to_string().into_bytes().into(),
                 });
             }
-            Order::InvitePasskey { name: passkey } => {
-                let words = vec!["passkey-invite", me, name(passkey)?];
-                return Ok(Self::account(Action::InvitePasskey, me, words, Vec::new()));
-            }
-            Order::RemovePasskey { name: passkey } => {
-                let words = vec!["passkey-remove", me, name(passkey)?];
-                return Ok(Self::account(Action::RemovePasskey, me, words, Vec::new()));
-            }
-            Order::AddAccount {
-                account,
-                key,
-                roles,
-            } => {
-                let known = |role: &String| Role::parse(role).is_some();
-                if let Some(role) = roles.iter().find(|&role| !known(role)) {
-                    let text = format!("there is no role {role:?}");
-                    return Err(Failure::new(ErrorCode::Invalid, text));
-                }
-                let fields = json!({ "key": key, "roles": roles }).to_string();
-                let words = vec!["account-add", name(account)?];
-                let input = fields.into_bytes();
-                return Ok(Self::account(Action::AddAccount, account, words, input));
-            }
-            Order::RemoveAccount { account } => {
-                let words = vec!["account-remove", name(account)?];
-                return Ok(Self::account(
-                    Action::RemoveAccount,
-                    account,
-                    words,
-                    Vec::new(),
-                ));
-            }
-            Order::MoveLogs { to } => {
-                return Ok(Self::plain(Action::MoveLogs, "logs", vec!["log-move", to]));
-            }
-            Order::SetBackup { folder, time, kept } => {
-                let words = vec!["backup-set", folder, time, kept];
-                return Ok(Self::plain(Action::SetBackup, "backup", words));
-            }
-            Order::ClearBackup => {
-                let words = vec!["backup-off"];
-                return Ok(Self::plain(Action::SetBackup, "backup", words));
-            }
-            Order::BackUp => {
-                return Ok(Self::plain(Action::BackUp, "backup", vec!["backup-now"]));
-            }
-            Order::CancelBackup => {
-                let words = vec!["backup-cancel"];
-                return Ok(Self::plain(Action::CancelBackup, "backup", words));
-            }
-            Order::Restore { backup, cube } => {
-                let mut words = vec!["restore", backup];
-                let target = match cube {
-                    Some(cube) => {
-                        words.push(name(cube)?);
-                        format!("cube {cube}")
-                    }
-                    None => "server".to_owned(),
-                };
-                return Ok(Self::plain(Action::Restore, &target, words));
-            }
             Order::DeleteVolume { cube, volume } => {
                 // The same target as for a start: both never happen together.
                 let words = vec!["volume-delete", name(cube)?, name(volume)?];
                 (Action::DeleteVolume, cube, words, &[][..])
             }
+            other => return Self::of_server(other, me),
         };
         Ok(Self {
             action,
@@ -295,7 +235,7 @@ impl<'a> Checked<'a> {
         })
     }
 
-    fn plain(action: Action, target: &str, words: Vec<&'a str>) -> Self {
+    pub(crate) fn plain(action: Action, target: &str, words: Vec<&'a str>) -> Self {
         Self {
             action,
             target: target.to_owned(),
@@ -328,15 +268,6 @@ impl<'a> Checked<'a> {
         Self {
             action,
             target: format!("secret {}", words[1]),
-            words,
-            input: input.into(),
-        }
-    }
-
-    fn account(action: Action, name: &str, words: Vec<&'a str>, input: Vec<u8>) -> Self {
-        Self {
-            action,
-            target: format!("account {name}"),
             words,
             input: input.into(),
         }

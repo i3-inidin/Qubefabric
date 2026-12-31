@@ -1,0 +1,100 @@
+//! Orders that are not about a single Cube: accounts, logs and backups.
+
+use qf_access::{Action, Role};
+use qf_protocol::Order;
+use qf_types::{ErrorCode, Failure};
+use serde_json::json;
+
+use crate::orders::{Checked, name};
+
+impl<'a> Checked<'a> {
+    /// Reads the order of the account `me`.
+    pub(crate) fn of_server(order: &'a Order, me: &'a str) -> Result<Self, Failure> {
+        match order {
+            Order::InvitePasskey { name: passkey } => {
+                let words = vec!["passkey-invite", me, name(passkey)?];
+                Ok(Self::account(Action::InvitePasskey, me, words, Vec::new()))
+            }
+            Order::RemovePasskey { name: passkey } => {
+                let words = vec!["passkey-remove", me, name(passkey)?];
+                Ok(Self::account(Action::RemovePasskey, me, words, Vec::new()))
+            }
+            Order::ReplaceKey { key } => {
+                let words = vec!["account-key", me];
+                let input = key.as_bytes().to_vec();
+                Ok(Self::account(Action::ReplaceKey, me, words, input))
+            }
+            Order::AddAccount {
+                account,
+                key,
+                roles,
+            } => {
+                known(roles)?;
+                let fields = json!({ "key": key, "roles": roles }).to_string();
+                let words = vec!["account-add", name(account)?];
+                let input = fields.into_bytes();
+                Ok(Self::account(Action::AddAccount, account, words, input))
+            }
+            Order::SetRoles { account, roles } => {
+                known(roles)?;
+                let words = vec!["account-roles", name(account)?];
+                let input = json!(roles).to_string().into_bytes();
+                Ok(Self::account(Action::SetRoles, account, words, input))
+            }
+            Order::RemoveAccount { account } => {
+                let words = vec!["account-remove", name(account)?];
+                let none = Vec::new();
+                Ok(Self::account(Action::RemoveAccount, account, words, none))
+            }
+            Order::MoveLogs { to } => {
+                let words = vec!["log-move", to];
+                Ok(Self::plain(Action::MoveLogs, "logs", words))
+            }
+            Order::SetBackup { folder, time, kept } => {
+                let words = vec!["backup-set", folder, time, kept];
+                Ok(Self::plain(Action::SetBackup, "backup", words))
+            }
+            Order::ClearBackup => {
+                let words = vec!["backup-off"];
+                Ok(Self::plain(Action::SetBackup, "backup", words))
+            }
+            Order::BackUp => {
+                let words = vec!["backup-now"];
+                Ok(Self::plain(Action::BackUp, "backup", words))
+            }
+            Order::CancelBackup => {
+                let words = vec!["backup-cancel"];
+                Ok(Self::plain(Action::CancelBackup, "backup", words))
+            }
+            Order::Restore { backup, cube } => {
+                let mut words = vec!["restore", backup];
+                let target = match cube {
+                    Some(cube) => {
+                        words.push(name(cube)?);
+                        format!("cube {cube}")
+                    }
+                    None => "server".to_owned(),
+                };
+                Ok(Self::plain(Action::Restore, &target, words))
+            }
+            _ => Err(Failure::not_available_yet("this order")),
+        }
+    }
+
+    fn account(action: Action, name: &str, words: Vec<&'a str>, input: Vec<u8>) -> Self {
+        Self {
+            action,
+            target: format!("account {name}"),
+            words,
+            input: input.into(),
+        }
+    }
+}
+
+fn known(roles: &[String]) -> Result<(), Failure> {
+    let Some(role) = roles.iter().find(|role| Role::parse(role).is_none()) else {
+        return Ok(());
+    };
+    let text = format!("there is no role {role:?}");
+    Err(Failure::new(ErrorCode::Invalid, text))
+}

@@ -259,6 +259,18 @@ pub enum Order {
         /// Names of the roles they may activate.
         roles: Vec<String>,
     },
+    /// Decides anew which roles an account holds.
+    SetRoles {
+        /// Name of the account.
+        account: String,
+        /// Names of all roles that it may activate from now on.
+        roles: Vec<String>,
+    },
+    /// Uses another personal key for the own account from now on.
+    ReplaceKey {
+        /// Its public part, in PEM form.
+        key: String,
+    },
     /// Removes an account. Its sessions end at once.
     RemoveAccount {
         /// Name of the account.

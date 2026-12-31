@@ -10,6 +10,7 @@ Sign in:
   qf whoami                       show your account and your roles
   qf role activate <role> [--minutes <number>]
                                   activate a role, 60 minutes without a number
+  qf role end [<role>]            end a role before its time, or all of them
   qf logout                       end the session and all roles
 
 Look, always possible:
@@ -127,6 +128,12 @@ Change, after a preview and your confirmation:
   qf passkey remove <name>        no longer accept it, role accounts
   qf account add <name> --key <public key> --roles <role,role>
                                   let a further person sign in, role accounts
+  qf account roles <name> <role,role>
+                                  decide which roles they hold from now on, or
+                                  none, role accounts
+  qf account replace-key <public key>
+                                  use another personal key for your own account,
+                                  role accounts
   qf account remove <name>        no longer let them, role accounts
 
 Without a server:

@@ -19,6 +19,7 @@ mod lookup;
 mod orders;
 mod overview;
 mod previews;
+mod settings;
 mod views;
 
 pub use control::Control;

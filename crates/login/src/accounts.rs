@@ -116,4 +116,20 @@ impl AccountRecord {
     pub fn name(&self) -> &str {
         &self.name
     }
+
+    /// Uses another personal key from now on.
+    ///
+    /// # Errors
+    ///
+    /// Fails if it is none, or the same as before.
+    pub fn replace_key(&mut self, pem: String) -> Result<(), Failure> {
+        let key = PublicKey::from_pem(pem.as_bytes())?;
+        let present = PublicKey::from_pem(self.public_key.as_bytes())?;
+        if key.fingerprint() == present.fingerprint() {
+            let text = "this is the key in use already";
+            return Err(Failure::new(ErrorCode::Conflict, text));
+        }
+        self.public_key = pem;
+        Ok(())
+    }
 }

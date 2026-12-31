@@ -148,6 +148,10 @@ pub enum Action {
     RemovePasskey,
     /// Let a further person sign in.
     AddAccount,
+    /// Decide anew what they may do.
+    SetRoles,
+    /// Use another personal key for the own account.
+    ReplaceKey,
     /// No longer let them.
     RemoveAccount,
 }
@@ -200,7 +204,9 @@ impl Action {
             }
             // Solves the very problem that nothing can be recorded.
             Self::MoveLogs => (Role::Logs, true, true),
-            Self::InvitePasskey | Self::AddAccount => (Role::Accounts, true, false),
+            Self::InvitePasskey | Self::AddAccount | Self::SetRoles | Self::ReplaceKey => {
+                (Role::Accounts, true, false)
+            }
             Self::RemovePasskey | Self::RemoveAccount => (Role::Accounts, false, true),
         };
         Rule {
@@ -252,6 +258,8 @@ impl Action {
             Self::InvitePasskey => "invite-passkey",
             Self::RemovePasskey => "remove-passkey",
             Self::AddAccount => "add-account",
+            Self::SetRoles => "set-roles",
+            Self::ReplaceKey => "replace-key",
             Self::RemoveAccount => "remove-account",
         }
     }
@@ -320,6 +328,8 @@ mod tests {
             Action::InvitePasskey,
             Action::RemovePasskey,
             Action::AddAccount,
+            Action::SetRoles,
+            Action::ReplaceKey,
             Action::RemoveAccount,
         ] {
             let role = action.rule().role;

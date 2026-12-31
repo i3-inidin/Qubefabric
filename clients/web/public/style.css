@@ -404,6 +404,50 @@ summary {
   cursor: pointer;
 }
 
+label.check .hint {
+  display: block;
+}
+
+/* Active roles, in the head of every page. */
+.roles {
+  position: relative;
+  margin: 0;
+}
+
+.roles summary {
+  margin: 0;
+}
+
+.roles > div {
+  position: absolute;
+  right: 0;
+  z-index: 1;
+  width: 19rem;
+  margin-top: 0.6rem;
+  padding: 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 15%);
+}
+
+.roles ul {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.roles li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.roles .hint {
+  display: block;
+}
+
 dialog {
   width: min(44rem, calc(100vw - 2rem));
   padding: 2rem;

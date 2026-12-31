@@ -69,6 +69,10 @@ pub enum Change {
     AddAccount(AccountRecord),
     /// No longer lets this account sign in.
     RemoveAccount(String),
+    /// Lets the account of this name hold exactly these roles.
+    SetRoles(String, Vec<String>),
+    /// Replaces its personal key. The public part is given as PEM.
+    ReplaceKey(String, String),
     /// Adds a passkey to the account of this name.
     AddPasskey(String, Passkey),
     /// Removes the passkey of the second name from the account of the first.
@@ -140,12 +144,14 @@ impl State {
             Change::RemoveAccount(name) => {
                 next.account(&name)?;
                 next.accounts.retain(|one| one.name() != name);
-                let administers =
-                    |one: &AccountRecord| one.roles.iter().any(|r| r == ADMINISTERING);
-                if !next.accounts.iter().any(administers) {
-                    let text = format!("nobody else holds the role {ADMINISTERING}");
-                    return Err(Failure::new(ErrorCode::Conflict, text));
-                }
+                next.expect_administrator()?;
+            }
+            Change::SetRoles(name, roles) => {
+                next.account(&name)?.roles = roles;
+                next.expect_administrator()?;
+            }
+            Change::ReplaceKey(name, key) => {
+                next.account(&name)?.replace_key(key)?;
             }
             Change::AddPasskey(name, passkey) => {
                 let known = |one: &AccountRecord| one.passkeys.iter().any(|p| p.id == passkey.id);
@@ -180,6 +186,15 @@ impl State {
         }
         next.revision += 1;
         Ok(next)
+    }
+
+    fn expect_administrator(&self) -> Result<(), Failure> {
+        let administers = |one: &AccountRecord| one.roles.iter().any(|r| r == ADMINISTERING);
+        if self.accounts.iter().any(administers) {
+            return Ok(());
+        }
+        let text = format!("nobody else holds the role {ADMINISTERING}");
+        Err(Failure::new(ErrorCode::Conflict, text))
     }
 
     fn account(&mut self, name: &str) -> Result<&mut AccountRecord, Failure> {

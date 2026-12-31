@@ -153,6 +153,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
                 Ok(done(text))
             }
             Command::Activate { role, minutes } => self.activate(caller, &role, minutes),
+            Command::EndRole { role } => self.end_role(caller, role.as_deref()),
             Command::Status { cube } => self.look(&["status", name(&cube)?]),
             Command::Manifest { cube } => self.look(&["manifest", name(&cube)?]),
             Command::Output { cube, last, find } => {
@@ -217,6 +218,27 @@ impl<E: Executor, J: Journal> Control<E, J> {
         let roles = state.roles.entry(caller.name.to_owned()).or_default();
         roles.activate(role, &caller.held, minutes)?;
         let text = format!("the role {} is active for {minutes} min", role.name());
+        Ok(done(text))
+    }
+
+    fn end_role(&self, caller: &Caller<'_>, role: Option<&str>) -> Result<Reply, Failure> {
+        let parsed = role.map(|role| {
+            let role = Role::parse(role);
+            role.ok_or_else(|| Failure::new(ErrorCode::Invalid, "there is no such role"))
+        });
+        let parsed = parsed.transpose()?;
+        if let Some(roles) = self.state().roles.get_mut(caller.name) {
+            roles.end(parsed);
+        }
+        let mut text = role.map_or_else(
+            || "all roles have ended".to_owned(),
+            |role| format!("the role {role} has ended"),
+        );
+        // Giving up rights must always be possible, recorded or not.
+        let entry = caller.event("end-role", role.unwrap_or("all"), Step::Done, "");
+        if self.journal.record(entry).is_err() {
+            text.push_str(UNRECORDED);
+        }
         Ok(done(text))
     }
 
