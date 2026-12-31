@@ -207,7 +207,8 @@ ask_everything() {
         protection="a counter in the security chip notices it"
     fi
     title "What happens now"
-    say "  Packages  from Debian: $packages"
+    say "  Packages  from Debian:"
+    say "$packages" | fold -s -w 66 | sed 's/^/            /'
     [ "$gvisor" = no ] || say "            from Google: runsc"
     say "  Files     $base, with your key, the source code and a log"
     say "  Programs  are built on this server, which takes a few minutes"
@@ -222,7 +223,7 @@ ask_everything() {
 
 # --- The steps ---
 
-packages="git rustup gcc libssl-dev pkg-config runc iproute2 nftables cryptsetup-bin e2fsprogs curl ca-certificates"
+packages="git rustup gcc libc6-dev libssl-dev pkg-config runc iproute2 nftables cryptsetup-bin e2fsprogs curl ca-certificates"
 
 refresh_packages() {
     attempts=0

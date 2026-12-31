@@ -18,7 +18,7 @@ check() { # check <text> <command...>
     fi
 }
 # Without the text that is replaced again and again on the same line.
-seen() { tr '\r' '\n' <"$work/seen" | sed 's/\x1b\[[0-9;]*[mK]//g' | grep -v '^  \.\.\. ' | cat -s; }
+seen() { sed 's/\r*$//' "$work/seen" | tr '\r' '\n' | sed 's/\x1b\[[0-9;]*[mK]//g' | grep -v '^  \.\.\. ' | cat -s; }
 shown() { seen | grep -q -- "$1"; }
 person() { # person <choice>: runs the script at a real terminal
     expect "$here/person.exp" "$1" ssh -tt -i "$work/key" -p 2222 -o StrictHostKeyChecking=no \
@@ -73,7 +73,7 @@ person stop
 check "the earlier key is used" shown "Your key from an earlier attempt"
 check "it says how to go on" shown "Interrupted"
 check "no session is left" vm "! ls -d /dev/shm/qubefabric* 2>/dev/null"
-check "both Cubes run" vm "pgrep -f 'nginx: master' && pgrep -f 'grep title'"
+check "both Cubes run" vm "pgrep -f '[n]ginx: master' && pgrep -f '[g]rep title'"
 [ "$failed" = 0 ] || seen | tail -n 40 | sed 's/^/        | /'
 [ "$failed" = 0 ] && echo "the installation works"
 exit "$failed"
