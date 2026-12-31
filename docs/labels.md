@@ -27,7 +27,8 @@ The limit for processes is less exact, because the server also sees threads of g
 
 ## Install gVisor
 
-Debian has no package of it. Its makers offer one:
+The [installation script](installation.md#the-easy-way) offers to do this. By hand: Debian has
+no package of it, but its makers offer one.
 
 ```sh
 curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor.gpg

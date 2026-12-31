@@ -1,0 +1,25 @@
+#!/usr/bin/expect -f
+# Answers install.sh like a person at a terminal.
+# Usage: person.exp <what to choose in the menu, or "stop"> <command...>
+# With "stop", the person presses Ctrl+C instead of opening the browser.
+set timeout 1500
+set passphrase "a passphrase for tests"
+set choice [lindex $argv 0]
+spawn -noecho {*}[lrange $argv 1 end]
+expect {
+    -re {([Pp]assphrase[^\n]*|The same again): $} {
+        after 200
+        send "$passphrase\r"
+        exp_continue
+    }
+    "What shall happen?*: " { send "$choice\r"; exp_continue }
+    "Type yes: " { send "yes\r"; exp_continue }
+    -re {\[[^]\n]*\]: $} { send "\r"; exp_continue }
+    "waiting for your passkey (3 s)" {
+        if {$choice eq "stop"} { send "\003" }
+        exp_continue
+    }
+    timeout { puts "\nno end after 25 minutes"; exit 99 }
+    eof
+}
+exit [lindex [wait] 3]

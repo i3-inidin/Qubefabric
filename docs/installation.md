@@ -1,7 +1,33 @@
 # Installation
 
-Qubefabric is installed on an existing Debian 13. One command installs it, one
-removes it again. Both show first what they would do and wait for your `yes`.
+Qubefabric is installed on an existing Debian 13. There are two ways.
+
+## The easy way
+
+Sign in to a new server with SSH, as root or as a user who may use `sudo`:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/i3-inidin/Qubefabric/area-6/install.sh
+sh install.sh
+```
+
+If `curl` is missing: `apt install curl`. The script asks everything at the beginning and
+shows what will happen before it changes anything. Then it
+
+1. installs the packages listed below,
+2. fetches the source code to `~/qubefabric/source` and builds it,
+3. creates your personal key in `~/qubefabric` and installs Qubefabric,
+4. adds [gVisor](labels.md#install-gvisor), if you want Cubes with the label L2,
+5. starts two example Cubes, if you want them,
+6. shows how to open the web interface, and waits until your passkey works.
+
+It opens no port and changes no firewall. What it did is written to
+`~/qubefabric/install.log`. If it is interrupted, start it again.
+
+Called later, it offers to update Qubefabric, to connect another browser, or to remove
+everything. The packages and the folder `~/qubefabric` stay then.
+
+Everything below explains the way by hand, and what an installation consists of.
 
 ## What you need
 
@@ -17,7 +43,10 @@ removes it again. Both show first what they would do and wait for your `yes`.
 | The packages `rustup`, `gcc`, `libssl-dev`, `pkg-config` | Only for building. There are no finished packages yet. The first `cargo build` fetches the right version of Rust by itself |
 | A security chip (TPM 2.0) | Notices when the server is reset to an older state. Without one you have to say so, see below |
 
-## Install
+## Install by hand
+
+One command installs it, one removes it again. Both show first what they would do and wait
+for your `yes`.
 
 You create your personal key first, as an ordinary user. The server only gets its
 public part.

@@ -1,5 +1,8 @@
 # Try a Cube
 
+This guide does every step by hand. The [easy way](installation.md#the-easy-way) is a script
+that does all of it.
+
 **Only on a machine without real data.** You need Debian 13 on a 64-bit PC processor.
 A virtual machine is fine, a rented one as well. A container, such as LXC, is not enough.
 Sign in as an ordinary user who may use `sudo`. The first two steps are explained in

@@ -7,7 +7,7 @@ controls every connection between them.**
 > **Prototype in development.** Not released for operation. Do not use it with
 > real data. Much of what this page describes is planned and not built yet.
 
-[Where we are](#where-we-are) · [Why](#why) · [How it works](#how-it-works) ·
+[Where we are](#where-we-are) · [Try it](#try-it) · [Why](#why) · [How it works](#how-it-works) ·
 [Functions](#functions) · [Protection levels](#protection-levels) ·
 [What it does not do](#what-it-does-not-do) · [Technology](#technology)
 
@@ -35,9 +35,27 @@ begins.
 
 🟢 finished · 🟡 in progress or in review · ⚪ planned
 
-Try it: [install Qubefabric](docs/installation.md) and
-[start your first Cube](docs/try-a-cube.md), on a machine without real data. Every
-change is tested on GitHub with real containers and a complete Debian 13 server.
+Every change is tested on GitHub with real containers and a complete Debian 13 server.
+
+<br>
+
+## Try it
+
+You need a new server or virtual machine **without real data**: Debian 13, a 64-bit PC
+processor, 2 GB of memory (4 GB are better) and 10 GB of free disk. Sign in with SSH, as
+root or as a user who may use `sudo`, and enter:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/i3-inidin/Qubefabric/area-6/install.sh
+sh install.sh
+```
+
+The script asks a few questions, then installs everything by itself in a few minutes. At
+the end it leads you to the web interface in your browser, with two small Cubes to try
+things out. Call it again to update or to remove everything.
+
+What it does in detail: [installation](docs/installation.md). Every step by hand:
+[try a Cube](docs/try-a-cube.md).
 
 <br>
 

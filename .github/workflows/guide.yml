@@ -1,4 +1,5 @@
-# Follows the guide "Try a Cube" word by word on a fresh Debian 13.
+# Follows the guide "Try a Cube" word by word on a fresh Debian 13, and lets a person
+# install Qubefabric with install.sh.
 name: guide
 
 on:
@@ -29,3 +30,27 @@ jobs:
           sudo chmod 666 /dev/kvm
       - name: Follow the guide
         run: sh tests/guide/vm.sh "$GITHUB_REF_NAME"
+
+  # A person runs install.sh and opens the browser.
+  install:
+    name: install-${{ matrix.person }}
+    strategy:
+      fail-fast: false
+      matrix:
+        person: [root, admin]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            cloud-image-utils expect qemu-system-x86 qemu-utils >/dev/null
+          sudo chmod 666 /dev/kvm
+      - name: Check the scripts
+        run: shellcheck install.sh tools/example.sh
+      - name: Install and use it
+        run: sh tests/install/vm.sh "$GITHUB_REF_NAME" ${{ matrix.person }}
