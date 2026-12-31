@@ -15,6 +15,11 @@ fi
 if [ "${3:-}" = internet ] && [ "${QF_OWN_NETWORK:-}" != yes ]; then
     exec unshare --net env QF_OWN_NETWORK=yes sh "$0" "$@"
 fi
+# The web interface publishes a website as well, but also fetches an image.
+if [ "${3:-}" = web ] && [ "${QF_OWN_NETWORK:-}" != yes ]; then
+    . "$(dirname "$0")/way-out.sh"
+    exec nsenter --net=/run/netns/qf-test env QF_OWN_NETWORK=yes sh "$0" "$@"
+fi
 [ "${QF_OWN_NETWORK:-}" != yes ] || ip link set lo up
 here=$(cd "$(dirname "$0")" && pwd)
 data=/var/lib/qubefabric-prototype/cubes
