@@ -25,7 +25,7 @@ person() { # person <choice>: runs the script at a real terminal
         -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "$person@127.0.0.1" \
         "QF_BRANCH=$branch sh install.sh" >"$work/seen" 2>&1
 }
-gone() { ! vm "ls -d /opt/qubefabric* /var/lib/qubefabric* /usr/local/bin/qf" 2>/dev/null; }
+tell() { seen | sed 's/^/        | /'; }
 
 begin_machine "$2" 2048 12G || exit 1
 vm 'cat >install.sh' <"$here/../../install.sh"
@@ -49,7 +49,7 @@ else
 fi
 wait "$script"
 check "the script has come to its end" test "$?" = 0
-seen | sed 's/^/        | /'
+tell
 check "it says that everything is ready" shown "Qubefabric is ready"
 check "it noticed the passkey" shown "the passkey laptop works"
 check "it names the way to the server" shown "ssh -L 7480:localhost:7480 $person@"
@@ -65,7 +65,11 @@ check "there is nothing newer" shown "is installed already"
 
 echo "== Called again: remove"
 person 3
-check "it is removed" gone
+check "the script has come to its end" test "$?" = 0
+seen | tail -n 25 | sed 's/^/        | /'
+vm 'ls -d /opt/qubefabric* /var/lib/qubefabric* /run/qubefabric* /usr/local/bin/qf \
+    /usr/local/sbin/qf-setup /etc/systemd/system/qubefabric* 2>/dev/null' >"$work/left"
+check "nothing is left" sh -c "! grep . '$work/left'"
 check "the key is still there" vm test -s qubefabric/admin.key
 
 echo "== Installed anew, and interrupted before the browser"
@@ -74,6 +78,6 @@ check "the earlier key is used" shown "Your key from an earlier attempt"
 check "it says how to go on" shown "Interrupted"
 check "no session is left" vm "! ls -d /dev/shm/qubefabric* 2>/dev/null"
 check "both Cubes run" vm "pgrep -f '[n]ginx: master' && pgrep -f '[g]rep title'"
-[ "$failed" = 0 ] || seen | tail -n 40 | sed 's/^/        | /'
+seen | tail -n 25 | sed 's/^/        | /'
 [ "$failed" = 0 ] && echo "the installation works"
 exit "$failed"

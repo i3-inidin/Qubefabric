@@ -53,7 +53,7 @@ const steps = {
     await page.press("Confirm");
     await page.press("Done");
     await visit("cube/web");
-    await page.sees("L2", 120_000);
+    await page.sees("web-2", 120_000);
   },
 };
 let failed = 0;
