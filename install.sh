@@ -5,7 +5,7 @@
 #   sh install.sh
 #
 # All questions come first, then it works alone. Call it again to update Qubefabric,
-# to connect another browser or to remove everything.
+# to connect another browser, to open it to the internet or to remove everything.
 #
 # Everything is a function, so half a download does nothing.
 set -u
@@ -179,6 +179,7 @@ look_at_server() {
         awake=$!
     fi
 }
+is_used() { command -v ss >/dev/null && [ -n "$(ss -Hltn "sport = :$1")" ]; }
 look_at_room() {
     memory=$(awk '/^MemTotal/ { print int($2 / 1024) }' /proc/meminfo)
     [ "$memory" -ge 1700 ] || tight="$tight
@@ -189,9 +190,9 @@ look_at_room() {
         [ "$free" -ge 6000 ] || tight="$tight
   Disk: $free MiB free at $folder. 6 GB are needed."
     done
-    if command -v ss >/dev/null && [ -n "$(ss -Hltn 'sport = :7480')" ]; then
-        stop "Another program uses port 7480, which Qubefabric needs for its web interface."
-    fi
+    for port in 7480 7443; do
+        ! is_used "$port" || stop "Another program uses port $port, which Qubefabric needs for its web interface."
+    done
     [ -z "$tight" ] && return
     say "This server is small:$tight"
     say
@@ -199,6 +200,51 @@ look_at_room() {
 }
 
 # --- Questions ---
+
+is_public() {
+    case $1 in
+    '' | *[!0-9.]* | 0.* | 10.* | 127.* | 169.254.* | 192.168.* | 172.1[6-9].* | 172.2?.* | 172.3[01].*) return 1 ;;
+    100.6[4-9].* | 100.[7-9]?.* | 100.1[01]?.* | 100.12[0-7].*) return 1 ;;
+    esac
+}
+find_public() { # the address at which this server is reached from the internet
+    # shellcheck disable=SC2086
+    set -- ${SSH_CONNECTION:-}
+    for public in "${3:-}" "$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')"; do
+        ! is_public "$public" || return 0
+    done
+    public=''
+}
+ask_address() { # the name of the web interface on the internet, or nothing, is in $address
+    find_public
+    offered=none
+    [ -z "$public" ] || offered=$(printf '%s' "$public" | tr . -).sslip.io
+    title "Web interface"
+    say "You work with Qubefabric in your browser. For that, this server gets a name on the"
+    say "internet and a certificate from Let's Encrypt, whose terms you accept with that."
+    say
+    say "  Your own    If a name of yours leads to this server, enter it: qf.example.org"
+    [ "$offered" = none ] ||
+        say "  The offered It works at once. The free service sslip.io leads it here. Good for a test"
+    say "  none        Nothing is opened. You come through a tunnel of your SSH connection"
+    say
+    while :; do
+        ask "Name" "$offered"
+        address=$(printf '%s' "$reply" | tr '[:upper:]' '[:lower:]')
+        if [ "$address" = none ]; then
+            address=''
+            return
+        fi
+        if ! printf '%s' "$address" | LC_ALL=C grep -Eqx '([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]'; then
+            say "  Please give a full name such as qf.example.org, or none."
+            continue
+        fi
+        there=$(getent ahostsv4 "$address" | awk 'NR == 1 { print $1 }')
+        [ -n "$there" ] && { [ -z "$public" ] || [ "$there" = "$public" ]; } && return
+        say "  $address leads to ${there:-no address}, but this server has ${public:-no public one}."
+        agrees "  Use it nevertheless?" N && return
+    done
+}
 
 ask_everything() {
     title "Your account"
@@ -223,6 +269,8 @@ ask_everything() {
         done
     fi
     passphrase=$reply
+
+    ask_address
 
     title "Extras"
     say "A Cube can get a kernel of its own, which separates it better from the server"
@@ -254,8 +302,14 @@ ask_everything() {
     say "  Files     $base, for you only"
     say "  Programs  are built on this server, which takes a few minutes"
     say "  Services  one entry in systemd. Data in /var/lib/qubefabric-prototype"
-    say "  Network   no port is opened. The web interface only answers on this server,"
-    say "            and you reach it through your SSH connection"
+    if [ -n "$address" ]; then
+        say "  Network   the web interface is at https://$address:7443 for everybody."
+        say "            Only passkeys get in. If a firewall runs on this server, it is told to"
+        say "            let ports 7443, 80 (certificates) and 443 (websites) through"
+    else
+        say "  Network   no port is opened. The web interface only answers on this server,"
+        say "            and you reach it through your SSH connection"
+    fi
     say "  Reset     $protection"
     [ "$example" = no ] || say "  Example   the Cubes web and guest"
     say
@@ -333,6 +387,14 @@ sign_in() {
 # --- What the script does ---
 
 # Not named like a command of the system: as root, the function would take its place.
+load_tools() {
+    # Those of an earlier version do not have all parts.
+    [ -e "$source/tools/manage.sh" ] || must "source code" get_source
+    for part in address browser example firewall manage; do
+        # shellcheck source=/dev/null
+        . "$source/tools/$part.sh"
+    done
+}
 set_up() {
     tight=''
     choose_folder
@@ -355,10 +417,8 @@ set_up() {
     [ "$gvisor" = no ] || try "gVisor for the label L2" install_gvisor ||
         say "        Everything else works without it. See docs/labels.md and $log"
     sign_in
-    # shellcheck source=tools/example.sh
-    . "$source/tools/example.sh"
-    # shellcheck source=tools/browser.sh
-    . "$source/tools/browser.sh"
+    load_tools
+    [ -z "$address" ] || open_address
     if [ "$example" = yes ] && ! try "example with two Cubes" set_up_example; then
         example=no
         tail -n 3 "$log" | sed 's/^/        /'
@@ -367,42 +427,6 @@ set_up() {
     connect_browser
     farewell
 }
-update() {
-    find_folder || choose_folder
-    make_folder
-    title "Updating"
-    must "packages from Debian" get_packages
-    must "source code" get_source
-    must "build, the longest step" build
-    say
-    as_root "$source/target/release/qf-setup" update <&3 || stop "The update was not carried out."
-}
-another_browser() {
-    find_folder || choose_folder
-    ask_name "Name of your account" admin
-    account=$reply
-    ask "File with your personal key" "$base/$account.key"
-    key=$reply
-    [ -r "$key" ] || stop "There is no file $key."
-    ask_hidden "Its passphrase"
-    passphrase=$reply
-    make_folder
-    [ -e "$source/tools/browser.sh" ] || must "source code" get_source
-    # shellcheck source=tools/browser.sh
-    . "$source/tools/browser.sh"
-    sign_in
-    connect_browser
-}
-remove() {
-    find_folder
-    say
-    as_root /usr/local/sbin/qf-setup remove <&3 || stop "Qubefabric was not removed."
-    say
-    say "Still there: the packages, and $base with your personal key."
-    if [ "$(id -u)" = 0 ]; then sudo=''; else sudo='sudo '; fi
-    say "If you do not need that folder any more: ${sudo}rm -rf $base"
-}
-
 main() {
     (: </dev/tty) 2>/dev/null || stop "This script asks questions, so it needs a terminal."
     exec 3</dev/tty
@@ -422,15 +446,25 @@ main() {
     title "Qubefabric is installed on this server"
     say "  1  Update it to the latest version"
     say "  2  Connect another browser"
-    say "  3  Remove it with all its data"
-    say "  4  Nothing"
+    say "  3  Open the web interface to the internet, or use another name for it"
+    say "  4  Remove it with all its data"
+    say "  5  Nothing"
     say
-    ask "What shall happen?" 4
-    case $reply in
+    ask "What shall happen?" 5
+    case $reply in [1-4]) ;; *)
+        say "Nothing was changed."
+        return
+        ;;
+    esac
+    choice=$reply
+    find_folder || choose_folder
+    make_folder
+    load_tools
+    case $choice in
     1) update ;;
     2) another_browser ;;
-    3) remove ;;
-    *) say "Nothing was changed." ;;
+    3) ask_address && change_address ;;
+    4) remove ;;
     esac
 }
 

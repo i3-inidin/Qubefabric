@@ -276,6 +276,26 @@ fn a_connection_counts_from_its_permission_to_its_withdrawal() {
 }
 
 #[test]
+fn the_address_of_the_web_interface_ends_with_a_new_beginning() {
+    let server = Server::new("address");
+    let mut authority = server.authority();
+    authority.change(start_over("admin")).unwrap();
+    let set = |name: &str| Change::SetAddress(Some(name.to_owned()));
+    let state = authority.change(set("qf.example.org")).unwrap();
+    assert_eq!(state.address.as_deref(), Some("qf.example.org"));
+    assert!(
+        authority
+            .change(Change::SetAddress(None))
+            .unwrap()
+            .address
+            .is_none()
+    );
+    authority.change(set("qf.example.org")).unwrap();
+    let state = authority.change(start_over("kim")).unwrap();
+    assert!(state.address.is_none());
+}
+
+#[test]
 fn only_the_gateway_learns_the_way_to_the_internet() {
     let server = Server::new("internet");
     let mut authority = server.authority();

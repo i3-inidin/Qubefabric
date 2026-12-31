@@ -18,18 +18,37 @@ shows what will happen before it changes anything. Then it
 2. fetches the source code and builds it,
 3. creates your personal key and installs Qubefabric,
 4. adds [gVisor](labels.md#install-gvisor), if you want Cubes with the label L2,
-5. starts two example Cubes, if you want them,
-6. shows how to open the web interface, and waits until your passkey works.
+5. opens the web interface to the internet, if you want that,
+6. starts two example Cubes, if you want them,
+7. shows the address for your browser, and waits until your passkey works.
 
 Source code, tools for building, your personal key and a log go into one folder of your
 choice, `/srv/qubefabric` if you do not say otherwise. Only you can look into it. The
 installed programs and the data have [fixed places](#what-it-adds).
 
-It opens no port and changes no firewall. If it is interrupted, start it again. What it did
-is written to `install.log` in the folder.
+### The web interface on the internet
 
-Called later, it offers to update Qubefabric, to connect another browser, or to remove
-everything. The packages and the folder stay then.
+A server at a provider is reached through the internet. So the script asks for a name and
+suggests one that works at once, such as `203-0-113-7.sslip.io`. A name of your own is
+better, see [web interface](web.md#from-the-internet). Then it
+
+- adds rules for the TCP ports 7443, 80 and 443 to the firewall of the server, if one is
+  active: `ufw`, `firewalld`, `nftables` or `iptables`. Without a firewall it installs none,
+- waits until the server has fetched its certificate, and tells you the reason if that
+  does not work.
+
+**A firewall of the provider in front of the server is up to you.** Let the same three ports
+through in the customer area there.
+
+With the answer `none`, nothing is opened and no firewall is changed. You then reach the web
+interface through a tunnel.
+
+### Later
+
+If the script is interrupted, start it again. What it did is written to `install.log` in the
+folder. Called later, it offers to update Qubefabric, to connect another browser, to open the
+web interface to the internet or change its name, or to remove everything. The rules it added
+to the firewall are removed as well. The packages and the folder stay.
 
 Everything below explains the way by hand, and what an installation consists of.
 
@@ -89,7 +108,8 @@ qf server
 | One counter in the security chip | See below |
 
 No package, user or setting is changed. Port 7480 is used for the
-[web interface](web.md), but only programs on the server itself reach it.
+[web interface](web.md), but only programs on the server itself reach it. If you have
+opened it to the internet, port 7443 is used as well.
 
 ## The services
 

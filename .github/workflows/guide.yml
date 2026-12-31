@@ -48,9 +48,12 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
-            cloud-image-utils expect qemu-system-x86 qemu-utils >/dev/null
+            cloud-image-utils expect libnss3-tools qemu-system-x86 qemu-utils >/dev/null
           sudo chmod 666 /dev/kvm
+          echo "127.0.0.1 qubefabric.example.test" | sudo tee -a /etc/hosts
       - name: Check the scripts
-        run: shellcheck --severity=warning install.sh tools/example.sh tools/browser.sh
+        run: >-
+          shellcheck --severity=warning install.sh tools/address.sh tools/browser.sh tools/example.sh
+          tools/firewall.sh tools/manage.sh
       - name: Install and use it
         run: sh tests/install/vm.sh "$GITHUB_REF_NAME" ${{ matrix.person }}

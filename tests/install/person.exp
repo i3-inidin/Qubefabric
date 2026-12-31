@@ -1,12 +1,14 @@
 #!/usr/bin/expect -f
 # Answers install.sh like a person at a terminal.
 # Usage: person.exp <what to choose in the menu, or "stop"> <command...>
-# As FOLDER, the environment names a folder other than the one that is offered.
+# As FOLDER, the environment names a folder other than the one that is offered, and as
+# ADDRESS the name for the web interface.
 # With "stop", the person presses Ctrl+C instead of opening the browser.
 set timeout 1500
 set passphrase "a passphrase for tests"
 set choice [lindex $argv 0]
 set folder [expr {[info exists env(FOLDER)] ? $env(FOLDER) : ""}]
+set address [expr {[info exists env(ADDRESS)] ? $env(ADDRESS) : ""}]
 spawn -noecho {*}[lrange $argv 1 end]
 expect {
     -re {([Pp]assphrase[^\n]*|The same again): $} {
@@ -15,6 +17,8 @@ expect {
         exp_continue
     }
     -re {Folder \[[^]\n]*\]: $} { send "$folder\r"; exp_continue }
+    -re {Name \[[^]\n]*\]: $} { send "$address\r"; exp_continue }
+    "Go on without*What shall happen?*: " { send "3\r"; exp_continue }
     "What shall happen?*: " { send "$choice\r"; exp_continue }
     "Type yes: " { send "yes\r"; exp_continue }
     -re {\[[^]\n]*\]: $} { send "\r"; exp_continue }

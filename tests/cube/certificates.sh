@@ -61,5 +61,38 @@ check "the server warns" grep -q "WARNING   lost.example.org" "$work/seen"
 check "the other websites work" serves www.example.org nginx
 check "it is removed" qf site remove lost.example.org
 check "the first one as well" qf site remove auto.example.org
+
+echo "The web interface on the internet"
+panel=https://panel.example.org:7443
+panel() { visit --cacert "$work/root.pem" --resolve "panel.example.org:7443:$here_is" "$@"; }
+panel_is() { # panel_is <status> <curl arguments...>
+    wanted=$1
+    shift
+    [ "$(panel -o /dev/null -w '%{http_code}' "$@")" = "$wanted" ]
+}
+open_panel() { panel_is "$1" -X POST -d '{}' -H "Content-Type: application/json" -H "Origin: $2" "$panel/api/open"; }
+closed() { ! ss -Hltn 'sport = 7443' | grep -q .; }
+refuses "an IP address is no name" 1 qf address set 203.0.113.1
+check "it gets a name" qf address set panel.example.org
+check "the preview shows the address" grep -q "$panel" "$work/check"
+check "it opens with a certificate that the Cube ingress helped to get" long panel_is 200 "$panel/"
+check "a page calls it by its own name" open_panel 200 "$panel"
+check "another page gets nothing" open_panel 403 https://example.org
+check "nor does the address of the tunnel" open_panel 403 http://localhost:7480
+check "another name is refused" panel_is 421 -H "Host: example.org" "$panel/"
+check "with a key exchange that withstands quantum computers" panel_is 200 --curves X25519MLKEM768 "$panel/"
+old_panel() { panel --tls-max 1.2 -o /dev/null "$panel/"; }
+refuses "older encryption is refused" 35 old_panel
+check "without encryption browsers are sent on" test \
+    "$(panel -o /dev/null -w '%{http_code} %{redirect_url}' "http://panel.example.org:7443/")" = "301 $panel/"
+check "the tunnel still works" curl -sf -o /dev/null http://localhost:7480/
+qf server >"$work/seen" 2>&1
+check "the server names it" grep -q "^Web       $panel  certificate valid" "$work/seen"
+qf role activate accounts >/dev/null
+check "an invitation leads there" qf passkey add phone
+check "with the whole address" grep -q "$panel/#invite=" "$work/check"
+check "it is closed again" qf address clear
+check "nobody listens any more" patiently closed
+refuses "it cannot be closed twice" 1 qf address clear
 check "the usual authority is chosen again" qf site authority default
 kill "$authority"

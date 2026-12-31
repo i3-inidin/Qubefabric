@@ -19,7 +19,7 @@ This is not a release. Use it on machines without real data only.
 | Question | Decision | Reason |
 |---|---|---|
 | Who decides | Only `qf-api`. The web service passes messages on. | There is one place for all rules, and nothing to be gained by taking over `qf-web`. |
-| Where it can be reached | On the server only, from elsewhere through a tunnel. | Browsers allow passkeys on `localhost` without a certificate, and nothing new is open to the network. |
+| Where it can be reached | On the server only, from elsewhere through a tunnel. Since the installer exists, also [from the internet](web.md#from-the-internet). | Browsers allow passkeys on `localhost` without a certificate, and nothing new is open to the network. |
 | First passkey | An invitation created with the personal key. | A passkey never gives itself access. |
 | Dependencies | None in the browser. | What decides about a server should be readable completely. |
 | Quantum computers | Passkeys and the browser session do not withstand them yet. The page and the documents say so. | Browsers offer nothing else. Both are only valid at the moment they are used. |

@@ -5,15 +5,52 @@ preview, role, confirmation, audit.
 
 ## Opening it
 
-It is reachable at `http://localhost:7480`, but only on the server itself. From
-another computer, a tunnel brings you there:
+There are two ways. Both can be used at the same time.
+
+### From the internet
+
+The server gets a name and a certificate for it. Role `internet`:
+
+```
+qf address set qubefabric.example.org
+```
+
+The web interface is then at `https://qubefabric.example.org:7443`, for everybody who can
+reach the server. The server fetches the certificate from Let's Encrypt and renews it in
+time, exactly as for [websites](internet.md). `qf server` shows how far it is. With a
+certificate of your own, add `--certificate <file> --key <file>`.
+
+| Needed | Why |
+|---|---|
+| A name that leads to this server | Certificates and passkeys are made for names, not for IP addresses |
+| Port 7443 open for TCP | The web interface |
+| Port 80 open for TCP | The authority looks for a proof there, now and about every two months. Not needed with a certificate of your own |
+
+**No name of your own?** `<IP address with hyphens>.sslip.io` leads to this address, for
+example `203-0-113-7.sslip.io`. sslip.io is a free service of others. Whoever runs it could
+lead the name somewhere else, so take a name of your own for more than a test.
+
+**Firewalls:** Qubefabric opens its ports but changes no firewall. The
+[installer](installation.md) adds the rules on the server. Many providers have another
+firewall in front of the server, which is set in their customer area.
+
+A passkey belongs to the name under which it was added. If you change the name, add new
+ones. `qf address clear` closes this way again. The name is not part of a backup.
+
+The page **Internet** offers the same.
+
+### Through a tunnel
+
+At `http://localhost:7480` the web interface always answers, but only on the server
+itself. From another computer, a tunnel brings you there:
 
 ```
 ssh -L 7480:localhost:7480 <server>
 ```
 
 As long as this runs, open `http://localhost:7480` in a browser on your computer.
-No port is opened to the network, and no certificate is needed.
+No port is opened to the network, and no certificate is needed. This also helps if the
+certificate has expired. Passkeys for this way are separate ones.
 
 ## The first sign-in
 
@@ -27,7 +64,8 @@ qf passkey add laptop
 ```
 
 The answer contains an address. It works once and for ten minutes. Open it in the
-browser that is to have the passkey.
+browser that is to have the passkey. If the server has a name on the internet, the
+address begins with it.
 
 Every device can have one of its own. `qf passkey remove <name>` ends sessions that
 were opened with it at once. Whoever is signed in can also do this on the page
@@ -58,6 +96,11 @@ server calculate its checksum independently of each other.
 
 Other web pages get nothing: requests must come from the page itself, under its own
 name.
+
+From the internet, only TLS 1.3 is accepted, with a key exchange that withstands quantum
+computers if the browser knows it. The certificate itself does not yet. Whoever comes
+without encryption is sent to the encrypted page. One address gets a limited share of all
+connections, and those through a tunnel have places of their own.
 
 ## Further people
 
@@ -132,8 +175,8 @@ Pages renew themselves every few seconds, unless you are filling something in.
 
 ## Limits
 
-- The interface is as trustworthy as the computer it is opened on. A program that
-  uses port 7480 there first could show a page of its own. The same is true for
+- The interface is as trustworthy as the computer it is opened on. For a tunnel, a program
+  that uses port 7480 there first could show a page of its own. The same is true for
   somebody who may start programs on the server while Qubefabric is not running.
 - Passkeys need a browser from 2023 or later.
 

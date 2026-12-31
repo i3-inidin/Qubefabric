@@ -1,9 +1,10 @@
 // The person opens the address that install.sh has shown, and follows its advice.
-// Called by vm.sh with this address and a folder for pictures.
+// Called by vm.sh with this address, a folder for pictures, and "all" or "passkey" if
+// this is only about another browser.
 import { join } from "node:path";
 import { Page } from "../web/browser.mjs";
 
-const [invitation, pictures] = process.argv.slice(2);
+const [invitation, pictures, extent] = process.argv.slice(2);
 const page = await Page.start();
 const visit = (place) => page.run((hash) => void (location.hash = hash), place);
 const confirm = async (button, answer) => {
@@ -11,6 +12,7 @@ const confirm = async (button, answer) => {
   await page.sees(answer, 60_000);
   await page.press("Done");
 };
+const { origin } = new URL(invitation);
 const steps = {
   "the address leads to a new passkey": async () => {
     await page.go(invitation);
@@ -20,6 +22,12 @@ const steps = {
   "it signs in": async () => {
     await page.press("Sign in");
     await page.sees("New Cube");
+  },
+  "it says where it is reached": async () => {
+    await visit("internet");
+    await page.sees(origin.startsWith("https") ? origin : "only reached through a tunnel");
+    await page.picture(join(pictures, "address.png"));
+    await visit("");
   },
   "both Cubes of the example run": async () => {
     await page.sees("guest");
@@ -57,7 +65,8 @@ const steps = {
   },
 };
 let failed = 0;
-for (const [name, work] of Object.entries(steps)) {
+const all = Object.entries(steps);
+for (const [name, work] of extent === "all" ? all : all.slice(0, 3)) {
   try {
     await work();
     console.log(`  ok    ${name}`);
