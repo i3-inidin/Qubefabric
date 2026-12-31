@@ -332,7 +332,8 @@ sign_in() {
 
 # --- What the script does ---
 
-install() {
+# Not named like a command of the system: as root, the function would take its place.
+set_up() {
     tight=''
     choose_folder
     look_at_room
@@ -415,7 +416,7 @@ main() {
     say
     look_at_server
     if [ ! -e "$installed/installed-by-qf-setup" ]; then
-        install
+        set_up
         return
     fi
     title "Qubefabric is installed on this server"
