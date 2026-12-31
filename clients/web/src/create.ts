@@ -106,8 +106,12 @@ export async function formPage(
     section(
       "Image",
       element("div", { class: "fields" }, name.whole, image.choice.whole, image.folder.whole),
-      element("a", { href: "#images" }, "Fetch another image"),
-      button("Look at the image", image.look, "plain"),
+      element(
+        "div",
+        { class: "buttons left" },
+        button("Look at the image", image.look, "plain"),
+        element("a", { href: "#images", class: "button plain" }, "Fetch another image"),
+      ),
       image.about,
     ),
     ...parts,

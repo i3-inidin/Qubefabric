@@ -3,6 +3,7 @@
 //! It needs no root rights and decides nothing: it shows what the server
 //! answers and passes on what the person confirms.
 
+mod backup;
 mod command;
 mod cube;
 mod help;
@@ -13,6 +14,7 @@ mod session;
 mod terminal;
 mod upkeep;
 
+use std::io::ErrorKind;
 use std::path::Path;
 use std::process::{Command, ExitCode};
 
@@ -142,7 +144,13 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
 
 /// The server has another working folder than this program.
 fn full_path(folder: &str, what: &str) -> Result<String, Failure> {
-    let folder = std::fs::canonicalize(folder).or_fail(ErrorCode::Invalid, what)?;
+    let folder = match std::fs::canonicalize(folder) {
+        // The server may look into folders that this person may not.
+        Err(error) if error.kind() == ErrorKind::PermissionDenied && folder.starts_with('/') => {
+            folder.into()
+        }
+        folder => folder.or_fail(ErrorCode::Invalid, what)?,
+    };
     folder.into_os_string().into_string().map_err(|_| {
         let text = format!("the path of the {what} has unusual characters");
         Failure::new(ErrorCode::Invalid, text)

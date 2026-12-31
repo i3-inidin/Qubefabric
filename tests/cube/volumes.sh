@@ -142,6 +142,8 @@ check "it is not wanted any more" test ! -e "$data/db/wanted.json"
 check "it can be started again" database 512
 check "it still remembers" patiently remembers
 
+. "$here/backup.sh"
+
 echo "Limits"
 check "it stops" qf cube stop db
 refuses "another size is not possible yet" 3 database 1024

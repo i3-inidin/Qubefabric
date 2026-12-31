@@ -255,6 +255,32 @@ impl<'a> Checked<'a> {
             Order::MoveLogs { to } => {
                 return Ok(Self::plain(Action::MoveLogs, "logs", vec!["log-move", to]));
             }
+            Order::SetBackup { folder, time, kept } => {
+                let words = vec!["backup-set", folder, time, kept];
+                return Ok(Self::plain(Action::SetBackup, "backup", words));
+            }
+            Order::ClearBackup => {
+                let words = vec!["backup-off"];
+                return Ok(Self::plain(Action::SetBackup, "backup", words));
+            }
+            Order::BackUp => {
+                return Ok(Self::plain(Action::BackUp, "backup", vec!["backup-now"]));
+            }
+            Order::CancelBackup => {
+                let words = vec!["backup-cancel"];
+                return Ok(Self::plain(Action::CancelBackup, "backup", words));
+            }
+            Order::Restore { backup, cube } => {
+                let mut words = vec!["restore", backup];
+                let target = match cube {
+                    Some(cube) => {
+                        words.push(name(cube)?);
+                        format!("cube {cube}")
+                    }
+                    None => "server".to_owned(),
+                };
+                return Ok(Self::plain(Action::Restore, &target, words));
+            }
             Order::DeleteVolume { cube, volume } => {
                 // The same target as for a start: both never happen together.
                 let words = vec!["volume-delete", name(cube)?, name(volume)?];

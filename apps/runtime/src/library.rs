@@ -4,8 +4,9 @@
 //! with the key of this server. From then on it is like any image that somebody
 //! has signed elsewhere: signature and content are checked at every start.
 
-use std::fs;
+use std::fs::{self, DirBuilder};
 use std::io::ErrorKind;
+use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 
 use qf_crypto::digest;
@@ -39,6 +40,14 @@ struct About {
 /// lie elsewhere.
 pub fn place() -> PathBuf {
     Path::new(DATA).join("library")
+}
+
+/// Creates the folder. Others may pass through it, but not look inside.
+pub fn prepare() -> Result<(), Failure> {
+    let folder = |mode, path: &Path| DirBuilder::new().recursive(true).mode(mode).create(path);
+    folder(0o711, &place())
+        .and_then(|()| folder(0o700, &place().join("stock")))
+        .or_fail(ErrorCode::Unavailable, WHAT)
 }
 
 /// Takes over an image that has been examined. The folder it comes from belongs

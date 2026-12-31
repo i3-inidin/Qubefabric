@@ -67,17 +67,19 @@ unchanged() { # everything on the server is as it was before the first installat
 }
 services() { pgrep -x 'qf-(host|api|audit|issuer|keys|local)' | wc -l; }
 all_services() { [ "$(services)" = 6 ]; }
-# Every file on the disk and every setting an installation could touch.
+# Every file on the disk and every setting an installation could touch. Debian sets up
+# apt-listchanges by itself, some time after the first start.
 snapshot() {
     find /etc /opt /usr /var/lib /srv /root -xdev \
         ! -path '/var/lib/systemd/*' ! -path '/var/lib/cloud*' ! -path '/var/lib/private*' \
         ! -path '/var/lib/chrony*' ! -path '/etc/resolv.conf' ! -path '/var/lib/dhcpcd*' \
         ! -path '/var/lib/apt/*' ! -path '/var/lib/dpkg/*' ! -path '/var/cache/*' \
+        ! -name '*listchanges*' \
         -type f -printf '%p %s %m %U %G %T@\n' -o -type l -printf '%p %l\n' \
         -o -printf '%p %m %U %G\n' | sort
     # Without the sessions of the test itself.
     find /run/qubefabric* /sys/fs/cgroup/qubefabric* -printf '%p\n' 2>/dev/null
-    systemctl list-unit-files --no-legend --no-pager | grep -v " transient " | sort
+    systemctl list-unit-files --no-legend --no-pager | grep -v " transient " | grep -v listchanges | sort
     dpkg-query -W
 }
 lost_rights() { # starting over tells every running Cube at once

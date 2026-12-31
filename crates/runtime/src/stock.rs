@@ -29,6 +29,18 @@ pub(crate) fn keep(images: &Path, digest: &Digest, trust: &Trust) -> Result<Appr
     Ok(approval)
 }
 
+/// Copies the image of a Cube into another folder, with its signature.
+///
+/// # Errors
+///
+/// Fails if nobody who is trusted has signed it, or if the disk does.
+pub fn copy_image(manifest: &Manifest, trust: &Trust, to: &Path) -> Result<(), Failure> {
+    let _using = using()?;
+    let stock = Path::new(STOCK);
+    let approval = trust.approve(stock, &manifest.image)?;
+    Image::open(stock, &approval)?.keep(to, &approval)
+}
+
 /// Removes the images that no Cube needs, neither now nor for the way back to
 /// its former version. A failure only costs space, the next attempt follows.
 pub(crate) fn tidy() {

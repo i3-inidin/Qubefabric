@@ -17,9 +17,11 @@
 //!
 //! **Not covered yet:** changing the size, several copies on several servers.
 
+mod copy;
 mod disk;
 mod store;
 mod tools;
 
+pub use copy::{Still, all_go_on, bring_back};
 pub use disk::{Opened, close, close_all, open_all};
 pub use store::{Keys, Spec, Volume, allocated, delete, hold_keys, rewrap};

@@ -1,12 +1,12 @@
 // A person uses the web interface. Called by tests/cube/web.sh with the address
-// of an invitation, the folder of an image, a folder for pictures, and a
-// certificate with its key, without the end of their names.
+// of an invitation, the folder of an image, a folder for pictures, a certificate
+// with its key, without the end of their names, and a folder for backups.
 import { join } from "node:path";
 import { Page } from "./browser.mjs";
 
-const [invitation, images, pictures, proof] = process.argv.slice(2);
+const [invitation, images, pictures, proof, backups] = process.argv.slice(2);
 const BUSYBOX =
-  "docker.io/library/busybox@sha256:3c6ae8008e2c2eedd141725c30b20d9c36b026eb796688f88205845ef17aa213";
+  "mirror.gcr.io/library/busybox@sha256:3c6ae8008e2c2eedd141725c30b20d9c36b026eb796688f88205845ef17aa213";
 const page = await Page.start();
 let failed = 0;
 
@@ -224,9 +224,34 @@ await step("one button starts it again as it was", async () => {
   await confirm("Confirm with passkey", "has ended");
   await page.sees("Delete");
 });
+await step("everything is backed up", async () => {
+  await visit("backups");
+  await page.sees("No backups are made yet.");
+  await page.fill("Folder on another disk", backups);
+  await page.press("Look at what will happen");
+  await page.sees("every day at 02:30");
+  await confirm("Confirm", "a backup is made every day at 02:30");
+  await page.press("Back up now");
+  await confirm("Confirm", "a backup is being made");
+  await page.sees("1 Cubes, 0 MiB in their volumes", 60_000);
+  await page.sees("without secrets");
+  await page.picture(join(pictures, "backups.png"));
+  await visit("cube/page");
+});
 await step("it is deleted", async () => {
   await page.press("Delete");
   await page.press("Activate data-deletion for 60 minutes");
+  await confirm("Confirm with passkey", "cube page was deleted");
+  await page.sees("New Cube");
+});
+await step("it comes back from the backup", async () => {
+  await visit("backups");
+  await page.press("Bring back");
+  await page.sees("password stay as they are here now");
+  await confirm("Confirm with passkey", "it is being brought back");
+  await page.sees("page came back", 60_000);
+  await visit("cube/page");
+  await page.press("Delete");
   await confirm("Confirm with passkey", "cube page was deleted");
   await page.sees("New Cube");
 });

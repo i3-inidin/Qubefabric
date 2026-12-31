@@ -18,9 +18,9 @@ Look, always possible:
                                   wait for
   qf cube status <name>           show what the Cube is really doing
   qf cube manifest <name>         show the manifest of its latest run
-  qf cube log <name> [--last <number>]
+  qf cube log <name> [--last <number>] [--find <text>]
                                   show what the Cube has written, 100 lines
-                                  without a number
+                                  without a number, or only lines with this text
   qf image list                   list the images this server has fetched, and how
                                   far it is with the next one
   qf image trusted                list the accepted image keys
@@ -35,6 +35,7 @@ Look, always possible:
   qf kms certificate              show the certificate the KMS has to accept
   qf volume list                  list the volumes of all Cubes
   qf secret list                  list the names of all secrets
+  qf backup list                  show when backups are made, and list them
   qf order <name>                 show what became of an order
   qf audit [--last <number>]      show who did what, 20 entries without a number
 
@@ -72,6 +73,16 @@ Change, after a preview and your confirmation:
                                   after that, unless you want to be asked,
                                   role operation
   qf window clear                 let them begin at any time, role operation
+  qf backup set <folder> [--at <time>] [--keep <number>]
+                                  make a backup of all Cubes every day in a folder
+                                  on another disk, at 02:30 and 14 of them if you
+                                  do not say otherwise, role operation
+  qf backup off                   make no more, role operation
+  qf backup now                   make one now, role operation
+  qf backup cancel                end what is under way, role operation
+  qf backup restore <backup> [--cube <name>]
+                                  bring a Cube back, or everything that is missing
+                                  here, role data-deletion
   qf image fetch <name> [--account <name> --secret <secret>] [--offline]
                                   fetch an image, for example
                                   docker.io/library/nginx:1.29, and look at what

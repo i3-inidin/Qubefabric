@@ -100,6 +100,45 @@ pub(crate) fn replace(
     Err(failure)
 }
 
+/// Takes over a Cube from elsewhere, for example from a backup. `fill` brings its
+/// volumes and nobody can start it until then. A Cube that is wanted is started by
+/// itself soon after.
+///
+/// # Errors
+///
+/// `Conflict` if it runs or is supposed to. Fails like `fill` otherwise.
+pub fn adopt(
+    cube: &Cube,
+    manifest: &Manifest,
+    images: &Path,
+    trust: &Trust,
+    is_wanted: bool,
+    fill: impl FnOnce() -> Result<(), Failure>,
+) -> Result<(), Failure> {
+    let _using = stock::using()?;
+    stock::keep(images, &manifest.image, trust)?;
+    let is_new = !cube.exists();
+    cube.create_folder()?;
+    let _lock = cube.lock(Lock::Start)?;
+    refuse_held(cube.name())?;
+    if cube.is_wanted() {
+        let text = format!("cube {} is supposed to run. Stop it first", cube.name());
+        return Err(Failure::new(ErrorCode::Conflict, text));
+    }
+    previous(cube)?;
+    if let Err(failure) = fill() {
+        if is_new {
+            let _ = cube.discard();
+        }
+        return Err(failure);
+    }
+    wanted::begin(cube, manifest)?;
+    if is_wanted {
+        wanted::remember(cube, manifest)?;
+    }
+    Ok(())
+}
+
 /// Starts a Cube again that is supposed to run. `about_to_run` learns the name
 /// of the new run and can prevent the start.
 ///

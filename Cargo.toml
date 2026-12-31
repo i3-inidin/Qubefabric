@@ -12,6 +12,7 @@ publish = false
 qf-access = { path = "crates/access" }
 qf-approval = { path = "crates/approval" }
 qf-audit = { path = "crates/audit" }
+qf-backup = { path = "crates/backup" }
 qf-capability = { path = "crates/capability" }
 qf-chip = { path = "crates/chip" }
 qf-control = { path = "crates/control" }

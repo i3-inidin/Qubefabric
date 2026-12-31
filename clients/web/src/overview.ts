@@ -42,6 +42,10 @@ export function warnings({ server }: Overview): Node[] {
     const link = element("a", { href: "#storage" }, "Move the logs to another disk");
     all.push(notice(tone, `The disk with the logs fills up: ${room}. `, link, "."));
   }
+  if (server.backup.warning) {
+    const link = element("a", { href: "#backups" }, "Look at it");
+    all.push(notice("warn", `Backups: ${server.backup.warning}. `, link, "."));
+  }
   if (server.gatewayProblem) {
     const link = element("a", { href: "#internet" }, "Look at it");
     all.push(notice("bad", `${server.gatewayProblem}. `, link, "."));

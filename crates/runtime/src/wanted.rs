@@ -13,7 +13,7 @@ use qf_types::{ErrorCode, Failure, OrFail};
 use crate::cube::Cube;
 use crate::manifest::Manifest;
 
-/// Most of a log file that is read for display.
+/// Most of a log file that is read for display. A search covers all of it.
 const SHOWN: u64 = 256 * 1024;
 
 /// How a Cube was supposed to run before an attempt to change that.
@@ -166,7 +166,7 @@ fn note_file(cube: &Cube) -> PathBuf {
 pub fn output(cube: &Cube, last: usize, find: &str) -> Result<String, Failure> {
     let mut data = Vec::new();
     for path in [cube.older_log_file(), cube.log_file()] {
-        let part = end_of(&path);
+        let part = end_of(&path, if find.is_empty() { SHOWN } else { u64::MAX });
         data.extend(part.or_fail(ErrorCode::Unavailable, "cannot read the output")?);
     }
     let text = String::from_utf8_lossy(&data);
@@ -176,14 +176,14 @@ pub fn output(cube: &Cube, last: usize, find: &str) -> Result<String, Failure> {
     Ok(lines[lines.len().saturating_sub(last)..].join("\n"))
 }
 
-fn end_of(path: &Path) -> std::io::Result<Vec<u8>> {
+fn end_of(path: &Path, most: u64) -> std::io::Result<Vec<u8>> {
     let mut file = match fs::File::open(path) {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
         file => file?,
     };
-    let start = file.metadata()?.len().saturating_sub(SHOWN);
+    let start = file.metadata()?.len().saturating_sub(most);
     file.seek(SeekFrom::Start(start))?;
     let mut data = Vec::new();
-    file.take(SHOWN).read_to_end(&mut data)?;
+    file.take(most).read_to_end(&mut data)?;
     Ok(data)
 }

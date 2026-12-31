@@ -91,6 +91,11 @@ More about it is explained in [trust](trust.md#images-that-the-server-fetches).
 Passwords are stored under **Storage**, or while a Cube is described. They are
 never shown again.
 
+## Backups
+
+On the page **Backups** you decide once where they go and when. The same page brings a
+Cube back, or everything that is missing. More about it: [backups](backup.md).
+
 ## What is going on
 
 | Page | What it shows |

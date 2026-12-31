@@ -28,9 +28,10 @@ check "an invitation is created" qf passkey add laptop
 invitation=$(grep -o "$page/#invite=[0-9a-f]*" "$work/check")
 check "its code is not in the audit" sh -c "! grep -rq '${invitation##*=}' '$audit'"
 pictures=${PICTURES:-$work}
+mkdir "$work/backup"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=www.example.org" \
     -addext "subjectAltName=DNS:www.example.org" -days 30 -keyout "$work/site.key" -out "$work/site.pem" 2>/dev/null
-node "$here/../web/pages.mjs" "$invitation" "$images/box" "$pictures" "$work/site" >"$work/pages" 2>&1 &
+node "$here/../web/pages.mjs" "$invitation" "$images/box" "$pictures" "$work/site" "$work/backup" >"$work/pages" 2>&1 &
 person=$!
 for _ in $(seq 180); do
     grep -q "signed in again" "$work/pages" && break

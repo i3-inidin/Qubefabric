@@ -2,6 +2,7 @@
 
 use qf_protocol::{Command, Order};
 
+use crate::backup::backup;
 use crate::cube::cube;
 use crate::help::HELP;
 use crate::image::image;
@@ -173,6 +174,7 @@ pub fn decide(arguments: &[String]) -> Action {
         ["server", "restart"] => plain(Order::RestartServer),
         ["update", rest @ ..] => update(rest),
         ["window", rest @ ..] => window(rest),
+        ["backup", rest @ ..] => backup(rest),
         ["order", name] => Action::Ask(Command::Order {
             order: (*name).to_owned(),
         }),
@@ -298,6 +300,8 @@ mod tests {
             "kms certificate",
             "volume list",
             "secret list",
+            "backup list",
+            "cube log web --find error --last 5",
         ] {
             assert!(matches!(run(line), Action::Ask(_)), "{line}");
         }
@@ -323,6 +327,13 @@ mod tests {
             "window set 22:00-04:00",
             "window set 22:00-04:00 --ask-at-end",
             "window clear",
+            "backup set /srv/backup",
+            "backup set /srv/backup --at 02:30 --keep 14",
+            "backup off",
+            "backup now",
+            "backup cancel",
+            "backup restore one/1",
+            "backup restore one/1 --cube web",
             "image fetch nginx:1.29",
             "image fetch nginx:1.29 --offline",
             "image fetch example.org/app --account kim --secret registry --offline",

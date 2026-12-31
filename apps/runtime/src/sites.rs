@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::Duration;
 
+use qf_backup::Pair;
 use qf_capability::Site;
 use qf_crypto::{Certificate, digest};
 use qf_quorum::{Change, State, change, read};
@@ -67,6 +68,15 @@ impl Proof {
                 ErrorCode::Invalid,
                 "the certificate is not valid yet",
             )),
+        }
+    }
+
+    /// Takes one from a backup. It may have expired since then, which is better
+    /// than none.
+    pub fn from_backup(pair: &Pair) -> Self {
+        Self {
+            certificate: pair.certificate.clone(),
+            key: pair.key.clone(),
         }
     }
 
@@ -359,6 +369,17 @@ fn ready(site: &Site) -> Result<Ready, Failure> {
         certificate: stored.certificate,
         key: key.or_fail(ErrorCode::Invalid, "private key")?,
     })
+}
+
+/// The certificates of all websites that work, for a backup.
+pub fn pairs(state: &State) -> BTreeMap<String, Pair> {
+    let pair = |site: &Site| {
+        let Ready {
+            certificate, key, ..
+        } = ready(site).ok()?;
+        Some((site.name.clone(), Pair { certificate, key }))
+    };
+    state.sites.iter().filter_map(pair).collect()
 }
 
 /// Why a website does not work, if it had to be left out.

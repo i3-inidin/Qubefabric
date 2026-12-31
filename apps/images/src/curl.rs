@@ -57,6 +57,8 @@ pub fn send(request: &Request<'_>, watch: impl Fn(u64)) -> Result<u16, Failure> 
         .args(["--config", "-", "--silent", "--show-error", "--location"])
         .args(["--proto", "=https", "--proto-redir", "=https"])
         .args(["--connect-timeout", "20", "--retry", "3"])
+        // Some registries want to be asked again in an hour. A person decides that.
+        .args(["--retry-max-time", "60"])
         // Gives up if almost nothing arrives for a minute.
         .args(["--speed-limit", "1000", "--speed-time", "60"])
         .args(["--max-filesize", &request.limit.to_string()])

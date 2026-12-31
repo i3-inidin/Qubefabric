@@ -3,6 +3,7 @@
 //! Each one lies in a file of its own, hidden as well as this server can. Its
 //! content is never shown again. A Cube only gets those that its manifest names.
 
+use std::collections::BTreeMap;
 use std::fs::{self, DirBuilder};
 use std::io::ErrorKind;
 use std::os::unix::fs::DirBuilderExt;
@@ -137,6 +138,19 @@ pub fn data() -> Result<Vec<Value>, Failure> {
             Ok(json!({ "name": name.as_str(), "changed": changed, "cubes": users }))
         })
         .collect()
+}
+
+/// Names and contents of all secrets, for a backup.
+pub fn all() -> Result<BTreeMap<String, String>, Failure> {
+    let names = names()?.into_iter();
+    names
+        .map(|name| Ok((name.to_string(), Vault.secret(&name)?)))
+        .collect()
+}
+
+/// Whether there is a secret of this name.
+pub fn exists(name: &str) -> Result<bool, Failure> {
+    Ok(load(&parse(name)?)?.is_some())
 }
 
 fn names() -> Result<Vec<Id>, Failure> {

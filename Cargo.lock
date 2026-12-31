@@ -274,6 +274,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "qf-backup"
+version = "0.0.1"
+dependencies = [
+ "qf-capability",
+ "qf-crypto",
+ "qf-kms",
+ "qf-service",
+ "qf-types",
+ "rustix",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "qf-capability"
 version = "0.0.1"
 dependencies = [
@@ -512,6 +526,7 @@ version = "0.0.1"
 dependencies = [
  "qf-access",
  "qf-audit",
+ "qf-backup",
  "qf-capability",
  "qf-chip",
  "qf-crypto",

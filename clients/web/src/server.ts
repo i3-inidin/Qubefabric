@@ -144,10 +144,29 @@ export interface Overview {
     keys: string[];
     accounts: { name: string; roles: string[] }[];
     kms: { address: string; key: string } | null;
+    backup: Backup;
     updates: Update[];
     window: { times: string; ask: boolean } | null;
     logs: { folder: string; level: "fine" | "early" | "urgent" | "full"; detail: string };
   };
+}
+
+/** When backups are made, and how the latest one went. */
+export interface Backup {
+  plan: { folder: string; time: string; kept: number } | null;
+  /** The latest work, making a backup or bringing one back. */
+  latest: {
+    returns: boolean;
+    about: string;
+    started: number;
+    ended: number | null;
+    detail: string;
+    failure: string | null;
+    running: boolean;
+  } | null;
+  warning: string | null;
+  /** Whether secrets can be backed up. That takes a KMS. */
+  keys: boolean;
 }
 
 /** An update that is not over, of a Cube or of the server itself. */

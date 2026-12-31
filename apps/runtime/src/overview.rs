@@ -9,7 +9,7 @@ use qf_types::{ErrorCode, Failure, now};
 use qf_volume::Volume;
 use serde_json::{Value, json};
 
-use crate::{fetch, kms, library, logs, secrets, signer, sites, updates, usage};
+use crate::{backup, fetch, kms, library, logs, secrets, signer, sites, updates, usage};
 
 /// Describes everything.
 pub fn describe() -> Result<String, Failure> {
@@ -82,6 +82,7 @@ pub fn describe() -> Result<String, Failure> {
         "accounts": accounts(&confirmed),
         "kms": kms::connection()?,
         "logs": room(),
+        "backup": backup::overview()?,
         "updates": updates,
         "window": window,
     });

@@ -58,7 +58,7 @@ fn read(name: &str, what: &str) -> Result<Option<Vec<u8>>, Failure> {
 }
 
 /// The KMS for new volumes, if there is one.
-fn current() -> Result<Option<Kms>, Failure> {
+pub fn current() -> Result<Option<Kms>, Failure> {
     let what = "cannot read the connection to the KMS";
     let data = read("current.json", what)?;
     let kms = data.map(|data| serde_json::from_slice(&data));

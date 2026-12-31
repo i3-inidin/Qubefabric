@@ -108,6 +108,8 @@ function output(cube: Cube): HTMLElement {
   );
   const mine = { cube: cube.name, whole, restore };
   present = mine;
+  // The first lines may be there before the page is.
+  requestAnimationFrame(restore);
   const follow = async () => {
     do {
       if (!document.hidden) await load();

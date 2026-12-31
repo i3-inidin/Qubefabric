@@ -2,6 +2,7 @@
 
 import { accountPage } from "./account.js";
 import { auditPage } from "./audit.js";
+import { backupsPage } from "./backups.js";
 import { connectionsPage } from "./connections.js";
 import { formPage } from "./create.js";
 import { cubePage } from "./cube.js";
@@ -20,6 +21,7 @@ const PAGES: [string, string][] = [
   ["internet", "Internet"],
   ["images", "Images"],
   ["storage", "Storage"],
+  ["backups", "Backups"],
   ["updates", "Updates"],
   ["audit", "Audit"],
   ["account", "Account"],
@@ -99,6 +101,8 @@ async function content(page: string, detail: string, overview: Overview): Promis
       return internetPage(overview, refresh);
     case "storage":
       return storagePage(overview, refresh);
+    case "backups":
+      return backupsPage(overview, refresh);
     case "updates":
       return updatesPage(overview, refresh);
     case "audit":

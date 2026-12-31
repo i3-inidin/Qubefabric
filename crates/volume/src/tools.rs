@@ -14,6 +14,7 @@ pub(crate) enum Tool {
     Filesystem,
     Mount,
     Unmount,
+    Freeze,
 }
 
 impl Tool {
@@ -23,6 +24,7 @@ impl Tool {
             Self::Filesystem => ["/usr/sbin/mkfs.ext4", "/sbin/mkfs.ext4"],
             Self::Mount => ["/usr/bin/mount", "/bin/mount"],
             Self::Unmount => ["/usr/bin/umount", "/bin/umount"],
+            Self::Freeze => ["/usr/sbin/fsfreeze", "/sbin/fsfreeze"],
         }
     }
 

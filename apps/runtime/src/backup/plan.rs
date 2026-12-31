@@ -1,0 +1,242 @@
+//! Where backups go, and when they are made.
+
+use std::fs::{self, DirBuilder};
+use std::io::ErrorKind;
+use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::thread::sleep;
+use std::time::Duration;
+
+use qf_backup::Place;
+use qf_service::{DATA, store};
+use qf_types::{ErrorCode, Failure, OrFail, now};
+use qf_volume::all_go_on;
+use serde::{Deserialize, Serialize};
+
+use super::{JOB, suitable};
+use crate::kms;
+
+const WHAT: &str = "plan for backups";
+const INTERVAL: Duration = Duration::from_secs(20);
+/// After a failure the next attempt follows in so many seconds.
+const AGAIN: u64 = 60 * 60;
+
+/// What a person has decided.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct Plan {
+    /// Folder on another disk.
+    pub(super) folder: PathBuf,
+    /// Time of day, for example `02:30`, by the clock of the server.
+    pub(super) time: String,
+    /// How many are kept.
+    pub(super) kept: usize,
+    /// When that was decided, in seconds since 1970.
+    pub(super) since: u64,
+}
+
+/// How the latest backup went. In contrast to the note about the work it survives
+/// a restart of the server.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Last {
+    pub(super) begun: u64,
+    pub(super) succeeded: Option<u64>,
+    pub(super) failure: Option<String>,
+}
+
+pub(super) fn load() -> Result<Option<Plan>, Failure> {
+    match fs::read(file("plan.json")) {
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        data => {
+            let data = data.or_fail(ErrorCode::Unavailable, WHAT)?;
+            let plan = serde_json::from_slice(&data);
+            plan.or_fail(ErrorCode::UnknownOutcome, WHAT).map(Some)
+        }
+    }
+}
+
+pub(super) fn expect() -> Result<Plan, Failure> {
+    load()?.ok_or_else(|| {
+        let text = "nobody has decided yet where backups go: qf backup set <folder>";
+        Failure::new(ErrorCode::Conflict, text)
+    })
+}
+
+pub(super) fn last() -> Last {
+    let data = fs::read(file("last.json")).unwrap_or_default();
+    serde_json::from_slice(&data).unwrap_or_default()
+}
+
+pub(super) fn note(last: &Last) -> Result<(), Failure> {
+    keep_file("last.json", last)
+}
+
+fn parse(folder: &str, time: &str, kept: &str) -> Result<Plan, Failure> {
+    suitable(folder)?;
+    let invalid = |text| Failure::new(ErrorCode::Invalid, text);
+    let kept = kept.parse().ok().filter(|kept| (1..=366).contains(kept));
+    let kept = kept.ok_or_else(|| invalid("between 1 and 366 backups can be kept"))?;
+    if !is_time(time) {
+        return Err(invalid("a time of day looks like this: 02:30"));
+    }
+    Ok(Plan {
+        folder: folder.into(),
+        time: time.to_owned(),
+        kept,
+        since: now(),
+    })
+}
+
+fn is_time(text: &str) -> bool {
+    let number = |text: &str, most: u32| {
+        text.len() == 2
+            && text.bytes().all(|byte| byte.is_ascii_digit())
+            && text.parse().is_ok_and(|number: u32| number < most)
+    };
+    let parts = text.split_once(':');
+    parts.is_some_and(|(hours, minutes)| number(hours, 24) && number(minutes, 60))
+}
+
+/// Says what the plan means.
+pub(super) fn preview(folder: &str, time: &str, kept: &str) -> Result<String, Failure> {
+    let plan = parse(folder, time, kept)?;
+    let before = load()?.map_or_else(String::new, |before| {
+        format!(
+            "\nBefore    in {} at {}. What is there stays there",
+            before.folder.display(),
+            before.time
+        )
+    });
+    let mut text = format!(
+        "Back up   all Cubes with their volumes and the settings of this server\n\
+         Into      {folder}/qubefabric\n\
+         When      every day at {time}\n\
+         Kept      the latest {} of this server{before}\n\
+         Effect    Cubes keep running. A program that writes to its volume waits\n\
+         \u{20}         meanwhile, about a second for every GiB in it",
+        plan.kept
+    );
+    text.push_str(if kms::current()?.is_some() {
+        "\nEncrypted volumes, secrets and private keys, with a key in the KMS. The rest of\n\
+         \u{20}         the settings and the images can be read by whoever has the folder"
+    } else {
+        "\nMissing   secrets and private keys of websites. This server is not connected to a\n\
+         \u{20}         KMS, so they could not be encrypted"
+    });
+    let device = |path: &Path| path.metadata().map(|data| data.dev()).ok();
+    if device(Path::new(folder)) == device(Path::new(DATA)) {
+        text.push_str(
+            "\nWARNING   this is the disk of the server itself. If it fails, the backups are\n\
+             \u{20}         lost as well",
+        );
+    }
+    Ok(text)
+}
+
+/// Makes backups according to this plan from now on.
+pub(super) fn set(folder: &str, time: &str, kept: &str) -> Result<String, Failure> {
+    let plan = parse(folder, time, kept)?;
+    Place::new(&plan.folder).prepare()?;
+    keep_file("plan.json", &plan)?;
+    Ok(format!("a backup is made every day at {time}"))
+}
+
+pub(super) fn preview_off() -> Result<String, Failure> {
+    let plan = expect()?;
+    Ok(format!(
+        "End       the daily backup\n\
+         Effect    the backups in {} stay there. No new ones are made",
+        plan.folder.display()
+    ))
+}
+
+pub(super) fn off() -> Result<String, Failure> {
+    expect()?;
+    fs::remove_file(file("plan.json")).or_fail(ErrorCode::Unavailable, WHAT)?;
+    // Whatever went wrong does not matter any more.
+    let _ = fs::remove_file(file("last.json"));
+    Ok("no more backups are made".to_owned())
+}
+
+pub(super) fn preview_now() -> Result<String, Failure> {
+    let plan = expect()?;
+    Place::new(&plan.folder).check()?;
+    Ok(format!(
+        "Back up   all Cubes with their volumes and the settings of this server, now\n\
+         Into      {}\n\
+         Effect    Cubes keep running. A program that writes to its volume waits meanwhile",
+        plan.folder.display()
+    ))
+}
+
+/// Begins a backup whenever it is time, for ever.
+pub fn keep() {
+    loop {
+        if !JOB.is_running() {
+            // If one was interrupted, nobody else lets the volumes go on.
+            let _ = all_go_on();
+            if is_due().unwrap_or(false) {
+                // Noted there if it fails.
+                let _ = JOB.begin(&["backup-work"], &[]);
+            }
+        }
+        sleep(INTERVAL);
+    }
+}
+
+fn is_due() -> Result<bool, Failure> {
+    let Some(plan) = load()? else {
+        return Ok(false);
+    };
+    let last = last();
+    if last.failure.is_some() && now() > last.begun + AGAIN {
+        return Ok(true);
+    }
+    let moment = today_at(&plan.time)?;
+    Ok(moment <= now() && last.begun.max(plan.since) < moment)
+}
+
+/// The time of day at the place of this server. Only the system knows the rules
+/// for that.
+fn today_at(time: &str) -> Result<u64, Failure> {
+    let what = "cannot find out the time of day";
+    let output = Command::new("/usr/bin/date")
+        .arg(format!("--date=today {time}"))
+        .arg("+%s")
+        .env_clear()
+        .stdin(Stdio::null())
+        .output()
+        .or_fail(ErrorCode::Unavailable, what)?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.trim().parse().or_fail(ErrorCode::Unavailable, what)
+}
+
+fn keep_file(name: &str, content: &impl Serialize) -> Result<(), Failure> {
+    let data = serde_json::to_vec(content).or_fail(ErrorCode::Invalid, WHAT)?;
+    let mut folder = DirBuilder::new();
+    let created = folder.recursive(true).mode(0o700).create(file(""));
+    created
+        .and_then(|()| store(&file(name), &data))
+        .or_fail(ErrorCode::Unavailable, WHAT)
+}
+
+fn file(name: &str) -> PathBuf {
+    Path::new(DATA).join("backup").join(name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_time_of_day_is_recognized() {
+        for time in ["00:00", "02:30", "23:59"] {
+            assert!(is_time(time), "{time}");
+        }
+        for time in ["", "2:30", "24:00", "12:60", "+1:00", "12:00:00", "noon"] {
+            assert!(!is_time(time), "{time}");
+        }
+    }
+}

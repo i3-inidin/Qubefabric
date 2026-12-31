@@ -12,15 +12,16 @@ use qf_service::DATA;
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 use rustix::fs::{FallocateFlags, fallocate, statvfs};
 
+use crate::copy::go_on;
 use crate::store::{Keys, Note, Spec, Volume, create_folder, folder, mounts, purpose, use_keys};
 use crate::tools::{Tool, run};
 
 /// Two keys of 256 bits each, as AES-256-XTS needs them.
 const KEY_BYTES: usize = 64;
-const MIB: u64 = 1024 * 1024;
+pub(crate) const MIB: u64 = 1024 * 1024;
 /// A volume never takes the last room of the disk. On a server that has run out
 /// of it, all Cubes stop.
-const KEPT_MIB: u64 = 1024;
+pub(crate) const KEPT_MIB: u64 = 1024;
 /// The part of the file system that the Cube gets to see. Next to it lies
 /// `lost+found`, which some databases do not tolerate in their folder.
 const CONTENT: &str = "content";
@@ -213,6 +214,8 @@ pub fn close_all(cube: &Id) -> Result<(), Failure> {
 /// `UnknownOutcome` if it is still open afterwards.
 pub fn close(volume: &Volume) -> Result<(), Failure> {
     let point = volume.mount_point();
+    // A backup never holds up the end of a Cube. It notices and begins anew.
+    let _ = go_on(volume);
     let mut last = Ok(());
     // The kernel needs a moment to let go of a file system.
     for _ in 0..50 {

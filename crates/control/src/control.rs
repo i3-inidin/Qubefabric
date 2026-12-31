@@ -169,6 +169,11 @@ impl<E: Executor, J: Journal> Control<E, J> {
             Command::Volumes => self.look(&["volumes"]),
             Command::Secrets => self.look(&["secrets"]),
             Command::Images => self.look(&["images"]),
+            Command::Backups => self.look(&["backups"]),
+            Command::BackupList => {
+                let data = self.data(&["backups", "data"])?;
+                Ok(Reply::Data { data })
+            }
             Command::Updates => self.look(&["updates"]),
             Command::Server => self.look(&["server"]),
             Command::Overview => self.overview(caller),

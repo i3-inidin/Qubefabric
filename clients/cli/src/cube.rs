@@ -56,8 +56,7 @@ pub fn cube(words: &[&str]) -> Action {
             let cube = (*name).to_owned();
             (name, Action::Ask(Command::Manifest { cube }))
         }
-        ["log", name] => (name, log(name, "100")),
-        ["log", name, "--last", count] => (name, log(name, count)),
+        ["log", name, rest @ ..] => (name, log(name, rest)),
         ["stop", name] => {
             let cube = (*name).to_owned();
             (name, Action::Change(Draft::Stop { cube }))
@@ -74,12 +73,20 @@ pub fn cube(words: &[&str]) -> Action {
     }
 }
 
-fn log(cube: &str, count: &str) -> Action {
+fn log(cube: &str, rest: &[&str]) -> Action {
+    let (mut count, mut find) = ("100", "");
+    for pair in rest.chunks(2) {
+        match pair {
+            ["--last", number] => count = number,
+            ["--find", text] => find = text,
+            _ => return unknown(),
+        }
+    }
     count.parse().map_or_else(
         |_| Action::Refuse("the count must be a number".to_owned()),
         |last| {
             let cube = cube.to_owned();
-            let find = String::new();
+            let find = find.to_owned();
             Action::Ask(Command::Output { cube, last, find })
         },
     )

@@ -3,28 +3,32 @@
 //! That takes minutes. So a process of its own does it, and everybody can see how
 //! far it is. One image is fetched at a time.
 
-use std::fs::{self, DirBuilder, File, TryLockError};
-use std::io::{BufRead, BufReader, Read, Write, stdout};
+use std::fs::{DirBuilder, File};
+use std::io::{Read, Write};
 use std::os::unix::fs::{DirBuilderExt, chown};
 use std::os::unix::process::CommandExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread::sleep;
 use std::time::Duration;
 
 use qf_runtime::Safe;
-use qf_service::{IMAGES, RUN, store};
+use qf_service::IMAGES;
 use qf_supply::Reference;
 use qf_types::{ErrorCode, Failure, Id, OrFail, now, printable};
-use rustix::process::{Pid, Signal, kill_process_group, setsid};
+use rustix::process::{Pid, Signal, kill_process_group};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::job::Job;
 use crate::kms::Vault;
 use crate::library;
 
 const WHAT: &str = "cannot fetch the image";
-const STARTED: &str = "started";
+const JOB: Job = Job {
+    name: "image-fetch",
+    what: "fetching an image",
+};
 const PAUSE: Duration = Duration::from_millis(300);
 /// Longest message that is shown.
 const LONGEST: usize = 2000;
@@ -44,7 +48,7 @@ struct How {
 /// What is known about the latest fetch.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Job {
+struct State {
     name: String,
     started: u64,
     failure: Option<String>,
@@ -86,50 +90,23 @@ pub fn begin(name: &str, how: &[u8]) -> Result<String, Failure> {
         "account": account,
         "offline": how.offline,
     });
-    let program = std::env::current_exe().or_fail(ErrorCode::Unavailable, WHAT)?;
-    let mut child = Command::new(program)
-        .args(["image-work", &reference.to_string()])
-        .current_dir("/")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .or_fail(ErrorCode::Unavailable, WHAT)?;
-    if let Some(mut stdin) = child.stdin.take() {
-        // If it ends early, its answer tells why.
-        let _ = stdin.write_all(order.to_string().as_bytes());
-    }
-    let mut answer = String::new();
-    if let Some(output) = child.stdout.take() {
-        let read = BufReader::new(output).read_line(&mut answer);
-        read.or_fail(ErrorCode::UnknownOutcome, WHAT)?;
-    }
-    match answer.trim() {
-        STARTED => Ok(format!("{reference} is being fetched")),
-        "" => Err(Failure::new(ErrorCode::UnknownOutcome, WHAT)),
-        reason => Err(Failure::new(ErrorCode::Conflict, reason)),
-    }
+    let name = reference.to_string();
+    JOB.begin(&["image-work", &name], order.to_string().as_bytes())?;
+    Ok(format!("{reference} is being fetched"))
 }
 
 /// Ends the fetch that is under way.
 pub fn cancel() -> Result<String, Failure> {
-    if !is_running() {
-        let text = "no image is being fetched";
-        return Err(Failure::new(ErrorCode::Conflict, text));
-    }
-    File::create(stop_mark()).or_fail(ErrorCode::Unavailable, "cannot end the fetch")?;
+    JOB.cancel()?;
     Ok("the fetch is being ended".to_owned())
 }
 
 /// Says what ending it means.
 pub fn preview_cancel() -> Result<String, Failure> {
-    let job = job().filter(|_| is_running()).ok_or_else(|| {
-        let text = "no image is being fetched";
-        Failure::new(ErrorCode::Conflict, text)
-    })?;
+    JOB.expect_running()?;
+    let name = job().map_or_else(String::new, |job| job.name);
     Ok(format!(
-        "End       the fetch of {}\nEffect    what has arrived is thrown away",
-        job.name
+        "End       the fetch of {name}\nEffect    what has arrived is thrown away"
     ))
 }
 
@@ -140,33 +117,26 @@ pub fn revision() -> String {
 
 /// The process that fetches one image. It ends with it.
 pub fn work(name: &str, order: &[u8]) -> Result<(), Failure> {
-    let _lock = match lock() {
-        Ok(lock) => lock,
-        Err(failure) => {
-            let _ = writeln!(stdout(), "{failure}");
-            return Err(failure);
-        }
-    };
-    setsid().or_fail(ErrorCode::Unavailable, WHAT)?;
-    let mut job = Job {
+    let _lock = JOB.enter()?;
+    library::prepare()?;
+    let mut job = State {
         name: name.to_owned(),
         started: now(),
         failure: None,
     };
-    let _ = fs::remove_file(stop_mark());
-    note(&job)?;
-    writeln!(stdout(), "{STARTED}").or_fail(ErrorCode::Unavailable, WHAT)?;
+    JOB.note(&job)?;
+    JOB.started()?;
     let folder = library::place().join("work");
     let result = examine(&folder, order).and_then(|()| library::take(&folder));
     let _ = library::clear(&folder);
     match result {
         Ok(_) => {
-            let _ = fs::remove_file(job_file());
+            JOB.forget();
             Ok(())
         }
         Err(failure) => {
             job.failure = Some(failure.to_string());
-            note(&job)
+            JOB.note(&job)
         }
     }
 }
@@ -203,7 +173,7 @@ fn examine(folder: &Path, order: &[u8]) -> Result<(), Failure> {
         if let Some(status) = child.try_wait().or_fail(ErrorCode::Unavailable, WHAT)? {
             break status;
         }
-        if !stopped && stop_mark().exists() {
+        if !stopped && JOB.is_cancelled() {
             stopped = true;
             if let Some(group) = group {
                 let _ = kill_process_group(group, Signal::KILL);
@@ -212,10 +182,7 @@ fn examine(folder: &Path, order: &[u8]) -> Result<(), Failure> {
         sleep(PAUSE);
     };
     if stopped {
-        return Err(Failure::new(
-            ErrorCode::Conflict,
-            "it was ended by a person",
-        ));
+        return JOB.go_on();
     }
     if status.success() {
         return Ok(());
@@ -234,7 +201,7 @@ fn examine(folder: &Path, order: &[u8]) -> Result<(), Failure> {
 /// What is being fetched, or why the latest one failed, for people.
 pub fn about() -> Option<String> {
     let job = job()?;
-    if is_running() {
+    if JOB.is_running() {
         return Some(format!("fetching {}: {}", job.name, progress()));
     }
     Some(format!("{} was not fetched: {}", job.name, reason(&job)))
@@ -245,12 +212,12 @@ pub fn data() -> Value {
     let Some(job) = job() else {
         return Value::Null;
     };
-    let running = is_running();
+    let running = JOB.is_running();
     let detail = if running { progress() } else { reason(&job) };
     json!({ "name": job.name, "started": job.started, "running": running, "detail": detail })
 }
 
-fn reason(job: &Job) -> String {
+fn reason(job: &State) -> String {
     let interrupted = || "it was interrupted, please try again".to_owned();
     job.failure.clone().unwrap_or_else(interrupted)
 }
@@ -278,58 +245,6 @@ fn parse(how: &[u8]) -> Result<How, Failure> {
     serde_json::from_slice(how).or_fail(ErrorCode::Invalid, "order")
 }
 
-fn job() -> Option<Job> {
-    serde_json::from_slice(&fs::read(job_file()).ok()?).ok()
-}
-
-fn note(job: &Job) -> Result<(), Failure> {
-    let data = serde_json::to_vec(job).or_fail(ErrorCode::Invalid, WHAT)?;
-    store(&job_file(), &data).or_fail(ErrorCode::Unavailable, WHAT)
-}
-
-/// Whoever holds this lock fetches an image.
-fn lock() -> Result<File, Failure> {
-    let place = library::place();
-    let mut folder = DirBuilder::new();
-    folder
-        .recursive(true)
-        .mode(0o711)
-        .create(&place)
-        .and_then(|()| {
-            DirBuilder::new()
-                .recursive(true)
-                .mode(0o700)
-                .create(place.join("stock"))
-        })
-        .or_fail(ErrorCode::Unavailable, WHAT)?;
-    let file = File::create(lock_file()).or_fail(ErrorCode::Unavailable, WHAT)?;
-    // Somebody may just be looking whether it is held.
-    for _ in 0..10 {
-        match file.try_lock() {
-            Ok(()) => return Ok(file),
-            Err(TryLockError::WouldBlock) => sleep(PAUSE / 10),
-            Err(TryLockError::Error(error)) => {
-                return Err(error).or_fail(ErrorCode::Unavailable, WHAT);
-            }
-        }
-    }
-    let text = "another image is being fetched, please wait for it";
-    Err(Failure::new(ErrorCode::Conflict, text))
-}
-
-fn is_running() -> bool {
-    File::open(lock_file())
-        .is_ok_and(|file| matches!(file.try_lock_shared(), Err(TryLockError::WouldBlock)))
-}
-
-fn lock_file() -> PathBuf {
-    Path::new(RUN).join("image-fetch.lock")
-}
-
-fn job_file() -> PathBuf {
-    Path::new(RUN).join("image-fetch.json")
-}
-
-fn stop_mark() -> PathBuf {
-    Path::new(RUN).join("image-fetch.stop")
+fn job() -> Option<State> {
+    JOB.read()
 }

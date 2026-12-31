@@ -35,7 +35,8 @@ the wrapping is replaced.
 | The security chip of the server is replaced or cleared | Start over as described in [installation](installation.md). The server then creates a new access, and the KMS must accept it as in step 2. The volumes keep their data. |
 | The server is stolen | Withdraw its certificate in the KMS. From then on it cannot open any volume. |
 
-Operation and backup of the KMS are not a task of Qubefabric.
+Operation and backup of the KMS are not a task of Qubefabric. For the volumes
+themselves, see [backups](backup.md).
 
 ## 1. Prepare the KMS
 
@@ -137,5 +138,4 @@ qf volume delete db data
 |---|---|
 | Changing the size of a volume | after the prototype |
 | Copies on several servers | several servers |
-| Backup | after the prototype |
 | Other kinds of KMS | after the prototype |

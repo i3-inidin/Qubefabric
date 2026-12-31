@@ -218,6 +218,28 @@ pub enum Order {
         /// Full path of an existing folder there.
         to: String,
     },
+    /// Makes a backup every day from now on.
+    SetBackup {
+        /// Full path of an existing folder on another disk.
+        folder: String,
+        /// Time of day, for example `02:30`.
+        time: String,
+        /// How many of them are kept.
+        kept: String,
+    },
+    /// Makes no more backups.
+    ClearBackup,
+    /// Makes one now.
+    BackUp,
+    /// Ends the backup or return that is under way.
+    CancelBackup,
+    /// Brings a Cube back from a backup.
+    Restore {
+        /// Name of the backup.
+        backup: String,
+        /// Name of the Cube, or nothing for everything that is missing here.
+        cube: Option<String>,
+    },
     /// Lets the own account add a passkey in a browser.
     InvitePasskey {
         /// Name for it.

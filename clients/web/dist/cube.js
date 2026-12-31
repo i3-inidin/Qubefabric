@@ -81,6 +81,8 @@ function output(cube) {
     const whole = section("Output", element("div", { class: "fields" }, find.whole), words, element("p", { class: "hint" }, `The latest ${LINES} lines. New ones appear by themselves while you are at the end.`));
     const mine = { cube: cube.name, whole, restore };
     present = mine;
+    // The first lines may be there before the page is.
+    requestAnimationFrame(restore);
     const follow = async () => {
         do {
             if (!document.hidden)

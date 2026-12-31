@@ -15,6 +15,7 @@ doc = false
 [dependencies]
 qf-access.workspace = true
 qf-audit.workspace = true
+qf-backup.workspace = true
 qf-capability.workspace = true
 qf-chip.workspace = true
 qf-crypto.workspace = true

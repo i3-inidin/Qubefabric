@@ -78,7 +78,7 @@ export async function formPage({ cube: preset = "", image: wanted }, overview, d
             done(target);
     };
     form.addEventListener("submit", (event) => event.preventDefault());
-    form.append(section("Image", element("div", { class: "fields" }, name.whole, image.choice.whole, image.folder.whole), element("a", { href: "#images" }, "Fetch another image"), button("Look at the image", image.look, "plain"), image.about), ...parts, over
+    form.append(section("Image", element("div", { class: "fields" }, name.whole, image.choice.whole, image.folder.whole), element("div", { class: "buttons left" }, button("Look at the image", image.look, "plain"), element("a", { href: "#images", class: "button plain" }, "Fetch another image")), image.about), ...parts, over
         ? notice("", "Connections to other Cubes are allowed separately, after the start or before.")
         : notice("", "It restarts with the new settings once nobody is connected to it any more."), element("div", { class: "buttons" }, button("Look at what will happen", send, "large")));
     return [element("h1", {}, cube ? `Change ${preset}` : "New Cube"), form];

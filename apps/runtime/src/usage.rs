@@ -116,7 +116,9 @@ impl Meter {
 
     /// Percent of all cores since the look before. `total` counts the time.
     fn server(&mut self, busy: u64, total: u64) -> u64 {
-        let before = self.before.replace((total.to_string(), busy, Instant::now()));
+        let before = self
+            .before
+            .replace((total.to_string(), busy, Instant::now()));
         let Some((earlier_total, earlier, _)) = before else {
             return 0;
         };
@@ -133,11 +135,7 @@ impl Meter {
             return Ok(());
         }
         let looks = u64::from(self.looks);
-        let point = (
-            qf_types::now(),
-            self.sum.0 / looks,
-            self.sum.1 / looks,
-        );
+        let point = (qf_types::now(), self.sum.0 / looks, self.sum.1 / looks);
         (self.sum, self.looks) = ((0, 0), 0);
         let mut points = points(name);
         points.push(point);
@@ -193,12 +191,20 @@ pub fn server() -> Value {
 /// Name of the folder that the programs of this version are in.
 fn version() -> Option<String> {
     let program = std::env::current_exe().ok()?;
-    Some(program.parent()?.file_name()?.to_string_lossy().into_owned())
+    Some(
+        program
+            .parent()?
+            .file_name()?
+            .to_string_lossy()
+            .into_owned(),
+    )
 }
 
 fn system() -> Option<String> {
     let text = fs::read_to_string("/etc/os-release").ok()?;
-    let name = text.lines().find_map(|line| line.strip_prefix("PRETTY_NAME="));
+    let name = text
+        .lines()
+        .find_map(|line| line.strip_prefix("PRETTY_NAME="));
     name.map(|name| name.trim_matches('"').to_owned())
 }
 

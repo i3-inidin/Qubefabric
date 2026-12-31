@@ -6,12 +6,14 @@
 
 mod accounts;
 mod admission;
+mod backup;
 mod connections;
 mod envoy;
 mod fetch;
 mod hidden;
 mod image;
 mod internet;
+mod job;
 mod keys;
 mod kms;
 mod library;
@@ -108,6 +110,10 @@ fn base(words: &[&str]) -> Result<String, Failure> {
             "account-add" | "account-remove" | "passkey-invite" | "passkey-remove",
             ..,
         ] => server(),
+        [
+            "backup-set" | "backup-off" | "backup-now" | "backup-cancel" | "restore",
+            ..,
+        ] => backup::base(words),
         words => updates::base(words),
     }
 }
@@ -164,6 +170,10 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["account-remove", name] => accounts::preview_remove(name),
         ["passkey-invite", account, name] => accounts::preview_invite(account, name),
         ["passkey-remove", account, name] => accounts::preview_remove_passkey(account, name),
+        [
+            "backup-set" | "backup-off" | "backup-now" | "backup-cancel" | "restore",
+            ..,
+        ] => backup::check(words),
         words => updates::check(words),
     }
 }
@@ -205,6 +215,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["gateway"] => keep_gateway(admit_gateway).map(|()| ExitCode::SUCCESS),
         ["watch"] => {
             std::thread::spawn(usage::keep);
+            std::thread::spawn(backup::keep);
             watch(Arc::new(logs::Disk)).map(|()| ExitCode::SUCCESS)
         }
         ["resume", name] => {
@@ -278,6 +289,11 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["account-remove", name] => say(&accounts::remove(name)?),
         ["passkey-add", account] => say(&accounts::add_passkey(account, &input()?)?),
         ["passkey-remove", account, name] => say(&accounts::remove_passkey(account, name)?),
+        ["backup-work" | "restore-work", ..] => backup::work(words).map(|()| ExitCode::SUCCESS),
+        [
+            "backup-set" | "backup-off" | "backup-now" | "backup-cancel" | "backups" | "restore",
+            ..,
+        ] => say(&backup::run(words)?),
         words => say(&updates::run(words)?),
     }
 }

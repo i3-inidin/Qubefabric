@@ -24,7 +24,7 @@ pub enum Role {
     Internet,
     /// Connect the server to a key management service.
     Keys,
-    /// Delete the data of a Cube for good.
+    /// Delete the data of a Cube for good, or replace it from a backup.
     DataDeletion,
     /// Decide where the logs lie.
     Logs,
@@ -134,6 +134,14 @@ pub enum Action {
     DeleteVolume,
     /// Move the logs to another disk.
     MoveLogs,
+    /// Decide where backups go, and when.
+    SetBackup,
+    /// Make one now.
+    BackUp,
+    /// End what is under way.
+    CancelBackup,
+    /// Bring a Cube back, and replace what is there.
+    Restore,
     /// Add a passkey to the own account.
     InvitePasskey,
     /// Remove one from it.
@@ -169,8 +177,10 @@ impl Action {
             | Self::RevertCube
             | Self::RestartServer
             | Self::ContinueUpdate
-            | Self::SetWindow => (Role::Operation, false, false),
-            Self::StopCube | Self::CancelUpdate | Self::CancelFetch => {
+            | Self::SetWindow
+            | Self::SetBackup
+            | Self::BackUp => (Role::Operation, false, false),
+            Self::StopCube | Self::CancelUpdate | Self::CancelFetch | Self::CancelBackup => {
                 (Role::Operation, false, true)
             }
             Self::ForceEnd | Self::ForceUpdate => (Role::ForcedEnd, true, false),
@@ -185,7 +195,7 @@ impl Action {
                 (Role::Internet, false, true)
             }
             Self::SetKms => (Role::Keys, true, false),
-            Self::DeleteVolume | Self::RemoveCube | Self::RemoveSecret => {
+            Self::DeleteVolume | Self::RemoveCube | Self::RemoveSecret | Self::Restore => {
                 (Role::DataDeletion, true, false)
             }
             // Solves the very problem that nothing can be recorded.
@@ -235,6 +245,10 @@ impl Action {
             Self::SetKms => "set-kms",
             Self::DeleteVolume => "delete-volume",
             Self::MoveLogs => "move-logs",
+            Self::SetBackup => "set-backup",
+            Self::BackUp => "back-up",
+            Self::CancelBackup => "cancel-backup",
+            Self::Restore => "restore",
             Self::InvitePasskey => "invite-passkey",
             Self::RemovePasskey => "remove-passkey",
             Self::AddAccount => "add-account",
@@ -299,6 +313,10 @@ mod tests {
             Action::SetKms,
             Action::DeleteVolume,
             Action::MoveLogs,
+            Action::SetBackup,
+            Action::BackUp,
+            Action::CancelBackup,
+            Action::Restore,
             Action::InvitePasskey,
             Action::RemovePasskey,
             Action::AddAccount,
@@ -318,6 +336,7 @@ mod tests {
             Action::ForceEnd,
             Action::ForceUpdate,
             Action::RemoveCube,
+            Action::Restore,
             Action::TrustKey,
             Action::Allow,
         ] {

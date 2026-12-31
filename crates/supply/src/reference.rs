@@ -81,10 +81,12 @@ impl Reference {
 
 impl std::fmt::Display for Reference {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}/{}:{}", self.registry, self.name, self.tag)?;
+        write!(f, "{}/{}", self.registry, self.name)?;
         match &self.digest {
-            Some(digest) => write!(f, "@{digest}"),
-            None => Ok(()),
+            // Nobody has asked for the latest one.
+            Some(digest) if self.tag == "latest" => write!(f, "@{digest}"),
+            Some(digest) => write!(f, ":{}@{digest}", self.tag),
+            None => write!(f, ":{}", self.tag),
         }
     }
 }
@@ -106,6 +108,7 @@ mod tests {
         }
         let digest = format!("sha256:{}", "a".repeat(64));
         let exact = Reference::parse(&format!("nginx@{digest}")).unwrap();
+        assert_eq!(exact.to_string(), format!("docker.io/library/nginx@{digest}"));
         assert_eq!(exact.digest.unwrap().to_string(), digest);
         assert_eq!(Reference::parse(&exact.to_string()).unwrap(), exact);
     }

@@ -1,7 +1,8 @@
 # Images that the server fetches itself. Included by run.sh.
 # shellcheck shell=sh disable=SC2154
 
-name=docker.io/library/busybox@sha256:3c6ae8008e2c2eedd141725c30b20d9c36b026eb796688f88205845ef17aa213
+# The mirror does not count how often somebody asks.
+name=mirror.gcr.io/library/busybox@sha256:3c6ae8008e2c2eedd141725c30b20d9c36b026eb796688f88205845ef17aa213
 library=/var/lib/qubefabric-prototype/library
 listed() { qf image list | grep -q -- "$1"; }
 over() { ! listed "^fetching"; }
@@ -19,12 +20,12 @@ folder=$(qf image list | sed -n 's/^  Folder  //p' | head -n 1)
 image=$(qf image list | sed -n 's/^  Image   //p' | head -n 1)
 manifest fetched '["/bin/sh", "-c", "trap \"exit 0\" TERM; while :; do sleep 1; done"]'
 jq --arg image "$image" '.image = $image' "$work/box.json" >"$work/fetched.json"
-start() { qf cube start fetched --manifest "$work/fetched.json" --images "$folder"; }
-refuses "nothing runs before it is accepted" 1 start
+run() { qf cube start fetched --manifest "$work/fetched.json" --images "$folder"; }
+refuses "nothing runs before it is accepted" 1 run
 check "the preview shows what is in it" qf image accept "$image"
 check "it names the origin" grep -q "^Origin    $name" "$work/check"
 check "it is accepted" listed "State   accepted"
-check "now it runs" start
+check "now it runs" run
 check "it is the same image as from another program" test "$image" = "$(digest box)"
 check "nobody can read the key of this server" test "$(stat -c %a "$library/key.json")" = 600
 check "no program for fetching is left" sh -c "! pgrep -x qf-images"

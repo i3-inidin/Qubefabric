@@ -75,8 +75,9 @@ pub use refresh::{Refreshed, refresh};
 pub use remove::{removable, remove};
 pub use room::{ENOUGH, Level, Logs, Room, halted, space};
 pub use settings::write_settings;
-pub use start::{resume, start};
+pub use start::{adopt, resume, start};
 pub use status::{Consumed, Report, State, consumed, status};
+pub use stock::copy_image;
 pub use stop::{Stopped, stop};
 pub use supervise::supervise;
 pub use update::{
