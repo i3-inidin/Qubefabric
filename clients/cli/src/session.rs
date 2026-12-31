@@ -50,6 +50,11 @@ impl Saved {
     }
 }
 
+/// Makes sure that a session can be stored, before anybody is asked for a passphrase.
+pub fn ready() -> Result<(), Failure> {
+    file().map(drop)
+}
+
 /// Removes the session from this computer.
 pub fn forget() -> Result<(), Failure> {
     match fs::remove_file(file()?) {
@@ -76,16 +81,26 @@ pub fn create(path: &Path, mode: u32, data: &[u8]) -> io::Result<()> {
 /// Lies in the private folder that the system provides for a signed-in user. It
 /// exists in memory only and disappears when the user leaves the computer.
 fn file() -> Result<PathBuf, Failure> {
-    let what = "XDG_RUNTIME_DIR must name a private folder of yours";
-    let missing = || Failure::new(ErrorCode::Unavailable, what);
-    let folder = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
-    let folder = folder
-        .filter(|path| path.is_absolute())
-        .ok_or_else(missing)?;
-    let data = folder.metadata().or_fail(ErrorCode::Unavailable, what)?;
-    let own = data.uid() == rustix::process::geteuid().as_raw();
-    if !own || data.mode() & 0o077 != 0 {
-        return Err(missing());
-    }
+    let user = rustix::process::geteuid().as_raw();
+    // After `su`, the variable is missing or still names the folder of somebody else.
+    let named = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
+    let usual = PathBuf::from(format!("/run/user/{user}"));
+    let mut places = named.into_iter().chain([usual]);
+    let folder = places.find(|path| is_private(path, user)).ok_or_else(|| {
+        let text = format!(
+            "the system has no private folder for your session. This happens after su or sudo -i.\n\
+             Sign in to this server directly as this user, or run once:\n  \
+             sudo loginctl enable-linger {user}"
+        );
+        Failure::new(ErrorCode::Unavailable, text)
+    })?;
     Ok(folder.join("qubefabric-prototype-session.json"))
+}
+
+/// Whether this folder belongs to the user, and nobody else may look into it.
+fn is_private(folder: &Path, user: u32) -> bool {
+    let Ok(data) = folder.metadata() else {
+        return false;
+    };
+    folder.is_absolute() && data.is_dir() && data.uid() == user && data.mode() & 0o077 == 0
 }

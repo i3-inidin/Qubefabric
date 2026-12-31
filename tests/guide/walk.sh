@@ -53,6 +53,11 @@ install)
     lines=25
     step "sign in" answer qf login admin --key admin.key
     step "server" qf server
+    other() { sudo su - other -c "qf whoami" 2>&1; }
+    step "another user" sudo useradd -m other
+    step "after su, the remedy is named" shows "enable-linger $(id -u other)" other
+    step "the remedy" sudo loginctl enable-linger "$(id -u other)"
+    step "it helps" shows "you are not signed in" other
     ;;
 cube)
     cd "$HOME/Qubefabric" || exit 1

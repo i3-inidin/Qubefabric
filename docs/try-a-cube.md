@@ -32,6 +32,10 @@ qf role activate operation
 qf whoami
 ```
 
+Your session is kept in a private folder in memory, which the system provides when you
+sign in to the server directly. After `su` or `sudo -i` it is missing. `qf` then names
+the command that provides it, and it stays until the next restart in that case.
+
 Who may do what is explained in [permission](permission.md).
 
 ## 3. Approve the image

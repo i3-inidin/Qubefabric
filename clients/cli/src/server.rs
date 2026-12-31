@@ -12,7 +12,7 @@ use qf_protocol::{
 };
 use qf_types::{ErrorCode, Failure, OrFail};
 
-use crate::session::{Saved, create, forget, unlock};
+use crate::session::{Saved, create, forget, ready, unlock};
 use crate::terminal::{confirm, say, secret, warn};
 
 /// Creates a personal key for signing in.
@@ -40,6 +40,7 @@ pub fn create_key(path: &Path) -> Result<u8, Failure> {
 /// Opens a session.
 pub fn sign_in(account: &str, path: &Path) -> Result<u8, Failure> {
     let personal_key = fs::canonicalize(path).or_fail(ErrorCode::Invalid, "personal key")?;
+    ready()?;
     let person = unlock(&personal_key)?;
     let key = SigningKey::generate()?;
     let session_key = key.public()?.as_raw().to_vec();
