@@ -1,7 +1,7 @@
 # Lets browsers through the firewall of this server, whichever it is, and undoes that.
 # Included by install.sh. What was added is noted in the file "firewall" of the folder.
 # A firewall that is not there is not installed.
-# shellcheck shell=sh disable=SC2154
+# shellcheck shell=sh disable=SC2034,SC2154
 
 ports="80 443 7443"
 

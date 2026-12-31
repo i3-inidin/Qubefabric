@@ -123,8 +123,10 @@ mod tests {
         made.set_version(2).unwrap();
         made.set_subject_name(&name).unwrap();
         made.set_issuer_name(&name).unwrap();
-        made.set_not_before(&Asn1Time::days_from_now(0).unwrap()).unwrap();
-        made.set_not_after(&Asn1Time::days_from_now(1).unwrap()).unwrap();
+        made.set_not_before(&Asn1Time::days_from_now(0).unwrap())
+            .unwrap();
+        made.set_not_after(&Asn1Time::days_from_now(1).unwrap())
+            .unwrap();
         made.set_pubkey(&key).unwrap();
         made.sign(&key, MessageDigest::sha256()).unwrap();
         let certificate = made.build().to_pem().unwrap();

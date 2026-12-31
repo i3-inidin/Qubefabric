@@ -49,7 +49,12 @@ pub fn keep(relay: &Arc<Relay>) {
     let mut page: Option<Arc<Page>> = None;
     let mut door: Option<TcpListener> = None;
     loop {
-        let given = std::fs::read(WEB_CERTIFICATE).ok();
+        let given = match std::fs::read(WEB_CERTIFICATE) {
+            Ok(given) => Some(given),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+            // It is just being written.
+            Err(_) => present.clone(),
+        };
         if given != present {
             page = given.as_deref().and_then(read).map(Arc::new);
             present = given;

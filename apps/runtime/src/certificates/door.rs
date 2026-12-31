@@ -106,7 +106,8 @@ mod tests {
         let mut here = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
         let (there, _) = listener.accept().unwrap();
         let telling = spawn(move || tell(there, "token.answer"));
-        here.write_all(b"GET /x HTTP/1.1\r\nHost: a\r\n\r\n").unwrap();
+        here.write_all(b"GET /x HTTP/1.1\r\nHost: a\r\n\r\n")
+            .unwrap();
         let mut seen = String::new();
         here.read_to_string(&mut seen).unwrap();
         telling.join().unwrap().unwrap();

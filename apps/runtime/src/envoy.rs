@@ -154,8 +154,7 @@ fn plain(sites: &[Site], shown: &[Shown]) -> Value {
         .iter()
         .map(|site| {
             let own = shown.iter().filter(|shown| shown.name == site.name);
-            let mut routes: Vec<Value> = own
-                .map(proof).collect();
+            let mut routes: Vec<Value> = own.map(proof).collect();
             routes.push(json!({
                 "match": { "prefix": "/" },
                 "redirect": { "https_redirect": true }

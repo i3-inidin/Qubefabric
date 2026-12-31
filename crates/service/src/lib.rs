@@ -19,8 +19,8 @@ pub use disk::store;
 pub use own::{claim, discard, is_own};
 pub use place::{
     ALERTS, CERTIFICATES, CUBE_LIMIT, CUBE_USERS, DATA, ENDPOINTS, FIRST_CUBE_USER, GATEWAY,
-    IMAGES, RUN, Service, WEB_CERTIFICATE, closing, endpoint_user, is_endpoint, meeting_place, meeting_places,
-    supervisors,
+    IMAGES, RUN, Service, WEB_CERTIFICATE, closing, endpoint_user, is_endpoint, meeting_place,
+    meeting_places, supervisors,
 };
 pub use process::enter;
 pub use serve::{answer, serve};

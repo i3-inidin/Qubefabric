@@ -1,6 +1,6 @@
 # Opens the web interface to the internet. Included by install.sh, which signs in
 # before. The name is in $address. It is empty if there shall be none.
-# shellcheck shell=sh disable=SC2154
+# shellcheck shell=sh disable=SC2034,SC2154
 
 # Without signing in: this file is there as long as the web interface is open.
 has_address() { as_root test -e /run/qubefabric-prototype/web-certificate.json; }

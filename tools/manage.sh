@@ -1,5 +1,5 @@
 # What install.sh does with an installed Qubefabric. Included by it.
-# shellcheck shell=sh disable=SC2154
+# shellcheck shell=sh disable=SC2034,SC2154
 
 update() {
     title "Updating"

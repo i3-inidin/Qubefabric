@@ -122,7 +122,11 @@ fn a_passkey_is_only_good_at_the_address_where_it_was_created() {
     };
     assert!(passkey.verify(purpose, b"challenge", &prove(origin, name)));
     assert!(!passkey.verify(purpose, b"challenge", &prove(ORIGIN, "localhost")));
-    assert!(!passkey.verify(purpose, b"challenge", &prove("https://qf.example.org", name)));
+    assert!(!passkey.verify(
+        purpose,
+        b"challenge",
+        &prove("https://qf.example.org", name)
+    ));
 
     // It survives being stored, and so does one from before there were addresses.
     let stored = serde_json::to_string(&passkey).unwrap();

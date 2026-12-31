@@ -81,12 +81,7 @@ fn run(folder: &Path) -> Result<Child, Failure> {
         .or_fail(ErrorCode::Unavailable, "cannot start qf-certificates")
 }
 
-fn talk(
-    child: &mut Child,
-    name: &str,
-    request: &[u8],
-    ingress: bool,
-) -> Result<String, Failure> {
+fn talk(child: &mut Child, name: &str, request: &[u8], ingress: bool) -> Result<String, Failure> {
     let failure = || Failure::new(ErrorCode::Unavailable, WHAT);
     let mut to = child.stdin.take().ok_or_else(failure)?;
     let mut from = BufReader::new(child.stdout.take().ok_or_else(failure)?);
