@@ -64,12 +64,14 @@ person 1
 check "there is nothing newer" shown "is installed already"
 
 echo "== Called again: remove"
+vm 'grep qubefabric /proc/self/mountinfo; sudo -n true 2>/dev/null; ls -l /run/qubefabric-prototype/runsc'
 person 3
 check "the script has come to its end" test "$?" = 0
 seen | tail -n 25 | sed 's/^/        | /'
 vm 'ls -d /opt/qubefabric* /var/lib/qubefabric* /run/qubefabric* /usr/local/bin/qf \
     /usr/local/sbin/qf-setup /etc/systemd/system/qubefabric* 2>/dev/null' >"$work/left"
 check "nothing is left" sh -c "! grep . '$work/left'"
+check "nothing is mounted any more" vm "! grep qubefabric /proc/self/mountinfo"
 check "the key is still there" vm test -s qubefabric/admin.key
 
 echo "== Installed anew, and interrupted before the browser"

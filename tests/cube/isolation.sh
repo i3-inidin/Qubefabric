@@ -40,6 +40,8 @@ check "it ended by itself" says inner "exit code 0"
 check "the web server as well" qf cube stop web
 check "nothing of them is left" nothing_left inner
 check "of the other one neither" nothing_left web
+grep qubefabric /proc/self/mountinfo
+check "nothing stays mounted" sh -c "! grep qubefabric-prototype/runsc /proc/self/mountinfo"
 check "no process of gVisor either" quiet inner
 
 echo "Changing the label"
