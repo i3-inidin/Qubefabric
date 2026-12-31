@@ -267,7 +267,10 @@ mod tests {
         let limits = |label| {
             let spec = describe_as(label, Some(vec!["/run".to_owned()])).unwrap();
             let limits = &spec["linux"]["resources"];
-            (limits["memory"]["limit"].clone(), limits["pids"]["limit"].clone())
+            (
+                limits["memory"]["limit"].clone(),
+                limits["pids"]["limit"].clone(),
+            )
         };
         assert_eq!(limits(Label::L1), (json!(64 << 20), json!(32)));
         assert_eq!(limits(Label::L2), (json!(128 << 20), json!(384)));

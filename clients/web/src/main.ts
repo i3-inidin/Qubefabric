@@ -158,8 +158,11 @@ function busy(): boolean {
   const here = document.activeElement;
   if (here?.matches("input, textarea, select, pre, svg") || !getSelection()?.isCollapsed) return true;
   const texts = [...document.querySelectorAll<HTMLInputElement>("input, textarea")];
-  return texts.some(
-    (one) => one.value !== one.defaultValue || one.checked !== one.defaultChecked,
+  // The value of a box never changes, and never equals its default.
+  return texts.some((one) =>
+    one.type === "checkbox"
+      ? one.checked !== one.defaultChecked
+      : one.value !== one.defaultValue,
   );
 }
 

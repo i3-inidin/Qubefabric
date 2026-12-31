@@ -48,6 +48,9 @@ manifest() { # manifest <image> <command as JSON or null>
         writable: [{ path: "/tmp", sizeMib: 32 }], stopTimeoutSeconds: 5, restart: false
     }' >"$work/$1.json"
 }
+gvisor() { # installs it, with the programs that belong to it
+    cp -r "$images/kernel/usr/." /usr/
+}
 internal() { # internal <name>: the manifest with this name asks for the label L2
     jq '.label = "L2"' "$work/$1.json" >"$work/$1.new" && mv "$work/$1.new" "$work/$1.json"
 }

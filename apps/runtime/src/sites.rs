@@ -383,9 +383,7 @@ pub fn list() -> Result<String, Failure> {
 pub fn concerns(state: &State) -> Vec<(String, String)> {
     let sites = state.sites.iter();
     let names = sites.map(|site| &site.name).filter(|name| is_concern(name));
-    names
-        .map(|name| (name.clone(), validity(name)))
-        .collect()
+    names.map(|name| (name.clone(), validity(name))).collect()
 }
 
 fn is_concern(name: &str) -> bool {

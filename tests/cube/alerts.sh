@@ -38,8 +38,8 @@ complains() { qf server 2>&1 | grep -q "WARNING   the latest alert could not be 
 check "that it cannot be told is shown" soon complains
 rm "$inbox/refuse"
 check "it is told as soon as that works" soon told web "PROBLEM: Cube weak is not running"
-qf alert list >"$work/seen" 2>&1
-check "it is listed" grep -q "^Wrong     Cube weak is not running.*(told)" "$work/seen"
+listed() { qf alert list 2>&1 | grep -q "^Wrong     Cube weak is not running.*(told)"; }
+check "it is listed" eventually listed
 check "its end is told as well" qf cube stop weak
 check "once it is certain" soon told web "SOLVED: Cube weak is not running"
 check "once only" test "$(grep -c 'PROBLEM: Cube weak' "$inbox/web")" = 1

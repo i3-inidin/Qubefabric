@@ -144,10 +144,14 @@ impl State {
         self.sent = Some(now);
         self.restarted = false;
         self.known.retain(|_, known| {
-            !known.over.is_some_and(|over| now.saturating_sub(over) >= PATIENCE)
+            !known
+                .over
+                .is_some_and(|over| now.saturating_sub(over) >= PATIENCE)
         });
         for known in self.known.values_mut() {
-            let due = known.told.map_or(known.since + PATIENCE, |told| told + AGAIN);
+            let due = known
+                .told
+                .map_or(known.since + PATIENCE, |told| told + AGAIN);
             if known.over.is_none() && now >= due {
                 known.told = Some(now);
             }

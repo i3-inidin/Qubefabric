@@ -145,7 +145,7 @@ check "it still remembers" patiently remembers
 . "$here/backup.sh"
 
 echo "A volume of a Cube with a kernel of its own"
-install -m 755 "$images/kernel/usr/bin/runsc" /usr/bin/runsc
+gvisor
 keeps() { # keeps <text>: an L2 Cube adds it to its volume and shows everything in there
     manifest box "$(jq -n --arg script "echo $1 >>/data/notes && sync && echo have \$(cat /data/notes)" \
         '["/bin/sh", "-c", $script]')"

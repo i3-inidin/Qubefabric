@@ -46,7 +46,9 @@ impl Target {
             text.len() <= LONGEST && !text.contains(|c: char| c.is_whitespace() || c.is_control())
         };
         let known = ["https://", "smtps://", "smtp://"];
-        let rest = known.iter().find_map(|kind| self.address.strip_prefix(kind));
+        let rest = known
+            .iter()
+            .find_map(|kind| self.address.strip_prefix(kind));
         if !clean(&self.address) || rest.is_none_or(|rest| rest.is_empty() || rest.starts_with('/'))
         {
             return invalid(
@@ -178,7 +180,11 @@ mod tests {
         let web = target("https://hooks.example.org/secret/part", "", "");
         web.check().unwrap();
         assert_eq!(web.about(), "https://hooks.example.org");
-        let mail = target("smtps://mail.example.org", "a@example.org", "b@example.org, c@d");
+        let mail = target(
+            "smtps://mail.example.org",
+            "a@example.org",
+            "b@example.org, c@d",
+        );
         mail.check().unwrap();
         assert_eq!(
             mail.about(),
@@ -195,7 +201,11 @@ mod tests {
             ("https://hooks.example.org/", "a@example.org", ""),
             ("smtps://mail.example.org", "", "b@example.org"),
             ("smtps://mail.example.org", "a@example.org", "b"),
-            ("smtps://mail.example.org", "-a@example.org", "b@example.org"),
+            (
+                "smtps://mail.example.org",
+                "-a@example.org",
+                "b@example.org",
+            ),
             ("smtps://mail.example.org", "a@example.org\nBcc: x@y", "b@c"),
         ] {
             assert!(target(address, from, to).check().is_err(), "{address}");

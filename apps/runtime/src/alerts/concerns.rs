@@ -51,7 +51,10 @@ impl Watch {
         if let Ok(Some(text)) = backup::warning() {
             all.insert("backup".to_owned(), format!("Backups: {text}"));
         }
-        for (name, text) in read().map(|state| sites::concerns(&state)).unwrap_or_default() {
+        for (name, text) in read()
+            .map(|state| sites::concerns(&state))
+            .unwrap_or_default()
+        {
             all.insert(format!("website {name}"), format!("Website {name}: {text}"));
         }
         self.gateway_was_there |= has_gateway();

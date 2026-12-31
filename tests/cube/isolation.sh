@@ -24,7 +24,7 @@ internal web
 
 refuses "without gVisor there is no L2" 1 start web web
 check "the reason is named" grep -q "the label L2 needs gVisor" "$work/answer"
-install -m 755 "$images/kernel/usr/bin/runsc" /usr/bin/runsc
+gvisor
 check "a web server starts" start web web
 check "the preview names its kernel" grep -q "^Label     L2, it has a kernel of its own" "$work/check"
 check "it answers" patiently page

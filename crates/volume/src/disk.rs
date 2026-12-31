@@ -52,7 +52,13 @@ impl Opened {
             return moved.or_fail(ErrorCode::Unavailable, what);
         }
         fs::set_permissions(&self.source, Permissions::from_mode(0o750))
-            .and_then(|()| chown(&self.source, Some(first_user + user), Some(first_user + group)))
+            .and_then(|()| {
+                chown(
+                    &self.source,
+                    Some(first_user + user),
+                    Some(first_user + group),
+                )
+            })
             .or_fail(ErrorCode::Unavailable, what)
     }
 }

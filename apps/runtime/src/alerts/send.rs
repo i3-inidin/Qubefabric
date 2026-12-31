@@ -137,7 +137,10 @@ fn mail_date(time: u64) -> String {
     let text = date(time);
     let (day, clock) = text.split_once(' ').unwrap_or_default();
     let mut parts = day.split('-');
-    let (year, month) = (parts.next(), parts.next().and_then(|month| month.parse().ok()));
+    let (year, month) = (
+        parts.next(),
+        parts.next().and_then(|month| month.parse().ok()),
+    );
     let month = month.and_then(|month: usize| MONTHS.get(month.wrapping_sub(1)));
     format!(
         "{} {} {} {clock} +0000",
