@@ -75,8 +75,8 @@ snapshot() {
         ! -path '/var/lib/chrony*' ! -path '/etc/resolv.conf' ! -path '/var/lib/dhcpcd*' \
         ! -path '/var/lib/apt/*' ! -path '/var/lib/dpkg/*' ! -path '/var/cache/*' \
         ! -name '*listchanges*' \
-        -type f -printf '%p %s %m %U %G %T@\n' -o -type l -printf '%p %l\n' \
-        -o -printf '%p %m %U %G\n' | sort
+        '(' -type f -printf '%p %s %m %U %G %T@\n' -o -type l -printf '%p %l\n' \
+        -o -printf '%p %m %U %G\n' ')' | sort
     # Without the sessions of the test itself.
     find /run/qubefabric* /sys/fs/cgroup/qubefabric* -printf '%p\n' 2>/dev/null
     systemctl list-unit-files --no-legend --no-pager | grep -v " transient " | grep -v listchanges | sort
