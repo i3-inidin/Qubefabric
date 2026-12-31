@@ -11,6 +11,7 @@ use qf_runtime::{Cube, State, Stopped, end_gateway, status, stop};
 use qf_service::{DATA, RUN, Service, discard, is_own};
 use qf_types::{ErrorCode, Failure, OrFail};
 
+use crate::mounts::release;
 use crate::place::{GROUPS, LINKS, MARK, PROGRAMS, UNIT, UNIT_FILE};
 use crate::version::{gone, remove_all};
 use crate::{confirm, place, say, system};
@@ -147,6 +148,9 @@ fn delete() -> Result<Vec<String>, Failure> {
     // Named by a file in the data, so this comes first.
     if let Some(folder) = moved_logs() {
         discard(&folder).or_fail(ErrorCode::Unavailable, WHAT)?;
+    }
+    if is_own(Path::new(RUN)) {
+        release(RUN)?;
     }
     for folder in [DATA, RUN] {
         if is_own(Path::new(folder)) {
