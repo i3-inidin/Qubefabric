@@ -2,11 +2,19 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The address of the web interface. Passkeys are bound to it. Only programs on
-/// the server itself reach it, so others come through a tunnel of their own.
+/// The address of the web interface on the server itself. Passkeys are bound to it.
+/// From another computer it is only reached through a tunnel.
 pub const ORIGIN: &str = "http://localhost:7480";
 /// Its port.
 pub const WEB_PORT: u16 = 7480;
+/// The port at which it is reached from the internet, if the server has a name there.
+pub const OPEN_PORT: u16 = 7443;
+
+/// The address of the web interface under this name. Always encrypted.
+#[must_use]
+pub fn open_origin(name: &str) -> String {
+    format!("https://{name}:{OPEN_PORT}")
+}
 
 /// A proof for one content.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

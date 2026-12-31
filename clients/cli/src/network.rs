@@ -1,6 +1,6 @@
 //! Commands about connections, inside of the server and with the internet.
 
-use qf_protocol::Command;
+use qf_protocol::{Command, Order};
 use qf_types::Id;
 
 use crate::command::{Action, Draft, options, unknown};
@@ -9,6 +9,8 @@ const SITE_EXAMPLE: &str =
     "qf site add www.example.org --to web:8080 --certificate www.pem --key www.key";
 const CERTIFICATE_EXAMPLE: &str =
     "qf site certificate www.example.org --certificate www.pem --key www.key";
+const ADDRESS_EXAMPLE: &str =
+    "qf address set qubefabric.example.org --certificate qf.pem --key qf.key";
 const ALLOW_EXAMPLE: &str = "qf connection allow --from app --to db --port 5432";
 const WITHDRAW_EXAMPLE: &str = "qf connection withdraw --from app --to db --port 5432";
 const PORT_EXAMPLE: &str = "qf port open 25 --to mail:2525";
@@ -112,4 +114,19 @@ pub fn site(words: &[&str]) -> Action {
         _ => return unknown(),
     };
     draft.map_or_else(Action::Refuse, Action::Change)
+}
+
+/// Where the web interface is reached from the internet.
+pub fn address(words: &[&str]) -> Action {
+    match words {
+        ["set", name] => Action::Change(Draft::SetAddress((*name).to_owned(), None)),
+        ["set", name, rest @ ..] => {
+            match options(rest, ["--certificate", "--key"], ADDRESS_EXAMPLE) {
+                Ok(files) => Action::Change(Draft::SetAddress((*name).to_owned(), Some(files))),
+                Err(text) => Action::Refuse(text),
+            }
+        }
+        ["clear"] => Action::Change(Draft::Plain(Order::ClearAddress)),
+        _ => unknown(),
+    }
 }

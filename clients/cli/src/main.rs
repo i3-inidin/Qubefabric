@@ -122,6 +122,14 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
                 key,
             }
         }
+        Draft::SetAddress(name, proof) => {
+            let [certificate, key] = pair(proof)?;
+            Order::SetAddress {
+                name,
+                certificate,
+                key,
+            }
+        }
         Draft::SetAuthority(address, file) => Order::SetAuthority {
             address,
             certificate: match file {

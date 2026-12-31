@@ -1,4 +1,5 @@
 // What Cubes may reach on the internet, and what can be reached from there.
+import { addressSection } from "./address.js";
 import { chooser, events, form, number } from "./choice.js";
 import { give } from "./orders.js";
 import { button, element, field, notice, section, table } from "./page.js";
@@ -58,6 +59,7 @@ export function internetPage(overview, refresh) {
         outward(overview, names, change),
         websites(overview, names, change),
         ports(overview, names, change),
+        addressSection(overview, change),
         events(["internet"]),
     ];
 }

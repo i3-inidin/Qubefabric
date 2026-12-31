@@ -110,6 +110,10 @@ impl Accounts for Admin {
         let known = account.passkeys.iter().any(|one| one.id == passkey);
         known.then_some(account).ok_or_else(missing)
     }
+
+    fn address(&self) -> Result<Option<String>, Failure> {
+        Ok(None)
+    }
 }
 
 /// The server under test.

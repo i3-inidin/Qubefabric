@@ -59,6 +59,21 @@ impl<'a> Checked<'a> {
                 order.input = certificate.as_bytes().into();
                 Ok(order)
             }
+            Order::SetAddress {
+                name,
+                certificate,
+                key,
+            } => {
+                let words = vec!["address-set", name];
+                let mut order = Self::plain(Action::SetAddress, "web interface", words);
+                let fields = json!({ "certificate": certificate, "key": key });
+                order.input = fields.to_string().into_bytes().into();
+                Ok(order)
+            }
+            Order::ClearAddress => {
+                let words = vec!["address-clear"];
+                Ok(Self::plain(Action::ClearAddress, "web interface", words))
+            }
             Order::SetAlerts {
                 address,
                 from,

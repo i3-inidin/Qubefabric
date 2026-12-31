@@ -37,6 +37,9 @@ pub struct State {
     /// The websites of this server.
     #[serde(default)]
     pub sites: Vec<Site>,
+    /// The name under which the web interface is reached from the internet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
 }
 
 /// A change of the state. Nothing else can be changed.
@@ -65,6 +68,9 @@ pub enum Change {
     AddSite(Site),
     /// Takes the website of this name down.
     RemoveSite(String),
+    /// Decides under which name the web interface is reached from the internet.
+    /// Passkeys for another one are removed.
+    SetAddress(Option<String>),
     /// Lets a further person sign in.
     AddAccount(AccountRecord),
     /// No longer lets this account sign in.
@@ -102,6 +108,7 @@ impl State {
                 next.exits.clear();
                 next.entries.clear();
                 next.sites.clear();
+                next.address = None;
                 next.epoch += 1;
             }
             Change::TrustKey(pem) => {
@@ -134,6 +141,12 @@ impl State {
             Change::Close(port) => next.close(port)?,
             Change::AddSite(site) => next.add_site(site)?,
             Change::RemoveSite(name) => next.remove_site(&name)?,
+            Change::SetAddress(address) => {
+                for account in &mut next.accounts {
+                    account.passkeys.retain(|one| one.fits(address.as_deref()));
+                }
+                next.address = address;
+            }
             Change::AddAccount(account) => {
                 if self.accounts.iter().any(|one| one.name() == account.name()) {
                     let text = format!("there is an account {} already", account.name());

@@ -11,7 +11,7 @@ async function chosen(input) {
     return (await input.files?.[0]?.text()) ?? "";
 }
 /** Whether the server fetches the certificate. If not, two files are needed. */
-function origin() {
+export function origin() {
     const own = element("input", { type: "checkbox" });
     const certificate = file("Certificate");
     const key = file("Its private key");
@@ -32,7 +32,7 @@ function origin() {
     return { parts: [choice, certificate.whole, key.whole], read };
 }
 /** How a website is doing, in one word and a sentence if there is more to say. */
-function state({ daysLeft, automatic, trouble, problem }) {
+export function state({ daysLeft, automatic, trouble, problem, }) {
     const more = problem ? `Not working: ${problem}.` : trouble ? `${trouble}.` : "";
     const word = () => {
         if (daysLeft === null) {

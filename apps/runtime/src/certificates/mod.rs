@@ -1,10 +1,12 @@
-//! Fetches certificates for websites and renews them in time, without a person.
+//! Fetches certificates for websites and for the web interface, and renews them in
+//! time, without a person.
 //!
-//! The authority asks for a proof under the name of the website. The Cube `ingress`
-//! shows it on port 80.
+//! The authority asks for a proof under the name, on port 80. The Cube `ingress`
+//! shows it. As long as there is no website, this program does.
 
 mod authority;
 mod dialog;
+mod door;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -20,7 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::envoy::Shown;
 use crate::proof::{Proof, load};
-use crate::sites;
+use crate::{address, sites};
 
 pub use authority::{describe, preview, revision, set};
 
@@ -48,15 +50,18 @@ pub fn keep() {
         let Ok(state) = qf_quorum::read() else {
             continue;
         };
-        for site in &state.sites {
-            if is_due(&site.name) {
-                attempt(&site.name);
+        // After a start of the server, its certificate is not in memory yet. If
+        // that fails, the next round tries again.
+        let _ = address::hand_over(&state);
+        for name in sites::names(&state) {
+            if is_due(name) {
+                attempt(name, !state.sites.is_empty());
             }
         }
     }
 }
 
-/// Whether the certificate of a website is to be fetched now.
+/// Whether the certificate for this name is to be fetched now.
 fn is_due(name: &str) -> bool {
     let Ok(stored) = load(name) else {
         return false;
@@ -70,8 +75,9 @@ fn is_due(name: &str) -> bool {
     certificate.and_then(|one| one.is_ending()).unwrap_or(true)
 }
 
-fn attempt(name: &str) {
-    if !sites::is_receiving() {
+/// Once there are websites, port 80 belongs to the Cube `ingress`.
+fn attempt(name: &str, ingress: bool) {
+    if ingress && !sites::is_receiving() {
         // Nothing was asked, so the next look can follow at once.
         let reason = "the Cube ingress is not running. It has to show the authority a proof";
         let failed = attempts().get(name).map_or(0, |one| one.failed);
@@ -83,7 +89,7 @@ fn attempt(name: &str) {
         remember(name, Some(waiting));
         return;
     }
-    let result = fetch(name);
+    let result = fetch(name, ingress);
     let (step, detail) = match &result {
         Ok(()) => (Step::Done, String::new()),
         Err(failure) => (Step::Failed, failure.to_string()),
@@ -109,11 +115,13 @@ fn attempt(name: &str) {
     });
 }
 
-fn fetch(name: &str) -> Result<(), Failure> {
+fn fetch(name: &str, ingress: bool) -> Result<(), Failure> {
     let (key, request) = qf_crypto::request(name)?;
-    let certificate = dialog::ask(name, &request);
-    // Nobody has to see it any more.
-    show(None)?;
+    let certificate = dialog::ask(name, &request, ingress);
+    if ingress {
+        // Nobody has to see it any more.
+        show(None)?;
+    }
     let proof = Proof {
         certificate: certificate?,
         key,

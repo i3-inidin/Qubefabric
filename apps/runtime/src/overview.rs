@@ -10,8 +10,8 @@ use qf_volume::Volume;
 use serde_json::{Value, json};
 
 use crate::{
-    alerts, backup, certificates, fetch, kms, library, logs, proof, secrets, signer, sites,
-    updates, usage,
+    address, alerts, backup, certificates, fetch, kms, library, logs, proof, secrets, signer,
+    sites, updates, usage,
 };
 
 /// Describes everything.
@@ -84,6 +84,7 @@ pub fn describe() -> Result<String, Failure> {
         "exits": exits,
         "ports": ports,
         "sites": sites,
+        "address": address::data(&confirmed),
         "keys": keys(&confirmed)?,
         "accounts": accounts(&confirmed),
         "kms": kms::connection()?,

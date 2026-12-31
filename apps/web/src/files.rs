@@ -17,6 +17,7 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/style.css", "text/css; charset=utf-8", "public/style.css";
     "/icon.svg", "image/svg+xml", "public/icon.svg";
     "/account.js", SCRIPT, "dist/account.js";
+    "/address.js", SCRIPT, "dist/address.js";
     "/alerts.js", SCRIPT, "dist/alerts.js";
     "/audit.js", SCRIPT, "dist/audit.js";
     "/backups.js", SCRIPT, "dist/backups.js";

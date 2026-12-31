@@ -23,6 +23,7 @@ qf-curl.workspace = true
 qf-identity.workspace = true
 qf-kms.workspace = true
 qf-login.workspace = true
+qf-protocol.workspace = true
 qf-quorum.workspace = true
 qf-runtime.workspace = true
 qf-service.workspace = true

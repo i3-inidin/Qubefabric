@@ -42,7 +42,16 @@ pub struct Stored {
 }
 
 impl Proof {
-    /// Reads and checks it for the website with this name.
+    /// This server is to fetch one.
+    pub fn to_be_fetched() -> Self {
+        Self {
+            certificate: String::new(),
+            key: String::new(),
+            automatic: true,
+        }
+    }
+
+    /// Reads and checks it for this name.
     pub fn parse(data: &[u8], name: &str) -> Result<Self, Failure> {
         let mut proof: Self =
             serde_json::from_slice(data).or_fail(ErrorCode::Invalid, "certificate")?;

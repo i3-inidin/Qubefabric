@@ -16,6 +16,7 @@ use qf_types::{ErrorCode, Failure, OrFail, printable};
 use serde::Deserialize;
 use serde_json::json;
 
+use super::door::Door;
 use super::{authority, place, show};
 use crate::envoy::Shown;
 
@@ -24,7 +25,7 @@ const WHAT: &str = "cannot fetch the certificate";
 const LINE_LIMIT: u64 = 256 * 1024;
 /// Longest reason that is shown.
 const LONGEST: u64 = 1000;
-/// So long the Cube `ingress` may take until it shows a proof.
+/// So long it may take until a proof is shown.
 const PATIENCE: Duration = Duration::from_secs(30);
 
 /// What the program says.
@@ -37,8 +38,9 @@ enum Said {
     Done { certificate: String },
 }
 
-/// Fetches a certificate for this website, in PEM form.
-pub fn ask(name: &str, request: &[u8]) -> Result<String, Failure> {
+/// Fetches a certificate for this name, in PEM form. The Cube `ingress` shows the
+/// proof, or else this program.
+pub fn ask(name: &str, request: &[u8], ingress: bool) -> Result<String, Failure> {
     let folder = place("certificate-work");
     clear(&folder)?;
     DirBuilder::new()
@@ -47,7 +49,7 @@ pub fn ask(name: &str, request: &[u8]) -> Result<String, Failure> {
         .and_then(|()| chown(&folder, Some(CERTIFICATES), Some(CERTIFICATES)))
         .or_fail(ErrorCode::Unavailable, WHAT)?;
     let mut child = run(&folder)?;
-    let result = talk(&mut child, name, request);
+    let result = talk(&mut child, name, request, ingress);
     // Ends it if it goes on without a reason.
     let _ = child.kill();
     let mut reason = String::new();
@@ -79,7 +81,12 @@ fn run(folder: &Path) -> Result<Child, Failure> {
         .or_fail(ErrorCode::Unavailable, "cannot start qf-certificates")
 }
 
-fn talk(child: &mut Child, name: &str, request: &[u8]) -> Result<String, Failure> {
+fn talk(
+    child: &mut Child,
+    name: &str,
+    request: &[u8],
+    ingress: bool,
+) -> Result<String, Failure> {
     let failure = || Failure::new(ErrorCode::Unavailable, WHAT);
     let mut to = child.stdin.take().ok_or_else(failure)?;
     let mut from = BufReader::new(child.stdout.take().ok_or_else(failure)?);
@@ -92,6 +99,8 @@ fn talk(child: &mut Child, name: &str, request: &[u8]) -> Result<String, Failure
         "request": text(request),
     });
     writeln!(to, "{order}").or_fail(ErrorCode::Unavailable, WHAT)?;
+    // Stays open until the certificate is there or something fails.
+    let mut door: Option<Door> = None;
     loop {
         let mut line = String::new();
         let read = from.by_ref().take(LINE_LIMIT).read_line(&mut line);
@@ -108,7 +117,13 @@ fn talk(child: &mut Child, name: &str, request: &[u8]) -> Result<String, Failure
                     token,
                     answer,
                 };
-                show(Some(one.clone()))?;
+                if ingress {
+                    show(Some(one.clone()))?;
+                } else {
+                    // The port has to be free for the next one.
+                    drop(door.take());
+                    door = Some(Door::open(&one.answer)?);
+                }
                 wait_until_shown(&one)?;
                 writeln!(to, "published").or_fail(ErrorCode::Unavailable, WHAT)?;
             }
@@ -132,7 +147,7 @@ fn wait_until_shown(one: &Shown) -> Result<(), Failure> {
     let begun = Instant::now();
     while !is_shown(one).unwrap_or(false) {
         if begun.elapsed() > PATIENCE {
-            let text = "the Cube ingress does not show the proof on port 80 of this server";
+            let text = "the proof is not shown on port 80 of this server";
             return Err(Failure::new(ErrorCode::Unavailable, text));
         }
         sleep(Duration::from_millis(500));

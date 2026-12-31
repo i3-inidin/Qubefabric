@@ -130,6 +130,10 @@ pub enum Action {
     SetCertificate,
     /// End it.
     RemoveSite,
+    /// Let people reach the web interface from the internet.
+    SetAddress,
+    /// No longer let them.
+    ClearAddress,
     /// Connect the server to a KMS.
     SetKms,
     /// Delete a volume with its data.
@@ -204,8 +208,9 @@ impl Action {
             | Self::OpenPort
             | Self::AddSite
             | Self::SetCertificate
-            | Self::SetAuthority => (Role::Internet, true, false),
-            Self::WithdrawExit | Self::ClosePort | Self::RemoveSite => {
+            | Self::SetAuthority
+            | Self::SetAddress => (Role::Internet, true, false),
+            Self::WithdrawExit | Self::ClosePort | Self::RemoveSite | Self::ClearAddress => {
                 (Role::Internet, false, true)
             }
             Self::SetKms => (Role::Keys, true, false),
@@ -259,6 +264,8 @@ impl Action {
             Self::SetAuthority => "set-authority",
             Self::SetCertificate => "set-certificate",
             Self::RemoveSite => "remove-website",
+            Self::SetAddress => "set-address",
+            Self::ClearAddress => "clear-address",
             Self::SetKms => "set-kms",
             Self::DeleteVolume => "delete-volume",
             Self::MoveLogs => "move-logs",
@@ -332,6 +339,8 @@ mod tests {
             Action::SetAuthority,
             Action::SetCertificate,
             Action::RemoveSite,
+            Action::SetAddress,
+            Action::ClearAddress,
             Action::SetKms,
             Action::DeleteVolume,
             Action::MoveLogs,

@@ -1,7 +1,7 @@
 // Passkeys: the device of a person proves that it is them.
 import { bytes, checksum, forPurpose, list } from "./format.js";
-/** The name for which passkeys are valid. */
-const PLACE = "localhost";
+/** Passkeys are only valid for the name of this page. */
+const PLACE = location.hostname;
 async function challenge(purpose, content) {
     return checksum(forPurpose(purpose, content));
 }

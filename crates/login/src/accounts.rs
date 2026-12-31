@@ -52,6 +52,13 @@ pub trait Accounts: Send + Sync {
     ///
     /// `Denied` if there is none.
     fn owner(&self, passkey: &[u8]) -> Result<Account, Failure>;
+
+    /// The name under which the web interface is reached from the internet, if any.
+    ///
+    /// # Errors
+    ///
+    /// Fails if nobody knows at the moment.
+    fn address(&self) -> Result<Option<String>, Failure>;
 }
 
 impl Account {

@@ -4,21 +4,25 @@
 //! no rights, knows no keys and decides nothing: every message is signed in the
 //! browser and checked by `qf-api`, exactly like those of the command line.
 //!
-//! Only programs on this server reach it. From another computer people come
-//! through a tunnel of their own, so nothing new is open to the network.
+//! Programs on this server always reach it, so from another computer people can come
+//! through a tunnel. If the server has a name on the internet, it is open there as
+//! well, see `open.rs`.
 
 mod files;
 mod http;
+mod line;
+mod open;
 mod relay;
 
 use std::io::Write;
-use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener};
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use http::{Request, Response};
+use line::{Line, Timed};
+use qf_desk::Crowd;
 use qf_protocol::{ORIGIN, WEB_PORT};
 use qf_service::enter;
 use qf_types::Failure;
@@ -40,15 +44,17 @@ fn main() -> ExitCode {
         }
     };
     let relay = Arc::new(Relay::default());
-    let open = Arc::new(AtomicUsize::new(0));
+    // Places of its own: however many come from the internet, a tunnel still works.
+    let crowd = Crowd::new(MOST, MOST);
     let addresses = [
         SocketAddr::from((Ipv4Addr::LOCALHOST, WEB_PORT)),
         SocketAddr::from((Ipv6Addr::LOCALHOST, WEB_PORT)),
     ];
     let threads = addresses.map(|address| {
-        let (relay, open) = (Arc::clone(&relay), Arc::clone(&open));
-        std::thread::spawn(move || listen(address, &relay, &open))
+        let (relay, crowd) = (Arc::clone(&relay), Arc::clone(&crowd));
+        std::thread::spawn(move || listen(address, &relay, &crowd))
     });
+    std::thread::spawn(move || open::keep(&relay));
     for thread in threads {
         let _ = thread.join();
     }
@@ -59,7 +65,7 @@ fn say(text: &str) {
     let _ = writeln!(std::io::stderr(), "qf-web: {text}");
 }
 
-fn listen(address: SocketAddr, relay: &Arc<Relay>, open: &Arc<AtomicUsize>) {
+fn listen(address: SocketAddr, relay: &Arc<Relay>, crowd: &Arc<Crowd<IpAddr>>) {
     let mut said = false;
     let listener = loop {
         match TcpListener::bind(address) {
@@ -78,45 +84,46 @@ fn listen(address: SocketAddr, relay: &Arc<Relay>, open: &Arc<AtomicUsize>) {
             std::thread::sleep(Duration::from_millis(100));
             continue;
         };
-        if open.fetch_add(1, Ordering::Relaxed) >= MOST {
-            open.fetch_sub(1, Ordering::Relaxed);
+        let who = address.ip();
+        let Some(seat) = crowd.enter(who) else {
             continue;
-        }
-        let (relay, open) = (Arc::clone(relay), Arc::clone(open));
+        };
+        let relay = Arc::clone(relay);
         std::thread::spawn(move || {
-            serve(&stream, &relay);
-            open.fetch_sub(1, Ordering::Relaxed);
+            serve(Timed::new(stream), ORIGIN, &relay, who);
+            drop(seat);
         });
     }
 }
 
-/// One question and one answer per connection.
-fn serve(stream: &TcpStream, relay: &Relay) {
-    let response = match Request::read(stream) {
-        Ok(request) => answer(&request, relay),
+/// One question and one answer per connection, for the page at this address.
+fn serve(mut line: impl Line, origin: &str, relay: &Relay, who: IpAddr) {
+    let response = match Request::read(&mut line) {
+        Ok(request) => answer(&request, origin, relay, who),
         Err(status) => Response::empty(status),
     };
+    line.renew();
     // Somebody who leaves early only harms themselves.
-    let _ = response.write(stream);
+    let _ = response.write(&mut line);
 }
 
-fn answer(request: &Request, relay: &Relay) -> Response {
+fn answer(request: &Request, origin: &str, relay: &Relay, who: IpAddr) -> Response {
     // A page of somebody else whose name suddenly points to this computer must
     // not get anything.
-    let host = ORIGIN.trim_start_matches("http://");
-    if request.header("host") != Some(host) {
+    let host = origin.split_once("://").map(|(_, host)| host);
+    if request.header("host") != host {
         return Response::empty(421);
     }
     if request.method == "GET" {
         return files::find(&request.path).unwrap_or_else(|| Response::empty(404));
     }
-    let own_page = request.header("origin") == Some(ORIGIN)
+    let own_page = request.header("origin") == Some(origin)
         && request.header("content-type") == Some("application/json");
     if request.method != "POST" || !own_page {
         return Response::empty(403);
     }
     let result = match request.path.strip_prefix("/api/") {
-        Some("open") => relay.open(),
+        Some("open") => relay.open(who),
         Some(path) => match path.strip_prefix("send/") {
             Some(channel) => relay.send(channel, &request.body),
             None => return Response::empty(404),

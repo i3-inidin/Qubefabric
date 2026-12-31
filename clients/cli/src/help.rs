@@ -133,6 +133,12 @@ Change, after a preview and your confirmation:
                                   ask this authority for certificates instead of
                                   Let's Encrypt, role internet
   qf site remove <name>           end it, role internet
+  qf address set <name>           open the web interface to the internet at
+                                  https://<name>:7443, role internet. The server
+                                  fetches the certificate and renews it
+  qf address set <name> --certificate <file> --key <file>
+                                  the same with a certificate of your own
+  qf address clear                only reach it through a tunnel, role internet
   qf kms set --address <https://...> --certificate <file> --key <name>
                                   connect the server to a KMS on another
                                   computer, role keys

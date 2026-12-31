@@ -206,6 +206,18 @@ pub enum Order {
         /// Its own certificate in PEM form, empty if the system knows it.
         certificate: String,
     },
+    /// Lets people reach the web interface from the internet under this name.
+    SetAddress {
+        /// Full name that leads to this server.
+        name: String,
+        /// Certificate for it and those that vouch for it, in PEM form. If it is
+        /// empty like its key, the server fetches one and renews it.
+        certificate: String,
+        /// Its private key in PEM form. **Secret.**
+        key: String,
+    },
+    /// Only lets programs on the server reach it.
+    ClearAddress,
     /// Connects the server to a key management service.
     SetKms {
         /// Its address.

@@ -148,6 +148,14 @@ export interface Overview {
       /** Why it does not work, if it had to be left out. */
       problem: string | null;
     }[];
+    /** Where this page is reached from the internet. */
+    address: {
+      name: string;
+      origin: string;
+      daysLeft: number | null;
+      automatic: boolean;
+      trouble: string | null;
+    } | null;
     keys: string[];
     accounts: { name: string; roles: string[] }[];
     kms: { address: string; key: string } | null;

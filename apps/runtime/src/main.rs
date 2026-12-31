@@ -5,6 +5,7 @@
 //! whoever can start it with root rights already controls the server.
 
 mod accounts;
+mod address;
 mod admission;
 mod alerts;
 mod backup;
@@ -109,6 +110,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
             ..,
         ] => server(),
         ["site-add" | "site-certificate" | "site-remove", ..] => server(),
+        ["address-set", _] | ["address-clear"] => server(),
         ["site-authority", _] => certificates::revision(),
         ["alerts-set" | "alerts-off" | "alerts-test"] => alerts::revision(),
         [
@@ -173,6 +175,11 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         }
         ["site-remove", name] => sites::preview_remove(&Site::name(name)?),
         ["site-authority", address] => certificates::preview(address, &input()?),
+        ["address-set", name] => {
+            let name = address::name(name)?;
+            address::preview_set(&name, &Proof::parse(&input()?, &name)?)
+        }
+        ["address-clear"] => address::preview_clear(),
         ["alerts-set"] => alerts::check(words, &input()?),
         ["alerts-off" | "alerts-test"] => alerts::check(words, &[]),
         ["account-add", name] => accounts::preview_add(name, &input()?),
@@ -287,6 +294,11 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["site-remove", name] => say(&sites::remove(&Site::name(name)?)?),
         ["site-authority", address] => say(&certificates::set(address, &input()?)?),
         ["sites"] => say(&sites::list()?),
+        ["address-set", name] => {
+            let name = address::name(name)?;
+            say(&address::set(&name, &Proof::parse(&input()?, &name)?)?)
+        }
+        ["address-clear"] => say(&address::clear()?),
         ["alerts-set"] => say(&alerts::run(words, &input()?)?),
         ["alerts" | "alerts-off" | "alerts-test"] => say(&alerts::run(words, &[])?),
         ["sites-anew"] => sites::prepare(&Id::ingress()).map(|()| ExitCode::SUCCESS),

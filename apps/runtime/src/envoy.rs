@@ -155,16 +155,7 @@ fn plain(sites: &[Site], shown: &[Shown]) -> Value {
         .map(|site| {
             let own = shown.iter().filter(|shown| shown.name == site.name);
             let mut routes: Vec<Value> = own
-                .map(|shown| {
-                    json!({
-                        "match": { "path": format!("/.well-known/acme-challenge/{}", shown.token) },
-                        "direct_response": {
-                            "status": 200,
-                            "body": { "inline_string": shown.answer }
-                        }
-                    })
-                })
-                .collect();
+                .map(proof).collect();
             routes.push(json!({
                 "match": { "prefix": "/" },
                 "redirect": { "https_redirect": true }
@@ -172,7 +163,16 @@ fn plain(sites: &[Site], shown: &[Shown]) -> Value {
             json!({ "name": site.name, "domains": names(site), "routes": routes })
         })
         .collect();
-    let hosts = hosts.into();
+    // The web interface has a name of its own, but no website.
+    let known = |one: &&Shown| sites.iter().any(|site| site.name == one.name);
+    let others = shown.iter().filter(|one| !known(one)).map(|one| {
+        json!({
+            "name": one.name,
+            "domains": [one.name, format!("{}:*", one.name)],
+            "routes": [proof(one)]
+        })
+    });
+    let hosts = hosts.into_iter().chain(others).collect();
     let [entry, _] = Site::entries();
     listener(
         "plain",
@@ -180,6 +180,13 @@ fn plain(sites: &[Site], shown: &[Shown]) -> Value {
         false,
         &json!([{ "filters": [pages("plain", &hosts)] }]),
     )
+}
+
+fn proof(shown: &Shown) -> Value {
+    json!({
+        "match": { "path": format!("/.well-known/acme-challenge/{}", shown.token) },
+        "direct_response": { "status": 200, "body": { "inline_string": shown.answer } }
+    })
 }
 
 /// Each name proves itself with its own certificate. Whoever asks for another
@@ -351,6 +358,18 @@ mod tests {
         let text = doors[0].to_string();
         assert!(text.contains("/.well-known/acme-challenge/abc"));
         assert!(text.contains("abc.def"));
+    }
+
+    #[test]
+    fn a_name_without_a_website_only_shows_its_proof() {
+        let site = ready("www.example.org", "web").site;
+        let shown = Shown {
+            name: "qf.example.org".to_owned(),
+            token: "abc".to_owned(),
+            answer: "abc.def".to_owned(),
+        };
+        let door = plain(&[site], &[shown]).to_string();
+        assert!(door.contains("qf.example.org:*") && door.contains("abc.def"));
     }
 
     #[test]

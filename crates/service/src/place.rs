@@ -10,6 +10,9 @@ pub const DATA: &str = "/var/lib/qubefabric-prototype";
 /// Sockets and everything else that ends with the server.
 pub const RUN: &str = "/run/qubefabric-prototype";
 
+/// What `qf-web` needs to be reached from the internet. Nobody else can read it.
+pub const WEB_CERTIFICATE: &str = "/run/qubefabric-prototype/web-certificate.json";
+
 /// User numbers for Cubes: 0x70000000 to 0x7FFFFFFF, a block of 65536 for each.
 /// Other programs that hand out user numbers, such as systemd and adduser, stay
 /// below.

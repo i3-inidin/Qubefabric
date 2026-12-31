@@ -8,7 +8,7 @@
 //! is worthless for any other, even with the same key.
 //!
 //! A [`Channel`] is an encrypted connection between two endpoints that both prove
-//! their key.
+//! their key. A [`PageKey`] receives browsers, which prove nothing by themselves.
 
 mod browser;
 pub mod bytes;
@@ -16,6 +16,7 @@ mod certificate;
 mod channel;
 mod key;
 mod locked;
+mod page;
 pub mod secret;
 mod web_key;
 
@@ -27,6 +28,7 @@ pub use browser::BrowserKey;
 pub use certificate::Certificate;
 pub use channel::{Channel, ChannelKey, Step};
 pub use key::{Fingerprint, PublicKey, SigningKey};
+pub use page::{PageKey, PageLine};
 pub use web_key::{WebKey, request};
 
 /// Joins fields into one text to be signed or hashed. Every field is preceded

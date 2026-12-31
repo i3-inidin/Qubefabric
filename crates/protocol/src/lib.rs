@@ -14,7 +14,9 @@ pub use message::{
     Command, Greeting, Message, Reply, exit, passkey_content, request_content, sign_in_content,
 };
 pub use order::{Order, Preview};
-pub use proof::{Assertion, ORIGIN, Proof, Registration, WEB_PORT};
+pub use proof::{
+    Assertion, OPEN_PORT, ORIGIN, Proof, Registration, WEB_PORT, open_origin,
+};
 pub use transport::{receive, send};
 
 /// Where the server listens.

@@ -13,7 +13,7 @@ use qf_runtime::{Cube, State as CubeState, status, write_settings};
 use qf_service::{RUN, store};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
-use crate::certificates;
+use crate::{address, certificates};
 use crate::envoy::{Ready, files};
 use crate::ports;
 use crate::proof::{Proof, days_left, file, folder, lifetime, load, open};
@@ -29,7 +29,7 @@ const LINGERING: &str = "visitors who are connected already may continue for up 
 const WAITING: &str = "its certificate is still being fetched";
 
 /// Only one process at a time changes certificates and settings.
-fn alone() -> Result<File, Failure> {
+pub fn alone() -> Result<File, Failure> {
     let what = "cannot change the websites";
     let created = DirBuilder::new()
         .recursive(true)
@@ -39,6 +39,18 @@ fn alone() -> Result<File, Failure> {
     let lock = lock.or_fail(ErrorCode::Unavailable, what)?;
     lock.lock().or_fail(ErrorCode::Unavailable, what)?;
     Ok(lock)
+}
+
+/// Everything that needs a certificate: the websites, and the web interface.
+pub fn names(state: &State) -> Vec<&str> {
+    let mut names: Vec<&str> = state.sites.iter().map(|site| &*site.name).collect();
+    let address = state.address.as_deref();
+    names.extend(address.filter(|name| !names.contains(name)));
+    names
+}
+
+fn is_needed(state: &State, name: &str) -> bool {
+    names(state).contains(&name)
 }
 
 fn find<'a>(state: &'a State, name: &str) -> Result<&'a Site, Failure> {
@@ -135,7 +147,10 @@ pub fn preview_remove(name: &str) -> Result<String, Failure> {
 pub fn renew(name: &str, proof: &Proof) -> Result<(), Failure> {
     let _lock = alone()?;
     let state = read()?;
-    find(&state, name)?;
+    if !is_needed(&state, name) {
+        let text = format!("nobody needs a certificate for {name} any more");
+        return Err(Failure::new(ErrorCode::Conflict, text));
+    }
     if !load(name)?.automatic {
         let text = "a person has given the website another certificate in the meantime";
         return Err(Failure::new(ErrorCode::Conflict, text));
@@ -170,7 +185,7 @@ pub fn add(site: &Site, proof: &Proof) -> Result<String, Failure> {
         Ok(state) => state,
         Err(failure) => {
             // Its private key must not stay without a website.
-            if read().is_ok_and(|state| find(&state, &site.name).is_err()) {
+            if read().is_ok_and(|state| !is_needed(&state, &site.name)) {
                 let _ = fs::remove_file(file(&site.name));
             }
             return Err(failure);
@@ -214,7 +229,16 @@ pub fn remove(name: &str) -> Result<String, Failure> {
     let site = find(&read()?, name)?.clone();
     let state = change(Change::RemoveSite(name.to_owned()))?;
     let left = settle(&state);
-    let deleted = fs::remove_file(file(name));
+    let deleted = if is_needed(&state, name) {
+        // The web interface has the same name. From now on nobody else renews it.
+        let kept = load(name).is_ok_and(|stored| stored.automatic);
+        if !kept {
+            Proof::to_be_fetched().store(name)?;
+        }
+        Ok(())
+    } else {
+        fs::remove_file(file(name))
+    };
     drop(lock);
     let told = tell(&[&Id::internet(), &Id::ingress(), &site.cube]);
     let text = with(&format!("https://{name} is no longer published"), &left);
@@ -234,7 +258,7 @@ pub fn remove(name: &str) -> Result<String, Failure> {
     told.withdrawn(&text)
 }
 
-fn with(text: &str, left: &[String]) -> String {
+pub fn with(text: &str, left: &[String]) -> String {
     let lines = left.iter().map(|line| format!("\nWARNING: {line}"));
     format!("{text}{}", lines.collect::<String>())
 }
@@ -266,7 +290,7 @@ pub fn prepare(name: &Id) -> Result<(), Failure> {
 
 /// Writes the settings for all websites. A website without a usable certificate
 /// is left out, so that the others keep working. Returns what went wrong.
-fn settle(state: &State) -> Vec<String> {
+pub fn settle(state: &State) -> Vec<String> {
     let (mut sites, mut left) = (Vec::new(), Vec::new());
     for site in &state.sites {
         match ready(site) {
@@ -291,6 +315,9 @@ fn settle(state: &State) -> Vec<String> {
     if let Err(failure) = write_settings(&Id::ingress(), &files) {
         problems.push(failure.to_string());
     }
+    if let Err(failure) = address::hand_over(state) {
+        problems.push(failure.to_string());
+    }
     if let Err(error) = clean_up(state) {
         problems.push(format!(
             "a private key that is not needed any more is still there: {error}"
@@ -301,7 +328,7 @@ fn settle(state: &State) -> Vec<String> {
 
 /// Removes certificates of websites that do not exist any more.
 fn clean_up(state: &State) -> std::io::Result<()> {
-    let needed: Vec<PathBuf> = state.sites.iter().map(|site| file(&site.name)).collect();
+    let needed: Vec<PathBuf> = names(state).into_iter().map(file).collect();
     for entry in fs::read_dir(folder())? {
         let path = entry?.path();
         if path != folder().join("lock") && !needed.contains(&path) {
@@ -344,7 +371,7 @@ pub fn problem(name: &str) -> Option<String> {
 }
 
 /// How long the certificate is still valid, for people.
-fn validity(name: &str) -> String {
+pub fn validity(name: &str) -> String {
     if let Some(problem) = problem(name) {
         return format!("NOT WORKING: {problem}. To try again, restart the Cube ingress");
     }
@@ -379,11 +406,13 @@ pub fn list() -> Result<String, Failure> {
     Ok(format!("{}{}", lines.join("\n"), receiver()))
 }
 
-/// What is wrong with websites: the name of each, and what a person has to know.
+/// What is wrong with websites and with the address of the web interface: the name
+/// of each, and what a person has to know.
 pub fn concerns(state: &State) -> Vec<(String, String)> {
-    let sites = state.sites.iter();
-    let names = sites.map(|site| &site.name).filter(|name| is_concern(name));
-    names.map(|name| (name.clone(), validity(name))).collect()
+    let names = names(state).into_iter().filter(|name| is_concern(name));
+    names
+        .map(|name| (name.to_owned(), validity(name)))
+        .collect()
 }
 
 fn is_concern(name: &str) -> bool {
@@ -401,7 +430,9 @@ pub fn warnings(state: &State) -> Vec<String> {
     let concerns = concerns(state).into_iter();
     concerns
         .map(|(name, text)| {
-            let advice = if load(&name).is_ok_and(|stored| stored.automatic) {
+            let advice = if find(state, &name).is_err() {
+                format!("Web interface. Try again: qf address set {name}")
+            } else if load(&name).is_ok_and(|stored| stored.automatic) {
                 format!("Try again: qf site certificate {name} --automatic")
             } else {
                 format!("Replace it: qf site certificate {name} --certificate <file> --key <file>")

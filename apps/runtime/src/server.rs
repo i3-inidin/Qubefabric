@@ -6,7 +6,7 @@ use qf_quorum::read;
 use qf_runtime::{Cube, State, gateway_problem, has_gateway, outdated, status};
 use qf_types::{ErrorCode, Failure, OrFail};
 
-use crate::{alerts, backup, logs, sites, updates};
+use crate::{address, alerts, backup, logs, sites, updates};
 
 /// What an administrator should know about this server.
 pub fn describe() -> Result<String, Failure> {
@@ -28,6 +28,7 @@ pub fn describe() -> Result<String, Failure> {
     };
     lines.push(format!("Internet  {gateway}"));
     lines.extend(gateway_problem().map(|problem| format!("WARNING   {problem}")));
+    lines.push(address::describe(&state));
     lines.extend(sites::warnings(&state));
     lines.extend(logs::about());
     lines.extend(backup::warning()?.map(|text| format!("WARNING   {text}")));

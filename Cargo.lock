@@ -554,6 +554,7 @@ dependencies = [
  "qf-identity",
  "qf-kms",
  "qf-login",
+ "qf-protocol",
  "qf-quorum",
  "qf-runtime",
  "qf-service",
@@ -640,9 +641,12 @@ name = "qf-web"
 version = "0.0.1"
 dependencies = [
  "qf-crypto",
+ "qf-desk",
  "qf-protocol",
  "qf-service",
  "qf-types",
+ "rustix",
+ "serde",
  "serde_json",
 ]
 

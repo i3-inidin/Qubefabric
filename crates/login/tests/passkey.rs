@@ -38,8 +38,8 @@ impl Device {
             authenticator_data: Self::data("localhost", 0b1101),
             client_data: Self::client("webauthn.create", ORIGIN, Purpose::Enrollment, content),
         };
-        assert!(Passkey::register("laptop", &made, b"another code").is_err());
-        Passkey::register("laptop", &made, content).unwrap()
+        assert!(Passkey::register("laptop", &made, b"another code", None).is_err());
+        Passkey::register("laptop", &made, content, Some("qf.example.org")).unwrap()
     }
 
     fn prove(&self, client: Vec<u8>, data: Vec<u8>) -> Assertion {
@@ -96,4 +96,38 @@ fn only_a_complete_proof_for_this_very_content_counts() {
         assert!(!verify(&device.prove(client, data)), "{what}");
     }
     assert!(!verify(&Device::new().prove(good, data)), "another device");
+}
+
+#[test]
+fn a_passkey_is_only_good_at_the_address_where_it_was_created() {
+    let device = Device::new();
+    let (name, origin) = ("qf.example.org", "https://qf.example.org:7443");
+    let made = Registration {
+        id: vec![1, 2, 3],
+        key: device.0.public_key_to_der().unwrap(),
+        authenticator_data: Device::data(name, 0b101),
+        client_data: Device::client("webauthn.create", origin, Purpose::Enrollment, b"code"),
+    };
+    let register = |address| Passkey::register("laptop", &made, b"code", address);
+    assert!(register(None).is_err());
+    assert!(register(Some("other.example.org")).is_err());
+    let passkey = register(Some(name)).unwrap();
+    assert!(passkey.fits(Some(name)));
+    assert!(!passkey.fits(Some("other.example.org")) && !passkey.fits(None));
+
+    let purpose = Purpose::SignIn;
+    let prove = |origin: &str, place| {
+        let client = Device::client("webauthn.get", origin, purpose, b"challenge");
+        device.prove(client, Device::data(place, 0b101))
+    };
+    assert!(passkey.verify(purpose, b"challenge", &prove(origin, name)));
+    assert!(!passkey.verify(purpose, b"challenge", &prove(ORIGIN, "localhost")));
+    assert!(!passkey.verify(purpose, b"challenge", &prove("https://qf.example.org", name)));
+
+    // It survives being stored, and so does one from before there were addresses.
+    let stored = serde_json::to_string(&passkey).unwrap();
+    assert_eq!(serde_json::from_str::<Passkey>(&stored).unwrap(), passkey);
+    let home = serde_json::to_string(&Device::new().register(b"code")).unwrap();
+    assert!(!home.contains("place"));
+    assert!(serde_json::from_str::<Passkey>(&home).unwrap().fits(None));
 }

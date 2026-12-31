@@ -7,7 +7,7 @@ use crate::backup::backup;
 use crate::cube::cube;
 use crate::help::HELP;
 use crate::image::image;
-use crate::network::{connection, internet, port, site};
+use crate::network::{address, connection, internet, port, site};
 use crate::upkeep::{plain, update, window};
 
 const ACCOUNT_EXAMPLE: &str = "qf account add kim --key kim.pub.pem --roles operation,logs";
@@ -121,6 +121,8 @@ pub enum Draft {
     SetAuthority(String, Option<String>),
     /// End a website.
     RemoveSite(String),
+    /// Open the web interface at this name, with files like a website.
+    SetAddress(String, Option<[String; 2]>),
     /// Decide who is told when something is wrong.
     SetAlerts(Receiver),
     /// Connect the server to a KMS: address, file with its certificate, key.
@@ -205,6 +207,7 @@ pub fn decide(arguments: &[String]) -> Action {
         ["internet", rest @ ..] => internet(rest),
         ["port", rest @ ..] => port(rest),
         ["site", rest @ ..] => site(rest),
+        ["address", rest @ ..] => address(rest),
         ["kms", "status"] => Action::Ask(Command::Kms),
         ["kms", "certificate"] => Action::Ask(Command::KmsCertificate),
         ["kms", "set", rest @ ..] => {
@@ -392,6 +395,9 @@ mod tests {
             "site certificate www.example.org --automatic",
             "site authority https://ca.example.org/directory --certificate ca.pem",
             "site authority default",
+            "address set qubefabric.example.org",
+            "address set qubefabric.example.org --certificate a --key b",
+            "address clear",
         ] {
             assert!(matches!(run(line), Action::Change(_)), "{line}");
         }
@@ -461,6 +467,7 @@ mod tests {
             "port open 25 --to mail",
             "site add www.example.org --to web --certificate a --key b",
             "site add www.example.org --to web:8080",
+            "address set",
             "login admin",
             "kms set --address https://k",
             "volume delete db",

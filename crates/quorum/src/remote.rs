@@ -120,4 +120,8 @@ impl Accounts for Registry {
             .ok_or_else(|| Failure::new(ErrorCode::Denied, "there is no such passkey"))
             .and_then(Account::from_record)
     }
+
+    fn address(&self) -> Result<Option<String>, Failure> {
+        Ok(read()?.address)
+    }
 }

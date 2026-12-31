@@ -188,8 +188,21 @@ pub fn preview_invite(account: &str, name: &str) -> Result<String, Failure> {
         "Add       passkey {name} to account {account}\n\
          Effect    you get an address that is valid once and for a few minutes. Whoever\n\
          \u{20}         opens it can add a passkey, so do not pass it on\n\
-         Limit     passkeys do not withstand quantum computers yet. Your personal key does"
+         Limit     passkeys do not withstand quantum computers yet. Your personal key does{}",
+        missing_certificate()?
     ))
+}
+
+/// A warning if the page behind the invitation does not work yet.
+fn missing_certificate() -> Result<String, Failure> {
+    let state = read()?;
+    let missing = |name: &String| {
+        crate::proof::load(name).is_ok_and(|stored| stored.certificate.is_empty())
+    };
+    Ok(match state.address.filter(missing) {
+        Some(name) => format!("\nWait      until {name} has its certificate, see: qf server"),
+        None => String::new(),
+    })
 }
 
 /// Keeps a passkey that was created for an invitation.

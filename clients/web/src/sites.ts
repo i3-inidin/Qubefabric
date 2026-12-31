@@ -21,7 +21,7 @@ async function chosen(input: HTMLInputElement): Promise<string> {
 }
 
 /** Whether the server fetches the certificate. If not, two files are needed. */
-function origin() {
+export function origin() {
   const own = element("input", { type: "checkbox" });
   const certificate = file("Certificate");
   const key = file("Its private key");
@@ -58,7 +58,12 @@ function origin() {
 }
 
 /** How a website is doing, in one word and a sentence if there is more to say. */
-function state({ daysLeft, automatic, trouble, problem }: Site): HTMLElement {
+export function state({
+  daysLeft,
+  automatic,
+  trouble,
+  problem,
+}: Pick<Site, "daysLeft" | "automatic" | "trouble" | "problem">): HTMLElement {
   const more = problem ? `Not working: ${problem}.` : trouble ? `${trouble}.` : "";
   const word = (): HTMLElement => {
     if (daysLeft === null) {

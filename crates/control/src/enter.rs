@@ -6,7 +6,8 @@ use qf_audit::{Journal, Step};
 use qf_crypto::{BrowserKey, PublicKey, Purpose, random_name};
 use qf_login::{Account, Factor, LONGEST_MINUTES, Passkey, SessionKey};
 use qf_protocol::{
-    Assertion, ORIGIN, Proof, Registration, Reply, WEB_PORT, passkey_content, sign_in_content,
+    Assertion, ORIGIN, Proof, Registration, Reply, WEB_PORT, open_origin, passkey_content,
+    sign_in_content,
 };
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
@@ -161,6 +162,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
     /// Creates an invitation. Its code only goes to the person, never to the
     /// audit.
     pub(crate) fn invite(&self, caller: &Caller<'_>, name: &str) -> Result<Outcome, Failure> {
+        let address = self.accounts.address()?;
         let code = random_name()?;
         let now = Instant::now();
         let mut state = self.state();
@@ -173,10 +175,18 @@ impl<E: Executor, J: Journal> Control<E, J> {
             until: now + LIFETIME,
             factor: caller.session.factor.clone(),
         });
+        let (origin, more) = match address {
+            Some(name) => (open_origin(&name), String::new()),
+            None => (
+                ORIGIN.to_owned(),
+                format!(
+                    "\n\nIf the browser is on another computer, keep this running there first:\n\n  \
+                     ssh -L {WEB_PORT}:localhost:{WEB_PORT} <this server>"
+                ),
+            ),
+        };
         let text = format!(
-            "Open this address in the browser within {} minutes:\n\n  {ORIGIN}/#invite={code}\n\n\
-             If the browser is on another computer, keep this running there first:\n\n  \
-             ssh -L {WEB_PORT}:localhost:{WEB_PORT} <this server>",
+            "Open this address in the browser within {} minutes:\n\n  {origin}/#invite={code}{more}",
             LIFETIME.as_secs() / 60
         );
         Ok(Outcome { code: 0, text })
@@ -207,7 +217,8 @@ impl<E: Executor, J: Journal> Control<E, J> {
     /// Adds the passkey of an invitation.
     pub(crate) fn enroll(&self, code: &str, made: &Registration) -> Result<Reply, Failure> {
         let Invitation { account, name, .. } = self.invitation(code)?;
-        let passkey = Passkey::register(&name, made, code.as_bytes())?;
+        let address = self.accounts.address()?;
+        let passkey = Passkey::register(&name, made, code.as_bytes(), address.as_deref())?;
         // Used up from here on, whatever comes of it.
         self.state()
             .entrance

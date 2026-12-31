@@ -2,15 +2,10 @@
 //! lengths only.
 
 use std::io::{self, Read, Write};
-use std::net::TcpStream;
-use std::time::{Duration, Instant};
 
 const HEAD_LIMIT: usize = 16 * 1024;
 /// A manifest with a certificate fits easily.
 const BODY_LIMIT: usize = 4 * 1024 * 1024;
-/// A request must arrive, and an answer be read, within this time.
-const PATIENCE: Duration = Duration::from_secs(10);
-
 /// What a browser may do with everything from here: only use what comes from
 /// here, never show it inside of another page, and keep nothing.
 const PROTECTION: &str = "\
@@ -35,16 +30,8 @@ pub struct Request {
 
 impl Request {
     /// Reads a request. The error is the status that says what is wrong.
-    pub fn read(stream: &TcpStream) -> Result<Self, u16> {
-        let mut data = Vec::new();
-        let source = Limited {
-            stream,
-            deadline: Instant::now() + PATIENCE,
-        };
-        Self::parse(source, &mut data)
-    }
-
-    fn parse(mut source: impl Read, data: &mut Vec<u8>) -> Result<Self, u16> {
+    pub fn read(mut source: impl Read) -> Result<Self, u16> {
+        let data = &mut Vec::new();
         let mut part = [0; 8192];
         let mut more = |data: &mut Vec<u8>| match source.read(&mut part) {
             Ok(0) | Err(_) => Err(408_u16),
@@ -115,24 +102,6 @@ impl Request {
     }
 }
 
-/// Reads until a fixed moment, so nobody occupies a place by being slow.
-struct Limited<'a> {
-    stream: &'a TcpStream,
-    deadline: Instant,
-}
-
-impl Read for Limited<'_> {
-    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        let left = self.deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return Err(io::ErrorKind::TimedOut.into());
-        }
-        self.stream.set_read_timeout(Some(left))?;
-        let mut stream = self.stream;
-        stream.read(buffer)
-    }
-}
-
 /// An answer.
 #[derive(Debug)]
 pub struct Response {
@@ -161,8 +130,7 @@ impl Response {
     }
 
     /// Sends it.
-    pub fn write(&self, mut stream: &TcpStream) -> io::Result<()> {
-        stream.set_write_timeout(Some(PATIENCE))?;
+    pub fn write(&self, mut stream: impl Write) -> io::Result<()> {
         // The words after the number are for people only.
         let head = format!(
             "HTTP/1.1 {} .\r\nContent-Type: {}\r\nContent-Length: {}\r\n{PROTECTION}\r\n",
@@ -171,7 +139,8 @@ impl Response {
             self.body.len()
         );
         stream.write_all(head.as_bytes())?;
-        stream.write_all(&self.body)
+        stream.write_all(&self.body)?;
+        stream.flush()
     }
 }
 
@@ -180,7 +149,7 @@ mod tests {
     use super::*;
 
     fn parse(text: &str) -> Result<Request, u16> {
-        Request::parse(text.as_bytes(), &mut Vec::new())
+        Request::read(text.as_bytes())
     }
 
     #[test]
