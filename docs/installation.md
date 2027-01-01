@@ -229,5 +229,4 @@ If this file is gone as well, use the `qf-setup` you have built.
 | Missing | Planned with |
 |---|---|
 | Finished, signed packages for download | before the 30-day test |
-| Hardening a server that is exposed to the internet | several servers |
 | The sign-in as a service of its own (`qf-login`) | several servers |

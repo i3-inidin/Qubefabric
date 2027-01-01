@@ -15,7 +15,7 @@ controls every connection between them.**
 
 ## Where we are
 
-**Last updated: 31 December 2026**
+**Last updated: 1 January 2027**
 
 The first goal is a prototype for a single server running Debian 13. All of its parts
 are built. Next comes a complete test on a real server, before work on several servers
@@ -29,7 +29,7 @@ begins.
 | **4 · Web interface** | Sign in, create Cubes, allow connections, read logs in the browser | 🟡 In review |
 | **5 · Reachable from outside** | Publish a website, allow or block access to the internet | 🟡 In review |
 | **6 · Updates** | Update Cubes and the server itself | 🟡 In review |
-| **7 · Complete single server** | Do everything in the browser: fetch images, change Cubes, back up and bring back, manage accounts, get certificates and alerts, choose a stronger boundary | 🟡 In review |
+| **7 · Complete single server** | Do everything in the browser: fetch images, change Cubes, run virtual machines, back up and bring back, manage accounts, get certificates and alerts, react to incidents | 🟡 In review |
 | **Several servers** | Run everything above across servers and providers | ⚪ After the test of the single server |
 | **30-day test** | Test the complete system on real machines before any release | ⚪ At the end |
 
@@ -122,7 +122,7 @@ This is the complete picture. The right column shows when a function arrives.
 |---|---|---|
 | Cubes from container images | Runs ordinary container images without changing them | 🟢 Area 1 |
 | Approved software only | An image starts only if you have accepted and signed exactly this content. You see its packages and their known weaknesses first | 🟢 Area 1 |
-| Profiles | One place per Cube for protection, connections, storage, backup and maintenance. Each setting does exactly one thing | Step by step |
+| Profiles | One place per Cube for protection, limits, storage, backup and updates. Each setting does exactly one thing | 🟡 Area 7 |
 | Groups | Several Cubes act as one service, sharing the load or with one active member | Several servers |
 | [Virtual machines](docs/machines.md) | A complete operating system in a Cube, under the same rules. With screen and keyboard in the browser | 🟡 Area 7 |
 | Graphics cards | Assigns a card to one tenant, for example for an AI model server | Later |

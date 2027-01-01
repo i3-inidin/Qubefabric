@@ -88,7 +88,7 @@ Running Cubes are stopped then as well. The server warns long before that, see
 
 **Limit:** whoever is root on a single server can replace the complete audit and
 can also start programs without Qubefabric. Protection against that needs a
-separate log server.
+separate log server, which can receive a [copy](logs.md#send-logs-to-another-server).
 
 ## If something is lost
 
@@ -98,9 +98,3 @@ separate log server.
 | Personal key or passphrase | Create a new key. As root, run `qf-setup start-over <account> <public key>`. It forgets all accounts, trusted image keys, permitted connections and websites with their keys. Cubes keep running without connections and the audit continues. |
 
 Old sessions of a replaced key end at once.
-
-## Not covered yet
-
-| Missing | Planned with |
-|---|---|
-| A separate log server | several servers |
