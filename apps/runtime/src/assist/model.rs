@@ -295,6 +295,11 @@ mod tests {
         assert!(read(200, &answer(" ")).is_err());
         assert!(read(200, &Value::Null).is_err());
         let refused = json!({ "error": { "message": "wrong key" } });
-        assert!(read(401, &refused).unwrap_err().to_string().contains("wrong key"));
+        assert!(
+            read(401, &refused)
+                .unwrap_err()
+                .to_string()
+                .contains("wrong key")
+        );
     }
 }

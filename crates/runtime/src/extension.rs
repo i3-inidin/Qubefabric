@@ -194,7 +194,9 @@ impl Numbers {
     /// Both lists for the container runtime, users and groups.
     pub(crate) fn lists(&self) -> (Value, Value) {
         let users = self.borrowed.map(|(inside, user, _)| (inside.user, user));
-        let groups = self.borrowed.map(|(inside, _, group)| (inside.group, group));
+        let groups = self
+            .borrowed
+            .map(|(inside, _, group)| (inside.group, group));
         (list(self.first, users), list(self.first, groups))
     }
 }
@@ -220,7 +222,7 @@ fn extensions(owner: &Cube) -> Result<Vec<(Cube, u32)>, Failure> {
     let all = Cube::all()?.into_iter().filter_map(|cube| {
         let manifest = latest(&cube)?;
         let extends = manifest.extends?;
-        let belongs = extends.cube == owner.name().as_str() && cube != *owner;
+        let belongs = extends.cube == owner.name().as_str() && cube.name() != owner.name();
         belongs.then_some((cube, manifest.stop_timeout_seconds))
     });
     Ok(all.collect())

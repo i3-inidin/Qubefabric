@@ -168,7 +168,6 @@ This is the complete picture. The right column shows when a function arrives.
 | Passkeys and hardware keys | Signing in without a password | 🟡 Area 4 |
 | Updates without cut connections | Waits until a Cube is idle. An administrator can still decide to go ahead | 🟡 Area 6 |
 | Own use or for customers | Run it for yourself, or as a provider with strictly separated tenants | Later |
-| AI assistance | Helps to find causes and prepares changes. It never gets more rights than the person using it | Later |
 
 ### Security incidents
 
