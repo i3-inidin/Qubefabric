@@ -3,6 +3,7 @@
 
 import { chooser } from "./choice.js";
 import { short } from "./format.js";
+import { closed } from "./machine.js";
 import { type Manifest, settings } from "./manifest.js";
 import { give } from "./orders.js";
 import { button, element, extra, facts, field, notice, section, tell } from "./page.js";
@@ -139,7 +140,13 @@ export async function formPage(
     if (!form.reportValidity()) return;
     const target = name.input.value.trim();
     const { image: digest, images } = await origin.look();
-    const { version, ...rest } = current.values();
+    const values = current.values();
+    // Without this, a machine would look for its disk in vain.
+    for (const to of await closed(target, !cube, values)) {
+      const order = { order: "allowInternet", cube: target, to };
+      if (!(await give(order, `Allow ${target} to reach ${to}`))) return;
+    }
+    const { version, ...rest } = values;
     const manifest = JSON.stringify({ version, image: digest, ...rest }, null, 2);
     const order = { order: over ? "startCube" : "updateCube", cube: target, manifest, images };
     if (await give(order, `${over ? "Start" : "Change"} ${target}`)) done(target);

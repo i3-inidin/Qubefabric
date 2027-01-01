@@ -19,7 +19,12 @@ rm -f "$new"
 if [ ! -e "$disk" ]; then
     if [ -n "$from" ]; then
         echo "The disk is being copied from $from"
-        patiently qemu-img convert -O qcow2 "$from" "$new"
+        patiently qemu-img convert -O qcow2 "$from" "$new" || {
+            place=${from#*://}
+            echo "The disk was not fetched. Is this Cube allowed to reach ${place%%/*}?"
+            echo "That is decided on the page Egress, or with: qf internet allow"
+            exit 1
+        }
         patiently qemu-img resize -q "$new" "${size}G"
     else
         patiently qemu-img create -q -f qcow2 "$new" "${size}G"

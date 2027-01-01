@@ -24,9 +24,15 @@ is lost at every stop.
 
 1. Choose **New Cube**, then **Virtual machine**. Fetch and accept the image with QEMU.
 2. Choose an operating system, a user and your public SSH key.
-3. Press **Allow it to reach …**. The machine fetches its disk itself at the first start.
-4. Start it. Its output shows when the disk is ready.
+3. Press **Look at what will happen**. The machine fetches its disk itself, so you are first
+   asked to allow it to reach the address of the system. Then confirm the start.
+4. Its output shows when the disk is ready.
 5. Press **Screen and keyboard**, or allow a connection to port 22.
+
+**"Could not resolve host" in the output?** The Cube may not reach the address of its disk. Open
+**Egress**, choose the Cube and allow the address named there, such as
+`repo.almalinux.org:443`. The machine tries again by itself. Names that a Cube may not reach
+do not exist for it.
 
 | Setting | Meaning |
 |---|---|

@@ -50,7 +50,27 @@ await step("with the role, its keyboard as well", async () => {
 await step("the form for another one is complete", async () => {
   await visit("template/machine");
   await page.sees("Virtual machine");
+  await page.fill("Operating system", "AlmaLinux 10");
+  await page.sees("The machine fetches this itself from repo.almalinux.org:443.");
   await page.picture(join(pictures, "machine-template.png"));
+});
+await step("before the start, it asks for the way to the disk", async () => {
+  await page.fill("Name", "other");
+  await page.press("Look at what will happen");
+  await page.sees("Allow other to reach repo.almalinux.org:443");
+  await page.press("Activate internet for 60 minutes");
+  await page.press("Confirm with passkey");
+  await page.sees("repo.almalinux.org:443 is allowed", 60_000);
+  await page.finish();
+  await page.sees("Start other");
+  await page.sees("a virtual machine with 2 processors");
+  await page.finish("Cancel");
+});
+await step("it does not ask again for what is allowed", async () => {
+  await page.press("Look at what will happen");
+  await page.sees("Start other");
+  await page.sees("a virtual machine with 2 processors");
+  await page.finish("Cancel");
 });
 await step("the browser reported no problem", async () => {
   if (page.problems.length > 0) throw new Error(page.problems.join("\n"));

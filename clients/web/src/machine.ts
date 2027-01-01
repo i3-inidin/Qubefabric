@@ -1,9 +1,8 @@
 // A Cube whose program is a virtual machine: its settings as a form.
 
-import { give } from "./orders.js";
-import { area, button, choice, element, field, notice, section } from "./page.js";
+import { area, choice, element, field, notice, section } from "./page.js";
 import type { Manifest } from "./manifest.js";
-import type { Overview } from "./server.js";
+import { data, type Overview } from "./server.js";
 import type { Template } from "./templates.js";
 
 /** What a manifest says about the machine. */
@@ -47,6 +46,8 @@ const DISK = "a disk from another address";
 const DISC = "nothing yet, I install it from a disc";
 const SAME = "as the manifest file says";
 const FOLDER = "/machine";
+/** Ports of addresses that do not name one. */
+const PORTS: Record<string, string> = { "http:": "80", "https:": "443" };
 /** QEMU needs memory in addition. */
 const MORE_MEMORY = 384;
 
@@ -80,6 +81,35 @@ export const MACHINE: Template = {
         ]),
   ],
 };
+
+/** The targets behind an address. Some of them send visitors on to others. */
+function targets(address: string | null | undefined): string[] {
+  if (!address || !URL.canParse(address)) return [];
+  const known = Object.values(SYSTEMS).find(([one]) => one === address);
+  const { hostname, port, protocol } = new URL(address);
+  const at = port || PORTS[protocol];
+  return at ? (known?.[1] ?? [hostname]).map((host) => `${host}:${at}`) : [];
+}
+
+/** Whether a permission for one target covers another one. */
+function covers(allowed: string, wanted: string): boolean {
+  const split = (target: string) => /^(.*?)(?::(\d+))?$/.exec(target) ?? [];
+  const [, host = "", port] = split(allowed);
+  const [, name = "", at] = split(wanted);
+  const named = host === "*" || host === name || (host.startsWith("*.") && name.endsWith(host.slice(1)));
+  return named && (!port || port === at);
+}
+
+/** What the machine fetches at its next start, but may not reach yet. */
+export async function closed(cube: string, isNew: boolean, { machine, writable }: Omit<Manifest, "image">) {
+  if (!machine) return [];
+  const empty = isNew || writable?.some(({ path }) => path === machine.folder);
+  const wanted = [...(empty ? targets(machine.from) : []), ...targets(machine.media)];
+  // Others may have allowed something while the form was open.
+  const { server } = await data<Overview>({ ask: "overview" });
+  const allowed = server.exits.filter((exit) => exit.from === cube).map(({ to }) => to);
+  return [...new Set(wanted)].filter((one) => !allowed.some((exit) => covers(exit, one)));
+}
 
 /** For cloud-init, JSON is as good as YAML. */
 function userData(host: string, user: string, key: string, password: string): string {
@@ -153,13 +183,12 @@ export function machineSettings(
     {},
     "For signing in at its screen. It has to be changed then, because everybody here can read it",
   );
-  const allow = element("div", { class: "all" });
-  const targets = (): string[] => {
-    const known = SYSTEMS[system.input.value];
-    if (known) return known[1];
-    const addresses = [system.input.value === DISC ? "" : from.input.value, media.input.value];
-    return addresses.filter((one) => URL.canParse(one)).map((one) => new URL(one).hostname);
+  const source = (): string | null => {
+    const chosen = system.input.value;
+    if (chosen === SAME) return present.from ?? null;
+    return SYSTEMS[chosen]?.[0] ?? (chosen === DISK ? from.input.value.trim() : null);
   };
+  const way = element("div", { class: "all" });
   const change = () => {
     const choice = system.input.value;
     from.whole.hidden = choice !== DISK;
@@ -168,19 +197,11 @@ export function machineSettings(
     const ready = choice !== DISC && choice !== SAME;
     for (const one of [user, key, password]) one.whole.hidden = !ready;
     user.input.required = ready;
-    const buttons = targets().map((target) => {
-      const to = `${target}:443`;
-      const cube = () => document.querySelector<HTMLInputElement>("form.calm input")?.value.trim() || name;
-      const order = () => ({ order: "allowInternet", cube: cube(), to });
-      return button(`Allow it to reach ${to}`, () => give(order(), `Allow ${cube()} to reach ${to}`), "plain");
-    });
-    allow.replaceChildren(
-      notice(
-        "",
-        element("p", {}, "It fetches this itself, so it has to reach the internet for that. You can end this afterwards on the page Egress."),
-        element("div", { class: "buttons left" }, ...buttons),
-      ),
-    );
+    const places = [...targets(source()), ...targets(media.input.value)].join(" and ");
+    const words =
+      `The machine fetches this itself from ${places}. Before the start, you are asked to ` +
+      "allow that, unless it is allowed already. You can withdraw it afterwards on the page Egress.";
+    way.replaceChildren(...(places ? [notice("", words)] : []));
   };
   const isNew = name === "";
   if (isNew) {
@@ -192,7 +213,7 @@ export function machineSettings(
     const chosen = system.input.value;
     const host = document.querySelector<HTMLInputElement>("form.calm input")?.value.trim() || "machine";
     const first = {
-      from: SYSTEMS[chosen]?.[0] ?? (chosen === DISK ? from.input.value.trim() : null),
+      from: source(),
       userData:
         chosen === DISC
           ? null
@@ -232,7 +253,7 @@ export function machineSettings(
       isNew
         ? section(
             "Operating system",
-            fields(system.whole, from.whole, media.whole, user.whole, password.whole, key.whole, allow),
+            fields(system.whole, from.whole, media.whole, user.whole, password.whole, key.whole, way),
           )
         : section(
             "Operating system",

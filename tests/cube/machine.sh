@@ -45,6 +45,10 @@ refuses "a machine needs more memory than it gives away" 1 machine '.memoryMib =
 check "the reason is named" grep -q "memoryMib must be 256 more" "$work/answer"
 refuses "it has no command of its own" 1 machine '.command = ["/bin/sh"]'
 refuses "its disk must lie in the Cube" 1 machine '.machine.folder = "/other"'
+machine . >/dev/null 2>&1
+check "without a way to its disk, it says what is missing" long writes \
+    "Is this Cube allowed to reach download.cirros-cloud.net?"
+check "and ends" patiently says vm "^State     ended, exit code 1"
 for place in download.cirros-cloud.net github.com release-assets.githubusercontent.com; do
     qf internet allow vm --to "$place:443" >/dev/null
 done
