@@ -105,7 +105,9 @@ impl Signature<'_> {
     fn header(&self, headers: &[(&str, &str)], body: &[u8]) -> Result<String, ErrorStack> {
         let names: Vec<&str> = headers.iter().map(|(name, _)| *name).collect();
         let names = names.join(";");
-        let lines = headers.iter().map(|(name, value)| format!("{name}:{value}\n"));
+        let lines = headers
+            .iter()
+            .map(|(name, value)| format!("{name}:{value}\n"));
         let request = format!(
             "POST\n/\n\n{}\n{names}\n{}",
             lines.collect::<String>(),

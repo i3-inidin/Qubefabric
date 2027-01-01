@@ -6,7 +6,7 @@ use std::num::NonZeroU16;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use qf_capability::{Connection, Entry, Exit, Site, Target};
+use qf_capability::{Connection, Entry, Exit, Port, Site, Target};
 use qf_crypto::SigningKey;
 use qf_login::{ADMINISTERING, Account, AccountRecord};
 use qf_quorum::{Authority, Change, Counter, Standing};
@@ -331,11 +331,12 @@ fn only_the_gateway_learns_the_way_to_the_internet() {
     );
 
     // The ports of the websites are taken as long as there is one.
-    let port = NonZeroU16::new(443).unwrap();
+    let number = NonZeroU16::new(443).unwrap();
+    let port = Port::tcp(number);
     let entry = Entry {
         port,
         cube: web,
-        at: port,
+        at: number,
         proxy_protocol: false,
     };
     let taken = authority.change(Change::Open(entry.clone()));

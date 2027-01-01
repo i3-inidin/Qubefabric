@@ -188,7 +188,10 @@ pub fn form(fields: &[(&str, &str)]) -> String {
 
 /// The opposite of [`qf_crypto::bytes::web_text`].
 pub fn read_web_text(text: &str) -> Option<Vec<u8>> {
-    let mut text = text.trim_end_matches('=').replace('-', "+").replace('_', "/");
+    let mut text = text
+        .trim_end_matches('=')
+        .replace('-', "+")
+        .replace('_', "/");
     while text.len() % 4 != 0 {
         text.push('=');
     }
@@ -229,7 +232,8 @@ fn parse(data: &[u8]) -> Option<Response> {
             name.eq_ignore_ascii_case(wanted).then(|| value.trim())
         })
     };
-    let chunked = header("transfer-encoding").is_some_and(|how| how.eq_ignore_ascii_case("chunked"));
+    let chunked =
+        header("transfer-encoding").is_some_and(|how| how.eq_ignore_ascii_case("chunked"));
     let body = if chunked {
         join_chunks(body)?
     } else {

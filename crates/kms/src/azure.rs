@@ -30,7 +30,10 @@ pub fn run(kms: &Kms, secret: &str, work: &Work) -> Result<Vec<u8>, Failure> {
             let path = format!("/keys/{}/wrapkey", kms.key);
             let answer = vault.ask(&path, &web_text(&data), "wrapping a key")?;
             // Only this version of the key can open it.
-            let version = text(&answer, "/kid")?.rsplit('/').next().unwrap_or_default();
+            let version = text(&answer, "/kid")?
+                .rsplit('/')
+                .next()
+                .unwrap_or_default();
             if version.is_empty() || !version.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
                 return Err(unexpected());
             }

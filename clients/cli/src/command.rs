@@ -15,7 +15,6 @@ use crate::upkeep::{plain, update, window};
 
 const ACCOUNT_EXAMPLE: &str = "qf account add kim --key kim.pub.pem --roles operation,logs";
 
-
 /// What `qf` does for a command.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Action {

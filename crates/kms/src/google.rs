@@ -116,7 +116,11 @@ mod tests {
         let (text, signature) = statement.rsplit_once('.').unwrap();
         let signature = read_web_text(signature).unwrap();
         let mut verifier = Verifier::new(MessageDigest::sha256(), &key).unwrap();
-        assert!(verifier.verify_oneshot(&signature, text.as_bytes()).unwrap());
+        assert!(
+            verifier
+                .verify_oneshot(&signature, text.as_bytes())
+                .unwrap()
+        );
         let content = read_web_text(text.split_once('.').unwrap().1).unwrap();
         let content: Value = serde_json::from_slice(&content).unwrap();
         assert_eq!(content["aud"], "https://oauth2.googleapis.com/token");

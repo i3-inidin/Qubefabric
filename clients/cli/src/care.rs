@@ -32,7 +32,15 @@ pub fn care(cube: &str, rest: &[&str]) -> Action {
         };
         values[place] = Some((*value).to_owned());
     }
-    let [versions, severity, weakness, behavior, attack, account, secret] = values;
+    let [
+        versions,
+        severity,
+        weakness,
+        behavior,
+        attack,
+        account,
+        secret,
+    ] = values;
     plain(Order::Care(CareOrder::SetCare {
         cube,
         versions,

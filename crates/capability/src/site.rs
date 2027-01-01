@@ -153,6 +153,9 @@ mod tests {
         ] {
             assert!(Site::parse(name, cube, port).is_err(), "{name} {cube}");
         }
-        assert_eq!(Site::entries().map(|entry| entry.port.number().get()), [80, 443]);
+        assert_eq!(
+            Site::entries().map(|entry| entry.port.number().get()),
+            [80, 443]
+        );
     }
 }

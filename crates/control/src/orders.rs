@@ -217,9 +217,9 @@ impl<'a> Checked<'a> {
                 secret,
             } => {
                 let known = ["openbao", "aws", "azure", "google"];
-                let provider = known.into_iter().find(|name| {
-                    name == provider || provider.is_empty() && *name == known[0]
-                });
+                let provider = known
+                    .into_iter()
+                    .find(|name| name == provider || provider.is_empty() && *name == known[0]);
                 let provider = provider.ok_or_else(|| {
                     let text = format!("the KMS can be one of: {}", known.join(", "));
                     Failure::new(ErrorCode::Invalid, text)

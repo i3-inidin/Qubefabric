@@ -43,11 +43,7 @@ pub struct Wrapped {
 ///
 /// `Unavailable` if the KMS cannot be asked, `Denied` if it refuses.
 pub fn answer(question: &Question) -> Result<Answer, Failure> {
-    let Question {
-        kms,
-        proof,
-        work,
-    } = question;
+    let Question { kms, proof, work } = question;
     kms.check()?;
     let secret = || {
         let text = std::str::from_utf8(proof).or_fail(ErrorCode::Invalid, "access to the KMS")?;

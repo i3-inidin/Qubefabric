@@ -126,7 +126,8 @@ fn access(kms: &Kms) -> Result<Vec<u8>, Failure> {
         );
         Failure::new(ErrorCode::MissingProof, text)
     })?;
-    let hidden: Hidden = serde_json::from_slice(&data).or_fail(ErrorCode::UnknownOutcome, ACCESS)?;
+    let hidden: Hidden =
+        serde_json::from_slice(&data).or_fail(ErrorCode::UnknownOutcome, ACCESS)?;
     hidden.open()
 }
 
