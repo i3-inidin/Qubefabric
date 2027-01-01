@@ -26,7 +26,9 @@ Update    cube web: waits for 2 connections from the internet
 ```
 
 If the new version cannot be started, the former one starts again. If it ends within
-its first seconds, that is reported, and you decide.
+its first seconds, that is reported, and you decide. With a
+[health check](cubes.md#health), the update is done once the new version works, and you are
+told if it does not.
 
 ### Back to the former version
 

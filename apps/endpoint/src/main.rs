@@ -37,7 +37,10 @@ fn main() -> ExitCode {
 
 fn run() -> Result<(), Failure> {
     if let Some(pace) = std::env::args().nth(1) {
-        limit_pace(pace.parse().or_fail(ErrorCode::Invalid, "bytes per second")?);
+        limit_pace(
+            pace.parse()
+                .or_fail(ErrorCode::Invalid, "bytes per second")?,
+        );
     }
     let Place {
         desk,

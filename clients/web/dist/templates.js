@@ -163,12 +163,13 @@ export function steps(one, overview, refresh, last) {
     return element("ol", { class: "steps" }, ...all);
 }
 /** The page on which a new Cube begins. */
-export function templatesPage(overview, docker) {
+export function templatesPage(overview, docker, programs) {
     const card = ({ key, title, about }, href = `#template/${key}`) => element("a", { href, class: "card" }, element("strong", {}, title), element("span", { class: "quiet" }, about));
     const ingress = overview.server.cubes.some(({ name }) => name === INGRESS.name);
     return [
         element("h1", {}, "New Cube"),
         docker,
+        ...(programs ? [programs] : []),
         section("Begin with a template", element("p", { class: "quiet" }, "The settings are filled in already. You can change all of them before the start."), element("div", { class: "cards" }, ...TEMPLATES.map((one) => card(one)), ingress ? null : card(INGRESS, "#ingress"))),
         section("Begin with an image of your own", element("p", { class: "quiet" }, "Fetch and accept it on the page Images. Then describe the Cube yourself, or read its " +
             "settings from a manifest file."), element("div", { class: "buttons left" }, element("a", { href: "#create/own", class: "button" }, "Describe it yourself"), element("a", { href: "#images", class: "button plain" }, "Fetch an image"))),

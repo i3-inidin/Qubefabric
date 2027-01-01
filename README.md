@@ -126,7 +126,8 @@ This is the complete picture. The right column shows when a function arrives.
 | Groups | Several Cubes act as one service, sharing the load or with one active member | Several servers |
 | Virtual machines | Linux and Windows guests under the same rules as Cubes | Later |
 | Graphics cards | Assigns a card to one tenant, for example for an AI model server | Later |
-| Coming from Kubernetes or Compose | Reads existing files and drafts a profile for each service. It names what needs a decision | Later |
+| Health, times and commands | See whether a Cube really works, let it run at certain times, and run a command in it with a record | 🟡 Area 7 |
+| Coming from Docker, Compose or Kubernetes | Reads existing files and fills in the settings for each service. It names what needs a decision | 🟡 Area 7 |
 | Extensions | Additional checks inside the boundary, such as a virus scanner, with rights of their own | Later |
 
 ### Connections

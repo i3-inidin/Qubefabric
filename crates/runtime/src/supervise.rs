@@ -14,10 +14,10 @@ use crate::admission::{Admission, Run};
 use crate::cleanup::clean_up;
 use crate::cube::{Cube, Lock};
 use crate::keeper::Keeper;
+use crate::limits::Limits;
 use crate::post::Post;
 use crate::process::start_ticks;
 use crate::record::{End, Phase, Record, now};
-use crate::limits::Limits;
 use crate::{health, log, runc, wanted};
 
 /// Answer to the waiting start command once the program is running.
@@ -65,7 +65,9 @@ pub fn supervise(
     drop(answer);
 
     let end = wait(pid)?;
-    let end = verdict.and_then(|one| one.take()).map_or(end, End::Unhealthy);
+    let end = verdict
+        .and_then(|one| one.take())
+        .map_or(end, End::Unhealthy);
     health::forget(cube);
     keeper.end();
     // First clean up, then record. "Ended" thus also means "nothing is left".

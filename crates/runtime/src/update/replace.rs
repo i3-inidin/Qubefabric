@@ -41,7 +41,9 @@ pub(super) fn step(job: &Job, cube: &Cube) -> Result<Next, Failure> {
                 return Ok(Next::Wait(format!("waits for {}", describe(&left))));
             }
             if !job.forced && is_at_work(cube)? {
-                return Ok(Next::Wait("waits for the end of its present run".to_owned()));
+                return Ok(Next::Wait(
+                    "waits for the end of its present run".to_owned(),
+                ));
             }
             // Noted first: from here on nobody starts it again by mistake.
             let next = change(job, |job| job.phase = Phase::Stopping(since))?;

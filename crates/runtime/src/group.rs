@@ -67,7 +67,9 @@ pub(crate) fn contains(instance: &str, process: i32) -> bool {
     let groups = fs::read_to_string(format!("/proc/{process}/cgroup")).unwrap_or_default();
     let own = cgroup(instance);
     groups.lines().any(|line| {
-        let rest = line.strip_prefix("0::").and_then(|line| line.strip_prefix(&own));
+        let rest = line
+            .strip_prefix("0::")
+            .and_then(|line| line.strip_prefix(&own));
         rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
     })
 }

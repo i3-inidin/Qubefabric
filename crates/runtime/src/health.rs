@@ -354,7 +354,13 @@ fn page(stream: &mut TcpStream, path: &str, deadline: Instant) -> Result<(), Str
         "GET {path} HTTP/1.1\r\nHost: localhost\r\nUser-Agent: qubefabric\r\n\
          Accept: */*\r\nConnection: close\r\n\r\n"
     );
-    let left = || Some(deadline.saturating_duration_since(Instant::now()).max(Duration::from_millis(1)));
+    let left = || {
+        Some(
+            deadline
+                .saturating_duration_since(Instant::now())
+                .max(Duration::from_millis(1)),
+        )
+    };
     stream.set_write_timeout(left()).map_err(text)?;
     stream.write_all(request.as_bytes()).map_err(text)?;
     let mut answer = Vec::new();

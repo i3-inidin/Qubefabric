@@ -99,7 +99,9 @@ pub(crate) fn contents(
     );
     let again = match &manifest.schedule {
         Some(_) => "when it is time",
-        None if manifest.restart => "after its program has ended, and after a restart of the server",
+        None if manifest.restart => {
+            "after its program has ended, and after a restart of the server"
+        }
         None => "never by itself",
     };
     let more = manifest.label.own_memory();

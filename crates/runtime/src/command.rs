@@ -55,7 +55,9 @@ impl Wish {
         let seconds = seconds.parse().ok();
         let seconds = seconds.filter(|seconds| (1..=LONGEST).contains(seconds));
         let seconds = seconds.ok_or_else(|| {
-            invalid(&format!("a command may take between 1 and {LONGEST} seconds"))
+            invalid(&format!(
+                "a command may take between 1 and {LONGEST} seconds"
+            ))
         })?;
         Ok(Self { words, seconds })
     }
@@ -207,9 +209,7 @@ fn attend(cube: &Cube, by: &str, wish: &Wish) -> Result<String, Failure> {
     };
     let last = format!("{end}, after {} s", now().saturating_sub(began));
     let Some(mut sink) = sink else {
-        return Ok(format!(
-            "{last}. Something it has started is still running"
-        ));
+        return Ok(format!("{last}. Something it has started is still running"));
     };
     let line = if sink.fresh { "" } else { "\n" };
     let _ = sink.log.write(format!("{line}--- {last} ---\n").as_bytes());

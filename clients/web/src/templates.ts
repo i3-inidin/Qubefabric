@@ -217,7 +217,11 @@ export function steps(
 }
 
 /** The page on which a new Cube begins. */
-export function templatesPage(overview: Overview, docker: HTMLElement): Node[] {
+export function templatesPage(
+  overview: Overview,
+  docker: HTMLElement,
+  programs: HTMLElement | null,
+): Node[] {
   const card = ({ key, title, about }: Pick<Template, "key" | "title" | "about">, href = `#template/${key}`) =>
     element(
       "a",
@@ -229,6 +233,7 @@ export function templatesPage(overview: Overview, docker: HTMLElement): Node[] {
   return [
     element("h1", {}, "New Cube"),
     docker,
+    ...(programs ? [programs] : []),
     section(
       "Begin with a template",
       element(

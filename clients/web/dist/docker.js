@@ -1,15 +1,21 @@
 // From the name of a Docker image, or a complete "docker run" line, to a running
 // Cube: everything that the image says about itself is filled in.
+import { load } from "./additions.js";
+import { fromCompose, map } from "./compose.js";
 import { formPage } from "./create.js";
 import { short } from "./format.js";
+import { fromKubernetes } from "./kubernetes.js";
 import { read } from "./line.js";
 import { give } from "./orders.js";
-import { button, element, facts, field, notice, section } from "./page.js";
+import { area, button, element, facts, field, notice, section, table } from "./page.js";
 import { random } from "./secrets.js";
 import { data } from "./server.js";
 import { matching, steps, whole } from "./templates.js";
+import { documents } from "./yaml.js";
 /** Until the page is loaded anew. Such a line can contain passwords. */
 let line;
+/** The programs of the file that was read last. */
+let several = [];
 /** Made up once, so that the page can renew itself. */
 const passwords = new Map();
 /** The way to the image, which is the same as for a template. */
@@ -50,6 +56,11 @@ function merge(suggestion, wish, { server }) {
     const volumes = [...(manifest.volumes ?? [])];
     const writable = [...(manifest.writable ?? [])];
     const further = wish.folders.filter((path) => ![...volumes, ...writable].some((one) => overlap(one.path, path)));
+    for (const path of (wish.temporary ?? []).filter((one) => !further.includes(one))) {
+        if (![...volumes, ...writable].some((one) => overlap(one.path, path))) {
+            writable.push({ path, sizeMib: 64 });
+        }
+    }
     for (const path of further) {
         if (server.kms) {
             const name = volumes.length ? `data-${volumes.length + 1}` : "data";
@@ -65,6 +76,7 @@ function merge(suggestion, wish, { server }) {
             ? [...suggestion.entrypoint, ...wish.words]
             : undefined;
     const memoryMib = wish.memoryMib ?? manifest.memoryMib;
+    const health = wish.health ?? manifest.health;
     const fits = (one) => ({
         ...one,
         sizeMib: Math.min(one.sizeMib, memoryMib),
@@ -81,6 +93,15 @@ function merge(suggestion, wish, { server }) {
             memoryMib,
             ...(command ? { command } : {}),
             ...(wish.user ? { user: wish.user } : {}),
+            ...(wish.cpuPercent ? { cpuPercent: wish.cpuPercent } : {}),
+            ...(wish.processes ? { processes: wish.processes } : {}),
+            ...(wish.stopTimeoutSeconds ? { stopTimeoutSeconds: wish.stopTimeoutSeconds } : {}),
+            ...(wish.restart === undefined ? {} : { restart: wish.restart }),
+            ...(wish.secrets ? { secrets: [...(manifest.secrets ?? []), ...wish.secrets] } : {}),
+            ...(wish.needs ? { needs: wish.needs } : {}),
+            ...(wish.files ? { files: wish.files } : {}),
+            ...(health ? { health } : {}),
+            ...(wish.schedule ? { schedule: wish.schedule, restart: false } : {}),
         },
     };
 }
@@ -109,6 +130,11 @@ function shown({ name, manifest, command, ports, data: kept, password }) {
         ["Empty at each start", temporary.filter((path) => !kept.includes(path)).join(", ")],
         ["Password", password && `the secret ${password.secret}`],
         ["Variables", variables.map(([name, value]) => `${name}=${value}`).join("\n")],
+        ["Files", (manifest.files ?? []).map((one) => one.path).join(", ")],
+        ["Secrets", (manifest.secrets ?? []).map((one) => one.name).join(", ")],
+        ["Needs", (manifest.needs ?? []).join(", ")],
+        ["Health check", manifest.health && "yes"],
+        ["Times", manifest.schedule && "it runs at certain times only"],
         ["Limits", `${manifest.memoryMib} MiB memory, ${manifest.cpuPercent} percent of a core`],
     ]);
 }
@@ -143,6 +169,97 @@ function ready(suggestion, done) {
     };
     return element("div", {}, shown(suggestion), ...notes.map((words) => notice(words.includes("LOST") ? "warn" : "", words)), secret ? element("div", { class: "fields" }, secret.whole) : null, element("div", { class: "buttons left" }, button("Start it", start), element("a", { href: `#adapt/${encodeURIComponent(manifest.image)}`, class: "button plain" }, "Change something first")), element("p", { class: "quiet" }, "Afterwards, publish its pages on the page Ingress, or let other Cubes reach it on the page Connections."));
 }
+/** Fetches the image if it is not there yet, and goes on to its page. */
+async function setUp(wish, overview) {
+    const image = whole(wish.image);
+    line = wish;
+    if (!matching(way(image), overview)) {
+        const order = { order: "fetchImage", name: image, account: "", secret: "", offline: false };
+        if (!(await give(order, "Fetch an image")))
+            return;
+    }
+    location.hash = `docker/${encodeURIComponent(image)}`;
+}
+/** Cubes that others need come first. */
+function sorted(lines) {
+    const all = [];
+    const add = (one, above) => {
+        if (all.includes(one) || above.includes(one))
+            return;
+        for (const name of one.needs ?? []) {
+            const other = lines.find((other) => other.name === name);
+            if (other)
+                add(other, [...above, one]);
+        }
+        all.push(one);
+    };
+    for (const one of lines)
+        add(one, []);
+    return all;
+}
+/** The programs of the file, one after another. */
+export function programs(overview) {
+    if (!several.length)
+        return null;
+    const rows = several.map((one) => {
+        const there = overview.server.cubes.some(({ name, state }) => name === one.name && state !== "new");
+        return [
+            one.name,
+            one.image || "no image",
+            (one.needs ?? []).join(", "),
+            there
+                ? element("a", { href: `#cube/${one.name}` }, "is there")
+                : one.image
+                    ? button("Fetch and set up", () => setUp(one, overview))
+                    : element("span", { class: "hint" }, one.notes.join(" ")),
+        ];
+    });
+    const forget = () => {
+        several = [];
+        document.querySelector("#programs")?.remove();
+    };
+    const whole = section("From your file", element("p", { class: "quiet" }, "Each program becomes a Cube. Begin at the top. Which of them may reach each other is set on the page Connections."), table(["Cube", "Image", "Needs", ""], rows, ""), button("Forget this file", forget, "plain"));
+    whole.id = "programs";
+    return whole;
+}
+/** A Compose or Kubernetes file. */
+function fromFile(overview) {
+    const words = area("Content of the file", 10, "services:\n  web:\n    image: nginx");
+    words.input.required = false;
+    const own = field("Or choose files", { type: "file", multiple: true }, "Together with .env and further files that it names, if there are any");
+    const whole = element("details", {}, element("summary", {}, "Compose or Kubernetes file"));
+    const form = element("form", { class: "fields" }, words.whole, own.whole);
+    form.addEventListener("submit", (event) => event.preventDefault());
+    const take = async () => {
+        const files = {};
+        let text = words.input.value;
+        for (const file of own.input.files ?? []) {
+            const content = await load(file);
+            const described = /^\s*(services|kind)\s*:/m.test(content.content) && /\.(ya?ml|json)$/i.test(file.name);
+            // Kubernetes files often come in several parts.
+            if (described && !content.base64)
+                text += `\n---\n${content.content}`;
+            else
+                files[file.name] = content;
+        }
+        const all = documents(text);
+        const compose = all.filter((one) => map(one).services);
+        const found = compose.length
+            ? compose.flatMap((one) => fromCompose(one, files))
+            : fromKubernetes(all);
+        if (!found.length)
+            throw new Error("This file describes no program. It needs services, or for example a Deployment.");
+        several = sorted(found);
+        document.querySelector("#programs")?.remove();
+        const list = programs(overview);
+        if (list)
+            whole.closest("section")?.after(list);
+        list?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+    form.append(element("div", { class: "all" }, button("Read it", take)));
+    whole.append(form);
+    return whole;
+}
 /** The field in which everything begins. */
 export function dockerSection(overview) {
     const input = field("Image or docker run line", { placeholder: "redis:8, or docker run -e POSTGRES_PASSWORD=… postgres:18", required: true }, "As on Docker Hub. Without a version, the latest one is meant");
@@ -150,21 +267,13 @@ export function dockerSection(overview) {
     const begin = async () => {
         if (!input.input.reportValidity())
             return;
-        const wish = read(input.input.value);
-        const image = whole(wish.image);
-        line = wish;
-        if (!matching(way(image), overview)) {
-            const order = { order: "fetchImage", name: image, account: "", secret: "", offline: false };
-            if (!(await give(order, "Fetch an image")))
-                return;
-        }
-        location.hash = `docker/${encodeURIComponent(image)}`;
+        await setUp(read(input.input.value), overview);
     };
     const form = element("form", { class: "fields" }, input.whole);
     form.addEventListener("submit", (event) => event.preventDefault());
     form.append(element("div", { class: "all" }, button("Fetch and set up", begin)));
     return section("From Docker", element("p", { class: "quiet" }, "Qubefabric fetches the image, reads what it needs, and fills in user, folders, limits " +
-        "and password. Then one button starts it."), form);
+        "and password. Then one button starts it."), form, fromFile(overview));
 }
 /** The page for one image. */
 export async function dockerPage(image, overview, done, refresh) {

@@ -10,18 +10,29 @@ const TONES = {
     starting: "busy",
     ending: "busy",
     waiting: "warn",
+    planned: "",
     unclear: "bad",
     ended: "",
     new: "",
 };
 /** The state of a Cube in one word. */
 export function state(cube) {
+    if (cube.state === "running" && cube.health?.condition === "unhealthy")
+        return badge("does not work", "bad");
+    if (cube.state === "running" && cube.health?.condition === "starting")
+        return badge("getting ready", "busy");
+    if (cube.state === "planned" && cube.planned?.failed)
+        return badge("failed", "bad");
     return badge(cube.state === "new" ? "never started" : cube.state, TONES[cube.state]);
 }
 /** What else is to say about it, in one line. */
 export function detail(cube) {
     if (cube.state === "running") {
         return `for ${duration(cube.seconds ?? 0)}`;
+    }
+    if (cube.state === "planned" && cube.planned) {
+        const next = cube.planned.next ? `next run ${cube.planned.next}` : "no next run";
+        return cube.detail ? `${next}, the latest: ${cube.detail}` : next;
     }
     return cube.waiting ?? cube.detail ?? "";
 }

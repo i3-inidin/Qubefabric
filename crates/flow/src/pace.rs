@@ -63,8 +63,14 @@ mod tests {
         assert_eq!(pace.book([0, 0], now), None);
         let second = now + Duration::from_secs(1);
         assert_eq!(pace.book([1000, 0], now), Some(second));
-        assert_eq!(pace.book([0, 500], now), Some(now + Duration::from_millis(500)));
-        assert_eq!(pace.book([1000, 0], now), Some(second + Duration::from_secs(1)));
+        assert_eq!(
+            pace.book([0, 500], now),
+            Some(now + Duration::from_millis(500))
+        );
+        assert_eq!(
+            pace.book([1000, 0], now),
+            Some(second + Duration::from_secs(1))
+        );
         // After a pause there is something to spare, but not for the whole pause.
         let later = now + Duration::from_secs(60);
         assert_eq!(pace.book([100, 0], later), None);

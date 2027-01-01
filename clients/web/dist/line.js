@@ -11,7 +11,7 @@ const SHORT = {
     "-m": "--memory",
 };
 /** Takes a line apart like a shell. Nothing in it is carried out. */
-function split(text) {
+export function split(text) {
     const words = [];
     let word;
     let quote = "";
@@ -47,15 +47,23 @@ function split(text) {
         words.push(word);
     return words;
 }
-function mebibytes(value) {
-    const [, number, unit = "b"] = value.toLowerCase().match(/^(\d+)([bkmg]?)b?$/) ?? [];
+/** A name that a Cube can have. */
+export function cubeName(value) {
+    return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 64).replace(/^-+|-+$/g, "");
+}
+export function mebibytes(value) {
+    const [, number, unit = "b"] = value.toLowerCase().match(/^(\d+(?:\.\d+)?)([bkmg]?)(?:b|i|ib)?$/) ?? [];
     if (!number)
         return undefined;
     const factor = { b: 1 / 2 ** 20, k: 1 / 1024, m: 1, g: 1024 }[unit || "b"] ?? 1;
     return Math.max(16, Math.round(Number(number) * factor));
 }
+/** Whether the source of a volume is a folder or a file of the computer. */
+export function isOutside(source) {
+    return /^([./~$]|[a-z]:)/i.test(source);
+}
 /** The folder in the Cube, from `source:target:options`. */
-function target(value) {
+export function target(value) {
     const parts = value.split(":");
     // A drive of Windows has a colon of its own.
     if (/^[a-z]$/i.test(parts[0] ?? "") && parts.length > 1)
@@ -107,7 +115,7 @@ export function read(text) {
                 line.notes.push(`The line names no value for the variable ${name}.`);
         }
         else if (option === "--volume") {
-            folder(target(value), /^([./~$]|[a-z]:)/i.test(value) && value.includes(":"));
+            folder(target(value), isOutside(value) && value.includes(":"));
         }
         else if (option === "--mount") {
             folder(mounted(value), value.includes("type=bind"));
@@ -120,7 +128,7 @@ export function read(text) {
             line.notes.push(`Opening ports (${ports}) is a step of its own, on the page Ingress.`);
         }
         else if (option === "--name") {
-            const name = value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+            const name = cubeName(value);
             if (name)
                 line.name = name;
         }

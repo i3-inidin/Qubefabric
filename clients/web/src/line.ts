@@ -1,5 +1,7 @@
 // Reads a "docker run" line, as many programs name one in their instructions.
 
+import type { Check, Given, Schedule } from "./additions.js";
+
 /** What such a line says. */
 export interface Line {
   image: string;
@@ -14,6 +16,18 @@ export interface Line {
   words: string[];
   /** What a person should know about the rest of the line. */
   notes: string[];
+  // Only files for several programs say the following.
+  cpuPercent?: number;
+  processes?: number;
+  stopTimeoutSeconds?: number;
+  restart?: boolean;
+  /** Folders that are empty at every start. */
+  temporary?: string[];
+  secrets?: { name: string; variable?: string }[];
+  needs?: string[];
+  files?: Given[];
+  health?: Check;
+  schedule?: Schedule;
 }
 
 /** Options without a value. All others have one. */
@@ -30,7 +44,7 @@ const SHORT: Record<string, string> = {
 };
 
 /** Takes a line apart like a shell. Nothing in it is carried out. */
-function split(text: string): string[] {
+export function split(text: string): string[] {
   const words: string[] = [];
   let word: string | undefined;
   let quote = "";
@@ -58,15 +72,26 @@ function split(text: string): string[] {
   return words;
 }
 
-function mebibytes(value: string): number | undefined {
-  const [, number, unit = "b"] = value.toLowerCase().match(/^(\d+)([bkmg]?)b?$/) ?? [];
+/** A name that a Cube can have. */
+export function cubeName(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 64).replace(/^-+|-+$/g, "");
+}
+
+export function mebibytes(value: string): number | undefined {
+  const [, number, unit = "b"] =
+    value.toLowerCase().match(/^(\d+(?:\.\d+)?)([bkmg]?)(?:b|i|ib)?$/) ?? [];
   if (!number) return undefined;
   const factor = { b: 1 / 2 ** 20, k: 1 / 1024, m: 1, g: 1024 }[unit || "b"] ?? 1;
   return Math.max(16, Math.round(Number(number) * factor));
 }
 
+/** Whether the source of a volume is a folder or a file of the computer. */
+export function isOutside(source: string): boolean {
+  return /^([./~$]|[a-z]:)/i.test(source);
+}
+
 /** The folder in the Cube, from `source:target:options`. */
-function target(value: string): string {
+export function target(value: string): string {
   const parts = value.split(":");
   // A drive of Windows has a colon of its own.
   if (/^[a-z]$/i.test(parts[0] ?? "") && parts.length > 1) parts.splice(0, 2, "drive");
@@ -111,7 +136,7 @@ export function read(text: string): Line {
       if (rest.length) line.environment[name] = rest.join("=");
       else line.notes.push(`The line names no value for the variable ${name}.`);
     } else if (option === "--volume") {
-      folder(target(value), /^([./~$]|[a-z]:)/i.test(value) && value.includes(":"));
+      folder(target(value), isOutside(value) && value.includes(":"));
     } else if (option === "--mount") {
       folder(mounted(value), value.includes("type=bind"));
     } else if (option === "--tmpfs") {
@@ -120,7 +145,7 @@ export function read(text: string): Line {
       const ports = value.split(":").slice(-2).join(":");
       line.notes.push(`Opening ports (${ports}) is a step of its own, on the page Ingress.`);
     } else if (option === "--name") {
-      const name = value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      const name = cubeName(value);
       if (name) line.name = name;
     } else if (option === "--user") {
       line.user = value;

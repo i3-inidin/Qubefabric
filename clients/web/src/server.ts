@@ -239,12 +239,18 @@ export interface Host {
 /** One Cube. What is unknown is missing. */
 export interface Cube {
   name: string;
-  state: "new" | "starting" | "running" | "ending" | "ended" | "waiting" | "unclear";
+  state: "new" | "starting" | "running" | "ending" | "ended" | "waiting" | "planned" | "unclear";
   wanted: boolean;
   /** Whether the version before its latest update is still there. */
   former: boolean;
   detail?: string;
   waiting?: string | null;
+  /** What its health check says, if it has one. */
+  health?: { condition: "starting" | "healthy" | "unhealthy"; detail: string; since: number } | null;
+  /** Its times, if it does not run always. */
+  planned?: { times: string; next: string | null; failed: boolean } | null;
+  /** Whether a command of a person is running in it. */
+  command?: boolean;
   instance?: string;
   image?: string;
   signer?: string;

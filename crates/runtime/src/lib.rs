@@ -78,10 +78,10 @@ pub use command::{
     preview_command,
 };
 pub use cube::{Cube, STOCK};
+pub use files::Given;
 pub use gateway::{
     end_gateway, gateway_problem, has_gateway, internet_log, keep_gateway, next_gateway,
 };
-pub use files::Given;
 pub use given::{Safe, Use};
 pub use health::{Check, Condition, Health};
 pub use label::Label;

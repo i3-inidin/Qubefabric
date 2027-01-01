@@ -98,11 +98,6 @@ impl Cube {
         self.folder.join("commands.log")
     }
 
-    /// The part of the output before that.
-    pub(crate) fn older_log_file(&self) -> PathBuf {
-        older(&self.log_file())
-    }
-
     /// Which connections were opened, ended and refused in the latest run.
     #[must_use]
     pub fn connections_file(&self) -> PathBuf {

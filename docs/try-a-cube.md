@@ -95,6 +95,7 @@ EOF
 | `stopTimeoutSeconds` | How long `qf cube stop` waits. Afterwards the Cube keeps running. |
 | `restart` | Optional. With `false`, the Cube is not started again by itself. |
 | `needs` | Optional. Names of Cubes that start before this one and stop after it, see [updates](updates.md#restart-of-the-server). |
+| `files`, `health`, `schedule`, `diskMibPerSecond`, `networkMbitPerSecond` | Optional. Its own files, how to see that it works, when it runs, and further limits, see [settings](cubes.md). |
 
 ### Passwords and other secrets
 

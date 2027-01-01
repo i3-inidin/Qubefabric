@@ -17,12 +17,15 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/style.css", "text/css; charset=utf-8", "public/style.css";
     "/icon.svg", "image/svg+xml", "public/icon.svg";
     "/account.js", SCRIPT, "dist/account.js";
+    "/additions.js", SCRIPT, "dist/additions.js";
     "/address.js", SCRIPT, "dist/address.js";
     "/alerts.js", SCRIPT, "dist/alerts.js";
     "/audit.js", SCRIPT, "dist/audit.js";
     "/backups.js", SCRIPT, "dist/backups.js";
     "/chart.js", SCRIPT, "dist/chart.js";
     "/choice.js", SCRIPT, "dist/choice.js";
+    "/commands.js", SCRIPT, "dist/commands.js";
+    "/compose.js", SCRIPT, "dist/compose.js";
     "/connections.js", SCRIPT, "dist/connections.js";
     "/create.js", SCRIPT, "dist/create.js";
     "/cube.js", SCRIPT, "dist/cube.js";
@@ -32,6 +35,7 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/format.js", SCRIPT, "dist/format.js";
     "/images.js", SCRIPT, "dist/images.js";
     "/ingress.js", SCRIPT, "dist/ingress.js";
+    "/kubernetes.js", SCRIPT, "dist/kubernetes.js";
     "/line.js", SCRIPT, "dist/line.js";
     "/main.js", SCRIPT, "dist/main.js";
     "/manifest.js", SCRIPT, "dist/manifest.js";
@@ -40,6 +44,7 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/page.js", SCRIPT, "dist/page.js";
     "/passkey.js", SCRIPT, "dist/passkey.js";
     "/root.js", SCRIPT, "dist/root.js";
+    "/rows.js", SCRIPT, "dist/rows.js";
     "/secrets.js", SCRIPT, "dist/secrets.js";
     "/server.js", SCRIPT, "dist/server.js";
     "/sites.js", SCRIPT, "dist/sites.js";

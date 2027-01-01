@@ -1,7 +1,9 @@
 // The settings of a Cube: what its manifest says, as a form.
 
+import { type Check, type Given, files, health, type Schedule, times } from "./additions.js";
 import { chooser } from "./choice.js";
-import { area, button, element, field, section } from "./page.js";
+import { area, element, field, section } from "./page.js";
+import { fields, type Row, read, rows, show } from "./rows.js";
 import { secretForm } from "./secrets.js";
 import type { Overview } from "./server.js";
 
@@ -22,6 +24,11 @@ export interface Manifest {
   stopTimeoutSeconds: number;
   restart?: boolean;
   needs?: string[];
+  files?: Given[];
+  diskMibPerSecond?: number | null;
+  networkMbitPerSecond?: number | null;
+  health?: Check | null;
+  schedule?: Schedule | null;
 }
 
 interface Folder {
@@ -37,36 +44,6 @@ const LABELS = [
 
 /** What a new Cube gets unless somebody chooses otherwise. */
 const USUAL = { memoryMib: 256, cpuPercent: 100, processes: 100, stopTimeoutSeconds: 30 };
-
-type Row<T> = { whole: HTMLElement; value: () => T };
-
-/** A list of entries that can be extended. */
-function rows<T>(label: string, before: T[], one: (value?: T) => Row<T>) {
-  let all: Row<T>[] = [];
-  const list = element("div", {});
-  const add = (value?: T) => {
-    const row = one(value);
-    const remove = button(
-      "Remove",
-      () => {
-        all = all.filter((other) => other !== row);
-        whole.remove();
-      },
-      "plain",
-    );
-    const whole = element("div", { class: "row" }, row.whole, remove);
-    all.push(row);
-    list.append(whole);
-  };
-  for (const value of before) add(value);
-  const more = button(label, () => add(), "plain");
-  const whole = element("div", {}, list, more);
-  return { whole, add, values: () => all.map((row) => row.value()) };
-}
-
-function fields(...inputs: Node[]): HTMLElement {
-  return element("div", { class: "fields" }, ...inputs);
-}
 
 function folder(before?: Folder): Row<Folder> {
   const path = field("Folder in the Cube", {
@@ -136,17 +113,6 @@ function needed(known: string[], before?: string): Row<string> {
   return { whole: fields(name.whole), value: () => name.input.value };
 }
 
-/** One argument per line, unless one of them could be misunderstood. */
-function show(command: string[]): string {
-  const plain = command.every((word) => word !== "" && !/^\s|\s$|\n/.test(word));
-  return plain && !command[0]?.startsWith("[") ? command.join("\n") : JSON.stringify(command);
-}
-
-function read(command: string): string[] {
-  if (command.trimStart().startsWith("[")) return JSON.parse(command);
-  return command.split("\n").map((word) => word.trim()).filter(Boolean);
-}
-
 /** The settings as a form. `values` returns them, except for the image. */
 export function settings(name: string, before: Omit<Manifest, "image"> | undefined, { server }: Overview) {
   const number = (label: string, value: number, min: number, hint = "") =>
@@ -176,7 +142,13 @@ export function settings(name: string, before: Omit<Manifest, "image"> | undefin
   );
   label.value = before?.label ?? "L1";
   const user = field("User", { value: before?.user ?? "" }, "Name or number from the image");
-  const again = element("input", { type: "checkbox", checked: before?.restart ?? true });
+  const limit = (label: string, value?: number | null) =>
+    field(label, { type: "number", value: value ?? "", min: 1 }, "In each direction. Empty: no limit");
+  const disk = limit("Disk in MiB per second", before?.diskMibPerSecond);
+  const network = limit("Network in Mbit per second", before?.networkMbitPerSecond);
+  const given = files(before?.files);
+  const check = health(before?.health);
+  const time = times(before?.schedule, before?.restart ?? true);
   const environment = rows(
     "Add a variable",
     Object.entries(before?.environment ?? {}),
@@ -198,13 +170,8 @@ export function settings(name: string, before: Omit<Manifest, "image"> | undefin
       section(
         "Program",
         fields(command.whole, user.whole, patience.whole),
-        element(
-          "label",
-          { class: "check" },
-          again,
-          "Start it again after its end and after a restart",
-        ),
       ),
+      time.whole,
       section("Variables", quiet("They replace those of the image."), environment.whole),
       section(
         "Secrets",
@@ -212,12 +179,14 @@ export function settings(name: string, before: Omit<Manifest, "image"> | undefin
         secrets.whole,
         secretForm("Store a new secret", stored),
       ),
+      given.whole,
+      check.whole,
       section(
         "Protection",
         quiet("L2 separates it better from the server. It takes 64 MiB more and is a bit slower."),
         fields(element("label", {}, element("span", {}, "Label"), label)),
       ),
-      section("Limits", fields(memory.whole, processor.whole, processes.whole)),
+      section("Limits", fields(memory.whole, processor.whole, processes.whole, disk.whole, network.whole)),
       section(
         "Data",
         quiet("Volumes are encrypted and kept. They need a KMS."),
@@ -229,21 +198,28 @@ export function settings(name: string, before: Omit<Manifest, "image"> | undefin
         ? section("Needs", quiet("Cubes that start before it and stop after it."), needs.whole)
         : "",
     ].filter((part): part is HTMLElement => part !== ""),
-    values: (): Omit<Manifest, "image"> => ({
-      version: 1,
-      label: label.value,
-      ...(command.input.value.trim() ? { command: read(command.input.value) } : {}),
-      environment: Object.fromEntries(environment.values()),
-      secrets: secrets.values(),
-      ...(user.input.value.trim() ? { user: user.input.value.trim() } : {}),
-      memoryMib: memory.input.valueAsNumber,
-      cpuPercent: processor.input.valueAsNumber,
-      processes: processes.input.valueAsNumber,
-      writable: writable.values(),
-      volumes: volumes.values(),
-      stopTimeoutSeconds: patience.input.valueAsNumber,
-      restart: again.checked,
-      needs: needs.values(),
-    }),
+    values: (): Omit<Manifest, "image"> => {
+      const checked = check.value();
+      return {
+        version: 1,
+        label: label.value,
+        ...(command.input.value.trim() ? { command: read(command.input.value) } : {}),
+        environment: Object.fromEntries(environment.values()),
+        secrets: secrets.values(),
+        ...(user.input.value.trim() ? { user: user.input.value.trim() } : {}),
+        memoryMib: memory.input.valueAsNumber,
+        cpuPercent: processor.input.valueAsNumber,
+        processes: processes.input.valueAsNumber,
+        writable: writable.values(),
+        volumes: volumes.values(),
+        stopTimeoutSeconds: patience.input.valueAsNumber,
+        needs: needs.values(),
+        files: given.values(),
+        ...(disk.input.value ? { diskMibPerSecond: disk.input.valueAsNumber } : {}),
+        ...(network.input.value ? { networkMbitPerSecond: network.input.valueAsNumber } : {}),
+        ...(checked ? { health: checked } : {}),
+        ...time.value(),
+      };
+    },
   };
 }

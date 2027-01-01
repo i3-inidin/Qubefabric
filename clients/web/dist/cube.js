@@ -1,5 +1,6 @@
 // One Cube: what it does, what it says, and what can be done with it.
 import { course } from "./chart.js";
+import { commands } from "./commands.js";
 import { short, size } from "./format.js";
 import { give } from "./orders.js";
 import { detail, state } from "./overview.js";
@@ -29,6 +30,10 @@ export function actions(cube, stock, refresh) {
         else
             refresh();
     };
+    // Its next time has not come, but somebody does not want to wait.
+    const early = cube.state === "planned"
+        ? button("Run it now", again("startCube", `Run ${cube.name} now`))
+        : null;
     const change = element("a", { href: `#change/${cube.name}`, class: "button plain" }, "Change");
     if (over) {
         const start = again("startCube", `Start ${cube.name}`);
@@ -36,7 +41,7 @@ export function actions(cube, stock, refresh) {
     }
     return element("div", { class: "buttons" }, cube.former
         ? button("Return to the former version", order("revertCube", `Return ${cube.name}`), "plain")
-        : null, change, button("Restart", again("updateCube", `Restart ${cube.name}`), "plain"), button("Stop", order("stopCube", `Stop ${cube.name}`)), button("End by force", order("forceEnd", `End ${cube.name} by force`), "danger"));
+        : null, change, early ?? button("Restart", again("updateCube", `Restart ${cube.name}`), "plain"), button("Stop", order("stopCube", `Stop ${cube.name}`)), button("End by force", order("forceEnd", `End ${cube.name} by force`), "danger"));
 }
 /** The output on the page. It stays while the rest of the page is renewed. */
 let present;
@@ -99,6 +104,17 @@ export function output(cube, title = "Output") {
     });
     return whole;
 }
+function healthy({ health }) {
+    if (!health)
+        return null;
+    const word = { starting: "not ready yet", healthy: "works", unhealthy: "does not work" }[health.condition];
+    return health.detail ? `${word}: ${health.detail}` : word;
+}
+function again(cube) {
+    if (cube.planned)
+        return "starts by itself at its times";
+    return cube.wanted ? "starts by itself after its end and after a restart" : "never by itself";
+}
 /** How it is doing, and what it uses. */
 export function vitals(cube) {
     const manifest = element("pre", { class: "output", tabindex: 0 }, "Reading …");
@@ -115,12 +131,15 @@ export function vitals(cube) {
     return [
         section("State", facts([
             ["Now", detail(cube) || cube.state],
+            ["Health", healthy(cube)],
+            ["Times", cube.planned?.times ?? null],
+            ["Next run", cube.planned?.next ?? null],
             ["Run", cube.instance ?? null],
             ["Image", digest(cube.image)],
             ["Label", cube.label ?? null],
             ["Signed by", digest(cube.signer)],
             ["Identity", digest(cube.identity)],
-            ["Again", cube.wanted ? "starts by itself after its end and after a restart" : "never by itself"],
+            ["Again", again(cube)],
         ]), cube.state === "new" ? null : settings),
         section("Use", course(cube.name, cube.memoryLimitMib)),
     ];
@@ -155,6 +174,7 @@ export function cubePage(name, overview, refresh) {
         actions(cube, stock, refresh),
         now,
         output(cube),
+        cube.state === "new" ? "" : commands(cube, refresh),
         use,
         section("Connections", table(["", "Cube", "Port"], links, "No connection is allowed."), element("a", { href: "#connections" }, "Change connections")),
         section("Volumes", table(["Name", "Size", ""], own, "It keeps no data.")),

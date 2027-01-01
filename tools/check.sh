@@ -13,6 +13,7 @@ check() {
 
 check size sh tools/check-size.sh
 check web sh tools/check-web.sh
+check files node tests/web/files.mjs
 check format cargo fmt --all --check
 check lint cargo clippy --workspace --all-targets --locked -- -D warnings
 check test cargo test --workspace --locked

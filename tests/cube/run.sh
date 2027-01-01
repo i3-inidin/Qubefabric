@@ -2,7 +2,8 @@
 # Runs real containers as Cubes and checks what happens on the server.
 #
 # Usage: run.sh <folder with the built programs> <folder with test images> [<part>]
-# A part is one of: cubes, connections, volumes, internet, updates, isolation, alerts, web.
+# A part is one of: cubes, connections, volumes, internet, updates,
+# additions, isolation, alerts, web.
 # Without it, all of them run in a row.
 # Needs root rights and changes the computer. Only for throwaway machines.
 set -u
@@ -67,6 +68,9 @@ if [ "$part" = updates ] || [ "$part" = all ]; then
     . "$here/given.sh"
     . "$here/library.sh"
     . "$here/updates.sh"
+fi
+if [ "$part" = additions ] || [ "$part" = all ]; then
+    . "$here/additions.sh"
 fi
 if [ "$part" = isolation ] || [ "$part" = all ]; then
     . "$here/isolation.sh"

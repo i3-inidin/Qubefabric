@@ -7,7 +7,7 @@ import { backupsPage } from "./backups.js";
 import { connectionsPage } from "./connections.js";
 import { formPage } from "./create.js";
 import { cubePage } from "./cube.js";
-import { adaptPage, dockerPage, dockerSection } from "./docker.js";
+import { adaptPage, dockerPage, dockerSection, programs } from "./docker.js";
 import { egressPage } from "./egress.js";
 import { forget, invitationPage, restore, signInPage } from "./enter.js";
 import { imagesPage } from "./images.js";
@@ -108,7 +108,7 @@ async function content(page: string, detail: string, overview: Overview): Promis
     case "cube":
       return cubePage(detail, overview, refresh);
     case "create":
-      if (!detail) return templatesPage(overview, dockerSection(overview));
+      if (!detail) return templatesPage(overview, dockerSection(overview), programs(overview));
       return formPage(detail === "own" ? {} : { image: detail }, overview, done, refresh);
     case "change":
       return formPage({ cube: detail }, overview, done, refresh);
