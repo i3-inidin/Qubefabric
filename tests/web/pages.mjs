@@ -54,7 +54,7 @@ const fetched = async () => {
 const confirm = async (button, answer) => {
   await page.press(button);
   await page.sees(answer, 60_000);
-  await page.press("Done");
+  await page.finish();
 };
 
 await step("an invitation names the account", async () => {
@@ -194,8 +194,7 @@ await step("a new version is ordered", async () => {
   await page.sees("password, as the file");
   // Its program does not react to the signal.
   await confirm("Confirm", "its time is up and it still runs");
-  // The page of the Cube follows by itself. Going on before that would be undone.
-  await page.sees("Output");
+  await page.sees("The latest 500 lines");
 });
 await step("the first page and the page for updates say so", async () => {
   await visit("");
