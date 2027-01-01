@@ -59,9 +59,15 @@ export function warnings({ server }) {
         const link = element("a", { href: "#backups" }, "Look at it");
         all.push(notice("warn", `Backups: ${server.backup.warning}. `, link, "."));
     }
-    if (server.alerts.failure) {
-        const link = element("a", { href: "#alerts" }, "Look at it");
-        all.push(notice("warn", `An alert could not be sent: ${server.alerts.failure}. `, link, "."));
+    if (server.guard.secondsLeft !== null) {
+        const link = element("a", { href: "#firewall" }, "Confirm that you still get in");
+        all.push(notice("warn", "The firewall is only being tried. ", link, "."));
+    }
+    for (const { failure } of server.alerts.receivers) {
+        if (!failure)
+            continue;
+        const link = element("a", { href: "#alerts" }, "Alerts");
+        all.push(notice("warn", `An alert could not be sent: ${failure}. `, link, "."));
     }
     if (server.egress.problem) {
         const link = element("a", { href: "#egress" }, "Look at it");

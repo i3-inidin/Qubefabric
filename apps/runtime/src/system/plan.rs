@@ -81,7 +81,9 @@ impl Found {
         let found = load::<Self>(&place().join("found.json"));
         let mut found = found.ok().flatten().unwrap_or_default();
         // It may have been installed in the meantime, in whatever way.
-        found.newer = found.newer.filter(|one| Some(one.commit.as_str()) != COMMIT);
+        found.newer = found
+            .newer
+            .filter(|one| Some(one.commit.as_str()) != COMMIT);
         found
     }
 

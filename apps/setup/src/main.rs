@@ -5,8 +5,8 @@
 //! no setting.
 
 mod install;
-mod origin;
 mod mounts;
+mod origin;
 mod place;
 mod remove;
 mod start_over;

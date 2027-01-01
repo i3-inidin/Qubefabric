@@ -18,6 +18,7 @@ use crate::backup::today_at;
 use crate::care::daily;
 use crate::job::Job;
 use crate::unknown;
+pub use follow::{answer, program};
 use follow::{Progress, State};
 use packages::needs_restart;
 use plan::{Choice, Found, Plan};
@@ -37,7 +38,9 @@ fn short(commit: &str) -> &str {
 
 /// Whether this is about the software of the server.
 pub fn knows(words: &[&str]) -> bool {
-    words.first().is_some_and(|word| word.starts_with("system-"))
+    words
+        .first()
+        .is_some_and(|word| word.starts_with("system-"))
 }
 
 /// Changes with everything that an order depends on.
@@ -56,11 +59,13 @@ pub fn base(words: &[&str]) -> Result<String, Failure> {
 /// Says what an order would do.
 pub fn check(words: &[&str]) -> Result<String, Failure> {
     match words {
-        ["system-look"] => Ok("Look for  newer versions of Qubefabric and of the packages of the \
+        ["system-look"] => Ok(
+            "Look for  newer versions of Qubefabric and of the packages of the \
              system\n\
              Asks      the repository of Qubefabric and the package sources of this server\n\
              Effect    nothing is installed"
-            .to_owned()),
+                .to_owned(),
+        ),
         ["system-plan", qubefabric, packages] => {
             let plan = Plan::parse(qubefabric, packages)?;
             let words = |choice| match choice {
@@ -169,10 +174,16 @@ fn preview_packages(found: &Found) -> Result<String, Failure> {
     for one in found.packages.iter().take(SHOWN) {
         let from = one.from.as_deref().unwrap_or("nothing");
         let security = if one.security { ", security" } else { "" };
-        lines.push(format!("Package   {} from {from} to {}{security}", one.name, one.to));
+        lines.push(format!(
+            "Package   {} from {from} to {}{security}",
+            one.name, one.to
+        ));
     }
     if found.packages.len() > SHOWN {
-        lines.push(format!("          and {} more", found.packages.len() - SHOWN));
+        lines.push(format!(
+            "          and {} more",
+            found.packages.len() - SHOWN
+        ));
     }
     lines.push(
         "Effect    services of the system that use them are restarted. Cubes keep running\n\

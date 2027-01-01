@@ -108,6 +108,14 @@ Change, after a preview and your confirmation:
   qf server daily --qubefabric off|show|tell --packages off|show|tell|install
                                   decide what happens with newer versions every
                                   day, role operation
+  qf server firewall on [--from <network,network>] [--open <port,port>]
+                                  only let in what Qubefabric and SSH need, and these
+                                  ports. Only tried until you confirm it, role
+                                  operation
+  qf server firewall keep         confirm that you still get in, role operation
+  qf server firewall off          role operation
+  qf server harden --ssh-passwords refused|allowed --kernel strict|usual
+                                  choose stricter settings, role operation
   qf backup set <name> [--at <time,time>] [--keep <number>]
            [--weeks <number>] [--months <number>]
                                   make a backup of all Cubes every day in a folder

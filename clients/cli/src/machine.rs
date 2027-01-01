@@ -17,6 +17,29 @@ pub fn machine(words: &[&str]) -> Action {
         ["back"] => ServerOrder::ReturnQubefabric {},
         ["packages"] => ServerOrder::InstallPackages {},
         ["cancel"] => ServerOrder::CancelSoftware {},
+        ["firewall", "keep"] => ServerOrder::KeepFirewall {},
+        ["firewall", state @ ("on" | "off"), rest @ ..] => {
+            let mut lists = [String::new(), String::new()];
+            for pair in rest.chunks(2) {
+                match pair {
+                    ["--from", networks] => (*networks).clone_into(&mut lists[0]),
+                    ["--open", ports] => (*ports).clone_into(&mut lists[1]),
+                    _ => return unknown(),
+                }
+            }
+            let [managers, more] = lists;
+            ServerOrder::SetFirewall {
+                state: (*state).to_owned(),
+                managers,
+                more,
+            }
+        }
+        ["harden", "--ssh-passwords", passwords, "--kernel", kernel] => {
+            ServerOrder::HardenServer {
+                passwords: (*passwords).to_owned(),
+                kernel: (*kernel).to_owned(),
+            }
+        }
         ["daily", "--qubefabric", qubefabric, "--packages", packages] => {
             ServerOrder::SetSoftwarePlan {
                 qubefabric: (*qubefabric).to_owned(),
@@ -43,6 +66,10 @@ mod tests {
             "server cancel",
             "server daily --qubefabric tell --packages install",
             "server restart",
+            "server firewall on --from 203.0.113.0/24 --open 5432,51820/udp",
+            "server firewall keep",
+            "server firewall off",
+            "server harden --ssh-passwords refused --kernel strict",
         ] {
             let words: Vec<String> = line.split(' ').map(str::to_owned).collect();
             assert!(matches!(decide(&words), Action::Change(_)), "{line}");

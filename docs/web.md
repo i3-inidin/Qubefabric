@@ -250,6 +250,15 @@ More about it: [alerts](alerts.md).
 | Page of a Cube | The same for this Cube, and its output. New lines appear by themselves |
 | Audit | Who did what, with a search over all entries |
 
+## The server itself
+
+| Page | What you decide there |
+|---|---|
+| Updates | Newer versions of Qubefabric and of the [packages of the system](updates.md) |
+| Firewall | What gets [into the server](protection.md), and stricter settings of SSH and the kernel |
+| Storage | How long [logs](logs.md) are kept, and which other server gets them |
+| Alerts | Who is [told](alerts.md) about what, and from which limits on |
+
 The charts show averages of one minute for up to 24 hours. They are kept in memory, so
 they begin anew after a restart of the server. For a Cube, 100 % of the processor is one
 core. The search in the output covers the latest 2 MiB that a Cube has written.

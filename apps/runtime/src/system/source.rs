@@ -81,7 +81,12 @@ impl Origin {
         // Nobody can answer a question, and nobody waits for a dead connection.
         command
             .env("GIT_TERMINAL_PROMPT", "0")
-            .args(["-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=60"])
+            .args([
+                "-c",
+                "http.lowSpeedLimit=1000",
+                "-c",
+                "http.lowSpeedTime=60",
+            ])
             .args(words);
         Ok(command)
     }
@@ -131,7 +136,14 @@ impl Origin {
             .env("RUSTUP_HOME", self.folder.join("tools/rustup"))
             .env("CARGO_HOME", self.folder.join("tools/cargo"))
             .env("QF_COMMIT", commit)
-            .args(["-n", "15", "/usr/bin/cargo", "build", "--workspace", "--release"])
+            .args([
+                "-n",
+                "15",
+                "/usr/bin/cargo",
+                "build",
+                "--workspace",
+                "--release",
+            ])
             .args(["--locked", "--jobs", &jobs]);
         progress.follow(build, true, |line| {
             line.trim_start().starts_with("Compiling")
@@ -168,8 +180,13 @@ fn needed(source: &Path) -> Result<Vec<String>, Failure> {
 }
 
 fn read_needed(script: &str) -> Vec<String> {
-    let line = script.lines().find_map(|line| line.strip_prefix("packages="));
-    let words = line.unwrap_or_default().trim_matches('"').split_whitespace();
+    let line = script
+        .lines()
+        .find_map(|line| line.strip_prefix("packages="));
+    let words = line
+        .unwrap_or_default()
+        .trim_matches('"')
+        .split_whitespace();
     let plain = |byte: u8| byte.is_ascii_alphanumeric() || b"+.-".contains(&byte);
     words
         .filter(|word| !word.starts_with('-') && word.bytes().all(plain))

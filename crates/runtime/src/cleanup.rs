@@ -5,13 +5,15 @@ use qf_types::{ErrorCode, Failure};
 use qf_volume::close_all;
 
 use crate::cube::Cube;
-use crate::group::{EndpointGroup, is_occupied};
+use crate::group::{EndpointGroup, is_occupied, kill};
 use crate::refresh::remove_places;
 use crate::{bundle, given, runc};
 
 /// Ends every process of the run and removes its files. Only after this
 /// succeeded, a run may be called ended.
 pub(crate) fn clean_up(cube: &Cube, instance: &str) -> Result<(), Failure> {
+    // The program has ended. Whoever else has got into its group goes with it.
+    kill(instance);
     runc::delete(cube, instance)?;
     // runc also reports success for a run it does not know. The kernel knows.
     if is_occupied(instance)? {

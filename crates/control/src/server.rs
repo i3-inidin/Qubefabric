@@ -8,6 +8,7 @@ use crate::orders::Checked;
 
 const SOFTWARE: &str = "software of the server";
 const LOGS: &str = "logs";
+const PROTECTION: &str = "protection of the server";
 
 impl<'a> Checked<'a> {
     /// Reads one.
@@ -76,6 +77,21 @@ impl<'a> Checked<'a> {
             }
             ServerOrder::TestForwarding {} => {
                 Self::plain(Action::TestForwarding, LOGS, vec!["log-forward-test"])
+            }
+            ServerOrder::SetFirewall {
+                state,
+                managers,
+                more,
+            } => {
+                let words = vec!["guard-set", state, managers, more];
+                Self::plain(Action::SetFirewall, PROTECTION, words)
+            }
+            ServerOrder::KeepFirewall {} => {
+                Self::plain(Action::KeepFirewall, PROTECTION, vec!["guard-keep"])
+            }
+            ServerOrder::HardenServer { passwords, kernel } => {
+                let words = vec!["guard-harden", passwords, kernel];
+                Self::plain(Action::HardenServer, PROTECTION, words)
             }
             ServerOrder::CancelSoftware {} => {
                 let words = vec!["system-cancel"];

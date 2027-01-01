@@ -81,6 +81,7 @@ if [ "$part" = isolation ] || [ "$part" = all ]; then
 fi
 if [ "$part" = alerts ] || [ "$part" = all ]; then
     . "$here/alerts.sh"
+    . "$here/guard.sh"
 fi
 if [ "$part" = web ] || [ "$part" = all ]; then
     . "$here/web.sh"

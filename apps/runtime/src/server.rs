@@ -6,7 +6,7 @@ use qf_quorum::read;
 use qf_runtime::{Cube, State, gateway_problem, has_gateway, outdated, status};
 use qf_types::{ErrorCode, Failure, OrFail};
 
-use crate::{address, alerts, backup, forward, logs, root, sites, system, updates};
+use crate::{address, alerts, backup, forward, guard, logs, root, sites, system, updates};
 
 /// What an administrator should know about this server.
 pub fn describe() -> Result<String, Failure> {
@@ -22,6 +22,7 @@ pub fn describe() -> Result<String, Failure> {
         format!("State     revision {}", state.revision),
     ];
     lines.extend(system::describe());
+    lines.extend(guard::describe());
     let gateway = if has_gateway() {
         "the gateway is there. What it lets through: qf internet list"
     } else {

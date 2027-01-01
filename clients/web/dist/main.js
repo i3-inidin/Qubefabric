@@ -8,6 +8,7 @@ import { formPage } from "./create.js";
 import { cubePage } from "./cube.js";
 import { adaptPage, dockerPage, dockerSection, programs } from "./docker.js";
 import { egressPage } from "./egress.js";
+import { firewallPage } from "./firewall.js";
 import { forget, invitationPage, restore, signInPage } from "./enter.js";
 import { imagesPage } from "./images.js";
 import { ingressPage } from "./ingress.js";
@@ -27,6 +28,7 @@ const PAGES = [
     ["backups", "Backups"],
     ["alerts", "Alerts"],
     ["updates", "Updates"],
+    ["firewall", "Firewall"],
     ["audit", "Audit"],
 ];
 /** Pages look again by themselves after so many milliseconds. */
@@ -116,6 +118,8 @@ async function content(page, detail, overview) {
             return alertsPage(overview, refresh);
         case "updates":
             return updatesPage(overview, refresh);
+        case "firewall":
+            return firewallPage(overview, refresh);
         case "audit":
             return auditPage();
         case "account":

@@ -70,6 +70,26 @@ pub enum ServerOrder {
     EndForwarding {},
     /// Sends one entry to see whether it is accepted.
     TestForwarding {},
+    /// Turns the firewall of the server on or off. A new one is only tried until
+    /// somebody confirms it.
+    SetFirewall {
+        /// `on` or `off`.
+        state: String,
+        /// Networks that reach SSH and the web interface, with commas between. Empty
+        /// for everybody.
+        managers: String,
+        /// Further ports, for example `5432,51820/udp`.
+        more: String,
+    },
+    /// Keeps the one that is being tried.
+    KeepFirewall {},
+    /// Chooses stricter settings of SSH and the kernel.
+    HardenServer {
+        /// Passwords for SSH: `refused` or `allowed`.
+        passwords: String,
+        /// The kernel: `strict` or `usual`.
+        kernel: String,
+    },
     /// Ends what is under way, as long as that is possible.
     CancelSoftware {},
 }

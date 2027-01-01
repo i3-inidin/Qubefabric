@@ -175,6 +175,20 @@ export interface Overview {
     /** Folder in which backups and logs get their places. */
     storage: string;
     logs: { folder: string; level: "fine" | "early" | "urgent" | "full"; detail: string };
+    /** The firewall of the server, and stricter settings. */
+    guard: {
+      on: boolean;
+      managers: string;
+      more: string;
+      /** So long a new firewall waits for a confirmation. */
+      secondsLeft: number | null;
+      /** Whether SSH accepts passwords, if there is SSH. */
+      passwords: boolean | null;
+      /** Whether somebody has a key for SSH. */
+      keys: boolean;
+      /** Whether the kernel has the stricter settings. */
+      strict: boolean;
+    };
     forwarding: {
       /** So long the audit is kept, or for ever. */
       days: number | null;

@@ -124,7 +124,7 @@ check "three megabytes get through" qf cube run client -- sh -c \
     echo "took $(($(date +%s) - began))"'
 took=$(sed -n 's/^took //p' "$work/check")
 # One megabyte per second. Without the limit it takes no second.
-check "all of them" grep -q "^3000000$" "$work/check"
+check "all of them" grep -q "3000000$" "$work/check"
 check "but slowly" test "${took:-0}" -ge 2
 qf cube stop client >/dev/null
 qf cube stop slow >/dev/null

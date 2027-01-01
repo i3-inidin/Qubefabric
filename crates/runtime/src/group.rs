@@ -184,6 +184,11 @@ impl EndpointGroup {
     }
 }
 
+/// Ends every process in the group of a run. It need not exist.
+pub(crate) fn kill(instance: &str) {
+    let _ = fs::write(path(instance).join("cgroup.kill"), "1");
+}
+
 /// `quota` and `period` in the notation of the kernel.
 fn share(time: &str) -> String {
     let mut words = time.split_whitespace();

@@ -127,6 +127,12 @@ pub enum Action {
     ReturnQubefabric,
     /// Install newer packages of the system.
     InstallPackages,
+    /// Turn the firewall of the server on or off.
+    SetFirewall,
+    /// Keep the one that is being tried.
+    KeepFirewall,
+    /// Choose stricter settings of SSH and the kernel.
+    HardenServer,
     /// Decide how long the audit is kept.
     KeepLogs,
     /// Send logs to another server, or end that.
@@ -183,9 +189,13 @@ impl Action {
             | Self::LookForSoftware
             | Self::SetSoftwarePlan
             | Self::InstallPackages
+            | Self::KeepFirewall
             | Self::BackUp => (Role::Operation, false, false),
             // What it brings decides about everything else.
-            Self::UpdateQubefabric | Self::ReturnQubefabric => (Role::Operation, true, false),
+            Self::UpdateQubefabric
+            | Self::ReturnQubefabric
+            | Self::SetFirewall
+            | Self::HardenServer => (Role::Operation, true, false),
             Self::StopCube
             | Self::CancelUpdate
             | Self::CancelFetch
@@ -296,6 +306,9 @@ impl Action {
             Self::DeleteVolume => "delete-volume",
             Self::SetStorage => "set-storage",
             Self::MoveLogs => "move-logs",
+            Self::SetFirewall => "set-firewall",
+            Self::KeepFirewall => "keep-firewall",
+            Self::HardenServer => "harden-server",
             Self::KeepLogs => "keep-logs",
             Self::ForwardLogs => "forward-logs",
             Self::TestForwarding => "test-forwarding",

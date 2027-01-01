@@ -14,7 +14,7 @@ const MEANING: Record<string, string> = {
   internet: "Decide what is open to and from the internet",
   keys: "Connect the server to a KMS, and export Cubes with their keys",
   "data-deletion": "Delete data for good, or replace it from a backup",
-  logs: "Move the logs",
+  logs: "Decide where logs lie, how long, and who else gets them",
   accounts: "Decide who may sign in, and how",
 };
 

@@ -326,7 +326,7 @@ await step("a Cube is taken elsewhere, and comes from there", async () => {
 });
 await step("newer versions of the software are looked for", async () => {
   await visit("updates");
-  await page.sees("No newer ones are known.");
+  await page.sees("Packages of the system");
   await page.press("Change what happens every day");
   await page.fill("Newer packages of the system", "Show them, and send an alert");
   await page.press("Look at the change");
@@ -336,6 +336,18 @@ await step("newer versions of the software are looked for", async () => {
   await confirm("Confirm", "are being looked for");
   await page.sees("Latest: the search for newer versions, done on", 120_000);
   await page.picture(join(pictures, "software.png"));
+  await visit("cube/page");
+});
+await step("the page of the firewall shows that it is off", async () => {
+  await visit("firewall");
+  await page.sees("It is off.");
+  await page.press("Turn it on");
+  await page.fill("Further ports", "5432@203.0.113.0/24");
+  await page.press("Look at the firewall");
+  await page.sees("Trial");
+  await page.sees("5432@203.0.113.0/24");
+  await page.picture(join(pictures, "firewall.png"));
+  await page.press("Cancel");
   await visit("cube/page");
 });
 await step("somebody is told when something is wrong", async () => {
@@ -370,6 +382,7 @@ await step("it comes back from the backup", async () => {
   await confirm("Confirm with passkey", "it is being brought back");
   await page.sees("page came back", 60_000);
   await visit("cube/page");
+  await page.sees("has never been started");
   await page.press("Delete");
   await confirm("Confirm with passkey", "cube page was deleted");
   await page.sees("New Cube");

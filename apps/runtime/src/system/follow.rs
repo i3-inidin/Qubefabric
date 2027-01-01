@@ -99,7 +99,7 @@ impl Progress {
 }
 
 /// A program that gets nothing from the environment of this one.
-pub(super) fn program(path: &str) -> Command {
+pub fn program(path: &str) -> Command {
     let mut command = Command::new(path);
     command
         .env_clear()
@@ -110,11 +110,13 @@ pub(super) fn program(path: &str) -> Command {
 }
 
 /// What a program says that is quickly done.
-pub(super) fn answer(mut command: Command) -> Result<String, Failure> {
+pub fn answer(mut command: Command) -> Result<String, Failure> {
     let what = format!("cannot run {}", command.get_program().display());
     let output = command.output().or_fail(ErrorCode::Unavailable, &what)?;
     if output.status.success() {
-        return Ok(String::from_utf8_lossy(&output.stdout).trim_end().to_owned());
+        return Ok(String::from_utf8_lossy(&output.stdout)
+            .trim_end()
+            .to_owned());
     }
     let reason = String::from_utf8_lossy(&output.stderr);
     let text = format!("{what}: {}", reason.trim());

@@ -3,6 +3,9 @@
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::thread::sleep;
+use std::time::Duration;
 
 use qf_audit::location;
 use qf_chip::{Chip, DEVICE};
@@ -10,6 +13,7 @@ use qf_quorum::{TpmCounter, relies_on_counter};
 use qf_runtime::{Cube, State, Stopped, end_gateway, status, stop};
 use qf_service::{DATA, RUN, Service, discard, is_own};
 use qf_types::{ErrorCode, Failure, OrFail};
+use rustix::process::{Pid, Signal, kill_process};
 
 use crate::mounts::release;
 use crate::place::{GROUPS, LINKS, MARK, PROGRAMS, UNIT, UNIT_FILE};
@@ -73,7 +77,7 @@ pub fn clean(confirmed: &[&str]) -> Result<Vec<String>, Failure> {
         // First the services, so that no new Cube can start.
         system::systemctl(&["stop", UNIT])?;
     }
-    if let Err(failure) = end(confirmed) {
+    if let Err(failure) = end(confirmed).and_then(|()| end_work()) {
         let mut text = format!("{failure}\nNothing was deleted");
         if installed && let Err(rest) = system::systemctl(&["start", UNIT]) {
             text = format!("{text}\nAlso: {rest}");
@@ -112,6 +116,44 @@ fn end(confirmed: &[&str]) -> Result<(), Failure> {
     }
 }
 
+/// Ends work in the background, such as a backup. It is made to outlive the services,
+/// and would write to the data again.
+fn end_work() -> Result<(), Failure> {
+    let what = "work of Qubefabric in the background is not over";
+    let worker = format!("{PROGRAMS}/qf-runtime");
+    for _ in 0..100 {
+        let mut left = false;
+        for entry in fs::read_dir("/proc").or_fail(ErrorCode::UnknownOutcome, what)? {
+            let path = entry.or_fail(ErrorCode::UnknownOutcome, what)?.path();
+            let Some(number) = path.file_name().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            // A program that was exchanged meanwhile still begins like this.
+            let program = fs::read_link(path.join("exe")).unwrap_or_default();
+            let program = program.to_string_lossy();
+            if !program.starts_with(&worker) {
+                continue;
+            }
+            let words = fs::read(path.join("cmdline")).unwrap_or_default();
+            let mut words = words.split(|byte| *byte == 0).skip(1);
+            if words.next() == Some(b"system-work") && words.next() == Some(b"packages") {
+                let text = "packages of the system are being installed. Please wait for that";
+                return Err(Failure::new(ErrorCode::Conflict, text));
+            }
+            left = true;
+            if let Some(process) = number.parse().ok().and_then(Pid::from_raw) {
+                // It may have ended already.
+                let _ = kill_process(process, Signal::KILL);
+            }
+        }
+        if !left {
+            return Ok(());
+        }
+        sleep(Duration::from_millis(100));
+    }
+    Err(Failure::new(ErrorCode::UnknownOutcome, what))
+}
+
 /// If the supervisor of a Cube disappears, the resource group of the run stays
 /// behind. The kernel only removes an empty one, so this also proves once more
 /// that nothing is running.
@@ -130,7 +172,30 @@ fn remove_groups() -> Result<(), Failure> {
     Ok(())
 }
 
+/// Takes back what the server was protected with.
+fn unprotect() -> Result<(), Failure> {
+    let nft = Path::new("/usr/sbin/nft");
+    if nft.is_file() {
+        // Usually there is no such table.
+        let _ = Command::new(nft)
+            .args(["delete", "table", "inet", "qubefabric_guard"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let ssh = "/etc/ssh/sshd_config.d/10-qubefabric.conf";
+    let changed = place::exists(ssh);
+    for file in [ssh, "/etc/sysctl.d/90-qubefabric.conf"] {
+        gone(fs::remove_file(file)).or_fail(ErrorCode::Unavailable, WHAT)?;
+    }
+    if changed {
+        system::systemctl(&["try-reload-or-restart", "ssh.service"])?;
+    }
+    Ok(())
+}
+
 fn delete() -> Result<Vec<String>, Failure> {
+    unprotect()?;
     let mut kept = Vec::new();
     if place::is_own_unit() {
         system::systemctl(&["disable", UNIT])?;
