@@ -1,6 +1,7 @@
 // Ready-made settings for Cubes that many people need, and the way from the name
 // of an image to a running Cube.
 
+import { SCANNER } from "./extension.js";
 import { short } from "./format.js";
 import { latest } from "./images.js";
 import { MACHINE } from "./machine.js";
@@ -110,6 +111,7 @@ export const TEMPLATES: Template[] = [
     }),
     notes: () => ["Change the command to let it do something."],
   },
+  SCANNER,
   MACHINE,
 ];
 

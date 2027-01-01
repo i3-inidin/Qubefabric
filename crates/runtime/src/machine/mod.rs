@@ -241,11 +241,14 @@ impl Machine {
             );
         }
         let more = [
-            self.from.as_ref().map(|from| {
-                format!("its disk is copied from {from}, if it has none yet")
-            }),
-            self.media.as_ref().map(|media| format!("with the disc {media}")),
-            self.uefi.then(|| "with UEFI and a security chip".to_owned()),
+            self.from
+                .as_ref()
+                .map(|from| format!("its disk is copied from {from}, if it has none yet")),
+            self.media
+                .as_ref()
+                .map(|media| format!("with the disc {media}")),
+            self.uefi
+                .then(|| "with UEFI and a security chip".to_owned()),
             (!self.ports.is_empty())
                 .then(|| format!("others reach its ports {}", self.ports.join(", "))),
         ];
@@ -283,14 +286,23 @@ pub(crate) fn device(cube: &Id, user: u32) -> Result<Option<PathBuf>, Failure> {
     if !has_support() {
         return Ok(None);
     }
-    let created = DirBuilder::new().recursive(true).mode(0o755).create(DEVICES);
+    let created = DirBuilder::new()
+        .recursive(true)
+        .mode(0o755)
+        .create(DEVICES);
     created.or_fail(ErrorCode::Unavailable, what)?;
     remove_device(cube)?;
     let path = Path::new(DEVICES).join(format!("{cube}-kvm"));
     let mode = Mode::RUSR | Mode::WUSR;
     let (major, minor) = NUMBERS;
-    mknodat(CWD, &path, FileType::CharacterDevice, mode, makedev(major, minor))
-        .or_fail(ErrorCode::Unavailable, what)?;
+    mknodat(
+        CWD,
+        &path,
+        FileType::CharacterDevice,
+        mode,
+        makedev(major, minor),
+    )
+    .or_fail(ErrorCode::Unavailable, what)?;
     chown(&path, Some(user), Some(user)).or_fail(ErrorCode::Unavailable, what)?;
     Ok(Some(path))
 }
@@ -340,25 +352,39 @@ mod tests {
         assert!(wrong(|machine| machine.disk_gib = 0));
         assert!(wrong(|machine| machine.ports.push("22".to_owned())));
         assert!(wrong(|machine| machine.ports.push("0".to_owned())));
-        assert!(wrong(|machine| machine.media = Some("/etc/passwd".to_owned())));
-        assert!(wrong(|machine| machine.from = Some("https://a b".to_owned())));
+        assert!(wrong(
+            |machine| machine.media = Some("/etc/passwd".to_owned())
+        ));
+        assert!(wrong(
+            |machine| machine.from = Some("https://a b".to_owned())
+        ));
     }
 
     #[test]
     fn every_option_is_a_word_of_its_own() {
         let words = machine().command();
-        assert_eq!(words[4..8], ["/machine", "10", "https://example.org/a,b.qcow2", ""]);
+        assert_eq!(
+            words[4..8],
+            ["/machine", "10", "https://example.org/a,b.qcow2", ""]
+        );
         let after = |option: &str| {
             let place = words.iter().position(|word| word == option);
             words[place.unwrap() + 1].as_str()
         };
         assert_eq!(after("-m"), "1024");
-        assert_eq!(after("-netdev"), "user,id=net,hostfwd=tcp::22-:22,hostfwd=udp::53-:53");
+        assert_eq!(
+            after("-netdev"),
+            "user,id=net,hostfwd=tcp::22-:22,hostfwd=udp::53-:53"
+        );
         assert!(!words.iter().any(|word| word.contains("media=cdrom")));
         let mut other = machine();
         other.media = Some("https://example.org/a,b.iso".to_owned());
         let words = other.command();
-        assert!(words.iter().any(|word| word.contains("file=https://example.org/a,,b.iso,")));
+        assert!(
+            words
+                .iter()
+                .any(|word| word.contains("file=https://example.org/a,,b.iso,"))
+        );
     }
 
     #[test]

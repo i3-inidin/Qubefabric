@@ -1,6 +1,7 @@
 // Talks to the server. Every request is signed here, in the browser, with a key
 // that cannot be read, not even by this page.
 
+import type { Extends } from "./extension.js";
 import { bytes, forPurpose, join, list } from "./format.js";
 
 /** Any answer of the server. */
@@ -396,6 +397,7 @@ export interface Cube {
   state: "new" | "starting" | "running" | "ending" | "ended" | "waiting" | "planned" | "unclear";
   wanted: boolean;
   machine?: object | null;
+  extends?: Extends | null;
   /** Whether the version before its latest update is still there. */
   former: boolean;
   detail?: string;

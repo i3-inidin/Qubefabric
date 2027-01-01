@@ -209,6 +209,8 @@ check "it starts again" keeps two
 check "its data is still there" eventually grep -q "^have one two$" "$data/inner/output.log"
 check "its volume can be deleted" eventually qf volume delete inner data
 
+. "$here/extension.sh"
+
 echo "Limits"
 check "it stops" qf cube stop db
 room() { df -m --output=size "/run/qubefabric-prototype/volumes/"* | tail -n 1 | tr -d ' '; }

@@ -6,6 +6,7 @@ use qf_types::{ErrorCode, Failure, OrFail};
 
 use crate::cleanup::clean_up;
 use crate::cube::{Cube, Lock, create_private};
+use crate::extension::patience;
 use crate::process::Process;
 use crate::quarantine::{is_isolated, refuse_isolated};
 use crate::record::{End, Record};
@@ -170,7 +171,7 @@ fn finish(cube: &Cube, mut record: Record, supervised: bool) -> Result<Stopped, 
         record.finish(cube, End::Unobserved)?;
         return Ok(Stopped::Ended(End::Unobserved));
     }
-    let deadline = Instant::now() + CLEANUP;
+    let deadline = Instant::now() + CLEANUP + Duration::from_secs(patience(cube));
     while Instant::now() < deadline {
         let current = Record::load(cube)?.unwrap_or_else(|| record.clone());
         if let Observed::Recorded(end) = observe(cube, &current)? {

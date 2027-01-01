@@ -129,7 +129,7 @@ This is the complete picture. The right column shows when a function arrives.
 | Health, times and commands | See whether a Cube really works, let it run at certain times, and run a command in it with a record | 🟡 Area 7 |
 | Coming from Docker, Compose or Kubernetes | Reads existing files and fills in the settings for each service. It names what needs a decision | 🟡 Area 7 |
 | Newer versions | Looks every day whether there is a newer version of an image. Shows it, tells you, or installs it | 🟡 Area 7 |
-| Extensions | Additional checks inside the boundary, such as a virus scanner, with rights of their own | Later |
+| [Extensions](docs/extensions.md) | Helpers with rights of their own that work on the volumes of a Cube, such as a virus scanner | 🟡 Area 7 |
 
 ### Connections
 

@@ -18,16 +18,20 @@ pub fn press(name: &str, acts: &[u8]) -> Result<String, Failure> {
     Ok(String::new())
 }
 
-/// What an overview says about it, if this Cube is a machine.
-pub fn data(cube: &qf_runtime::Cube) -> Value {
+/// What an overview says about a Cube if it is a machine, and about its owner if it
+/// is an extension.
+pub fn data(cube: &qf_runtime::Cube) -> (Value, Value) {
     let manifest = manifest(cube).and_then(|text| Manifest::parse(text.as_bytes()));
-    let Some(machine) = manifest.ok().and_then(|manifest| manifest.machine) else {
-        return Value::Null;
+    let Ok(manifest) = manifest else {
+        return (Value::Null, Value::Null);
     };
-    json!({
-        "processors": machine.processors,
-        "memoryMib": machine.memory_mib,
-        "diskGib": machine.disk_gib,
-        "disc": machine.media,
-    })
+    let machine = manifest.machine.map(|machine| {
+        json!({
+            "processors": machine.processors,
+            "memoryMib": machine.memory_mib,
+            "diskGib": machine.disk_gib,
+            "disc": machine.media,
+        })
+    });
+    (json!(machine), json!(manifest.extends))
 }

@@ -12,11 +12,7 @@ use crate::control::{Caller, Control};
 use crate::orders::{Executor, Outcome};
 
 impl<E: Executor, J: Journal> Control<E, J> {
-    pub(crate) fn assist(
-        &self,
-        caller: &Caller<'_>,
-        command: &Command,
-    ) -> Result<Reply, Failure> {
+    pub(crate) fn assist(&self, caller: &Caller<'_>, command: &Command) -> Result<Reply, Failure> {
         // Nobody reads the questions of others.
         let account = caller.account.name.as_str();
         let (words, input) = match command {

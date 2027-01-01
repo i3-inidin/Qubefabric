@@ -88,6 +88,7 @@ A Cube that does its work and ends, for example a clean-up every night:
 | `networkMbitPerSecond` | Optional. How much it may send, and how much it may receive, over all its connections |
 | `outputMib` | Optional. How much of its latest [output](logs.md) is kept, 2 to 10240. Without it, 2 |
 | `machine` | Optional. The Cube is a [virtual machine](machines.md) |
+| `extends` | Optional. The Cube is an [extension](extensions.md) of another one |
 
 Temporary folders are in memory, so the limit for the disk does not affect them.
 

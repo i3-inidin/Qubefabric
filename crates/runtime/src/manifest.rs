@@ -6,6 +6,7 @@ use qf_types::{Digest, ErrorCode, Failure, Id, OrFail};
 use qf_volume::Spec;
 use serde::Deserialize;
 
+use crate::extension::Extends;
 use crate::files::{self, Given};
 use crate::given::{self, Use};
 use crate::health::Check;
@@ -63,6 +64,8 @@ pub struct Manifest {
     /// Cubes this one cannot work without. They are started before it and
     /// stopped after it.
     pub needs: Vec<Id>,
+    /// The Cube it belongs to, if it is an extension. This one is in `needs` as well.
+    pub extends: Option<Extends>,
     /// The manifest as written.
     pub source: Vec<u8>,
 }
@@ -121,6 +124,8 @@ struct Document {
     schedule: Option<Schedule>,
     #[serde(default)]
     needs: Vec<String>,
+    #[serde(default)]
+    extends: Option<Extends>,
 }
 
 impl Document {
@@ -141,6 +146,21 @@ impl Document {
         }
         if let Some(schedule) = &self.schedule {
             schedule.check()?;
+        }
+        Ok(())
+    }
+
+    /// An extension cannot work without the Cube it belongs to.
+    fn add_owner(&mut self) -> Result<(), String> {
+        let Some(extends) = &self.extends else {
+            return Ok(());
+        };
+        let owner = extends.check()?;
+        if !self.volumes.is_empty() {
+            return Err("an extension has no volumes of its own".to_owned());
+        }
+        if !self.needs.iter().any(|name| name == owner.as_str()) {
+            self.needs.push(owner.as_str().to_owned());
         }
         Ok(())
     }
@@ -220,6 +240,7 @@ impl Manifest {
         )?;
         document
             .add_machine(label)
+            .and_then(|()| document.add_owner())
             .map_err(|text| invalid(&text))?;
         let restart = document.starts_again()?;
         document
@@ -265,6 +286,7 @@ impl Manifest {
             health: document.health,
             schedule: document.schedule,
             needs: needs.or_fail(ErrorCode::Invalid, "name of a needed Cube")?,
+            extends: document.extends,
             source: data.to_vec(),
         })
     }
@@ -274,7 +296,9 @@ fn check_paths(document: &Document) -> Result<(), Failure> {
     let writable = document.writable.iter().map(|folder| folder.path.as_str());
     let volumes = document.volumes.iter().map(|volume| volume.path.as_str());
     let files = document.files.iter().map(|file| file.path.as_str());
-    let paths: Vec<&str> = writable.chain(volumes).chain(files).collect();
+    let shared = document.extends.iter().flat_map(|one| &one.volumes);
+    let shared = shared.map(|one| one.path.as_str());
+    let paths: Vec<&str> = writable.chain(volumes).chain(files).chain(shared).collect();
     for (index, path) in paths.iter().enumerate() {
         let clean = path.len() > 1
             && path
@@ -428,5 +452,14 @@ mod tests {
             let failure = Manifest::parse(&document(&[(name, value.clone())])).unwrap_err();
             assert_eq!(failure.code(), ErrorCode::Invalid, "{name}: {value}");
         }
+    }
+    #[test]
+    fn an_extension_needs_the_cube_it_belongs_to() {
+        let shared = serde_json::json!([{ "name": "files", "path": "/scan" }]);
+        let extends = serde_json::json!({ "cube": "shop", "volumes": shared });
+        let manifest = Manifest::parse(&document(&[("extends", extends.clone())])).unwrap();
+        assert_eq!(manifest.needs, [Id::parse("shop").unwrap()]);
+        let own = serde_json::json!([{ "name": "own", "path": "/own", "sizeMib": 64 }]);
+        assert!(Manifest::parse(&document(&[("extends", extends), ("volumes", own)])).is_err());
     }
 }

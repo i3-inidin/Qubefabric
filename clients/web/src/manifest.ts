@@ -2,6 +2,7 @@
 
 import { type Check, type Given, files, health, type Schedule, times } from "./additions.js";
 import { chooser } from "./choice.js";
+import { type Extends, extension } from "./extension.js";
 import { type Machine, machineSettings } from "./machine.js";
 import { area, element, field, section } from "./page.js";
 import { fields, type Row, read, rows, show } from "./rows.js";
@@ -32,6 +33,7 @@ export interface Manifest {
   health?: Check | null;
   schedule?: Schedule | null;
   machine?: Machine | null;
+  extends?: Extends | null;
 }
 
 interface Folder {
@@ -168,6 +170,7 @@ export function settings(name: string, before: Omit<Manifest, "image"> | undefin
   const secrets = rows("Add a secret", before?.secrets ?? [], (one?: Secret) => secret(known, one));
   const writable = rows("Add a temporary folder", before?.writable ?? [], folder);
   const volumes = rows("Add a volume", before?.volumes ?? [], volume);
+  const belongs = extension(name, before?.extends, overview);
   const others = server.cubes.map((cube) => cube.name).filter((other) => other !== name);
   const needs = rows("Add a Cube", before?.needs ?? [], (one?: string) => needed(others, one));
   const stored = (secret: string) => {
@@ -204,6 +207,7 @@ export function settings(name: string, before: Omit<Manifest, "image"> | undefin
         quiet("Temporary folders are empty after every start."),
         writable.whole,
       ),
+      belongs.whole ?? "",
       others.length
         ? section("Needs", quiet("Cubes that start before it and stop after it."), needs.whole)
         : "",
@@ -230,6 +234,7 @@ export function settings(name: string, before: Omit<Manifest, "image"> | undefin
         ...(output.input.value ? { outputMib: output.input.valueAsNumber } : {}),
         ...(checked ? { health: checked } : {}),
         ...time.value(),
+        ...belongs.value(),
       };
     },
   };

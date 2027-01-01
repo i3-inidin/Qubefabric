@@ -214,8 +214,14 @@ impl Model {
 fn read(status: u16, answer: &Value) -> Result<String, Failure> {
     if status != 200 {
         let reason = answer["error"]["message"].as_str();
-        let reason = reason.or_else(|| answer["error"].as_str()).unwrap_or("no reason");
-        let reason: String = reason.chars().filter(|c| !c.is_control()).take(500).collect();
+        let reason = reason
+            .or_else(|| answer["error"].as_str())
+            .unwrap_or("no reason");
+        let reason: String = reason
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(500)
+            .collect();
         let text = format!("the model was not asked, status {status}: {reason}");
         return Err(Failure::new(ErrorCode::Unavailable, text));
     }
@@ -248,9 +254,17 @@ mod tests {
             "https://api.example.org/v1/",
             "https://api.example.org/v1/chat/completions",
         ] {
-            assert_eq!(model(address, "m").unwrap().address, "https://api.example.org/v1");
+            assert_eq!(
+                model(address, "m").unwrap().address,
+                "https://api.example.org/v1"
+            );
         }
-        for wrong in ["http://api.example.org/v1", "https://", "https://a b", "https://a?b"] {
+        for wrong in [
+            "http://api.example.org/v1",
+            "https://",
+            "https://a b",
+            "https://a?b",
+        ] {
             assert!(model(wrong, "m").is_err(), "{wrong}");
         }
         assert!(model("https://api.example.org/v1", " ").is_err());
@@ -274,7 +288,10 @@ mod tests {
     #[test]
     fn only_the_answer_is_shown() {
         let answer = |text: &str| json!({ "choices": [{ "message": { "content": text } }] });
-        assert_eq!(read(200, &answer("<think>hm</think>\n yes ")).unwrap(), "yes");
+        assert_eq!(
+            read(200, &answer("<think>hm</think>\n yes ")).unwrap(),
+            "yes"
+        );
         assert!(read(200, &answer(" ")).is_err());
         assert!(read(200, &Value::Null).is_err());
         let refused = json!({ "error": { "message": "wrong key" } });

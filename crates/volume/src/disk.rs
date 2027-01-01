@@ -64,6 +64,19 @@ impl Opened {
     }
 }
 
+impl Volume {
+    /// The content, if the volume is open, to be found at `path` by somebody else
+    /// than its own Cube.
+    #[must_use]
+    pub fn opened(&self, path: &str) -> Option<Opened> {
+        let source = self.mount_point().join(CONTENT);
+        source.is_dir().then(|| Opened {
+            source,
+            path: path.to_owned(),
+        })
+    }
+}
+
 /// Opens all volumes of a Cube. Missing ones are created, and those that are
 /// wanted larger grow. Either all of them are open on return or none.
 ///

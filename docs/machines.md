@@ -101,4 +101,6 @@ possible at the moment.
 - Windows was not tested.
 - Only servers with an x86-64 processor.
 - A running machine cannot move to another server.
-- Pausing, and pictures of its state to return to. A [backup](backup.md) stops it for a moment.
+- Pausing, and pictures of its state to return to.
+- A [backup](backup.md) copies its disk while it runs. When it is restored, the machine
+  starts as after a power cut. Systems and databases of today can handle that.

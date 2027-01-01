@@ -258,7 +258,7 @@ Change, after a preview and your confirmation:
                                   use another personal key for your own account,
                                   role accounts
   qf account remove <name>        no longer let them, role accounts
-  qf assistant ask "<question>" [--cube <cube>] [--output]
+  qf assistant ask <question> [--cube <cube>] [--output]
                                   let a language model explain something. With
                                   --output, it may read what the Cube has written
   qf assistant answer             show its latest answer

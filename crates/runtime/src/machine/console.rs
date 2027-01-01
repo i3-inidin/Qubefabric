@@ -103,7 +103,10 @@ pub fn screen(cube: &Cube) -> Result<Vec<u8>, Failure> {
 pub fn press(cube: &Cube, acts: &[u8]) -> Result<(), Failure> {
     let acts: Vec<Act> = serde_json::from_slice(acts).or_fail(ErrorCode::Invalid, "input")?;
     if acts.len() > MOST {
-        return Err(Failure::new(ErrorCode::Invalid, "this is too much at a time"));
+        return Err(Failure::new(
+            ErrorCode::Invalid,
+            "this is too much at a time",
+        ));
     }
     let mut way = Way::open(cube)?;
     for act in &acts {
@@ -162,7 +165,10 @@ impl Way {
     /// Gives an order and waits until it is done.
     fn say(&mut self, order: &str, arguments: &Value) -> Result<(), Failure> {
         let line = json!({ "execute": order, "arguments": arguments });
-        let sent = self.stream.get_mut().write_all(format!("{line}\n").as_bytes());
+        let sent = self
+            .stream
+            .get_mut()
+            .write_all(format!("{line}\n").as_bytes());
         sent.or_fail(ErrorCode::Unavailable, WHAT)?;
         loop {
             let answer = self.hear()?;
@@ -184,7 +190,9 @@ impl Way {
             return Err(Failure::new(ErrorCode::Unavailable, WHAT));
         }
         let mut line = Vec::new();
-        let read = (&mut self.stream).take(LONGEST).read_until(b'\n', &mut line);
+        let read = (&mut self.stream)
+            .take(LONGEST)
+            .read_until(b'\n', &mut line);
         read.or_fail(ErrorCode::Unavailable, WHAT)?;
         serde_json::from_slice(&line).or_fail(ErrorCode::Unavailable, WHAT)
     }
@@ -209,14 +217,17 @@ mod tests {
     #[test]
     fn what_a_person_does_is_translated() {
         let acts = |text: &str| serde_json::from_str::<Vec<Act>>(text).unwrap();
-        let all = acts(
-            r#"[{"key":"ret","down":true},{"button":"left","down":false},{"x":1,"y":0.5}]"#,
-        );
+        let all =
+            acts(r#"[{"key":"ret","down":true},{"button":"left","down":false},{"x":1,"y":0.5}]"#);
         let events: Vec<Vec<Value>> = all.iter().filter_map(Act::events).collect();
         assert_eq!(events[0][0]["data"]["key"]["data"], "ret");
         assert_eq!(events[1][0]["data"]["button"], "left");
         assert_eq!(events[2][0]["data"]["value"], 32767);
         assert_eq!(events[2][1]["data"]["value"], 16383);
-        assert!(acts(r#"[{"key":"Ret\"","down":true}]"#)[0].events().is_none());
+        assert!(
+            acts(r#"[{"key":"Ret\"","down":true}]"#)[0]
+                .events()
+                .is_none()
+        );
     }
 }

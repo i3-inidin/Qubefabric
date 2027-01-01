@@ -10,9 +10,10 @@ use qf_supply::{Approval, Image, Trust};
 use qf_types::{ErrorCode, Failure, Generation, OrFail};
 use qf_volume::{close_all, open_all};
 
-use crate::bundle;
+use crate::bundle::{self, Data};
 use crate::cleanup::clean_up;
 use crate::cube::{Cube, Lock, STOCK};
+use crate::extension::end_all;
 use crate::given::{Safe, fetch};
 use crate::group::{self, EndpointGroup};
 use crate::label::Label;
@@ -206,6 +207,8 @@ fn run(
     let image = Image::open(stock, &approval)?;
     let signal = stop_signal(image.defaults().stop_signal.as_deref())?;
     let secrets = fetch(manifest, keys)?;
+    let attached = manifest.extends.as_ref();
+    let attached = attached.map(|one| one.attach(cube)).transpose()?;
     // Before anything is noted: waiting for the KMS is not a failed run.
     let volumes = open_all(cube.name(), &manifest.volumes, keys)?;
     let mut record = match reserve(cube, previous, manifest, &approval, signal) {
@@ -219,9 +222,12 @@ fn run(
     wanted::begin(cube, manifest)?;
 
     let first_user = record.first_user;
-    let built = bundle::build(
-        cube, &instance, &image, manifest, &volumes, &secrets, first_user,
-    );
+    let data = Data {
+        volumes: &volumes,
+        attached: attached.as_ref(),
+        secrets: &secrets,
+    };
+    let built = bundle::build(cube, &instance, &image, manifest, &data, first_user);
     let result = built
         .and_then(|user| {
             record.user = Some(user);
@@ -272,6 +278,7 @@ fn clear(cube: &Cube, record: &Record) -> Result<(), Failure> {
             let instance = cube.instance(record.generation);
             runc::delete(cube, &instance)?;
             EndpointGroup::of(&instance).end()?;
+            end_all(cube)?;
             close_all(cube.name())
         }
         Observed::Remains => Err(unclear(cube)),

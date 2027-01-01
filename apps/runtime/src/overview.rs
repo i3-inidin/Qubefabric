@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use crate::care;
 use crate::{
     address, alerts, backup, certificates, egress, external, fetch, forward, guard, kms, library,
-    logs, manner, proof, root, secrets, signer, sites, system, updates, usage,
+    logs, machine, manner, proof, root, secrets, signer, sites, system, updates, usage,
 };
 
 /// Describes everything.
@@ -120,7 +120,7 @@ fn cube(cube: &Cube) -> Value {
     data["wanted"] = cube.is_wanted().into();
     data["former"] = cube.has_former().into();
     data["command"] = has_command(cube).into();
-    data["machine"] = machine::data(cube);
+    (data["machine"], data["extends"]) = machine::data(cube);
     data["care"] = care::about(cube).unwrap_or(Value::Null);
     data["backup"] = json!(backup::scope(cube.name()).ok());
     data

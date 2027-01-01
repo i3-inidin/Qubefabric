@@ -12,11 +12,11 @@ use qf_types::{ErrorCode, Failure, Id};
 use qf_volume::Opened;
 use serde_json::{Value, json};
 
+use crate::extension::{Attached, Numbers};
 use crate::given::{self, Secret};
 use crate::machine::NUMBERS;
 use crate::manifest::Manifest;
 use crate::settings::PLACE;
-use crate::unpack::USERS;
 use crate::user::User;
 
 const DEFAULT_PATH: &str = "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
@@ -55,7 +55,9 @@ pub(crate) struct Plan<'a> {
     pub(crate) secrets_folder: Option<&'a Path>,
     pub(crate) defaults: &'a Defaults,
     pub(crate) user: User,
-    pub(crate) first_user: u32,
+    pub(crate) numbers: Numbers,
+    /// Volumes of the Cube it belongs to, if it is an extension.
+    pub(crate) attached: Option<&'a Attached>,
     /// The device with which the processor helps virtual machines.
     pub(crate) device: Option<&'a Path>,
 }
@@ -75,7 +77,7 @@ pub(crate) fn describe(plan: &Plan<'_>) -> Result<Value, Failure> {
         folder => folder,
     };
     let none: [&str; 0] = [];
-    let users = json!([{ "containerID": 0, "hostID": plan.first_user, "size": USERS }]);
+    let (users, groups) = plan.numbers.lists();
     let label = plan.manifest.label;
     let memory = (plan.manifest.memory_mib + label.own_memory()) * 1024 * 1024;
     Ok(json!({
@@ -104,7 +106,7 @@ pub(crate) fn describe(plan: &Plan<'_>) -> Result<Value, Failure> {
                 { "type": "uts" }, { "type": "mount" }, { "type": "cgroup" }
             ],
             "uidMappings": users,
-            "gidMappings": users,
+            "gidMappings": groups,
             "cgroupsPath": cgroup(plan.instance),
             "resources": {
                 "devices": devices(plan),
@@ -190,6 +192,14 @@ fn mounts(plan: &Plan<'_>) -> Vec<Value> {
             "options": ["bind", "rw", "nosuid", "nodev", "noexec"]
         })
     }));
+    let attached = plan.attached.iter().flat_map(|one| &one.volumes);
+    mounts.extend(attached.map(|(volume, writable)| {
+        let access = if *writable { "rw" } else { "ro" };
+        json!({
+            "destination": volume.path, "type": "bind", "source": volume.source,
+            "options": ["bind", access, "nosuid", "nodev", "noexec"]
+        })
+    }));
     mounts.extend(plan.device.map(|device| {
         json!({
             "destination": "/dev/kvm", "type": "bind", "source": device,
@@ -244,6 +254,7 @@ mod tests {
             health: None,
             schedule: None,
             needs: Vec::new(),
+            extends: None,
             volumes: Vec::new(),
             source: Vec::new(),
         };
@@ -263,7 +274,8 @@ mod tests {
                 user: 101,
                 group: 101,
             },
-            first_user: 1_000_000,
+            numbers: Numbers::new(1_000_000),
+            attached: None,
             device: None,
         })
     }

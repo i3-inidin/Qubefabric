@@ -140,8 +140,18 @@ pub(crate) fn contents(
         let variable = variable.map_or_else(String::new, |variable| format!(" and as {variable}"));
         text = format!("{text}\nSecret    {name}, as the file {PLACE}/{name}{variable}");
     }
-    if !manifest.needs.is_empty() {
-        let needs: Vec<&str> = manifest.needs.iter().map(Id::as_str).collect();
+    if let Some(extends) = &manifest.extends {
+        extends.expect(cube)?;
+        let owner = &extends.cube;
+        text = format!("{text}\nBelongs   to cube {owner}, starts after it and ends with it");
+        for line in extends.describe() {
+            text = format!("{text}\nShared    volume {line}");
+        }
+    }
+    let owner = manifest.extends.as_ref().map(|one| one.cube.as_str());
+    let needs = manifest.needs.iter().map(Id::as_str);
+    let needs: Vec<&str> = needs.filter(|name| Some(*name) != owner).collect();
+    if !needs.is_empty() {
         text = format!(
             "{text}\nNeeds     {}, started before it and stopped after it",
             needs.join(", ")

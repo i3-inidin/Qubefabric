@@ -115,6 +115,20 @@ function healthy({ health }) {
     const word = { starting: "not ready yet", healthy: "works", unhealthy: "does not work" }[health.condition];
     return health.detail ? `${word}: ${health.detail}` : word;
 }
+/** To whom it belongs, if it is an extension, and who belongs to it. */
+function family(cube, all) {
+    const link = (name) => element("a", { href: `#cube/${name}` }, name);
+    const own = all.filter((other) => other.extends?.cube === cube.name);
+    const rows = [
+        ...(cube.extends?.volumes ?? []).map(({ name, path, writable }) => [
+            "belongs to",
+            link(cube.extends?.cube ?? ""),
+            `its volume ${name} is at ${path}, ${writable ? "can be changed" : "read only"}`,
+        ]),
+        ...own.map((other) => ["has the extension", link(other.name), other.state]),
+    ];
+    return rows.length > 0 ? section("Extension", table(["", "Cube", ""], rows, "")) : null;
+}
 function again(cube) {
     if (cube.planned)
         return "starts by itself at its times";
@@ -184,6 +198,7 @@ export function cubePage(name, overview, refresh) {
         use,
         section("Connections", table(["", "Cube", "Port"], links, "No connection is allowed."), element("a", { href: "#connections" }, "Change connections")),
         section("Volumes", table(["Name", "Size", ""], own, "It keeps no data.")),
+        family(cube, cubes) ?? "",
         cube.state === "new" ? "" : scopeOf(cube, refresh),
         careOf(cube, overview, refresh),
         cube.state === "new" ? "" : incident(cube, refresh),

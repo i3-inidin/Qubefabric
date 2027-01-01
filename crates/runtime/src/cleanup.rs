@@ -5,6 +5,7 @@ use qf_types::{ErrorCode, Failure};
 use qf_volume::close_all;
 
 use crate::cube::Cube;
+use crate::extension::end_all;
 use crate::group::{EndpointGroup, is_occupied, kill};
 use crate::refresh::remove_places;
 use crate::{bundle, given, runc};
@@ -22,6 +23,8 @@ pub(crate) fn clean_up(cube: &Cube, instance: &str) -> Result<(), Failure> {
     }
     EndpointGroup::of(instance).end()?;
     remove_places(cube.name())?;
+    // Whoever belongs to it still uses its volumes.
+    end_all(cube)?;
     close_all(cube.name())?;
     given::remove(cube)?;
     bundle::remove(cube)

@@ -203,7 +203,10 @@ fn latest(account: &str) -> Result<String, Failure> {
     };
     let (turns, _) = turns(account)?;
     let Some(turn) = turns.last() else {
-        return Ok(format!("{} can be asked, see: qf assistant ask", model.about()));
+        return Ok(format!(
+            "{} can be asked, see: qf assistant ask",
+            model.about()
+        ));
     };
     let answer = match (&turn.answer, &turn.failure) {
         (Some(answer), _) => answer.as_str(),
@@ -316,8 +319,9 @@ mod tests {
 
     #[test]
     fn it_can_suggest_little() {
-        let (text, order) =
-            split("It is refused.\nPROPOSAL: {\"order\":\"allow\",\"from\":\"a\",\"to\":\"b\",\"port\":\"80\"}");
+        let (text, order) = split(
+            "It is refused.\nPROPOSAL: {\"order\":\"allow\",\"from\":\"a\",\"to\":\"b\",\"port\":\"80\"}",
+        );
         assert_eq!(text, "It is refused.");
         assert!(matches!(order, Some(Order::Allow { .. })));
         let (_, order) = split("`PROPOSAL: {\"order\":\"backUp\"}`");

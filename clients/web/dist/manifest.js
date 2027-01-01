@@ -1,6 +1,7 @@
 // The settings of a Cube: what its manifest says, as a form.
 import { files, health, times } from "./additions.js";
 import { chooser } from "./choice.js";
+import { extension } from "./extension.js";
 import { machineSettings } from "./machine.js";
 import { area, element, field, section } from "./page.js";
 import { fields, read, rows, show } from "./rows.js";
@@ -100,6 +101,7 @@ export function settings(name, before, overview) {
     const secrets = rows("Add a secret", before?.secrets ?? [], (one) => secret(known, one));
     const writable = rows("Add a temporary folder", before?.writable ?? [], folder);
     const volumes = rows("Add a volume", before?.volumes ?? [], volume);
+    const belongs = extension(name, before?.extends, overview);
     const others = server.cubes.map((cube) => cube.name).filter((other) => other !== name);
     const needs = rows("Add a Cube", before?.needs ?? [], (one) => needed(others, one));
     const stored = (secret) => {
@@ -120,6 +122,7 @@ export function settings(name, before, overview) {
             section("Protection", quiet("L2 separates it better from the server. It takes 64 MiB more and is a bit slower."), fields(element("label", {}, element("span", {}, "Label"), label))),
             section("Limits", fields(memory.whole, processor.whole, processes.whole, disk.whole, network.whole)),
             section("Data", quiet("Volumes are encrypted and kept. They need a KMS."), volumes.whole, quiet("Temporary folders are empty after every start."), writable.whole),
+            belongs.whole ?? "",
             others.length
                 ? section("Needs", quiet("Cubes that start before it and stop after it."), needs.whole)
                 : "",
@@ -146,6 +149,7 @@ export function settings(name, before, overview) {
                 ...(output.input.value ? { outputMib: output.input.valueAsNumber } : {}),
                 ...(checked ? { health: checked } : {}),
                 ...time.value(),
+                ...belongs.value(),
             };
         },
     };
