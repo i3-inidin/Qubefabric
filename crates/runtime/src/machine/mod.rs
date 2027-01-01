@@ -215,7 +215,10 @@ impl Machine {
             given(
                 "meta-data",
                 // This is JSON and YAML at once.
-                format!("{{\"instance-id\": \"machine-{}\"}}\n", name.unwrap_or_default()),
+                format!(
+                    "{{\"instance-id\": \"machine-{}\"}}\n",
+                    name.unwrap_or_default()
+                ),
             ),
             given("user-data", data.clone()),
         ]

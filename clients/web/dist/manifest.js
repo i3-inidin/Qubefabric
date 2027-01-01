@@ -120,7 +120,7 @@ export function settings(name, before, overview) {
             given.whole,
             check.whole,
             section("Protection", quiet("L2 separates it better from the server. It takes 64 MiB more and is a bit slower."), fields(element("label", {}, element("span", {}, "Label"), label))),
-            section("Limits", fields(memory.whole, processor.whole, processes.whole, disk.whole, network.whole)),
+            section("Limits", fields(memory.whole, processor.whole, processes.whole, disk.whole, network.whole, output.whole)),
             section("Data", quiet("Volumes are encrypted and kept. They need a KMS."), volumes.whole, quiet("Temporary folders are empty after every start."), writable.whole),
             belongs.whole ?? "",
             others.length

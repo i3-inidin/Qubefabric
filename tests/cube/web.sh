@@ -60,12 +60,12 @@ check "the model got to know the state of the server" grep -q "# This server" "$
 check "but nothing that was kept secret" sh -c "! grep -q 'sword fish\|open-sesame' '$work/service/asked'"
 check "the audit names who has asked it" grep -q "admin  ask-assistant  small at https://localhost:9445/v1" "$work/seen"
 check "but not what" sh -c "! grep -q 'get rid of' '$work/seen'"
-check "it can be asked on the command line" qf assistant ask "Is there a backup" --cube page --output
+check "it can be asked on the command line" qf assistant ask "Is there a backup" --cube postgres --output
 answered() { qf assistant answer >"$work/answered" 2>&1 && grep -q "There is no backup" "$work/answered"; }
 check "and answers there" eventually answered
 check "with what it suggests" grep -q 'order: {"order":"backUp"}' "$work/answered"
-check "it may have read what the Cube has written" grep -q "hello page" "$work/service/asked"
-grep -q "hello page" "$work/service/asked" || grep -o "# Latest output of.\{0,600\}" "$work/service/asked"
+check "it may have read what the Cube has written" grep -q "database system is ready" "$work/service/asked"
+refuses "it is not asked about a Cube that does not exist" 1 qf assistant ask "What is this" --cube page
 check "one's questions can be deleted" qf assistant forget
 qf role activate logs >/dev/null
 check "it is not needed any more" qf assistant off

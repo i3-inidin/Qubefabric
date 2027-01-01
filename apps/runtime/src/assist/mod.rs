@@ -150,7 +150,9 @@ impl Question {
             return invalid(format!("a question has 1 to {LONGEST_QUESTION} characters"));
         }
         if !self.cube.is_empty() {
-            crate::cube(&self.cube)?;
+            if !crate::cube(&self.cube)?.exists() {
+                return invalid(format!("there is no cube {}", self.cube));
+            }
         } else if self.output {
             return invalid("please say whose output it may read".to_owned());
         }

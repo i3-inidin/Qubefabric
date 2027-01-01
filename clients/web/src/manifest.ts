@@ -199,7 +199,7 @@ export function settings(name: string, before: Omit<Manifest, "image"> | undefin
         quiet("L2 separates it better from the server. It takes 64 MiB more and is a bit slower."),
         fields(element("label", {}, element("span", {}, "Label"), label)),
       ),
-      section("Limits", fields(memory.whole, processor.whole, processes.whole, disk.whole, network.whole)),
+      section("Limits", fields(memory.whole, processor.whole, processes.whole, disk.whole, network.whole, output.whole)),
       section(
         "Data",
         quiet("Volumes are encrypted and kept. They need a KMS."),

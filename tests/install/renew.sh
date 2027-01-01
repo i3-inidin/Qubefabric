@@ -49,12 +49,12 @@ grep -q "A change for this test" "$work/check"
 check "the preview names what is new" test "$?" = 0
 check "it is built and used" patiently 360 renewed "^Version   $newer"
 check "nothing newer is left" sh -c "! grep -q '^Newer ' '$work/server'"
-check "both Cubes run" vm "pgrep -f '[n]ginx: master' && pgrep -f '[g]rep title'"
-vm "pgrep -f '[g]rep title'" >/dev/null || vm "qf cube list"
+check "both Cubes run" vm "pgrep -f '[q]f-runtime supervise web' && pgrep -f '[q]f-runtime supervise guest'"
 check "everybody signs in again" vm \
     "echo 'a passphrase for tests' | qf login admin --key /srv/qubefabric/admin.key"
 check "with the role" vm "qf role activate operation"
 check "the return begins" vm "printf 'yes\na passphrase for tests\n' | qf server back"
 check "the version before is used" patiently 60 renewed "^Version   $before"
+vm "qf role activate operation" >/dev/null
 check "the packages are looked at every day" change \
     "qf server daily --qubefabric tell --packages install"

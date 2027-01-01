@@ -85,6 +85,7 @@ export async function outside({ page, step, visit, confirm, pictures, service })
   });
   await step("only somebody who has just proven themselves confirms", async () => {
     await writeFile(join(service, "forgetful"), "");
+    await page.press("Let a group in, or change its roles");
     await page.fill("Name of the group", "watchers");
     await submit("Name of the group");
     await page.press("Activate accounts for 60 minutes");
