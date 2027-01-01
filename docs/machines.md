@@ -23,7 +23,7 @@ is lost at every stop.
 ## A new machine
 
 1. Choose **New Cube**, then **Virtual machine**. Fetch and accept the image with QEMU.
-2. Choose an operating system, a user and your public SSH key.
+2. Choose an operating system, a user, and your public SSH key or a first password.
 3. Press **Look at what will happen**. The machine fetches its disk itself, so you are first
    asked to allow it to reach the address of the system. Then confirm the start.
 4. Its output shows when the disk is ready.
@@ -34,10 +34,29 @@ is lost at every stop.
 `repo.almalinux.org:443`. The machine tries again by itself. Names that a Cube may not reach
 do not exist for it.
 
+**SSH says that the server does not offer password authentication?** The way to the machine
+works, but its system only accepts keys over SSH. Your user and the key are set at the first
+start of a machine, so for one that is there already, change it inside:
+
+1. On the page of the Cube, press **Screen and keyboard** and sign in with your user and the
+   first password. Choose a new one when you are asked.
+2. Add your public key, which is the better way. **Type a text** below the screen saves typing:
+
+   ```
+   mkdir -p -m 700 ~/.ssh; echo 'ssh-ed25519 AAAA…' >>~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys
+   ```
+
+   Or let SSH accept passwords. On Ubuntu and Debian, the service is called `ssh`:
+
+   ```
+   echo 'PasswordAuthentication yes' | sudo tee /etc/ssh/sshd_config.d/00-password.conf; sudo systemctl restart sshd
+   ```
+
 | Setting | Meaning |
 |---|---|
 | Ports for others | These ports of the machine are those of the Cube. Everything else stays closed |
 | First password | For signing in at the screen. It has to be changed at the first time, because everybody who can sign in here can read it |
+| Accept the password over SSH as well | Otherwise SSH only accepts your key. If the port is open to the internet, everybody there can try passwords, so choose a long one |
 | UEFI and a security chip | The machine gets a virtual one of its own. Windows 11 asks for it |
 | Common devices | For systems that do not know the faster ones, such as Windows without further drivers |
 | Address of a disc | For installing a system yourself. Take it out again when the system is installed |

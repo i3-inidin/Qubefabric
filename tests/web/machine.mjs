@@ -62,8 +62,28 @@ await step("the form for another one is complete", async () => {
   await page.sees("The machine fetches this itself from repo.almalinux.org:443.");
   await page.picture(join(pictures, "machine-template.png"));
 });
-await step("before the start, it asks for the way to the disk", async () => {
+await step("it does not begin without a way to sign in", async () => {
   await page.fill("Name", "other");
+  await page.press("Machine");
+  await page.press("Look at what will happen");
+  const stopped = await page.run(() => {
+    const key = [...document.querySelectorAll("textarea")].find((one) => one.validationMessage);
+    return key?.checkVisibility() && key.validationMessage.includes("nobody gets into the machine");
+  });
+  if (!stopped) throw new Error("nobody says that a key or a password is missing");
+});
+await step("its password can count for SSH as well", async () => {
+  await page.fill("First password", "only for this test");
+  await page.press("Manifest");
+  await page.press("Show these settings as a manifest");
+  await page.sees("chpasswd");
+  const allowed = () => page.run(() => document.querySelector("pre.output").innerText.includes("ssh_pwauth"));
+  if (await allowed()) throw new Error("SSH accepts passwords without having been asked");
+  await page.tick("Accept the password over SSH as well");
+  await page.press("Show these settings as a manifest");
+  await page.sees("ssh_pwauth");
+});
+await step("before the start, it asks for the way to the disk", async () => {
   await page.press("Look at what will happen");
   await page.sees("Allow other to reach repo.almalinux.org:443");
   await page.press("Activate internet for 60 minutes");

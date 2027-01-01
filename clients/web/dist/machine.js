@@ -91,7 +91,7 @@ export async function closed(cube, isNew, { machine, writable }) {
     return [...new Set(wanted)].filter((one) => !allowed.some((exit) => covers(exit, one)));
 }
 /** For cloud-init, JSON is as good as YAML. */
-function userData(host, user, key, password) {
+function userData(host, user, key, password, remote) {
     const keys = key.split("\n").map((line) => line.trim()).filter(Boolean);
     const data = {
         hostname: host,
@@ -105,7 +105,11 @@ function userData(host, user, key, password) {
             },
         ],
         ...(password
-            ? { chpasswd: { expire: true, users: [{ name: user, password, type: "text" }] } }
+            ? {
+                chpasswd: { expire: true, users: [{ name: user, password, type: "text" }] },
+                // These systems only accept keys there, unless somebody decides otherwise.
+                ...(remote ? { ssh_pwauth: true } : {}),
+            }
             : {}),
     };
     return `#cloud-config\n${JSON.stringify(data, null, 2)}\n`;
@@ -135,6 +139,18 @@ export function machineSettings(name, before, { server }) {
     const key = area("Your public SSH key", 3, "ssh-ed25519 AAAA…", "One per line");
     key.input.required = false;
     const password = field("First password", {}, "For signing in at its screen. It has to be changed then, because everybody here can read it");
+    const remote = check("Accept the password over SSH as well", "Otherwise SSH only accepts your key. With an open port, everybody on the internet can try passwords");
+    // Otherwise somebody would only notice it in front of the running machine.
+    const entrance = () => {
+        // Only these systems certainly get their user from here.
+        const ours = system.input.value in SYSTEMS;
+        const closed = ours && !key.input.value.trim() && !password.input.value;
+        key.input.setCustomValidity(closed ? "Without a key or a first password, nobody gets into the machine" : "");
+    };
+    for (const { input } of [key, password]) {
+        for (const event of ["input", "change"])
+            input.addEventListener(event, entrance);
+    }
     const source = () => {
         const chosen = system.input.value;
         if (chosen === SAME)
@@ -148,8 +164,9 @@ export function machineSettings(name, before, { server }) {
         from.input.required = choice === DISK;
         media.input.required = choice === DISC;
         const ready = choice !== DISC && choice !== SAME;
-        for (const one of [user, key, password])
+        for (const one of [user, key, password, remote])
             one.whole.hidden = !ready;
+        entrance();
         user.input.required = ready;
         const places = [...targets(source()), ...targets(media.input.value)].join(" and ");
         const words = `The machine fetches this itself from ${places}. Before the start, you are asked to ` +
@@ -169,7 +186,7 @@ export function machineSettings(name, before, { server }) {
             from: source(),
             userData: chosen === DISC
                 ? null
-                : userData(host, user.input.value.trim(), key.input.value, password.input.value),
+                : userData(host, user.input.value.trim(), key.input.value, password.input.value, remote.box.checked),
         };
         const gib = disk.input.valueAsNumber;
         const count = processors.input.valueAsNumber;
@@ -206,7 +223,7 @@ export function machineSettings(name, before, { server }) {
                 "Operating system",
                 [
                     isNew
-                        ? section("Operating system", fields(system.whole, from.whole, media.whole, user.whole, password.whole, key.whole, way))
+                        ? section("Operating system", fields(system.whole, from.whole, media.whole, user.whole, password.whole, key.whole, remote.whole, way))
                         : section("Operating system", element("p", { class: "quiet" }, "It is on its disk already, and not changed from here."), fields(media.whole)),
                 ],
             ],
