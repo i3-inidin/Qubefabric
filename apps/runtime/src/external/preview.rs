@@ -1,6 +1,5 @@
 //! Says what changes about the identity service mean.
 
-use qf_login::AccountRecord;
 use qf_quorum::{State, read};
 use qf_types::{ErrorCode, Failure, OrFail};
 
