@@ -1,0 +1,59 @@
+// Somebody uses the screen of a virtual machine. Called by tests/cube/machine.sh with
+// the address of an invitation and a folder for pictures. The Cube vm is running.
+import { join } from "node:path";
+import { Page } from "./browser.mjs";
+
+const [invitation, pictures] = process.argv.slice(2);
+const page = await Page.start();
+let failed = false;
+
+async function step(name, work) {
+  if (failed) return;
+  try {
+    await work();
+    console.log(`  ok    ${name}`);
+  } catch (error) {
+    failed = true;
+    console.log(`  FAIL  ${name}\n        ${error.message}`);
+    const seen = await page.run(() => document.body.innerText).catch(() => "nothing");
+    console.log(seen.replace(/^/gm, "        | "));
+    await page.picture(join(pictures, "failed.png")).catch(() => {});
+  }
+}
+const visit = (place) => page.run((hash) => void (location.hash = hash), place);
+
+await step("somebody signs in", async () => {
+  await page.go(invitation);
+  await page.press("Create passkey");
+  await page.press("Sign in");
+  await page.sees("New Cube");
+});
+await step("the screen of the machine is there", async () => {
+  await visit("cube/vm");
+  await page.press("Screen and keyboard");
+  await page.sees("You can look at it.", 30_000);
+  const lit = await page.run(() => {
+    const canvas = document.querySelector("canvas");
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    return data.some((value, place) => place % 4 !== 3 && value > 100);
+  });
+  if (!lit) throw new Error("the picture is dark");
+});
+await step("with the role, its keyboard as well", async () => {
+  await page.press("Activate commands for 60 minutes");
+  await page.sees("Click on the screen to use the keyboard.", 30_000);
+  await page.fill("Type a text", "Hello: you?");
+  await page.press("Type it");
+  await new Promise((done) => setTimeout(done, 3000));
+  await page.picture(join(pictures, "machine.png"));
+});
+await step("the form for another one is complete", async () => {
+  await visit("template/machine");
+  await page.sees("Virtual machine");
+  await page.picture(join(pictures, "machine-template.png"));
+});
+await step("the browser reported no problem", async () => {
+  if (page.problems.length > 0) throw new Error(page.problems.join("\n"));
+});
+page.stop();
+process.exitCode = failed ? 1 : 0;

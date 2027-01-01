@@ -17,6 +17,7 @@ import { ingressPage } from "./ingress.js";
 import { overviewPage } from "./overview.js";
 import { button, element, informWith, notice, tell } from "./page.js";
 import { confirmWith, data, type Overview, SignedOut, text } from "./server.js";
+import { screenPage } from "./screen.js";
 import { storagePage } from "./storage.js";
 import { template, templatesPage } from "./templates.js";
 import { updatesPage } from "./updates.js";
@@ -39,7 +40,7 @@ const PAGES: [string, string][] = [
 /** Pages look again by themselves after so many milliseconds. */
 const INTERVAL = 5000;
 /** Except for this one, and while somebody describes a Cube. */
-const CALM = ["audit"];
+const CALM = ["audit", "screen"];
 
 let shown = 0;
 let earlier = "";
@@ -62,7 +63,7 @@ async function leave(): Promise<void> {
 }
 
 function frame(page: string, overview: Overview | null, content: Node[]): void {
-  const here = ["cube", "create", "change", "template", "docker", "adapt"].includes(page) ? "" : page;
+  const here = ["cube", "create", "change", "template", "docker", "adapt", "screen"].includes(page) ? "" : page;
   const links = PAGES.map(([target, label]) =>
     element(
       "a",
@@ -112,6 +113,8 @@ async function content(page: string, detail: string, overview: Overview): Promis
       return overviewPage(overview);
     case "cube":
       return cubePage(detail, overview, refresh);
+    case "screen":
+      return screenPage(detail, overview, refresh);
     case "create":
       if (!detail) return templatesPage(overview, dockerSection(overview), programs(overview));
       return formPage(detail === "own" ? {} : { image: detail }, overview, done, refresh);

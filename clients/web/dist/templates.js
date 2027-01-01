@@ -2,6 +2,7 @@
 // of an image to a running Cube.
 import { short } from "./format.js";
 import { latest } from "./images.js";
+import { MACHINE } from "./machine.js";
 import { give } from "./orders.js";
 import { badge, button, element, field, section } from "./page.js";
 const COMMON = {
@@ -85,6 +86,7 @@ export const TEMPLATES = [
         }),
         notes: () => ["Change the command to let it do something."],
     },
+    MACHINE,
 ];
 /** Finds a template by its key. */
 export function template(key) {

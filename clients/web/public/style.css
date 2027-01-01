@@ -227,6 +227,18 @@ pre {
   overflow-wrap: anywhere;
 }
 
+.screen {
+  display: block;
+  max-width: 100%;
+  background: #000;
+  border-radius: 0.4rem;
+}
+
+.screen:focus {
+  outline: 3px solid var(--accent, currentColor);
+  outline-offset: 2px;
+}
+
 .turn {
   margin-top: 2rem;
 }

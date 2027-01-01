@@ -13,6 +13,7 @@ use qf_volume::Opened;
 use serde_json::{Value, json};
 
 use crate::given::{self, Secret};
+use crate::machine::NUMBERS;
 use crate::manifest::Manifest;
 use crate::settings::PLACE;
 use crate::unpack::USERS;
@@ -55,6 +56,8 @@ pub(crate) struct Plan<'a> {
     pub(crate) defaults: &'a Defaults,
     pub(crate) user: User,
     pub(crate) first_user: u32,
+    /// The device with which the processor helps virtual machines.
+    pub(crate) device: Option<&'a Path>,
 }
 
 /// Builds the runtime configuration (`config.json`).
@@ -104,7 +107,7 @@ pub(crate) fn describe(plan: &Plan<'_>) -> Result<Value, Failure> {
             "gidMappings": users,
             "cgroupsPath": cgroup(plan.instance),
             "resources": {
-                "devices": [{ "allow": false, "access": "rwm" }],
+                "devices": devices(plan),
                 // Memory and swap together: no additional swap space.
                 "memory": { "limit": memory, "swap": memory },
                 "cpu": { "period": 100_000, "quota": plan.manifest.cpu_percent * 1000 },
@@ -115,6 +118,18 @@ pub(crate) fn describe(plan: &Plan<'_>) -> Result<Value, Failure> {
             "readonlyPaths": READ_ONLY
         }
     }))
+}
+
+/// A Cube uses no devices. Only a virtual machine gets the one it needs.
+fn devices(plan: &Plan<'_>) -> Vec<Value> {
+    let mut devices = vec![json!({ "allow": false, "access": "rwm" })];
+    if plan.device.is_some() {
+        let (major, minor) = NUMBERS;
+        devices.push(json!({
+            "allow": true, "type": "c", "major": major, "minor": minor, "access": "rw"
+        }));
+    }
+    devices
 }
 
 /// Variables of the image, replaced and extended by those of the manifest.
@@ -175,6 +190,12 @@ fn mounts(plan: &Plan<'_>) -> Vec<Value> {
             "options": ["bind", "rw", "nosuid", "nodev", "noexec"]
         })
     }));
+    mounts.extend(plan.device.map(|device| {
+        json!({
+            "destination": "/dev/kvm", "type": "bind", "source": device,
+            "options": ["bind", "rw", "nosuid", "noexec"]
+        })
+    }));
     // Last, so that nothing else can cover them.
     let folders = [(PLACE, plan.settings), (given::PLACE, plan.secrets_folder)];
     mounts.extend(folders.into_iter().filter_map(|(place, folder)| {
@@ -206,6 +227,7 @@ mod tests {
             environment: BTreeMap::from([("MODE".to_owned(), "own".to_owned())]),
             secrets: Vec::new(),
             files: Vec::new(),
+            machine: None,
             user: None,
             memory_mib: 64,
             cpu_percent: 50,
@@ -242,6 +264,7 @@ mod tests {
                 group: 101,
             },
             first_user: 1_000_000,
+            device: None,
         })
     }
 

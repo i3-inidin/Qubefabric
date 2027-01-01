@@ -182,6 +182,18 @@ pub enum Command {
     },
     /// Shows the identity service and whom it lets in.
     External,
+    /// The screen of a virtual machine, as a PNG in Base64.
+    Screen {
+        /// Name of the Cube.
+        cube: String,
+    },
+    /// Uses its keyboard and mouse. Needs the role for commands.
+    Press {
+        /// Name of the Cube.
+        cube: String,
+        /// Keys, buttons and places, as JSON.
+        acts: String,
+    },
     /// What this person has asked the assistant, and its answers.
     Assistant {
         /// All of it as data. Otherwise the latest one.

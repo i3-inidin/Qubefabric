@@ -42,7 +42,9 @@ export function actions(cube, stock, refresh) {
         const start = again("startCube", `Start ${cube.name}`);
         return element("div", { class: "buttons" }, cube.state === "new" ? null : button("Start", start), change, button("Delete", remove, "danger"));
     }
-    return element("div", { class: "buttons" }, cube.former
+    return element("div", { class: "buttons" }, cube.machine && cube.state === "running"
+        ? element("a", { href: `#screen/${cube.name}`, class: "button" }, "Screen and keyboard")
+        : null, cube.former
         ? button("Return to the former version", order("revertCube", `Return ${cube.name}`), "plain")
         : null, change, early ?? button("Restart", again("updateCube", `Restart ${cube.name}`), "plain"), button("Stop", order("stopCube", `Stop ${cube.name}`)), button("End by force", order("forceEnd", `End ${cube.name} by force`), "danger"));
 }

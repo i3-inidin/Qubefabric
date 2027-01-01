@@ -48,6 +48,7 @@ export async function outside({ page, step, visit, confirm, pictures, service })
     await page.fill("Secret", "sword fish");
     await page.fill("Certificate of the service", await readFile(join(service, "service.pem"), "utf8"));
     await submit("Address of the service");
+    await page.press("Activate accounts for 60 minutes");
     await confirm("Confirm with passkey", "can vouch for people now");
     await page.sees("No group is let in.");
   });
@@ -63,6 +64,7 @@ export async function outside({ page, step, visit, confirm, pictures, service })
     await page.press("Let one of them in");
     await page.fill("Account", "mia");
     await submit("Account", ["accounts"]);
+    await page.press("Activate accounts for 60 minutes");
     await confirm("Confirm with passkey", "can sign in as mia");
     await page.picture(join(pictures, "identity-service.png"));
   });
@@ -112,6 +114,7 @@ export async function outside({ page, step, visit, confirm, pictures, service })
   await step("the service is not needed any more", async () => {
     await byPasskey();
     await page.press("End this");
+    await page.press("Activate accounts for 60 minutes");
     await page.sees("what it opened for: mia");
     await confirm("Confirm", "no identity service vouches for anybody any more");
   });

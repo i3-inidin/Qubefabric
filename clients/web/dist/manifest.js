@@ -1,6 +1,7 @@
 // The settings of a Cube: what its manifest says, as a form.
 import { files, health, times } from "./additions.js";
 import { chooser } from "./choice.js";
+import { machineSettings } from "./machine.js";
 import { area, element, field, section } from "./page.js";
 import { fields, read, rows, show } from "./rows.js";
 import { secretForm } from "./secrets.js";
@@ -71,7 +72,10 @@ function needed(known, before) {
     return { whole: fields(name.whole), value: () => name.input.value };
 }
 /** The settings as a form. `values` returns them, except for the image. */
-export function settings(name, before, { server }) {
+export function settings(name, before, overview) {
+    if (before?.machine)
+        return machineSettings(name, before, overview);
+    const { server } = overview;
     const number = (label, value, min, hint = "") => field(label, { type: "number", value, min, required: true }, hint);
     const usual = before ?? USUAL;
     const memory = number("Memory in MiB", usual.memoryMib, 16);

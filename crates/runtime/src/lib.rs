@@ -45,6 +45,7 @@ mod keeper;
 mod label;
 mod limits;
 mod log;
+mod machine;
 mod manifest;
 mod network;
 mod notice;
@@ -87,6 +88,7 @@ pub use gateway::{
 pub use given::{Safe, Use};
 pub use health::{Check, Condition, Health};
 pub use label::Label;
+pub use machine::{Machine, has_support, press, screen};
 pub use manifest::Manifest;
 pub use notice::{Sign, signs};
 pub use preview::{preview_start, preview_stop, revision};

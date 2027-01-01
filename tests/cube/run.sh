@@ -3,7 +3,7 @@
 #
 # Usage: run.sh <folder with the built programs> <folder with test images> [<part>]
 # A part is one of: cubes, connections, volumes, internet, updates,
-# additions, care, isolation, alerts, web.
+# additions, care, isolation, alerts, web, machine.
 # Without it, all of them run in a row.
 # Needs root rights and changes the computer. Only for throwaway machines.
 set -u
@@ -82,6 +82,9 @@ fi
 if [ "$part" = alerts ] || [ "$part" = all ]; then
     . "$here/alerts.sh"
     . "$here/guard.sh"
+fi
+if [ "$part" = machine ] || [ "$part" = all ]; then
+    . "$here/machine.sh"
 fi
 if [ "$part" = web ] || [ "$part" = all ]; then
     . "$here/web.sh"

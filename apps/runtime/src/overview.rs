@@ -4,7 +4,7 @@
 //! reached is therefore a question of its own.
 
 use qf_quorum::{State as Confirmed, read};
-use qf_runtime::{Cube, Report, Room, STOCK, State, halted, has_command, status};
+use qf_runtime::{Cube, Report, Room, STOCK, State, halted, has_command, has_support, status};
 use qf_types::{ErrorCode, Failure, now};
 use qf_volume::Volume;
 use serde_json::{Value, json};
@@ -72,6 +72,7 @@ pub fn describe() -> Result<String, Failure> {
         "protected": confirmed.protected,
         "revision": confirmed.revision,
         "halted": halted(),
+        "virtualization": has_support(),
         "host": usage::server(),
         "cubes": cubes,
         "volumes": volumes,
@@ -119,6 +120,7 @@ fn cube(cube: &Cube) -> Value {
     data["wanted"] = cube.is_wanted().into();
     data["former"] = cube.has_former().into();
     data["command"] = has_command(cube).into();
+    data["machine"] = machine::data(cube);
     data["care"] = care::about(cube).unwrap_or(Value::Null);
     data["backup"] = json!(backup::scope(cube.name()).ok());
     data

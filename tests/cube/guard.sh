@@ -45,7 +45,8 @@ check "the kernel becomes strict" qf server harden --ssh-passwords allowed --ker
 check "it is" test "$(cat /proc/sys/kernel/kptr_restrict)" = 2
 check "also after a restart" grep -q "^kernel.kptr_restrict = 2" /etc/sysctl.d/90-qubefabric.conf
 check "a Cube still starts" qf cube start strict --manifest "$work/box.json" --images "$images/box"
-qf cube stop strict >/dev/null
+qf role activate forced-end >/dev/null
+qf cube stop strict --force >/dev/null
 check "the usual settings return" qf server harden --ssh-passwords allowed --kernel usual
 check "they are as before" test "$(cat /proc/sys/kernel/kptr_restrict)" = "$before"
 # shellcheck disable=SC2086

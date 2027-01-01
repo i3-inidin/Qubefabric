@@ -140,6 +140,7 @@ export interface Overview {
     protected: boolean;
     revision: number;
     halted: string | null;
+    virtualization: boolean;
     host: Host;
     cubes: Cube[];
     volumes: Volume[];
@@ -394,6 +395,7 @@ export interface Cube {
   name: string;
   state: "new" | "starting" | "running" | "ending" | "ended" | "waiting" | "planned" | "unclear";
   wanted: boolean;
+  machine?: object | null;
   /** Whether the version before its latest update is still there. */
   former: boolean;
   detail?: string;

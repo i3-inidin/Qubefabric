@@ -124,7 +124,7 @@ This is the complete picture. The right column shows when a function arrives.
 | Approved software only | An image starts only if you have accepted and signed exactly this content. You see its packages and their known weaknesses first | 🟢 Area 1 |
 | Profiles | One place per Cube for protection, connections, storage, backup and maintenance. Each setting does exactly one thing | Step by step |
 | Groups | Several Cubes act as one service, sharing the load or with one active member | Several servers |
-| Virtual machines | Linux and Windows guests under the same rules as Cubes | Later |
+| [Virtual machines](docs/machines.md) | A complete operating system in a Cube, under the same rules. With screen and keyboard in the browser | 🟡 Area 7 |
 | Graphics cards | Assigns a card to one tenant, for example for an AI model server | Later |
 | Health, times and commands | See whether a Cube really works, let it run at certain times, and run a command in it with a record | 🟡 Area 7 |
 | Coming from Docker, Compose or Kubernetes | Reads existing files and fills in the settings for each service. It names what needs a decision | 🟡 Area 7 |
@@ -164,7 +164,7 @@ This is the complete picture. The right column shows when a function arrives.
 | Accounts and roles | Several people with the rights they need | 🟡 Area 7 |
 | Sign in with an account from elsewhere | Connect Microsoft Entra ID, Keycloak or another service with OpenID Connect. Let single people in, or groups with roles | 🟡 Area 7 |
 | Alerts | A mail or a message when something is wrong, and when that is over | 🟡 Area 7 |
-| Assistant | A language model of your choice explains what is going on, and suggests changes that you decide about. Optional | 🟡 Area 7 |
+| [Assistant](docs/assistant.md) | A language model of your choice explains what is going on, and suggests changes that you decide about. Optional | 🟡 Area 7 |
 | Passkeys and hardware keys | Signing in without a password | 🟡 Area 4 |
 | Updates without cut connections | Waits until a Cube is idle. An administrator can still decide to go ahead | 🟡 Area 6 |
 | Own use or for customers | Run it for yourself, or as a provider with strictly separated tenants | Later |

@@ -1,0 +1,186 @@
+// A Cube whose program is a virtual machine: its settings as a form.
+import { give } from "./orders.js";
+import { area, button, choice, element, field, notice, section } from "./page.js";
+/** Operating systems that are ready to start, and who hands them out. */
+const SYSTEMS = {
+    "Ubuntu 26.04": [
+        "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img",
+        ["cloud-images.ubuntu.com"],
+    ],
+    "Ubuntu 24.04": [
+        "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img",
+        ["cloud-images.ubuntu.com"],
+    ],
+    "Debian 13": [
+        "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2",
+        ["cloud.debian.org", "*.ftp.acc.umu.se"],
+    ],
+    "AlmaLinux 10": [
+        "https://repo.almalinux.org/almalinux/10/cloud/x86_64/images/AlmaLinux-10-GenericCloud-latest.x86_64.qcow2",
+        ["repo.almalinux.org"],
+    ],
+    "Rocky Linux 10": [
+        "https://dl.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-GenericCloud-Base.latest.x86_64.qcow2",
+        ["dl.rockylinux.org"],
+    ],
+};
+const DISK = "a disk from another address";
+const DISC = "nothing yet, I install it from a disc";
+const SAME = "as the manifest file says";
+const FOLDER = "/machine";
+/** QEMU needs memory in addition. */
+const MORE_MEMORY = 384;
+/** The template for a new one. */
+export const MACHINE = {
+    key: "machine",
+    title: "Virtual machine",
+    about: "A complete operating system, such as Linux or Windows. The program is QEMU.",
+    image: "docker.io/tianon/qemu:native",
+    name: "machine",
+    manifest: () => ({
+        version: 1,
+        label: "L1",
+        memoryMib: 2048 + MORE_MEMORY,
+        cpuPercent: 250,
+        processes: 256,
+        stopTimeoutSeconds: 120,
+        restart: true,
+        machine: { processors: 2, memoryMib: 2048, folder: FOLDER, diskGib: 20, ports: ["22"] },
+    }),
+    notes: ({ server }) => [
+        ...(server.virtualization
+            ? []
+            : [
+                "The processor of this server does not help virtual machines. This is common for rented virtual servers. They run nevertheless, but VERY SLOWLY.",
+            ]),
+        ...(server.kms
+            ? []
+            : [
+                "This server is not connected to a KMS, so there are no volumes yet. The disk is kept in memory and LOST AT EVERY STOP. Good for a try with a very small system, not for anything else.",
+            ]),
+    ],
+};
+/** For cloud-init, JSON is as good as YAML. */
+function userData(host, user, key, password) {
+    const keys = key.split("\n").map((line) => line.trim()).filter(Boolean);
+    const data = {
+        hostname: host,
+        users: [
+            {
+                name: user,
+                sudo: "ALL=(ALL) NOPASSWD:ALL",
+                shell: "/bin/bash",
+                lock_passwd: !password,
+                ssh_authorized_keys: keys,
+            },
+        ],
+        ...(password
+            ? { chpasswd: { expire: true, users: [{ name: user, password, type: "text" }] } }
+            : {}),
+    };
+    return `#cloud-config\n${JSON.stringify(data, null, 2)}\n`;
+}
+/** The settings as a form, like those of every other Cube. */
+export function machineSettings(name, before, { server }) {
+    const present = before.machine;
+    const number = (label, value, min, hint = "") => field(label, { type: "number", value, min, required: true }, hint);
+    const processors = number("Processors", present.processors, 1);
+    const memory = number("Memory in MiB", present.memoryMib, 64);
+    const disk = number("Disk in GiB", present.diskGib, 1, "It can grow later, but never gets smaller");
+    const ports = field("Ports for others", { value: (present.ports ?? []).join(", ") }, "For example 22, 80, 53/udp. Who may reach them is decided on the page Connections");
+    const patience = number("Seconds for shutting down", before.stopTimeoutSeconds, 1);
+    const check = (words, hint, checked = false) => {
+        const box = element("input", { type: "checkbox", checked });
+        const text = element("span", {}, words, element("span", { class: "hint" }, hint));
+        return { box, whole: element("label", { class: "check all" }, box, text) };
+    };
+    const uefi = check("UEFI and a security chip", "Windows 11 needs them", present.uefi);
+    const common = check("Common devices", "For Windows, which does not know the faster ones without further drivers", present.commonDevices);
+    const media = field("Address of a disc", { type: "url", value: present.media ?? "", placeholder: "https://example.org/install.iso" }, "It is inserted at every start. The disk goes first if it contains a system");
+    const from = field("Address of a disk", { type: "url", value: present.from ?? "" }, "Its format is qcow2 or raw");
+    // Only the first start needs all of this.
+    const described = Boolean(present.from || present.media || present.userData);
+    const system = choice("Operating system", [...(described ? [SAME] : []), ...Object.keys(SYSTEMS), DISK, DISC].map((one) => [one, one]), described ? SAME : (Object.keys(SYSTEMS)[0] ?? ""));
+    const user = field("Your user there", { value: "admin", required: true }, "May do everything there with sudo");
+    const key = area("Your public SSH key", 3, "ssh-ed25519 AAAA…", "One per line");
+    key.input.required = false;
+    const password = field("First password", {}, "For signing in at its screen. It has to be changed then, because everybody here can read it");
+    const allow = element("div", { class: "all" });
+    const targets = () => {
+        const known = SYSTEMS[system.input.value];
+        if (known)
+            return known[1];
+        const addresses = [system.input.value === DISC ? "" : from.input.value, media.input.value];
+        return addresses.filter((one) => URL.canParse(one)).map((one) => new URL(one).hostname);
+    };
+    const change = () => {
+        const choice = system.input.value;
+        from.whole.hidden = choice !== DISK;
+        from.input.required = choice === DISK;
+        media.input.required = choice === DISC;
+        const ready = choice !== DISC && choice !== SAME;
+        for (const one of [user, key, password])
+            one.whole.hidden = !ready;
+        user.input.required = ready;
+        const buttons = targets().map((target) => {
+            const to = `${target}:443`;
+            const cube = () => document.querySelector("form.calm input")?.value.trim() || name;
+            const order = () => ({ order: "allowInternet", cube: cube(), to });
+            return button(`Allow it to reach ${to}`, () => give(order(), `Allow ${cube()} to reach ${to}`), "plain");
+        });
+        allow.replaceChildren(notice("", element("p", {}, "It fetches this itself, so it has to reach the internet for that. You can end this afterwards on the page Egress."), element("div", { class: "buttons left" }, ...buttons)));
+    };
+    const isNew = name === "";
+    if (isNew) {
+        for (const one of [system, from, media])
+            one.input.addEventListener("change", change);
+        change();
+    }
+    const values = () => {
+        const chosen = system.input.value;
+        const host = document.querySelector("form.calm input")?.value.trim() || "machine";
+        const first = {
+            from: SYSTEMS[chosen]?.[0] ?? (chosen === DISK ? from.input.value.trim() : null),
+            userData: chosen === DISC
+                ? null
+                : userData(host, user.input.value.trim(), key.input.value, password.input.value),
+        };
+        const gib = disk.input.valueAsNumber;
+        const count = processors.input.valueAsNumber;
+        const kept = before.volumes ?? [];
+        const own = { path: present.folder, sizeMib: Math.ceil(gib * 1024 * 1.08) + 256 };
+        const more = server.kms || kept.length > 0 ? 0 : own.sizeMib;
+        const others = kept.filter(({ path }) => path !== own.path);
+        return {
+            ...before,
+            machine: {
+                processors: count,
+                memoryMib: memory.input.valueAsNumber,
+                folder: present.folder,
+                diskGib: gib,
+                ...(isNew && chosen !== SAME ? first : { from: present.from, userData: present.userData }),
+                media: media.input.value.trim() || null,
+                ports: ports.input.value.split(",").map((one) => one.trim()).filter(Boolean),
+                uefi: uefi.box.checked,
+                commonDevices: common.box.checked,
+            },
+            memoryMib: memory.input.valueAsNumber + MORE_MEMORY + more,
+            // QEMU itself needs some time as well.
+            cpuPercent: count * 100 + 50,
+            stopTimeoutSeconds: patience.input.valueAsNumber,
+            ...(more > 0
+                ? { writable: [own], volumes: others }
+                : { writable: [], volumes: [...others, { name: "disk", ...own }] }),
+        };
+    };
+    const fields = (...all) => element("div", { class: "fields" }, ...all);
+    return {
+        parts: [
+            isNew
+                ? section("Operating system", fields(system.whole, from.whole, media.whole, user.whole, password.whole, key.whole, allow))
+                : section("Operating system", element("p", { class: "quiet" }, "It is on its disk already, and not changed from here."), fields(media.whole)),
+            section("Machine", fields(processors.whole, memory.whole, disk.whole, ports.whole, patience.whole, uefi.whole, common.whole)),
+        ],
+        values,
+    };
+}

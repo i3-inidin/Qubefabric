@@ -28,6 +28,7 @@ mod keys;
 mod kms;
 mod library;
 mod logs;
+mod machine;
 mod manner;
 mod overview;
 mod ports;
@@ -401,6 +402,8 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         words if external::knows(words) => say(&external::run(words)?),
         ["assist-work", account] => assist::work(account).map(|()| ExitCode::SUCCESS),
         words if assist::knows(words) => say(&assist::run(words)?),
+        ["machine-screen", name] => say(&machine::screen(name)?),
+        ["machine-press", name] => say(&machine::press(name, &input()?)?),
         ["system-work", ..] => system::work(words).map(|()| ExitCode::SUCCESS),
         words if system::knows(words) => say(&system::run(words)?),
         ["guard-set" | "guard-keep" | "guard-harden", ..] => say(&guard::run(words)?),

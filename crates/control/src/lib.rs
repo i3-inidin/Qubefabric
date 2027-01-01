@@ -20,6 +20,7 @@ mod enter;
 mod execution;
 mod external;
 mod lookup;
+mod machine;
 mod orders;
 mod overview;
 mod previews;

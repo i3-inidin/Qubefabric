@@ -77,10 +77,11 @@ pub(crate) fn contents(
     approval: &Approval,
 ) -> Result<String, Failure> {
     runc::check(manifest.label)?;
-    let program = manifest.command.as_ref().map_or_else(
-        || "as set in the image".to_owned(),
-        |command| format!("{command:?}"),
-    );
+    let program = match (&manifest.machine, &manifest.command) {
+        (Some(machine), _) => format!("a virtual machine with {}", machine.describe()),
+        (None, Some(command)) => format!("{command:?}"),
+        (None, None) => "as set in the image".to_owned(),
+    };
     let mut text = format!(
         "Image     {}\n\
          Signed by {}\n\

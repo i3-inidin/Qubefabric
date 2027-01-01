@@ -10,6 +10,7 @@ use crate::files::{self, Given};
 use crate::given::{self, Use};
 use crate::health::Check;
 use crate::label::Label;
+use crate::machine::Machine;
 use crate::schedule::Schedule;
 
 /// A checked Cube manifest.
@@ -27,6 +28,8 @@ pub struct Manifest {
     pub secrets: Vec<Use>,
     /// Files that the Cube gets in addition to those of the image.
     pub files: Vec<Given>,
+    /// The virtual machine that is its program, if it is one.
+    pub machine: Option<Machine>,
     /// User of the program, if not the one named by the image. A name or number
     /// from the image, optionally with `:group`.
     pub user: Option<String>,
@@ -91,6 +94,8 @@ struct Document {
     #[serde(default)]
     files: Vec<Given>,
     #[serde(default)]
+    machine: Option<Machine>,
+    #[serde(default)]
     user: Option<String>,
     memory_mib: u64,
     cpu_percent: u64,
@@ -139,6 +144,31 @@ impl Document {
         }
         Ok(())
     }
+
+    /// Turns a virtual machine into what every other Cube consists of.
+    fn add_machine(&mut self, label: Label) -> Result<(), String> {
+        let Some(machine) = &self.machine else {
+            return Ok(());
+        };
+        if label != Label::L1 {
+            let text = "a virtual machine has a kernel of its own already, so its label is L1";
+            return Err(text.to_owned());
+        }
+        if self.command.is_some() {
+            return Err("a virtual machine needs no command".to_owned());
+        }
+        if self.processes < 64 {
+            return Err("a virtual machine needs 64 processes or more".to_owned());
+        }
+        let writable = self.writable.iter().map(|folder| folder.path.as_str());
+        let volumes = self.volumes.iter().map(|volume| volume.path.as_str());
+        let folders: Vec<&str> = writable.chain(volumes).collect();
+        machine.check(self.memory_mib, &folders)?;
+        self.command = Some(machine.command());
+        self.files.extend(machine.files());
+        self.writable.push(Machine::place());
+        Ok(())
+    }
 }
 
 impl Manifest {
@@ -149,7 +179,7 @@ impl Manifest {
     /// `Invalid` for wrong content, `Unavailable` for a function that does not
     /// exist yet. A manifest is never accepted in part.
     pub fn parse(data: &[u8]) -> Result<Self, Failure> {
-        let document: Document =
+        let mut document: Document =
             serde_json::from_slice(data).or_fail(ErrorCode::Invalid, "Cube manifest")?;
         if document.version != 1 {
             return Err(invalid("version must be 1"));
@@ -188,6 +218,9 @@ impl Manifest {
             2,
             10_240,
         )?;
+        document
+            .add_machine(label)
+            .map_err(|text| invalid(&text))?;
         let restart = document.starts_again()?;
         document
             .check_additions(restart)
@@ -217,6 +250,7 @@ impl Manifest {
             environment: document.environment,
             secrets: document.secrets,
             files: document.files,
+            machine: document.machine,
             user: document.user,
             memory_mib: document.memory_mib,
             cpu_percent: document.cpu_percent,

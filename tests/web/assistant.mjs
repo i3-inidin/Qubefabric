@@ -52,6 +52,7 @@ export async function assistant({ page, step, visit, confirm, pictures, service 
     await ask("Should I check something", "It suggests: Check images");
     await page.picture(join(pictures, "assistant.png"));
     await page.press("Look at what will happen");
+    await page.press("Activate operation for 60 minutes");
     await confirm("Confirm", "the images are being checked");
   });
 }

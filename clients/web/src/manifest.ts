@@ -2,6 +2,7 @@
 
 import { type Check, type Given, files, health, type Schedule, times } from "./additions.js";
 import { chooser } from "./choice.js";
+import { type Machine, machineSettings } from "./machine.js";
 import { area, element, field, section } from "./page.js";
 import { fields, type Row, read, rows, show } from "./rows.js";
 import { secretForm } from "./secrets.js";
@@ -30,6 +31,7 @@ export interface Manifest {
   outputMib?: number | null;
   health?: Check | null;
   schedule?: Schedule | null;
+  machine?: Machine | null;
 }
 
 interface Folder {
@@ -115,7 +117,9 @@ function needed(known: string[], before?: string): Row<string> {
 }
 
 /** The settings as a form. `values` returns them, except for the image. */
-export function settings(name: string, before: Omit<Manifest, "image"> | undefined, { server }: Overview) {
+export function settings(name: string, before: Omit<Manifest, "image"> | undefined, overview: Overview) {
+  if (before?.machine) return machineSettings(name, before, overview);
+  const { server } = overview;
   const number = (label: string, value: number, min: number, hint = "") =>
     field(label, { type: "number", value, min, required: true }, hint);
   const usual = before ?? USUAL;

@@ -13,7 +13,7 @@ use crate::given::{self, Secret};
 use crate::manifest::Manifest;
 use crate::settings::settings;
 use crate::spec::{self, Plan};
-use crate::{files, network, unpack, user};
+use crate::{files, machine, network, unpack, user};
 
 /// Builds the folder from the verified image. An older one is replaced.
 /// Returns the user number the program will have on the server.
@@ -57,6 +57,11 @@ pub(crate) fn build(
     }
     let settings = settings(cube.name(), first_user + user.group)?;
     let place = given::lay_out(cube, secrets, first_user + user.group)?;
+    let own_user = first_user + user.user;
+    let device = match &manifest.machine {
+        Some(_) => machine::device(cube.name(), own_user)?,
+        None => None,
+    };
     let plan = Plan {
         settings: settings.as_deref(),
         secrets,
@@ -68,6 +73,7 @@ pub(crate) fn build(
         defaults: image.defaults(),
         user,
         first_user,
+        device: device.as_deref(),
     };
     let what = "cannot write Cube configuration";
     let config = serde_json::to_vec_pretty(&spec::describe(&plan)?);
@@ -75,11 +81,12 @@ pub(crate) fn build(
     given::configure(cube, &config)
         .and_then(|file| symlink(file, folder.join("config.json")))
         .or_fail(ErrorCode::Unavailable, what)?;
-    Ok(first_user + user.user)
+    Ok(own_user)
 }
 
 /// Removes the folder of the previous run, if there is one.
 pub(crate) fn remove(cube: &Cube) -> Result<(), Failure> {
+    machine::remove_device(cube.name())?;
     match fs::remove_dir_all(cube.bundle()) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => {
             Err(error).or_fail(ErrorCode::Unavailable, "cannot remove the previous run")

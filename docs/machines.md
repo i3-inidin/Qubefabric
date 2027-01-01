@@ -1,0 +1,104 @@
+# Virtual machines
+
+A Cube can contain a complete operating system, such as Linux or Windows. Its program is
+then [QEMU](https://www.qemu.org/), from an ordinary image. Everything else is as with
+every other Cube: who reaches it, encrypted volumes, limits, backups, moving it.
+
+| | Cube with a program | Cube with a virtual machine |
+|---|---|---|
+| Good for | Nearly everything that exists as an image | Software that needs Windows, a kernel of its own, or an installer |
+| Starts in | Seconds | A minute or two |
+| Needs in addition | Nothing | 384 MiB of memory, and processor time |
+| Who keeps the system up to date | Qubefabric, with a newer image | You, inside of the machine |
+
+## Before you begin
+
+**Help by the processor.** Without it, a machine runs, but very slowly. The server needs
+the device `/dev/kvm`. Rented virtual servers often lack it, rented complete computers
+have it. The web interface says so when you describe a machine.
+
+**A KMS.** It is needed for volumes. Without one, the disk of the machine lies in memory and
+is lost at every stop.
+
+## A new machine
+
+1. Choose **New Cube**, then **Virtual machine**. Fetch and accept the image with QEMU.
+2. Choose an operating system, a user and your public SSH key.
+3. Press **Allow it to reach …**. The machine fetches its disk itself at the first start.
+4. Start it. Its output shows when the disk is ready.
+5. Press **Screen and keyboard**, or allow a connection to port 22.
+
+| Setting | Meaning |
+|---|---|
+| Ports for others | These ports of the machine are those of the Cube. Everything else stays closed |
+| First password | For signing in at the screen. It has to be changed at the first time, because everybody who can sign in here can read it |
+| UEFI and a security chip | The machine gets a virtual one of its own. Windows 11 asks for it |
+| Common devices | For systems that do not know the faster ones, such as Windows without further drivers |
+| Address of a disc | For installing a system yourself. Take it out again when the system is installed |
+
+## Connections
+
+In the machine, other Cubes have their usual names. `curl http://web:8080` works if the
+Cube of the machine may reach `web`. The internet is closed until you allow it, as
+always. The machine itself cannot get around that.
+
+A health check that only looks at a port says too little: QEMU accepts the connection
+before the machine does. Choose a page instead.
+
+## Screen, keyboard and mouse
+
+Everybody who can sign in can look at the screen, as with the output of a Cube. Whoever
+uses the keyboard needs the role `commands`. The audit says who did that, but not what they
+have typed.
+
+Keys count by their place on the keyboard. Choose the matching keyboard in the machine.
+
+## Stopping
+
+A stop presses the power button of the machine, and it shuts down by itself. If it does not do
+that in time, it keeps running, and you decide.
+
+**Run a command** on the page of the Cube runs next to the machine, not in it. Use SSH or the
+screen for that.
+
+## The manifest
+
+```json
+{
+  "version": 1,
+  "image": "sha256:…",
+  "label": "L1",
+  "memoryMib": 2432,
+  "cpuPercent": 250,
+  "processes": 256,
+  "stopTimeoutSeconds": 120,
+  "volumes": [{ "name": "disk", "path": "/machine", "sizeMib": 22400 }],
+  "machine": {
+    "processors": 2,
+    "memoryMib": 2048,
+    "folder": "/machine",
+    "diskGib": 20,
+    "from": "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img",
+    "ports": ["22", "80"],
+    "userData": "#cloud-config\n…"
+  }
+}
+```
+
+`media` is the address of a disc, `uefi` and `commonDevices` are `true` or `false`.
+`userData` is for cloud-init. Every image with `qemu-system-x86_64`, `qemu-img` and a shell will
+do, for `uefi` also with `swtpm` and OVMF. The template uses `docker.io/tianon/qemu`.
+
+## Protection
+
+The machine has a kernel of its own, and QEMU around it is locked into a Cube without any rights. It
+gets one thing that no other Cube gets: the device for the virtualization of the
+processor, for its own user only. That is why `label` is `L1`. Another boundary around it is not
+possible at the moment.
+
+## Not yet
+
+- Windows was not tested.
+- Only servers with an x86-64 processor.
+- A running machine cannot move to another server.
+- Pausing, and pictures of its state to return to. A [backup](backup.md) stops it for a moment.

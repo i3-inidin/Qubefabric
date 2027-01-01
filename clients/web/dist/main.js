@@ -16,6 +16,7 @@ import { ingressPage } from "./ingress.js";
 import { overviewPage } from "./overview.js";
 import { button, element, informWith, notice, tell } from "./page.js";
 import { confirmWith, data, SignedOut, text } from "./server.js";
+import { screenPage } from "./screen.js";
 import { storagePage } from "./storage.js";
 import { template, templatesPage } from "./templates.js";
 import { updatesPage } from "./updates.js";
@@ -37,7 +38,7 @@ const PAGES = [
 /** Pages look again by themselves after so many milliseconds. */
 const INTERVAL = 5000;
 /** Except for this one, and while somebody describes a Cube. */
-const CALM = ["audit"];
+const CALM = ["audit", "screen"];
 let shown = 0;
 let earlier = "";
 /** Somebody has chosen something on this page. */
@@ -55,7 +56,7 @@ async function leave() {
     enter();
 }
 function frame(page, overview, content) {
-    const here = ["cube", "create", "change", "template", "docker", "adapt"].includes(page) ? "" : page;
+    const here = ["cube", "create", "change", "template", "docker", "adapt", "screen"].includes(page) ? "" : page;
     const links = PAGES.map(([target, label]) => element("a", { href: `#${target}`, ...(target === here ? { "aria-current": "page" } : {}) }, label));
     touched = false;
     const parts = [
@@ -89,6 +90,8 @@ async function content(page, detail, overview) {
             return overviewPage(overview);
         case "cube":
             return cubePage(detail, overview, refresh);
+        case "screen":
+            return screenPage(detail, overview, refresh);
         case "create":
             if (!detail)
                 return templatesPage(overview, dockerSection(overview), programs(overview));

@@ -36,6 +36,8 @@ pub(crate) struct State {
     pub(crate) previews: Previews,
     /// Targets of orders that are being carried out.
     pub(crate) busy: HashSet<String>,
+    /// Who has used which virtual machine: session and Cube.
+    pub(crate) machines: HashSet<(String, String)>,
 }
 
 /// The person behind a request.
@@ -178,6 +180,8 @@ impl<E: Executor, J: Journal> Control<E, J> {
             Command::Internet => self.look(&["internet"]),
             Command::ConnectionLog { cube } => self.look(&["connection-log", name(&cube)?]),
             Command::External => self.look(&["external"]),
+            Command::Screen { cube } => self.look(&["machine-screen", name(&cube)?]),
+            Command::Press { cube, acts } => self.press(caller, &cube, &acts),
             command @ (Command::Assistant { .. }
             | Command::Ask { .. }
             | Command::CancelAnswer

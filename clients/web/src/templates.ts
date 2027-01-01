@@ -3,6 +3,7 @@
 
 import { short } from "./format.js";
 import { latest } from "./images.js";
+import { MACHINE } from "./machine.js";
 import type { Manifest } from "./manifest.js";
 import { give } from "./orders.js";
 import { badge, button, element, field, section } from "./page.js";
@@ -109,6 +110,7 @@ export const TEMPLATES: Template[] = [
     }),
     notes: () => ["Change the command to let it do something."],
   },
+  MACHINE,
 ];
 
 /** Finds a template by its key. */
