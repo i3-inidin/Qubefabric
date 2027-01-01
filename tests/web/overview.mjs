@@ -64,11 +64,19 @@ export async function everywhere({ page, visit }) {
   }
 }
 
+/** What the orders of a page depend on, as the page itself sees it. */
+const substance = (page) =>
+  page.run(async () => {
+    const [{ substance }, { data }] = await Promise.all([import("/renew.js"), import("/server.js")]);
+    return substance(await data({ ask: "overview" }));
+  });
+
 /** A page that looks again by itself must not be built anew, or it flickers. */
 export async function stays({ page, visit }) {
   for (const place of ["", "cube/web", "cube/web/usage", "storage/folder", "ingress/websites"]) {
     await visit(place);
     await new Promise((done) => setTimeout(done, 1000));
+    const before = await substance(page);
     await page.run(() => {
       // Every request begins with opening a channel.
       window.before ??= window.fetch;
@@ -86,7 +94,12 @@ export async function stays({ page, visit }) {
     const gone = await page.run(() =>
       window.parts.filter((one) => !one.isConnected).map((one) => one.outerHTML.slice(0, 200)),
     );
-    if (gone.length) throw new Error(`${place || "the first page"} was built anew: ${gone.join("\n")}`);
+    if (gone.length) {
+      const now = await substance(page);
+      const at = Math.max(0, [...now].findIndex((letter, index) => letter !== before[index]) - 60);
+      const change = `${before.slice(at, at + 160)}\n  became\n${now.slice(at, at + 160)}`;
+      throw new Error(`${place || "the first page"} was built anew:\n${change}\n${gone.join("\n")}`);
+    }
   }
   // What is measured is renewed all the same.
   await visit("");
