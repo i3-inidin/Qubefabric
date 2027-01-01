@@ -9,7 +9,6 @@ use qf_crypto::{BrowserKey, Purpose};
 use qf_login::{Account, Factor, SessionKey, nonce};
 use qf_protocol::{ExternalOrder, Reply, Voucher, passkey_content};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
-use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::control::{Caller, Control};
@@ -17,14 +16,6 @@ use crate::orders::{Checked, Executor, Outcome, name};
 use crate::settings::known;
 
 const SERVICE: &str = "identity service";
-
-/// Who has signed in there, as the helper says.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Found {
-    account: String,
-    subject: String,
-}
 
 impl<E: Executor, J: Journal> Control<E, J> {
     /// What a browser needs to send somebody there, or null.
@@ -74,11 +65,13 @@ impl<E: Executor, J: Journal> Control<E, J> {
             // about others.
             return refused(&answer.text);
         }
-        let found: Found =
+        // Who it was, as the helper says.
+        let found: Value =
             serde_json::from_str(&answer.text).or_fail(ErrorCode::UnknownOutcome, SERVICE)?;
-        let account = Id::parse(&found.account).or_fail(ErrorCode::UnknownOutcome, SERVICE)?;
+        let text = |name: &str| found[name].as_str().unwrap_or_default();
+        let account = Id::parse(text("account")).or_fail(ErrorCode::UnknownOutcome, SERVICE)?;
         let account = self.accounts.find(&account)?;
-        let factor = Factor::External(found.subject);
+        let factor = Factor::External(text("subject").to_owned());
         let Some(service) = self.accounts.service()?.filter(|_| account.has(&factor)) else {
             return refused("sign-in refused");
         };

@@ -189,7 +189,7 @@ fn accounts(confirmed: &Confirmed) -> Vec<Value> {
     let accounts = confirmed.accounts.iter();
     accounts
         .map(|account| {
-            let service = confirmed.service.as_ref();
+            let service = confirmed.service.as_deref();
             let roles = match (account.groups(), service) {
                 (Some(groups), Some(service)) => service.roles(groups),
                 _ => account.roles.clone(),

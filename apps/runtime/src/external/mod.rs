@@ -82,7 +82,7 @@ fn invalid<T>(text: impl Into<String>) -> Result<T, Failure> {
 
 fn service(state: &State) -> Result<&Service, Failure> {
     let missing = || Failure::new(ErrorCode::Invalid, "there is no identity service");
-    state.service.as_ref().ok_or_else(missing)
+    state.service.as_deref().ok_or_else(missing)
 }
 
 impl Secret {

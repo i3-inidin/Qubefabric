@@ -21,7 +21,7 @@ impl State {
     /// Changes who gets in through an identity service.
     pub(crate) fn change_people(&mut self, change: Change) -> Result<(), Failure> {
         match change {
-            Change::SetService(service) => self.set_service(service.map(|service| *service)),
+            Change::SetService(service) => self.set_service(service),
             Change::SetGroup(group) => self.set_group(group),
             Change::RemoveGroup(name) => self.remove_group(&name),
             Change::LetIn(account) => self.let_in(account),
@@ -31,7 +31,7 @@ impl State {
         }
     }
 
-    fn set_service(&mut self, service: Option<Service>) -> Result<(), Failure> {
+    fn set_service(&mut self, service: Option<Box<Service>>) -> Result<(), Failure> {
         let issuer = service.as_ref().map(|service| service.issuer.clone());
         // What another service has said says nothing about this one. Somebody else could
         // have the same name there.
@@ -52,7 +52,7 @@ impl State {
 
     fn service(&mut self) -> Result<&mut Service, Failure> {
         let missing = || Failure::new(ErrorCode::Invalid, "there is no identity service");
-        self.service.as_mut().ok_or_else(missing)
+        self.service.as_deref_mut().ok_or_else(missing)
     }
 
     fn set_group(&mut self, group: Group) -> Result<(), Failure> {
@@ -212,7 +212,7 @@ mod tests {
         assert!(state.after(group("kings", &["accounts"])).is_err());
         let kim = |groups| Change::SeeMember(person("kim", "1", Some(groups)));
         let state = state.after(kim(&["operators"])).unwrap();
-        let account = Account::from_record(&state.accounts[1], state.service.as_ref()).unwrap();
+        let account = Account::from_record(&state.accounts[1], state.service.as_deref()).unwrap();
         assert_eq!(account.roles, ["operation"]);
         // Nothing about them can be changed here.
         assert!(
@@ -222,7 +222,7 @@ mod tests {
         );
         assert!(state.after(Change::Unlink("kim".to_owned())).is_err());
         let moved = state.after(kim(&["watchers"])).unwrap();
-        let account = Account::from_record(&moved.accounts[1], moved.service.as_ref()).unwrap();
+        let account = Account::from_record(&moved.accounts[1], moved.service.as_deref()).unwrap();
         assert!(account.roles.is_empty());
         assert_eq!(names(&moved.after(kim(&[])).unwrap()), ["admin"]);
         let closed = state.after(Change::RemoveGroup("operators".to_owned()));

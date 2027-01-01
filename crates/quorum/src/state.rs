@@ -40,7 +40,7 @@ pub struct State {
     pub address: Option<String>,
     /// The identity service that may vouch for people.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub service: Option<Service>,
+    pub service: Option<Box<Service>>,
 }
 
 /// A change of the state. Nothing else can be changed.
