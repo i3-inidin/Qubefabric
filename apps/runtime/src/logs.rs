@@ -87,9 +87,8 @@ pub fn revision() -> Result<String, Failure> {
 pub fn preview(to: &str) -> Result<String, Failure> {
     let folder = root::inside(to)?;
     let (from, target) = (location()?, target(&folder)?);
-    let used = size(&from)?;
     let present = root::present(&folder)?;
-    has_room(present, used)?;
+    has_room(present, size(&from)?)?;
     let there = present.metadata();
     let there = there.or_fail(ErrorCode::Invalid, "cannot look at the folder")?;
     let same = from.metadata().is_ok_and(|here| here.dev() == there.dev());
@@ -98,8 +97,9 @@ pub fn preview(to: &str) -> Result<String, Failure> {
     } else {
         ""
     };
+    // Their size is left out: it grows, and the confirmed text has to stay the same.
     Ok(format!(
-        "Move      the logs of this server, {} KiB\n\
+        "Move      the logs of this server\n\
          From      {}\n\
          To        {}{}\n\
          Effect    everything is copied and compared first. Then new entries go there\n\
@@ -107,7 +107,6 @@ pub fn preview(to: &str) -> Result<String, Failure> {
          Otherwise if anything fails, the logs stay where they are\n\
          Yours     this disk must be there whenever the server starts. Without it no\n\
          \u{20}         Cube runs{note}",
-        used.div_ceil(1024),
         from.display(),
         target.display(),
         root::note_new(&folder)

@@ -140,7 +140,8 @@ pub fn preview(to: &str) -> Result<String, Failure> {
         let text = "this is the folder for backups and logs already";
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
-    let (free, total) = space(present(&path)?)?;
+    // What is free changes all the time. The confirmed text has to stay the same.
+    let (_, total) = space(present(&path)?)?;
     let warning = if is_on_own_disk(&path) {
         "\nWARNING   this is the disk of the server itself. If it fails, backups on it are\n\
          \u{20}         lost as well"
@@ -150,7 +151,7 @@ pub fn preview(to: &str) -> Result<String, Failure> {
     Ok(format!(
         "Use       {} for backups and logs{}\n\
          Before    {}\n\
-         Room      {} MiB of {} MiB are free\n\
+         Disk      {} MiB in all\n\
          Effect    backups and logs get folders of their own in it. Only names are needed\n\
          \u{20}         for that from now on\n\
          Not       what is elsewhere already. It stays there and is used until somebody\n\
@@ -158,7 +159,6 @@ pub fn preview(to: &str) -> Result<String, Failure> {
         path.display(),
         note_new(&path),
         before.display(),
-        free / MIB,
         total / MIB
     ))
 }
