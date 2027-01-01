@@ -52,7 +52,7 @@ impl Target {
     pub(super) fn parse(name: &str, data: &[u8]) -> Result<(String, Self), Failure> {
         let mut target: Self = serde_json::from_slice(data).or_fail(ErrorCode::Invalid, WHAT)?;
         let name = if name.is_empty() { FIRST } else { name };
-        Id::parse(name)?;
+        Id::parse(name).or_fail(ErrorCode::Invalid, "the name of a receiver")?;
         let mut others = all()?;
         let present = others.remove(name);
         if let (true, Some(present)) = (target.address.is_empty(), present) {
