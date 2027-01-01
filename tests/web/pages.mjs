@@ -347,9 +347,15 @@ await step("somebody is told when something is wrong", async () => {
   await page.press("Look at what will happen");
   await confirm("Confirm", "problems are told to");
   await page.sees("none was needed yet");
+  await page.press("Choose the limits");
+  await page.fill("Memory of a Cube in percent", "90");
+  await page.press("Look at the limits");
+  await page.sees("compared with what each may use: from 90 %");
+  await confirm("Confirm", "count from these limits on");
   await page.picture(join(pictures, "alerts.png"));
-  await page.press("No more alerts");
-  await confirm("Confirm", "nobody outside is told any more");
+  await page.press("Do not tell main any more");
+  await confirm("Confirm", "is not told any more");
+  await page.sees("Nobody yet.");
   await visit("cube/page");
 });
 await step("it is deleted", async () => {

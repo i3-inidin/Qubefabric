@@ -163,6 +163,7 @@ mod tests {
             account: String::new(),
             password: String::new(),
             certificate: String::new(),
+            ..Target::default()
         };
         let letter = letter(&target, "one", "PROBLEM: ünusual\nPROBLEM: more");
         assert!(letter.contains("\r\nSubject: [one] PROBLEM: nusual\r\n"));

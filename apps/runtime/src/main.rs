@@ -129,7 +129,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
         ["site-add" | "site-certificate" | "site-remove", ..] => server(),
         ["address-set", _] | ["address-clear"] => server(),
         ["site-authority", _] => certificates::revision(),
-        ["alerts-set" | "alerts-off" | "alerts-test"] => alerts::revision(),
+        ["alerts-set" | "alerts-off" | "alerts-test" | "alerts-rules", ..] => alerts::revision(),
         [
             "account-add" | "account-roles" | "account-key" | "account-remove" | "passkey-invite"
             | "passkey-remove",
@@ -206,8 +206,8 @@ fn check(words: &[&str]) -> Result<String, Failure> {
             address::preview_set(&name, &Proof::parse(&input()?, &name)?)
         }
         ["address-clear"] => address::preview_clear(),
-        ["alerts-set"] => alerts::check(words, &input()?),
-        ["alerts-off" | "alerts-test"] => alerts::check(words, &[]),
+        ["alerts-set", _] => alerts::check(words, &input()?),
+        ["alerts-off" | "alerts-test" | "alerts-rules", ..] => alerts::check(words, &[]),
         ["account-add", name] => accounts::preview_add(name, &input()?),
         ["account-roles", name] => accounts::preview_roles(name, &input()?),
         ["account-key", name] => accounts::preview_key(name, &input()?),
@@ -339,8 +339,10 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
             say(&address::set(&name, &Proof::parse(&input()?, &name)?)?)
         }
         ["address-clear"] => say(&address::clear()?),
-        ["alerts-set"] => say(&alerts::run(words, &input()?)?),
-        ["alerts" | "alerts-off" | "alerts-test"] => say(&alerts::run(words, &[])?),
+        ["alerts-set", _] => say(&alerts::run(words, &input()?)?),
+        ["alerts" | "alerts-off" | "alerts-test" | "alerts-rules", ..] => {
+            say(&alerts::run(words, &[])?)
+        }
         ["sites-anew"] => sites::prepare(&Id::ingress()).map(|()| ExitCode::SUCCESS),
         ["internet"] => say(&internet::list()?),
         ["kms-set"] => say(&kms::set(&kms::parse(&input()?)?)?),

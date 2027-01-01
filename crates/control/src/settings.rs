@@ -123,12 +123,14 @@ impl<'a> Checked<'a> {
                 Ok(Self::plain(Action::ClearAddress, "web interface", words))
             }
             Order::SetAlerts {
+                name,
                 address,
                 from,
                 to,
                 account,
                 password,
                 certificate,
+                topics,
             } => {
                 let fields = json!({
                     "address": address,
@@ -137,17 +139,19 @@ impl<'a> Checked<'a> {
                     "account": account,
                     "password": password,
                     "certificate": certificate,
+                    "topics": topics,
                 });
-                let mut order = Self::plain(Action::SetAlerts, "alerts", vec!["alerts-set"]);
+                let words = vec!["alerts-set", name];
+                let mut order = Self::plain(Action::SetAlerts, "alerts", words);
                 order.input = fields.to_string().into_bytes().into();
                 Ok(order)
             }
-            Order::ClearAlerts => {
-                let words = vec!["alerts-off"];
+            Order::ClearAlerts { name } => {
+                let words = vec!["alerts-off", name];
                 Ok(Self::plain(Action::SetAlerts, "alerts", words))
             }
-            Order::TestAlerts => {
-                let words = vec!["alerts-test"];
+            Order::TestAlerts { name } => {
+                let words = vec!["alerts-test", name];
                 Ok(Self::plain(Action::TestAlerts, "alerts", words))
             }
             Order::SetBackup {

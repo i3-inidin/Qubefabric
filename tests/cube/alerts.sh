@@ -13,6 +13,7 @@ soon() { # soon <command...>: gives it two minutes, because short problems are n
     for _ in $(seq 12); do eventually "$@" && return 0; done
     return 1
 }
+long() { soon "$@" || soon "$@" || soon "$@"; } # the average needs some minutes
 hook=https://127.0.0.1:9443/secret-part
 mail_to() { # mail_to <password>
     printf '%s\nyes\n%s\n' "$1" "$passphrase" | person alert set smtps://127.0.0.1:9465 \
@@ -51,6 +52,24 @@ check "another password is given" mail_to wrong
 refuses "it does not arrive" 1 qf alert test
 check "nothing of a message is left" sh -c "! ls -d /run/qubefabric-prototype/alert-*"
 check "the password is in no log" sh -c "! grep -rq swordfish '$audit'"
+echo "Several receivers, and own limits"
+mail_to swordfish >/dev/null
+check "a second one is chosen" qf alert set "$hook" --certificate "$work/receiver.pem" --name team --topics server
+refuses "then a name is needed" 1 qf alert test
+check "both are named" grep -q "main, team" "$work/answer"
+refuses "unknown topics are refused" 1 qf alert topics weather --name team
+check "other topics are chosen without the address" qf alert topics backup,server --name team
+check "the preview names them" grep -q "^About     backup, server" "$work/check"
+refuses "a limit has to make sense" 1 qf alert rules --disk 200
+check "the disk is always too full for this" qf alert rules --disk 1 --memory 1 --again off
+rules_listed() { qf alert list 2>&1 | grep -q "^Disk      of the server: from 1 %"; }
+check "the limits are listed" rules_listed
+check "the team hears of the disk" soon told web "PROBLEM: The disk of the server is"
+check "and of the memory" long told web "of the memory of the server are in use"
+check "and so do the others" soon told mail "PROBLEM: The disk of the server is"
+check "the usual limits are back" qf alert rules
+check "that is over" soon told web "SOLVED: The disk of the server is"
+check "one of them is not told any more" qf alert off team
 check "nobody is told any more" qf alert off
 qf cube remove weak >/dev/null 2>&1
 kill "$receiver"

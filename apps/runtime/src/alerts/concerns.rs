@@ -8,12 +8,11 @@ use qf_runtime::{
 };
 use qf_types::now;
 
+use super::rules::Rules;
 use crate::{backup, care, logs, sites, system, usage};
 
 /// A Cube that runs for so many seconds has started well.
 const STEADY: u64 = 30;
-/// Part of the disk that is used, in percent.
-const FULL: u64 = 90;
 
 /// What was seen before.
 #[derive(Default)]
@@ -23,7 +22,7 @@ pub(super) struct Watch {
 
 impl Watch {
     /// What is wrong right now, with a name for each.
-    pub(super) fn look(&mut self) -> BTreeMap<String, String> {
+    pub(super) fn look(&mut self, rules: &Rules) -> BTreeMap<String, String> {
         let mut all = BTreeMap::new();
         if let Some(reason) = halted() {
             all.insert("halted".to_owned(), format!("No Cube runs: {reason}"));
@@ -31,6 +30,9 @@ impl Watch {
             for cube in Cube::all().unwrap_or_default() {
                 if let Some(text) = cube_down(&cube) {
                     all.insert(format!("cube {}", cube.name()), text);
+                }
+                if let Some(text) = cube_full(&cube, rules.cube_memory) {
+                    all.insert(format!("use {}", cube.name()), text);
                 }
             }
         }
@@ -44,11 +46,23 @@ impl Watch {
                 all.insert("logs".to_owned(), format!("The logs: {failure}"));
             }
         }
+        let over = |used: u64, limit: u64| limit > 0 && used >= limit;
         if let Some((used, free)) = usage::disk()
-            && used >= FULL
+            && over(used, rules.disk)
         {
             let text = format!("The disk of the server is {used} % full, {free} MiB are free");
             all.insert("disk".to_owned(), text);
+        }
+        if let Some((processor, memory)) = usage::average(None) {
+            if over(processor, rules.processor) {
+                let text = format!("The processors of the server are busy by {processor} %");
+                all.insert("processor".to_owned(), text);
+            }
+            let used = usage::part_of_memory(memory);
+            if over(used, rules.memory) {
+                let text = format!("{used} % of the memory of the server are in use");
+                all.insert("memory".to_owned(), text);
+            }
         }
         if let Ok(Some(text)) = backup::warning() {
             all.insert("backup".to_owned(), format!("Backups: {text}"));
@@ -70,6 +84,19 @@ impl Watch {
         }
         all
     }
+}
+
+/// How much of its memory a Cube uses, if that reaches the limit.
+fn cube_full(cube: &Cube, limit: u64) -> Option<String> {
+    if limit == 0 {
+        return None;
+    }
+    let (_, used) = usage::average(Some(cube.name()))?;
+    let most = status(cube).ok()?.memory_limit_mib;
+    let part = used.saturating_mul(100) / most.max(1);
+    let name = cube.name();
+    (part >= limit)
+        .then(|| format!("Cube {name} uses {part} % of its memory, {used} of {most} MiB"))
 }
 
 /// Why a Cube is not running although it is supposed to, or that it is cut off.

@@ -216,10 +216,27 @@ export interface Egress {
 
 /** Who is told when something is wrong. */
 export interface Alerts {
-  target: { about: string; mail: boolean } | null;
-  sent: number | null;
-  /** Why the latest message could not be sent. */
-  failure: string | null;
+  receivers: {
+    name: string;
+    about: string;
+    mail: boolean;
+    /** What it wants to know, none for everything. */
+    topics: string[];
+    sent: number | null;
+    /** Why the latest message could not be sent. */
+    failure: string | null;
+  }[];
+  /** Limits in percent, 0 for none. */
+  rules: {
+    disk: number;
+    memory: number;
+    processor: number;
+    cubeMemory: number;
+    /** Minutes until somebody is told. */
+    after: number;
+    /** Hours until they are told again, 0 for never. */
+    again: number;
+  };
 }
 
 /** When backups are made, and how the latest one went. */

@@ -23,6 +23,10 @@ const LOOKS: u32 = 6;
 const KEPT: usize = 24 * 60;
 /// Older numbers are not shown as present ones. In seconds.
 const PRESENT: u64 = 60;
+/// For an average. In seconds.
+const RECENT: u64 = 5 * 60;
+/// So many points say more than a short peak.
+const ENOUGH: u64 = 3;
 const SERVER: &str = "server";
 const MIB: u64 = 1024 * 1024;
 
@@ -167,8 +171,30 @@ pub fn present() -> impl Fn(&Id) -> Option<Now> {
 
 /// The course of the last day, of a Cube or of the server.
 pub fn course(cube: Option<&Id>) -> Value {
-    let name = cube.map_or_else(|| SERVER.to_owned(), |cube| format!("cube.{cube}"));
-    json!({ "points": points(&name) })
+    json!({ "points": points(&name(cube)) })
+}
+
+/// The average of the last minutes: processor in percent, memory in MiB. Nothing if
+/// it has not been watched for that long.
+pub fn average(cube: Option<&Id>) -> Option<(u64, u64)> {
+    let mut points = points(&name(cube));
+    points.retain(|(at, ..)| at + RECENT >= now());
+    let count = points.len() as u64;
+    let sum = |part: fn(&Point) -> u64| points.iter().map(part).sum::<u64>();
+    (count >= ENOUGH).then(|| {
+        let (processor, memory) = (sum(|point| point.1), sum(|point| point.2));
+        (processor / count, memory / count)
+    })
+}
+
+/// So much of the memory of the server this is, in percent.
+pub fn part_of_memory(mib: u64) -> u64 {
+    let (_, total) = memory();
+    share(mib, total)
+}
+
+fn name(cube: Option<&Id>) -> String {
+    cube.map_or_else(|| SERVER.to_owned(), |cube| format!("cube.{cube}"))
 }
 
 /// The server itself.

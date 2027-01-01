@@ -158,6 +158,8 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
         },
         Draft::RemoveSite(name) => Order::RemoveSite { name },
         Draft::SetAlerts(receiver) => Order::SetAlerts {
+            name: receiver.name,
+            topics: receiver.topics,
             password: if receiver.account.is_empty() {
                 String::new()
             } else {

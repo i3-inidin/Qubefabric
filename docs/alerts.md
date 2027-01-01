@@ -21,7 +21,43 @@ qf alert test
 The connection is always encrypted, and the other side has to prove itself. If the server
 does not know who issued its certificate, give that one: `--certificate ca.pem`.
 
-There is one receiver at a time. `qf alert off` ends it.
+## Several receivers
+
+Each one has a name, and may only want to know about some of it:
+
+```sh
+qf alert set https://hooks.example.org/services/... --name team --topics cubes,care
+qf alert topics everything --name team
+qf alert test --name team
+qf alert off --name team
+```
+
+| Topic | What belongs to it |
+|---|---|
+| `cubes` | Cubes that do not run or do not work, and their memory |
+| `care` | Weaknesses, newer versions of images, strange behavior |
+| `backup` | Backups |
+| `internet` | Websites, certificates, the gateway |
+| `server` | Everything else: disks, memory, processors, logs, software, restarts |
+
+The first receiver is called `main`, and as long as there is only one, no name is needed.
+
+## Limits of your own
+
+```sh
+qf alert rules --disk 85 --memory 90 --processor 95 --cube-memory 90 --after 5 --again 12
+```
+
+| Option | Meaning | At the beginning |
+|---|---|---|
+| `--disk` | Percent of the disk of the server | 90 |
+| `--memory`, `--processor` | Percent of the whole server, as an average over five minutes | `off` |
+| `--cube-memory` | Percent of what a Cube may use, as an average over five minutes | `off` |
+| `--after` | Minutes until a problem is worth a message | 1 |
+| `--again` | Hours until an open problem is told again. `off` for never | 24 |
+
+What you leave out gets the value from the beginning. In the web interface, all of them
+are on the page **Alerts**.
 
 ## What is told
 
@@ -36,13 +72,15 @@ There is one receiver at a time. `qf alert off` ends it.
 | A [weakness](care.md#known-weaknesses) that matters has become known | After the daily check |
 | There is a newer version of an image, or it could not be installed | If that was [decided](care.md#newer-versions) for the Cube |
 | All Cubes were stopped because the logs cannot be written | After a minute |
-| A disk fills up | The one with the logs as soon as the server warns, that of the server from 90 % |
+| A disk fills up | The one with the logs as soon as the server warns, that of the server from its limit on |
+| Memory or processors are busy | If you have chosen a limit for them |
+| Newer versions of Qubefabric or of packages of the system | If that was [decided](updates.md#every-day) |
 | No backup could be made | As soon as the server warns, see [backups](backup.md) |
 | A certificate cannot be fetched or runs out | As soon as the server warns, see [internet](internet.md#certificates) |
 | The gateway to the internet does not work | After a minute |
 | The server was started again | Once |
 
-Each problem is told once, then every day until it is over. If a message cannot be sent,
+Unless you choose otherwise, each problem is told once, then every day until it is over. If a message cannot be sent,
 the server tries again, at first after a minute and later every half hour. Until then, the
 web interface and `qf server` show the reason.
 

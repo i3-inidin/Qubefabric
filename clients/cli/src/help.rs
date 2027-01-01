@@ -140,6 +140,15 @@ Change, after a preview and your confirmation:
   qf alert test                   send a message to see whether it arrives,
                                   role operation
   qf alert off                    tell nobody any more, role operation
+  qf alert topics cubes,server    tell it only about some of: cubes, care, backup,
+                                  internet, server. Or: everything
+                                  With several receivers, add --name <name> to each of
+                                  these commands
+  qf alert rules [--disk <percent>] [--memory <percent>] [--processor <percent>]
+                 [--cube-memory <percent>] [--after <minutes>] [--again <hours>]
+                                  from when on something is a problem. What is missing
+                                  gets the usual value, off is for not at all,
+                                  role operation
   qf image fetch <name> [--account <name> --secret <secret>] [--offline]
                                   fetch an image, for example
                                   docker.io/library/nginx:1.29, and look at what

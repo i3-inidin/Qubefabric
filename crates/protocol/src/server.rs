@@ -29,6 +29,21 @@ pub enum ServerOrder {
     ReturnQubefabric {},
     /// Installs the newer packages.
     InstallPackages {},
+    /// Decides from when on something counts as a problem. `off` for not at all.
+    SetAlertRules {
+        /// Percent of the disk of the server.
+        disk: String,
+        /// Percent of its memory.
+        memory: String,
+        /// Percent of its processors.
+        processor: String,
+        /// Percent of the memory that a Cube may use.
+        cube_memory: String,
+        /// Minutes until somebody is told.
+        after: String,
+        /// Hours until they are told again.
+        again: String,
+    },
     /// Ends what is under way, as long as that is possible.
     CancelSoftware {},
 }

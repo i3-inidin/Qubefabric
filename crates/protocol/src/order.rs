@@ -285,7 +285,10 @@ pub enum Order {
     },
     /// Decides who is told when something is wrong.
     SetAlerts {
+        /// Name of this receiver. Empty for the first one.
+        name: String,
         /// `https://` for a web address, `smtps://` or `smtp://` for a mail server.
+        /// Empty if only the topics change.
         address: String,
         /// Address of the sender. For a web address it is empty like the next three.
         from: String,
@@ -297,11 +300,19 @@ pub enum Order {
         password: String,
         /// Certificate of the other side in PEM form, empty if the system knows it.
         certificate: String,
+        /// What it wants to know, with commas between. Empty for everything.
+        topics: String,
     },
-    /// Tells nobody any more.
-    ClearAlerts,
+    /// Does not tell this receiver any more.
+    ClearAlerts {
+        /// Its name. Empty if there is only one.
+        name: String,
+    },
     /// Sends a message to see whether it arrives.
-    TestAlerts,
+    TestAlerts {
+        /// Name of the receiver. Empty if there is only one.
+        name: String,
+    },
     /// Makes a backup every day from now on.
     SetBackup {
         /// Name of a folder for them in the one for backups and logs.

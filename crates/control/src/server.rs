@@ -31,6 +31,19 @@ impl<'a> Checked<'a> {
             ServerOrder::InstallPackages {} => {
                 Self::plain(Action::InstallPackages, SOFTWARE, vec!["system-packages"])
             }
+            ServerOrder::SetAlertRules {
+                disk,
+                memory,
+                processor,
+                cube_memory,
+                after,
+                again,
+            } => {
+                let limits = [disk, memory, processor, cube_memory, after, again];
+                let words = ["alerts-rules"].into_iter();
+                let words = words.chain(limits.map(String::as_str)).collect();
+                Self::plain(Action::SetAlerts, "alerts", words)
+            }
             ServerOrder::CancelSoftware {} => {
                 let words = vec!["system-cancel"];
                 // It must not wait for what it ends.

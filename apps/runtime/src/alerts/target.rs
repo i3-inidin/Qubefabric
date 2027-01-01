@@ -1,21 +1,32 @@
 //! Who is told.
 
+use std::collections::BTreeMap;
 use std::fs::{self, DirBuilder};
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::os::unix::fs::DirBuilderExt;
 
 use qf_crypto::Certificate;
-use qf_types::{ErrorCode, Failure, OrFail};
+use qf_types::{ErrorCode, Failure, Id, OrFail};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 
 use super::{WHAT, file, write};
 use crate::hidden::Hidden;
 
 const LONGEST: usize = 2000;
+/// Name of the first one, if nobody gives one.
+const FIRST: &str = "main";
+/// What somebody can be interested in, and how the names of problems begin.
+const TOPICS: [(&str, &[&str]); 4] = [
+    ("cubes", &["cube", "use"]),
+    ("care", &["behavior", "weakness", "version", "care"]),
+    ("backup", &["backup"]),
+    ("internet", &["website", "gateway"]),
+];
+/// Everything else.
+const SERVER: &str = "server";
 
 /// A web address or a mail server.
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Target {
     /// `https://` for a web address, `smtps://` or `smtp://` for a mail server.
@@ -30,14 +41,32 @@ pub(super) struct Target {
     pub(super) password: String,
     /// Certificate of the other side in PEM form, if the system does not know it.
     pub(super) certificate: String,
+    /// What it wants to know, with commas between. Empty for everything.
+    #[serde(default)]
+    topics: String,
 }
 
 impl Target {
-    /// Reads and checks what comes with an order.
-    pub(super) fn parse(data: &[u8]) -> Result<Self, Failure> {
-        let target: Self = serde_json::from_slice(data).or_fail(ErrorCode::Invalid, WHAT)?;
+    /// Reads and checks what comes with an order. Without an address, only what it
+    /// wants to know changes.
+    pub(super) fn parse(name: &str, data: &[u8]) -> Result<(String, Self), Failure> {
+        let mut target: Self = serde_json::from_slice(data).or_fail(ErrorCode::Invalid, WHAT)?;
+        let name = if name.is_empty() { FIRST } else { name };
+        Id::parse(name)?;
+        let mut others = all()?;
+        let present = others.remove(name);
+        if let (true, Some(present)) = (target.address.is_empty(), present) {
+            target = Self {
+                topics: target.topics,
+                ..present
+            };
+        }
+        if others.len() >= 10 {
+            let text = "there can be at most 10 receivers";
+            return Err(Failure::new(ErrorCode::Exhausted, text));
+        }
         target.check()?;
-        Ok(target)
+        Ok((name.to_owned(), target))
     }
 
     fn check(&self) -> Result<(), Failure> {
@@ -58,6 +87,10 @@ impl Target {
         }
         if !self.certificate.is_empty() {
             Certificate::from_pem(self.certificate.as_bytes())?;
+        }
+        let known = |topic: &&str| *topic == SERVER || TOPICS.iter().any(|(name, _)| name == topic);
+        if !self.chosen().iter().all(known) {
+            return invalid("topics are: cubes, care, backup, internet, server");
         }
         if !self.is_mail() {
             if [&self.from, &self.to, &self.account, &self.password]
@@ -114,34 +147,89 @@ impl Target {
         format!("{kind}://{host}")
     }
 
-    /// For the web interface.
-    pub(super) fn data(&self) -> Value {
-        json!({ "about": self.about(), "mail": self.is_mail() })
+    /// The chosen topics, none for all.
+    pub(super) fn chosen(&self) -> Vec<&str> {
+        let all = self.topics.split(',').map(str::trim);
+        all.filter(|topic| !topic.is_empty()).collect()
     }
 
-    pub(super) fn store(&self) -> Result<(), Failure> {
-        let mut folder = DirBuilder::new();
-        let created = folder.recursive(true).mode(0o700).create(file(""));
-        created.or_fail(ErrorCode::Unavailable, WHAT)?;
+    /// For people.
+    pub(super) fn topics(&self) -> String {
+        match self.chosen() {
+            all if all.is_empty() => "everything".to_owned(),
+            some => some.join(", "),
+        }
+    }
+
+    /// Whether it wants to know about a problem of this name.
+    pub(super) fn wants(&self, problem: &str) -> bool {
+        let chosen = self.chosen();
+        let kind = problem.split(' ').next().unwrap_or_default();
+        let topic = TOPICS.iter().find(|(_, kinds)| kinds.contains(&kind));
+        chosen.is_empty() || chosen.contains(&topic.map_or(SERVER, |(name, _)| name))
+    }
+
+    pub(super) fn store(&self, name: &str) -> Result<(), Failure> {
+        prepare().or_fail(ErrorCode::Unavailable, WHAT)?;
         let data = serde_json::to_vec(self).or_fail(ErrorCode::Invalid, WHAT)?;
-        write("target.json", &Hidden::new(&data)?)
+        write(&format!("targets/{name}.json"), &Hidden::new(&data)?)
     }
 }
 
-/// Whoever is told at present.
-pub(super) fn load() -> Result<Option<Target>, Failure> {
-    let data = match fs::read(file("target.json")) {
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        data => data.or_fail(ErrorCode::Unavailable, WHAT)?,
+/// Creates the folder, which nobody else can read.
+pub(super) fn prepare() -> io::Result<()> {
+    let mut folder = DirBuilder::new();
+    folder.recursive(true).mode(0o700).create(file("targets"))?;
+    // An earlier version knew only one receiver.
+    match fs::rename(file("target.json"), file("targets/main.json")) {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
+pub(super) fn remove(name: &str) -> Result<(), Failure> {
+    fs::remove_file(file(&format!("targets/{name}.json"))).or_fail(ErrorCode::Unavailable, WHAT)
+}
+
+/// Everybody who is told at present, by name.
+pub(super) fn all() -> Result<BTreeMap<String, Target>, Failure> {
+    let mut found = BTreeMap::new();
+    if file("target.json").exists() {
+        prepare().or_fail(ErrorCode::Unavailable, WHAT)?;
+    }
+    let entries = match fs::read_dir(file("targets")) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(found),
+        entries => entries.or_fail(ErrorCode::Unavailable, WHAT)?,
     };
-    let hidden: Hidden = serde_json::from_slice(&data).or_fail(ErrorCode::UnknownOutcome, WHAT)?;
-    let target = serde_json::from_slice(&hidden.open()?);
-    target.or_fail(ErrorCode::UnknownOutcome, WHAT).map(Some)
+    for entry in entries {
+        let path = entry.or_fail(ErrorCode::Unavailable, WHAT)?.path();
+        // Anything else is a file that is just being written.
+        let name = path.file_name().and_then(|name| name.to_str());
+        let name = name.and_then(|name| name.strip_suffix(".json"));
+        let Some(name) = name.filter(|name| Id::parse(name).is_ok()) else {
+            continue;
+        };
+        let data = fs::read(&path).or_fail(ErrorCode::Unavailable, WHAT)?;
+        let hidden: Hidden =
+            serde_json::from_slice(&data).or_fail(ErrorCode::UnknownOutcome, WHAT)?;
+        let target = serde_json::from_slice(&hidden.open()?);
+        let target = target.or_fail(ErrorCode::UnknownOutcome, WHAT)?;
+        found.insert(name.to_owned(), target);
+    }
+    Ok(found)
 }
 
 /// Says what the choice means.
-pub(super) fn preview(new: &Target) -> Result<String, Failure> {
-    let before = load()?.map_or_else(|| "nobody".to_owned(), |target| target.about());
+pub(super) fn preview(name: &str, new: &Target) -> Result<String, Failure> {
+    let mut targets = all()?;
+    let before = targets.remove(name);
+    let before = before.map_or_else(|| "nobody".to_owned(), |target| target.about());
+    let others: Vec<String> = targets.into_keys().collect();
+    let others = if others.is_empty() {
+        String::new()
+    } else {
+        format!("\nOthers    {} are still told", others.join(", "))
+    };
     let form = if new.is_mail() {
         "by mail, always encrypted on the way to the mail server"
     } else {
@@ -149,14 +237,17 @@ pub(super) fn preview(new: &Target) -> Result<String, Failure> {
     };
     Ok(format!(
         "Tell      {}\n\
+         Name      {name}\n\
          How       {form}\n\
-         Before    {before}\n\
+         About     {}\n\
+         Before    {before}{others}\n\
          When      a Cube does not run although it is supposed to, a disk fills up, a\n\
          \u{20}         backup or certificate is missing, the gateway fails, or the server was\n\
          \u{20}         started again. Also when that is over\n\
          Contains  the name of this server, names of Cubes and websites, and the reason\n\
          Limit     a server that is off tells nobody. Something outside has to notice that",
-        new.about()
+        new.about(),
+        new.topics()
     ))
 }
 
@@ -172,7 +263,20 @@ mod tests {
             account: String::new(),
             password: String::new(),
             certificate: String::new(),
+            topics: String::new(),
         }
+    }
+
+    #[test]
+    fn everybody_hears_of_what_they_want() {
+        let mut hook = target("https://hooks.example.org/", "", "");
+        assert!(hook.wants("cube web") && hook.wants("disk"));
+        hook.topics = "cubes, server".to_owned();
+        hook.check().unwrap();
+        assert!(hook.wants("cube web") && hook.wants("use web") && hook.wants("restart"));
+        assert!(!hook.wants("website one") && !hook.wants("weakness web"));
+        hook.topics = "weather".to_owned();
+        assert!(hook.check().is_err());
     }
 
     #[test]
