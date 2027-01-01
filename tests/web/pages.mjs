@@ -144,6 +144,14 @@ await step("what it uses is measured", async () => {
   await page.sees("free");
   // The first average is there after a minute.
   await page.sees("of 512 MiB");
+  const types = () =>
+    page.run(() => {
+      const all = [...document.querySelectorAll("table")];
+      const table = all.find((one) => one.querySelector("th:nth-child(2)")?.innerText === "Type");
+      return [...table.tBodies[0].rows].map(({ cells }) => `${cells[1].innerText} ${cells[0].innerText}`).join(", ");
+    });
+  const named = await types();
+  if (!/^Host \S+, /.test(named) || !named.includes("Cube page")) throw new Error(`types: ${named}`);
   await page.picture(join(pictures, "overview.png"));
   await visit("cube/page");
   await page.sees("Last 24 hours");

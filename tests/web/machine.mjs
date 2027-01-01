@@ -30,6 +30,7 @@ await step("somebody signs in", async () => {
 });
 await step("the screen of the machine is there", async () => {
   await visit("cube/vm");
+  await page.sees("VM, processors: 1, memory: 256 MiB, disk: 1 GiB");
   await page.press("Screen and keyboard");
   await page.sees("You can look at it.", 30_000);
   const lit = await page.run(() => {

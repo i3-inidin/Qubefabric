@@ -396,7 +396,8 @@ export interface Cube {
   name: string;
   state: "new" | "starting" | "running" | "ending" | "ended" | "waiting" | "planned" | "unclear";
   wanted: boolean;
-  machine?: object | null;
+  /** What it consists of, if it is a virtual machine. */
+  machine?: { processors: number; memoryMib: number; diskGib: number } | null;
   extends?: Extends | null;
   /** Whether the version before its latest update is still there. */
   former: boolean;

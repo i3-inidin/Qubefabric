@@ -29,6 +29,8 @@ export function state(cube) {
         return badge("failed", "bad");
     return badge(cube.state === "new" ? "never started" : cube.state, TONES[cube.state]);
 }
+/** What kind of thing it is, in one word. */
+export const kind = (cube) => (cube.machine ? "VM" : "Cube");
 /** What else is to say about it, in one line. */
 export function detail(cube) {
     if (cube.quarantine)
@@ -139,6 +141,17 @@ function used(cube) {
         memory == null ? "…" : `${size(memory)} of ${size(cube.memoryLimitMib ?? 0)}`,
     ];
 }
+/** The server on which all of them run, as a line of the same table. */
+function below({ server: { host } }) {
+    return [
+        element("strong", {}, host.name ?? "This server"),
+        "Host",
+        badge("running", "good"),
+        host.cpuPercent === null ? "…" : `${host.cpuPercent} %`,
+        host.memoryMib === null ? "…" : `${size(host.memoryMib)} of ${size(host.memoryTotalMib)}`,
+        host.seconds === null ? "" : `for ${duration(host.seconds)}`,
+    ];
+}
 /** Ingress and egress. Qubefabric itself needs them, so they have a table of their own. */
 function platform({ server }) {
     const ingress = server.cubes.find(({ name }) => name === "ingress");
@@ -183,6 +196,7 @@ export function overviewPage(overview) {
     const sorted = own.sort((one, other) => one.name.localeCompare(other.name));
     const rows = sorted.map((cube) => [
         element("a", { href: `#cube/${cube.name}`, class: "name" }, cube.name),
+        kind(cube),
         state(cube),
         ...used(cube),
         detail(cube),
@@ -191,7 +205,7 @@ export function overviewPage(overview) {
         ...warnings(overview),
         ...hints(overview),
         ...findings(overview),
-        section("Cubes", element("a", { href: "#create", class: "button" }, "New Cube"), table(["Name", "State", "Processor", "Memory", ""], rows, "No Cube has been started here yet.")),
+        section("Cubes", element("a", { href: "#create", class: "button" }, "New Cube"), table(["Name", "Type", "State", "Processor", "Memory", ""], [below(overview), ...rows], ""), rows.length > 0 ? null : element("p", { class: "quiet" }, "No Cube has been started here yet.")),
         platform(overview),
         host(overview),
     ];

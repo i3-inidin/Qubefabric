@@ -7,8 +7,8 @@ import { scopeOf } from "./exports.js";
 import { short, size } from "./format.js";
 import { cutOff, incident } from "./incident.js";
 import { give } from "./orders.js";
-import { detail, state } from "./overview.js";
-import { button, element, facts, field, notice, section, table, tell } from "./page.js";
+import { detail, kind, state } from "./overview.js";
+import { badge, button, element, facts, field, notice, section, table, tell } from "./page.js";
 import { type Cube, type Overview, text } from "./server.js";
 
 /** Lines of output on the page. */
@@ -162,6 +162,13 @@ function again(cube: Cube): string {
   return cube.wanted ? "starts by itself after its end and after a restart" : "never by itself";
 }
 
+/** Its type, and for a virtual machine what it consists of. */
+function composition(cube: Cube): string {
+  if (!cube.machine) return kind(cube);
+  const { processors, memoryMib, diskGib } = cube.machine;
+  return `${kind(cube)}, processors: ${processors}, memory: ${size(memoryMib)}, disk: ${diskGib} GiB`;
+}
+
 /** How it is doing, and what it uses. */
 export function vitals(cube: Cube): HTMLElement[] {
   const manifest = element("pre", { class: "output", tabindex: 0 }, "Reading …");
@@ -178,6 +185,7 @@ export function vitals(cube: Cube): HTMLElement[] {
     section(
       "State",
       facts([
+        ["Type", composition(cube)],
         ["Now", detail(cube) || cube.state],
         ["Health", healthy(cube)],
         ["Times", cube.planned?.times ?? null],
@@ -218,7 +226,7 @@ export function cubePage(name: string, overview: Overview, refresh: () => void):
     ]);
   const [now = "", use = ""] = vitals(cube);
   return [
-    element("div", { class: "title" }, element("h1", {}, name), state(cube)),
+    element("div", { class: "title" }, element("h1", {}, name), badge(kind(cube), ""), state(cube)),
     cube.waiting ? notice("warn", element("pre", {}, cube.waiting)) : "",
     cube.supervised === false
       ? notice("warn", "Nobody watches this Cube. Please stop it and start it again.")

@@ -254,7 +254,7 @@ More about it: [alerts](alerts.md).
 
 | Page | What it shows |
 |---|---|
-| Cubes | All Cubes with what they use, and processor, memory and disk of the server |
+| Cubes | The server and all Cubes with their type (Host, VM or Cube), their state and what they use |
 | Page of a Cube | The same for this Cube, and its output. New lines appear by themselves |
 | Audit | Who did what, with a search over all entries |
 
