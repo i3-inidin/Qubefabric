@@ -6,12 +6,12 @@ import { prove } from "./passkey.js";
 import { RUNNING, Refused, request, text, waysToConfirm, } from "./server.js";
 import { openWindow, title as nameOf, vouch } from "./voucher.js";
 const MINUTES = 60;
-/** Leads through an order. Returns the answer, or nothing if it was not given. */
+/** Leads through an order. Returns the answer, or null if it was not given. */
 export function give(order, title) {
     return new Promise((resolve) => {
         const content = element("div", {});
         const dialog = element("dialog", {}, element("h2", {}, title), content);
-        let answer;
+        let answer = null;
         let busy = false;
         const cancelled = new AbortController();
         dialog.addEventListener("cancel", (event) => {

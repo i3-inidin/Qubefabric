@@ -83,7 +83,8 @@ function frame(page, overview, content) {
     dialog.before(...parts);
 }
 async function content(page, detail, overview) {
-    const refresh = () => void show();
+    // If an order came to nothing, what was entered for it stays.
+    const refresh = (answer) => void show(answer !== null);
     const done = (cube) => {
         location.hash = cube === "ingress" ? cube : `cube/${cube}`;
     };

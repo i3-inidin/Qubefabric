@@ -106,7 +106,8 @@ function frame(page: string, overview: Overview | null, content: Node[]): void {
 }
 
 async function content(page: string, detail: string, overview: Overview): Promise<Node[]> {
-  const refresh = () => void show();
+  // If an order came to nothing, what was entered for it stays.
+  const refresh = (answer?: unknown) => void show(answer !== null);
   const done = (cube: string) => {
     location.hash = cube === "ingress" ? cube : `cube/${cube}`;
   };

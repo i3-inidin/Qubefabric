@@ -21,12 +21,12 @@ export type Order = { order: string; [field: string]: unknown };
 
 const MINUTES = 60;
 
-/** Leads through an order. Returns the answer, or nothing if it was not given. */
-export function give(order: Order, title: string): Promise<string | undefined> {
+/** Leads through an order. Returns the answer, or null if it was not given. */
+export function give(order: Order, title: string): Promise<string | null> {
   return new Promise((resolve) => {
     const content = element("div", {});
     const dialog = element("dialog", {}, element("h2", {}, title), content);
-    let answer: string | undefined;
+    let answer: string | null = null;
     let busy = false;
     const cancelled = new AbortController();
     dialog.addEventListener("cancel", (event) => {
