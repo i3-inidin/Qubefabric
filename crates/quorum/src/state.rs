@@ -66,6 +66,8 @@ pub enum Change {
     Close(NonZeroU16),
     /// Publishes a website.
     AddSite(Site),
+    /// Changes where its pages come from and how it treats its visitors.
+    ShapeSite(Site),
     /// Takes the website of this name down.
     RemoveSite(String),
     /// Decides under which name the web interface is reached from the internet.
@@ -140,6 +142,7 @@ impl State {
             Change::Open(entry) => next.open(entry)?,
             Change::Close(port) => next.close(port)?,
             Change::AddSite(site) => next.add_site(site)?,
+            Change::ShapeSite(site) => next.shape_site(site)?,
             Change::RemoveSite(name) => next.remove_site(&name)?,
             Change::SetAddress(address) => {
                 for account in &mut next.accounts {

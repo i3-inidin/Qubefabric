@@ -17,7 +17,7 @@ use crate::envoy::{Ready, files};
 use crate::ports;
 use crate::proof::{Proof, days_left, file, folder, lifetime, load, open};
 use crate::tell::{tell, unknown_cube};
-use crate::{address, certificates};
+use crate::{address, certificates, manner};
 
 /// From here on, everybody who looks at the server is told that a certificate
 /// expires soon.
@@ -53,7 +53,7 @@ fn is_needed(state: &State, name: &str) -> bool {
     names(state).contains(&name)
 }
 
-fn find<'a>(state: &'a State, name: &str) -> Result<&'a Site, Failure> {
+pub fn find<'a>(state: &'a State, name: &str) -> Result<&'a Site, Failure> {
     state
         .sites
         .iter()
@@ -192,7 +192,10 @@ pub fn add(site: &Site, proof: &Proof) -> Result<String, Failure> {
         }
     };
     // First the way to the pages, then the program that uses it, then visitors.
-    let told = tell(&[&site.cube, &Id::ingress()]);
+    let ingress = Id::ingress();
+    let mut names = site.cubes();
+    names.push(&ingress);
+    let told = tell(&names);
     let left = settle(&state);
     drop(lock);
     let told = told.and(tell(&[&Id::internet()]));
@@ -204,6 +207,12 @@ pub fn add(site: &Site, proof: &Proof) -> Result<String, Failure> {
     let text = format!("published: {site}{fetching}{}", receiver());
     let ports = Site::entries().map(|entry| entry.port);
     told.permitted(&with(&text, &left), &ports)
+}
+
+/// Publishes a website from a backup, with everybody who got in.
+pub fn bring_back(site: &Site, pair: &Pair) -> Result<String, Failure> {
+    manner::admit(&site.name, &pair.visitors)?;
+    add(site, &Proof::from_backup(pair))
 }
 
 /// Uses another certificate from now on.
@@ -228,6 +237,7 @@ pub fn remove(name: &str) -> Result<String, Failure> {
     let lock = alone()?;
     let site = find(&read()?, name)?.clone();
     let state = change(Change::RemoveSite(name.to_owned()))?;
+    manner::forget(name);
     let left = settle(&state);
     let deleted = if is_needed(&state, name) {
         // The web interface has the same name. From now on nobody else renews it.
@@ -240,7 +250,10 @@ pub fn remove(name: &str) -> Result<String, Failure> {
         fs::remove_file(file(name))
     };
     drop(lock);
-    let told = tell(&[&Id::internet(), &Id::ingress(), &site.cube]);
+    let (internet, ingress) = (Id::internet(), Id::ingress());
+    let mut names = site.cubes();
+    names.extend([&internet, &ingress]);
+    let told = tell(&names);
     let text = with(&format!("https://{name} is no longer published"), &left);
     let shared = |other: &Site| (&other.cube, other.port) == (&site.cube, site.port);
     let text = if state.sites.iter().any(shared) {
@@ -350,6 +363,7 @@ fn ready(site: &Site) -> Result<Ready, Failure> {
     }
     Ok(Ready {
         site: site.clone(),
+        visitors: manner::visitors(&site.name)?,
         certificate: pair.certificate,
         key: pair.key,
     })
@@ -358,7 +372,11 @@ fn ready(site: &Site) -> Result<Ready, Failure> {
 /// The certificates of all websites, for a backup. One that is damaged must not
 /// prevent it.
 pub fn pairs(state: &State) -> BTreeMap<String, Pair> {
-    let pair = |site: &Site| Some((site.name.clone(), open(&site.name).ok()?));
+    let pair = |site: &Site| {
+        let mut pair = open(&site.name).ok()?;
+        pair.visitors = manner::visitors(&site.name).ok()?;
+        Some((site.name.clone(), pair))
+    };
     state.sites.iter().filter_map(pair).collect()
 }
 

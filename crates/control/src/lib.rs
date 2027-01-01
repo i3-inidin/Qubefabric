@@ -23,6 +23,7 @@ mod overview;
 mod previews;
 mod server;
 mod settings;
+mod site;
 mod views;
 
 pub use control::Control;

@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::care;
 use crate::{
-    address, alerts, backup, certificates, egress, fetch, forward, guard, kms, library, logs, proof, root,
+    address, alerts, backup, certificates, egress, fetch, forward, guard, kms, library, logs, manner, proof, root,
     secrets, signer, sites, system, updates, usage,
 };
 
@@ -59,6 +59,7 @@ pub fn describe() -> Result<String, Failure> {
                 "name": site.name,
                 "cube": site.cube.as_str(),
                 "port": site.port.get(),
+                "manner": manner::data(site),
                 "daysLeft": proof::days_left(&site.name).ok(),
                 "automatic": automatic,
                 "trouble": certificates::trouble(&site.name).filter(|_| automatic),

@@ -137,6 +137,19 @@ export interface Overview {
       name: string;
       cube: string;
       port: number;
+      /** How it treats its visitors. Nothing means the usual. */
+      manner: {
+        paths: string[];
+        from: string[];
+        login: boolean;
+        /** Names of those with a password. */
+        visitors: string[];
+        upload: number | null;
+        answer: number | null;
+        silence: number | null;
+        onward: string | null;
+        strict: boolean;
+      };
       /** For how long its certificate is valid, if there is one. */
       daysLeft: number | null;
       /** Whether the server renews it. */

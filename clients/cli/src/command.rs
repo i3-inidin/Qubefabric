@@ -129,6 +129,8 @@ pub enum Draft {
     SetAddress(String, Option<[String; 2]>),
     /// Decide who is told when something is wrong.
     SetAlerts(Receiver),
+    /// Let a visitor into a website: its name and theirs. The password is missing.
+    SetVisitor(String, String),
     /// Send logs to another server. Its password and certificate are missing.
     ForwardLogs(Forwarding),
     /// Connect the server to a KMS: address, file with its certificate, key.

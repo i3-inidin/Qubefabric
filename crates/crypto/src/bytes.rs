@@ -3,6 +3,7 @@
 //! For use as `#[serde(with = "qf_crypto::bytes")]`.
 
 use openssl::base64::{decode_block, encode_block};
+use openssl::sha::sha1;
 use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serializer};
 
@@ -11,6 +12,13 @@ use serde::{Deserialize, Deserializer, Serializer};
 pub fn web_text(bytes: &[u8]) -> String {
     let text = encode_block(bytes).replace('+', "-").replace('/', "_");
     text.trim_end_matches('=').to_owned()
+}
+
+/// What a web server stores of a password. It is a weak form, without any salt, but
+/// the only one that Envoy knows.
+#[must_use]
+pub fn visitor_mark(password: &str) -> String {
+    format!("{{SHA}}{}", encode_block(&sha1(password.as_bytes())))
 }
 
 /// The usual form.

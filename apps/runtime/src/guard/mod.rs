@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::Duration;
 
+use qf_capability::Net;
 use qf_quorum::read;
 use qf_service::DATA;
 use qf_types::{ErrorCode, Failure, OrFail, now};
@@ -20,7 +21,7 @@ use serde_json::{Value, json};
 
 use crate::care::{load, save};
 use crate::unknown;
-use rules::{Doors, Net, Opening, apply, clear, is_there};
+use rules::{Doors, Opening, apply, clear, is_there};
 
 const INTERVAL: Duration = Duration::from_secs(5);
 /// So many seconds somebody has to confirm that they still get in.
@@ -59,15 +60,9 @@ impl Guard {
             "off" => false,
             _ => return Err(invalid("the firewall can be on or off".to_owned())),
         };
-        let managers = parts(managers).map(|text| {
-            Net::parse(text).ok_or_else(|| {
-                let text = format!("{text:?} is no network. For example: 203.0.113.0/24");
-                invalid(text)
-            })
-        });
         Ok(Self {
             on,
-            managers: managers.collect::<Result<_, _>>()?,
+            managers: Net::list(managers)?,
             more: parts(more).map(Opening::parse).collect::<Result<_, _>>()?,
         })
     }

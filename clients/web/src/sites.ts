@@ -1,6 +1,7 @@
 // Websites of this server and their certificates.
 
 import { chooser, form, number } from "./choice.js";
+import { settings } from "./manner.js";
 import type { Order } from "./orders.js";
 import { badge, button, element, field, notice, section, table } from "./page.js";
 import type { Overview } from "./server.js";
@@ -143,21 +144,19 @@ function authority(change: Change): HTMLElement {
 export function websites({ server }: Overview, names: string[], change: Change): HTMLElement {
   const remove = (name: string) => () =>
     change({ order: "removeSite", name }, `Remove the website ${name}`);
+  const others = names.filter((other) => other !== "ingress");
   const rows = server.sites.map((site) => [
     element(
       "a",
       { href: `https://${site.name}`, rel: "noreferrer", target: "_blank" },
       site.name,
     ),
-    `${site.cube}:${site.port}`,
+    element("div", {}, `${site.cube}:${site.port}`, settings(site, others, change)),
     element("div", {}, state(site), renewal(site, change)),
     button("Remove", remove(site.name), "danger"),
   ]);
   const name = field("Name", { required: true, placeholder: "www.example.org" });
-  const cube = chooser(
-    "Cube with the pages",
-    names.filter((other) => other !== "ingress"),
-  );
+  const cube = chooser("Cube with the pages", others);
   const port = number("Its port");
   const proof = origin();
   const publish = async () => {

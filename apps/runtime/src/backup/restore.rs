@@ -9,7 +9,6 @@ use super::JOB;
 use super::source::{Chosen, Wish};
 use super::work::Progress;
 use crate::kms::Vault;
-use crate::proof::Proof;
 use crate::{connections, internet, keys, ports, removal, secrets, sites};
 
 /// Changes with everything that would be lost.
@@ -98,7 +97,7 @@ pub(super) fn preview(words: &[&str], passphrase: &[u8]) -> Result<String, Failu
         lines.push(format!("Permitted {}", rule.text));
     }
     for site in &chosen.sheet.sites {
-        if chosen.concerns(&[&site.cube]) && chosen.pair(site).is_none() {
+        if chosen.concerns(&site.cubes()) && chosen.pair(site).is_none() {
             lines.push(format!(
                 "Missing   the certificate of the website {}. Publish it again afterwards",
                 site.name
@@ -244,12 +243,12 @@ fn rules<'a>(chosen: &'a Chosen, now: &Confirmed) -> Vec<Rule<'a>> {
     }
     for site in &sheet.sites {
         let taken = now.sites.iter().any(|other| other.name == site.name);
-        let concerns = chosen.concerns(&[&site.cube]);
+        let concerns = chosen.concerns(&site.cubes());
         // Without its certificate it has to be published anew.
         if let (true, false, Some(pair)) = (concerns, taken, chosen.pair(site)) {
             rules.push(Rule {
                 text: format!("the website {site}"),
-                permit: Box::new(move || sites::add(site, &Proof::from_backup(pair))),
+                permit: Box::new(move || sites::bring_back(site, pair)),
             });
         }
     }

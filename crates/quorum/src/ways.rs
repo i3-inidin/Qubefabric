@@ -16,7 +16,7 @@ impl State {
         let mut ways: BTreeSet<Connection> = self.connections.iter().cloned().collect();
         let exits = self.exits.iter();
         ways.extend(exits.map(|exit| Connection::outward(exit.from.clone())));
-        ways.extend(self.sites.iter().map(Site::inward));
+        ways.extend(self.sites.iter().flat_map(Site::inwards));
         let doors = self.doors().into_iter();
         ways.extend(doors.map(|entry| Connection::inward(entry.cube, entry.at)));
         ways
@@ -73,6 +73,17 @@ impl State {
             return Err(Failure::new(ErrorCode::Conflict, text));
         }
         add(&mut self.sites, site)
+    }
+
+    pub(crate) fn shape_site(&mut self, new: Site) -> Result<(), Failure> {
+        let site = self.sites.iter_mut().find(|site| site.name == new.name);
+        let Some(site) = site else {
+            let text = format!("there is no website {}", new.name);
+            return Err(Failure::new(ErrorCode::Invalid, text));
+        };
+        *site = new;
+        self.sites.sort();
+        Ok(())
     }
 
     pub(crate) fn remove_site(&mut self, name: &str) -> Result<(), Failure> {

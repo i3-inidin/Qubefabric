@@ -85,6 +85,12 @@ pub enum Action {
     SetCertificate,
     /// End it.
     RemoveSite,
+    /// Change where its pages come from and how it treats its visitors.
+    ShapeSite,
+    /// Let a visitor in who knows a password.
+    SetVisitor,
+    /// No longer let this one in.
+    RemoveVisitor,
     /// Let people reach the web interface from the internet.
     SetAddress,
     /// No longer let them.
@@ -227,10 +233,16 @@ impl Action {
             Self::AllowExit
             | Self::OpenPort
             | Self::AddSite
+            | Self::ShapeSite
+            | Self::SetVisitor
             | Self::SetCertificate
             | Self::SetAuthority
             | Self::SetAddress => (Role::Internet, true, false),
-            Self::WithdrawExit | Self::ClosePort | Self::RemoveSite | Self::ClearAddress => {
+            Self::WithdrawExit
+            | Self::ClosePort
+            | Self::RemoveSite
+            | Self::RemoveVisitor
+            | Self::ClearAddress => {
                 (Role::Internet, false, true)
             }
             // From then on, the KMS does not protect the exported data any more.
@@ -300,6 +312,9 @@ impl Action {
             Self::SetAuthority => "set-authority",
             Self::SetCertificate => "set-certificate",
             Self::RemoveSite => "remove-website",
+            Self::ShapeSite => "change-website",
+            Self::SetVisitor => "set-visitor",
+            Self::RemoveVisitor => "remove-visitor",
             Self::SetAddress => "set-address",
             Self::ClearAddress => "clear-address",
             Self::SetKms => "set-kms",

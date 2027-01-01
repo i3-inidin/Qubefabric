@@ -4,6 +4,7 @@ use qf_protocol::{Command, Order};
 use qf_types::Id;
 
 use crate::command::{Action, Draft, options, unknown};
+use crate::website::website;
 
 const SITE_EXAMPLE: &str =
     "qf site add www.example.org --to web:8080 --certificate www.pem --key www.key";
@@ -118,6 +119,7 @@ pub fn site(words: &[&str]) -> Action {
             files.map(|files| Draft::SetCertificate((*name).to_owned(), Some(files)))
         }
         ["remove", name] => Ok(Draft::RemoveSite((*name).to_owned())),
+        ["change" | "visitor", ..] => return website(words),
         ["list"] => return Action::Ask(Command::Sites),
         _ => return unknown(),
     };

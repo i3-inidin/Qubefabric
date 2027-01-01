@@ -124,6 +124,38 @@ qf site authority default
 
 This choice is not part of a [backup](backup.md).
 
+### Paths, access, sizes and times
+
+Everything here can be changed while the website is published, and only what you name
+changes. In the web interface, it is under **Settings** next to the website.
+
+```
+qf site change www.example.org --paths /api=api:8080,/docs=docs:8000/
+qf site change www.example.org --from 203.0.113.0/24 --login on
+qf site visitor www.example.org anna
+qf site change www.example.org --upload 50 --answer 60
+qf site change example.org --onward www.example.org
+```
+
+| Option | Effect | Without it |
+|---|---|---|
+| `--to web:8080` | Another Cube has the pages from now on | |
+| `--paths /api=api:8080` | `/api` and everything below it comes from another Cube. It sees the whole path. With a slash at the end, `/api=api:8080/`, it sees `/users` for `/api/users`. The longest path that fits counts | All pages come from one Cube |
+| `--from` | Only visitors from these networks get in, others get the answer 403 | Everybody |
+| `--login on` | Browsers ask for a name and a password. `qf site visitor` lets somebody in, with `--remove` no longer. As long as nobody has a password, nobody gets in | Nobody is asked |
+| `--upload 50` | Larger uploads are refused with the answer 413. Programs that do not say how much they send get 411 | Any size |
+| `--answer 60` | Longest time in seconds until an answer is complete | As long as the pages need |
+| `--silence 900` | So many seconds nothing may be heard of either side | 300 seconds |
+| `--onward` | All visitors are sent on to another website | The pages are shown |
+| `--strict on` | Browsers only use encrypted connections to this name for a year, also if you change your mind | Browsers decide |
+
+`any`, `none` or an empty text takes an option back.
+
+**What the password is good for.** It keeps strangers away from pages that have no
+accounts of their own, such as a test version. The pages do not get to see it. Envoy stores
+it in a weak form (SHA-1 without salt), on this server and in backups, so use one of its
+own for each website. For programs with accounts, their own sign-in is the better one.
+
 ### What a visitor gets
 
 - TLS 1.3 only, with HTTP/2 or HTTP/1.1. Port 80 only sends them on to port 443.

@@ -76,4 +76,7 @@ pub struct Pair {
     /// Whether the server renews it by itself.
     #[serde(default)]
     pub automatic: bool,
+    /// Names of visitors with what proves their passwords.
+    #[serde(default)]
+    pub visitors: BTreeMap<String, String>,
 }

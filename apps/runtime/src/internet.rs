@@ -108,17 +108,18 @@ pub fn about(state: &State, name: &Id) -> Vec<String> {
         ));
     }
     for site in &state.sites {
-        let Connection { from, to, port } = site.inward();
-        if to == *name {
-            lines.push(format!(
-                "shows https://{}, reachable for {from} on port {port}",
-                site.name
-            ));
-        } else if from == *name {
-            lines.push(format!(
-                "may reach {to} on port {port}, for https://{}",
-                site.name
-            ));
+        for Connection { from, to, port } in site.inwards() {
+            if to == *name {
+                lines.push(format!(
+                    "shows https://{}, reachable for {from} on port {port}",
+                    site.name
+                ));
+            } else if from == *name {
+                lines.push(format!(
+                    "may reach {to} on port {port}, for https://{}",
+                    site.name
+                ));
+            }
         }
     }
     lines

@@ -26,11 +26,13 @@ mod keys;
 mod kms;
 mod library;
 mod logs;
+mod manner;
 mod overview;
 mod ports;
 mod proof;
 mod removal;
 mod root;
+mod routes;
 mod secrets;
 mod server;
 mod signer;
@@ -129,6 +131,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
             ..,
         ] => server(),
         ["site-add" | "site-certificate" | "site-remove", ..] => server(),
+        ["site-shape" | "site-visitor" | "site-visitor-remove", ..] => manner::base(words),
         ["address-set", _] | ["address-clear"] => server(),
         ["site-authority", _] => certificates::revision(),
         ["alerts-set" | "alerts-off" | "alerts-test" | "alerts-rules", ..] => alerts::revision(),
@@ -206,6 +209,8 @@ fn check(words: &[&str]) -> Result<String, Failure> {
             sites::preview_certificate(&name, &Proof::parse(&input()?, &name)?)
         }
         ["site-remove", name] => sites::preview_remove(&Site::name(name)?),
+        ["site-shape" | "site-visitor", _] => manner::check(words, &input()?),
+        ["site-visitor-remove", ..] => manner::check(words, &[]),
         ["site-authority", address] => certificates::preview(address, &input()?),
         ["address-set", name] => {
             let name = address::name(name)?;
@@ -343,6 +348,8 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
             say(&sites::replace(&name, &Proof::parse(&input()?, &name)?)?)
         }
         ["site-remove", name] => say(&sites::remove(&Site::name(name)?)?),
+        ["site-shape" | "site-visitor", _] => say(&manner::run(words, &input()?)?),
+        ["site-visitor-remove", ..] => say(&manner::run(words, &[])?),
         ["site-authority", address] => say(&certificates::set(address, &input()?)?),
         ["sites"] => say(&sites::list()?),
         ["address-set", name] => {

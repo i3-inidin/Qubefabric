@@ -202,6 +202,15 @@ Change, after a preview and your confirmation:
   qf site authority <https://...> [--certificate <file>]
                                   ask this authority for certificates instead of
                                   Let's Encrypt, role internet
+  qf site change <name> [--to <cube>:<port>] [--paths /api=<cube>:<port>,...]
+                 [--from <network,network>] [--login on|off] [--upload <MiB>|any]
+                 [--answer <seconds>|any] [--silence <seconds>|any]
+                 [--onward <name>|none] [--strict on|off]
+                                  change only what is named, role internet
+  qf site visitor <name> <visitor>
+                                  let somebody in, asks for a password, role internet
+  qf site visitor <name> <visitor> --remove
+                                  do not let them in any more, role internet
   qf site remove <name>           end it, role internet
   qf address set <name>           open the web interface to the internet at
                                   https://<name>:7443, role internet. The server

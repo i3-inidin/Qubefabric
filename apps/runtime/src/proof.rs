@@ -1,6 +1,7 @@
 //! Certificates of websites as they are stored. Their private keys are hidden as
 //! well as this server can.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::thread::sleep;
@@ -151,6 +152,7 @@ pub fn open(name: &str) -> Result<Pair, Failure> {
             certificate,
             key,
             automatic,
+            visitors: BTreeMap::new(),
         });
     }
 }

@@ -17,13 +17,14 @@ mod server;
 mod session;
 mod terminal;
 mod upkeep;
+mod website;
 
 use std::io::ErrorKind;
 use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use command::{Action, Draft};
-use qf_protocol::{CopyOrder, Order, ServerOrder, exit};
+use qf_protocol::{CopyOrder, Order, ServerOrder, SiteOrder, exit};
 use qf_types::{ErrorCode, Failure, OrFail};
 
 const USAGE: u8 = 2;
@@ -175,6 +176,14 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
                 None => String::new(),
             },
         },
+        Draft::SetVisitor(name, account) => {
+            let question = format!("Password for {account}, at least 10 characters: ");
+            Order::Site(SiteOrder::SetVisitor {
+                name,
+                account,
+                password: terminal::secret(&question)?,
+            })
+        }
         Draft::ForwardLogs(to) => Order::Server(ServerOrder::ForwardLogs {
             password: if to.account.is_empty() && !to.token {
                 String::new()

@@ -93,6 +93,50 @@ check "it starts again" qf cube start ingress --manifest "$work/ingress.json" --
 check "both websites are there" patiently serves www.example.org nginx
 check "the second one as well" patiently serves blog.example.org "another page"
 
+echo "How a website treats its visitors"
+answers() { # answers <code> <curl arguments...>: what a visitor of the first website gets
+    want=$1
+    shift
+    [ "$(site www.example.org -o /dev/null -w '%{http_code}' "$@")" = "$want" ]
+}
+change() { qf site change www.example.org "$@"; }
+first=https://www.example.org
+check "a path comes from another Cube" change --paths /other=box:8000/
+check "the preview names both ways" grep -q "^Paths     /other=box:8000/" "$work/check"
+from_box() { site www.example.org "$first$1" | grep -q "another page"; }
+check "its pages are there" patiently from_box /other/index.html
+check "also without a slash" from_box /other
+check "the other pages stay" serves www.example.org nginx
+check "a similar path is no part of it" answers 404 "$first/others"
+check "somebody from elsewhere is kept out" change --from 198.51.100.0/24
+check "they are" patiently answers 403 "$first/"
+check "their network gets in" change --from "$shop/24" --login on
+check "without a password nobody does" patiently answers 403 "$first/"
+visitor_gets_in() { printf 'correct horse\nyes\n%s\n' "$passphrase" | person site visitor www.example.org anna; }
+refuses "a short password is refused" 1 sh -c "printf 'short\n' | runuser -u tester -- env XDG_RUNTIME_DIR='$work/session' '$bin/qf' site visitor www.example.org anna"
+check "somebody gets one" visitor_gets_in
+check "the others are asked for it" patiently answers 401 "$first/"
+check "a wrong one does not help" answers 401 -u anna:wrong "$first/"
+check "the right one does" answers 200 -u "anna:correct horse" "$first/"
+check "the password lies in no Cube with pages" sh -c "! grep -rqs 'correct horse' /var/lib/qubefabric-prototype"
+check "they are removed" qf site visitor www.example.org anna --remove
+check "and do not get in any more" patiently answers 403 -u "anna:correct horse" "$first/"
+check "everybody gets in again, with small uploads" change --from "" --login off --upload 1 --paths ""
+check "they do" patiently answers 200 "$first/"
+head -c 2000000 /dev/zero >"$work/upload"
+check "a large upload is refused" answers 413 --data-binary "@$work/upload" "$first/"
+check "one without a size as well" answers 411 -H "Transfer-Encoding: chunked" --data-binary "@$here/run.sh" "$first/"
+check "a small one is not" answers 405 --data-binary "@$here/run.sh" "$first/"
+check "browsers are told to stay encrypted" change --upload any --strict on
+strict() { site www.example.org -D - -o /dev/null "$first/" | grep -qi "^strict-transport-security: max-age=31536000"; }
+check "they are" patiently strict
+check "everybody is sent on" change --onward blog.example.org
+sent_on() { [ "$(site www.example.org -o /dev/null -w '%{redirect_url}' "$first/x?y")" = "https://blog.example.org/x?y" ]; }
+check "they are" patiently sent_on
+check "the pages are shown again" change --onward none --strict off
+check "everything is as before" patiently serves www.example.org nginx
+refuses "then there is nothing to change" 1 change --strict off
+
 . "$here/certificates.sh"
 
 echo "The end of a website"

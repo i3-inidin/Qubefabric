@@ -11,6 +11,7 @@ mod message;
 mod order;
 mod proof;
 mod server;
+mod site;
 mod transport;
 
 pub use care::CareOrder;
@@ -21,6 +22,7 @@ pub use message::{
 pub use order::{Order, Preview};
 pub use proof::{Assertion, OPEN_PORT, ORIGIN, Proof, Registration, WEB_PORT, open_origin};
 pub use server::ServerOrder;
+pub use site::SiteOrder;
 pub use transport::{receive, send};
 
 /// Where the server listens.

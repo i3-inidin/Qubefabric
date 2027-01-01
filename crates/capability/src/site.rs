@@ -7,7 +7,7 @@ use qf_types::{ErrorCode, Failure, Id, OrFail};
 use serde::{Deserialize, Serialize};
 
 use crate::target::host;
-use crate::{Connection, Entry};
+use crate::{Connection, Entry, Manner, Wanted};
 
 /// Where the ingress listens inside of its Cube. A program without any rights
 /// cannot use the usual ports.
@@ -27,6 +27,13 @@ pub struct Site {
     pub cube: Id,
     /// The port at which it listens, without encryption of its own.
     pub port: NonZeroU16,
+    /// How it treats its visitors.
+    #[serde(default, skip_serializing_if = "is_usual")]
+    pub manner: Manner,
+}
+
+fn is_usual(manner: &Manner) -> bool {
+    *manner == Manner::default()
 }
 
 impl Site {
@@ -41,6 +48,7 @@ impl Site {
             name: Self::name(name)?,
             cube: Id::parse(cube).or_fail(ErrorCode::Invalid, what)?,
             port: port.parse().or_fail(ErrorCode::Invalid, what)?,
+            manner: Manner::default(),
         };
         if site.cube.is_internet() || site.cube == Id::ingress() {
             let text = format!("{} cannot have pages of its own", site.cube);
@@ -59,6 +67,24 @@ impl Site {
         host(text).map_err(|_| Failure::new(ErrorCode::Invalid, what))
     }
 
+    /// This website with the wanted changes.
+    ///
+    /// # Errors
+    ///
+    /// `Invalid` if something cannot be understood.
+    pub fn with(&self, wanted: &Wanted) -> Result<Self, Failure> {
+        let mut new = self.clone();
+        if let Some(to) = &wanted.to {
+            let what = "the pages come from a Cube and its port, for example web:8080";
+            let (cube, port) = to
+                .split_once(':')
+                .ok_or_else(|| Failure::new(ErrorCode::Invalid, what))?;
+            new = Self::parse(&self.name, cube, port)?;
+        }
+        new.manner = self.manner.with(wanted)?;
+        Ok(new)
+    }
+
     /// How the ingress reaches the pages.
     #[must_use]
     pub fn inward(&self) -> Connection {
@@ -67,6 +93,24 @@ impl Site {
             to: self.cube.clone(),
             port: self.port,
         }
+    }
+
+    /// The same for all Cubes that have pages of this website.
+    #[must_use]
+    pub fn inwards(&self) -> Vec<Connection> {
+        let others = self.manner.paths.iter().map(|branch| Connection {
+            from: Id::ingress(),
+            to: branch.cube.clone(),
+            port: branch.port,
+        });
+        std::iter::once(self.inward()).chain(others).collect()
+    }
+
+    /// All Cubes that have pages of this website.
+    #[must_use]
+    pub fn cubes(&self) -> Vec<&Id> {
+        let others = self.manner.paths.iter().map(|branch| &branch.cube);
+        std::iter::once(&self.cube).chain(others).collect()
     }
 
     /// The two ports of the server that visitors use. They are open as soon as

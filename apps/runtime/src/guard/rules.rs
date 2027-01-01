@@ -2,9 +2,9 @@
 
 use std::collections::BTreeSet;
 use std::io::Write;
-use std::net::IpAddr;
 use std::process::Stdio;
 
+use qf_capability::Net;
 use qf_protocol::OPEN_PORT;
 use qf_types::{ErrorCode, Failure, OrFail};
 use serde::{Deserialize, Serialize};
@@ -27,31 +27,9 @@ pub(super) struct Opening {
     from: Option<Net>,
 }
 
-/// A part of the internet, such as `203.0.113.0/24`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) struct Net(IpAddr, u8);
-
-impl Net {
-    pub(super) fn parse(text: &str) -> Option<Self> {
-        let (address, length) = match text.split_once('/') {
-            Some((address, length)) => (address, Some(length.parse::<u8>().ok()?)),
-            None => (text, None),
-        };
-        let address: IpAddr = address.parse().ok()?;
-        let most = if address.is_ipv4() { 32 } else { 128 };
-        let length = length.unwrap_or(most);
-        (length <= most).then_some(Self(address, length))
-    }
-
-    const fn family(self) -> &'static str {
-        if self.0.is_ipv4() { "ip" } else { "ip6" }
-    }
-}
-
-impl std::fmt::Display for Net {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}/{}", self.0, self.1)
-    }
+/// How nftables calls addresses of this kind.
+fn family(net: &Net) -> &'static str {
+    if net.first().is_ipv4() { "ip" } else { "ip6" }
 }
 
 impl Opening {
@@ -59,7 +37,7 @@ impl Opening {
     pub(super) fn parse(text: &str) -> Result<Self, Failure> {
         let read = || {
             let (ports, from) = match text.split_once('@') {
-                Some((ports, from)) => (ports, Some(Net::parse(from)?)),
+                Some((ports, from)) => (ports, Some(Net::parse(from).ok()?)),
                 None => (text, None),
             };
             let (ports, udp) = match ports.split_once('/') {
@@ -88,7 +66,7 @@ impl Opening {
 
     fn rule(&self) -> String {
         let from = self.from.map_or_else(String::new, |net| {
-            format!("{} saddr {net} ", net.family())
+            format!("{} saddr {net} ", family(&net))
         });
         let kind = if self.udp { "udp" } else { "tcp" };
         format!("{from}{kind} dport {}-{} accept", self.first, self.last)
@@ -144,7 +122,7 @@ impl Doors {
             rules.push(format!("tcp dport {{ {management} }} accept"));
         }
         for net in &self.managers {
-            let family = net.family();
+            let family = family(net);
             rules.push(format!(
                 "{family} saddr {net} tcp dport {{ {management} }} accept"
             ));
@@ -223,7 +201,6 @@ mod tests {
         for text in ["0", "10-5", "http", "80/sctp", "80@everybody", "70000", ""] {
             assert!(Opening::parse(text).is_err(), "{text}");
         }
-        assert!(Net::parse("203.0.113.0/33").is_none());
     }
 
     #[test]

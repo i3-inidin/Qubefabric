@@ -3,14 +3,19 @@
 //! It reads them from files and notices when they are replaced. Only the names
 //! change, so nobody is interrupted when a website is added.
 
-use qf_capability::Site;
+use qf_capability::{Connection, Site};
 use serde_json::{Value, json};
+
+use crate::manner::Visitors;
+use crate::routes::{filters, routes};
 
 /// Where the Cube finds them.
 const FOLDER: &str = "/etc/envoy";
-const TYPES: &str = "type.googleapis.com/envoy";
+pub const TYPES: &str = "type.googleapis.com/envoy";
 /// Each visitor needs two of the 1024 connections a program may have.
 const VISITORS: u32 = 450;
+/// So many seconds nothing may be heard of either side, if nobody decides otherwise.
+const SILENCE: u32 = 300;
 
 /// A website with its certificate and private key in PEM form.
 pub struct Ready {
@@ -20,6 +25,8 @@ pub struct Ready {
     pub certificate: String,
     /// Its private key.
     pub key: String,
+    /// Who gets in, if a password is needed.
+    pub visitors: Visitors,
 }
 
 /// What an authority wants to see before it issues a certificate.
@@ -37,7 +44,11 @@ pub struct Shown {
 /// is wanted for their certificate.
 pub fn files(all: &[Site], sites: &[Ready], shown: &[Shown]) -> Vec<(&'static str, Vec<u8>)> {
     let list = |resources: Vec<Value>| json!({ "resources": resources });
-    let mut places: Vec<(String, Value)> = sites.iter().map(|one| place(&one.site)).collect();
+    let mut places: Vec<(String, Value)> = sites
+        .iter()
+        .flat_map(|one| one.site.inwards())
+        .map(|way| place(&way))
+        .collect();
     // Two websites can lead to the same pages.
     places.sort_by(|one, other| one.0.cmp(&other.0));
     places.dedup_by(|one, other| one.0 == other.0);
@@ -94,8 +105,8 @@ fn start() -> Value {
 
 /// Where the pages of a website come from. The name is looked up like in any
 /// other Cube, and the way there is encrypted by the endpoints.
-fn place(site: &Site) -> (String, Value) {
-    let name = format!("{}:{}", site.cube, site.port);
+fn place(way: &Connection) -> (String, Value) {
+    let name = format!("{}:{}", way.to, way.port);
     let options = format!("{TYPES}.extensions.upstreams.http.v3.HttpProtocolOptions");
     let value = json!({
         "@type": format!("{TYPES}.config.cluster.v3.Cluster"),
@@ -114,7 +125,7 @@ fn place(site: &Site) -> (String, Value) {
         "load_assignment": {
             "cluster_name": name,
             "endpoints": [{ "lb_endpoints": [{ "endpoint": { "address": { "socket_address": {
-                "address": site.cube.as_str(), "port_value": site.port.get()
+                "address": way.to.as_str(), "port_value": way.port.get()
             } } } }] }]
         }
     });
@@ -177,7 +188,7 @@ fn plain(sites: &[Site], shown: &[Shown]) -> Value {
         "plain",
         entry.at.get(),
         false,
-        &json!([{ "filters": [pages("plain", &hosts)] }]),
+        &json!([{ "filters": [pages("plain", &hosts, Vec::new(), None)] }]),
     )
 }
 
@@ -200,15 +211,7 @@ fn chain(ready: &Ready) -> Value {
     let site = &ready.site;
     let hosts = json!([{
         "name": site.name, "domains": names(site),
-        "routes": [{
-            "match": { "prefix": "/" },
-            "route": {
-                "cluster": format!("{}:{}", site.cube, site.port),
-                // The pages decide how long an answer takes.
-                "timeout": "0s",
-                "retry_policy": { "retry_on": "connect-failure,refused-stream", "num_retries": 2 }
-            }
-        }]
+        "routes": routes(site)
     }, {
         // A browser uses one connection for all names of a certificate. This tells
         // it to open another one for this name.
@@ -239,15 +242,19 @@ fn chain(ready: &Ready) -> Value {
                 }
             }
         },
-        "filters": [pages(&site.name, &hosts)]
+        "filters": [pages(&site.name, &hosts, filters(ready), site.manner.silence_seconds)]
     })
 }
 
 /// How requests are read and passed on.
-fn pages(name: &str, hosts: &Value) -> Value {
+fn pages(name: &str, hosts: &Value, mut filters: Vec<Value>, silence: Option<u32>) -> Value {
     let http = format!("{TYPES}.extensions.filters.network.http_connection_manager.v3");
     let router = format!("{TYPES}.extensions.filters.http.router.v3.Router");
     let log = format!("{TYPES}.extensions.access_loggers.stream.v3.StdoutAccessLog");
+    filters.push(json!({
+        "name": "envoy.filters.http.router",
+        "typed_config": { "@type": router }
+    }));
     json!({
         "name": "envoy.filters.network.http_connection_manager",
         "typed_config": {
@@ -257,7 +264,7 @@ fn pages(name: &str, hosts: &Value) -> Value {
             "normalize_path": true,
             "server_header_transformation": "PASS_THROUGH",
             "request_headers_timeout": "10s",
-            "stream_idle_timeout": "300s",
+            "stream_idle_timeout": format!("{}s", silence.unwrap_or(SILENCE)),
             "common_http_protocol_options": { "idle_timeout": "60s" },
             "http2_protocol_options": {
                 "max_concurrent_streams": 100,
@@ -291,10 +298,7 @@ fn pages(name: &str, hosts: &Value) -> Value {
                     "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
                 }]
             },
-            "http_filters": [{
-                "name": "envoy.filters.http.router",
-                "typed_config": { "@type": router }
-            }]
+            "http_filters": filters
         }
     })
 }
@@ -313,6 +317,7 @@ mod tests {
             site: Site::parse(name, cube, "8080").unwrap(),
             certificate: format!("certificate of {name}"),
             key: format!("key of {name}"),
+            visitors: Visitors::new(),
         }
     }
 

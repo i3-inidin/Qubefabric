@@ -5,7 +5,7 @@ use qf_runtime::{Cube, removable, remove};
 use qf_types::{ErrorCode, Failure, Id};
 use qf_volume::{Volume, delete};
 
-use crate::{backup, care, connections, internet, ports, sites, volumes};
+use crate::{backup, care, connections, internet, manner, ports, sites, volumes};
 
 /// Changes with everything that would be lost.
 pub fn revision(cube: &Cube) -> Result<String, Failure> {
@@ -48,6 +48,9 @@ pub fn carry_out(cube: &Cube) -> Result<String, Failure> {
     for site in state.sites.iter().filter(|site| concerns(&site.cube)) {
         finished(sites::remove(&site.name))?;
     }
+    for site in manner::without(&state, name) {
+        finished(manner::shape(&site))?;
+    }
     for entry in state.entries.iter().filter(|entry| concerns(&entry.cube)) {
         finished(ports::close(entry.port))?;
     }
@@ -82,6 +85,9 @@ fn rules(state: &State, name: &Id) -> Vec<String> {
     let mut rules = Vec::new();
     let sites = state.sites.iter().filter(|site| site.cube == *name);
     rules.extend(sites.map(|site| format!("the website https://{}", site.name)));
+    for site in manner::without(state, name) {
+        rules.push(format!("its paths of the website https://{}", site.name));
+    }
     let entries = state.entries.iter().filter(|entry| entry.cube == *name);
     rules.extend(entries.map(|entry| format!("port {} of this server", entry.port)));
     let exits = state.exits.iter().filter(|exit| exit.from == *name);
