@@ -48,6 +48,7 @@ check "the update begins" vm \
 grep -q "A change for this test" "$work/check"
 check "the preview names what is new" test "$?" = 0
 check "it is built and used" patiently 360 renewed "^Version   $newer"
+check "it says so" patiently 60 renewed "^Software .*$newer: done on"
 check "nothing newer is left" sh -c "! grep -q '^Newer ' '$work/server'"
 check "both Cubes run" vm "pgrep -f '[q]f-runtime supervise web' && pgrep -f '[q]f-runtime supervise guest'"
 check "everybody signs in again" vm \

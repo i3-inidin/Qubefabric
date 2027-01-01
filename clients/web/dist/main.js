@@ -43,6 +43,8 @@ let shown = 0;
 let earlier = "";
 /** Somebody has chosen something on this page. */
 let touched = false;
+/** How often somebody has entered something on a page. */
+let entries = 0;
 function place() {
     return decodeURIComponent(location.hash.slice(1)).split("/");
 }
@@ -143,6 +145,7 @@ async function show(asked = true) {
     shown += 1;
     const mine = shown;
     const before = unfolded();
+    const entered = entries;
     const [page = "", ...rest] = place();
     // The name of an image contains slashes.
     const detail = rest.join("/");
@@ -156,7 +159,8 @@ async function show(asked = true) {
         if (mine !== shown)
             return;
         // Somebody may have begun to type in the meantime.
-        if (!asked && busy()) {
+        const begun = entries !== entered && earlier === location.hash;
+        if (begun || (!asked && busy())) {
             setTimeout(() => void again(mine), INTERVAL);
             return;
         }
@@ -226,6 +230,14 @@ informWith((error) => {
 document.addEventListener("change", () => {
     touched = true;
 });
+// Before the fields hear of it themselves, because some of them ask for a new page.
+for (const kind of ["input", "change"]) {
+    const count = ({ target }) => {
+        if (target instanceof Element && !target.closest("dialog"))
+            entries += 1;
+    };
+    document.addEventListener(kind, count, true);
+}
 async function start() {
     if (location.pathname === BACK) {
         document.body.replaceChildren(handBack());
