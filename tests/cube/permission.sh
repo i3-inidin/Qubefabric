@@ -42,7 +42,10 @@ cat >"$work/ask.py" <<'EOF'
 import socket, sys
 s = socket.socket(socket.AF_UNIX)
 s.connect("/run/qubefabric-prototype/" + sys.argv[1] + ".sock")
-s.sendall(sys.argv[2].encode() + b"\n")
+try:
+    s.sendall(sys.argv[2].encode() + b"\n")
+except BrokenPipeError:
+    pass  # refused before the question was read
 print(s.recv(100000).decode())
 EOF
 denies() { "$@" | grep -q '"code":"denied"'; }

@@ -21,6 +21,7 @@ use crate::version::{gone, remove_all};
 use crate::{confirm, place, say, system};
 
 const WHAT: &str = "cannot remove everything";
+const UNFINISHED: &str = "work of Qubefabric in the background is not over";
 
 /// A run that is not certainly over.
 struct Running {
@@ -36,6 +37,7 @@ pub fn remove() -> Result<(), Failure> {
         let text = "Qubefabric is not installed here";
         return Err(Failure::new(ErrorCode::Invalid, text));
     }
+    await_software()?;
     let running = running()?;
     let names: Vec<&str> = running.iter().map(|one| one.run.as_str()).collect();
     let cubes = if names.is_empty() {
@@ -116,38 +118,62 @@ fn end(confirmed: &[&str]) -> Result<(), Failure> {
     }
 }
 
-/// Ends work in the background, such as a backup. It is made to outlive the services,
-/// and would write to the data again.
-fn end_work() -> Result<(), Failure> {
-    let what = "work of Qubefabric in the background is not over";
-    for _ in 0..100 {
-        let mut left = false;
-        for entry in fs::read_dir("/proc").or_fail(ErrorCode::UnknownOutcome, what)? {
-            let path = entry.or_fail(ErrorCode::UnknownOutcome, what)?.path();
-            let Some(number) = path.file_name().and_then(|name| name.to_str()) else {
-                continue;
-            };
-            if !is_worker(&fs::read_link(path.join("exe")).unwrap_or_default()) {
-                continue;
-            }
-            let words = fs::read(path.join("cmdline")).unwrap_or_default();
-            let mut words = words.split(|byte| *byte == 0).skip(1);
-            if words.next() == Some(b"system-work") && words.next() == Some(b"packages") {
-                let text = "packages of the system are being installed. Please wait for that";
-                return Err(Failure::new(ErrorCode::Conflict, text));
-            }
-            left = true;
-            if let Some(process) = number.parse().ok().and_then(Pid::from_raw) {
-                // It may have ended already.
-                let _ = kill_process(process, Signal::KILL);
-            }
-        }
-        if !left {
+/// Waits until nobody exchanges the software any more. An update looks after the
+/// services for a while, and would start them again in the middle of this.
+fn await_software() -> Result<(), Failure> {
+    for round in 0..900 {
+        let mut all = workers()?.into_iter();
+        if !all.any(|(_, duty)| duty.starts_with("system-work")) {
             return Ok(());
+        }
+        if round == 0 {
+            say("An update is just being finished. One moment …");
         }
         sleep(Duration::from_millis(100));
     }
-    Err(Failure::new(ErrorCode::UnknownOutcome, what))
+    let text = "the software of this server is being updated. Please wait for that";
+    Err(Failure::new(ErrorCode::Conflict, text))
+}
+
+/// Ends work in the background, such as a backup. It is made to outlive the services,
+/// and would write to the data again.
+fn end_work() -> Result<(), Failure> {
+    for _ in 0..100 {
+        let all = workers()?;
+        if all.is_empty() {
+            return Ok(());
+        }
+        for (process, duty) in all {
+            if duty.starts_with("system-work packages") {
+                let text = "packages of the system are being installed. Please wait for that";
+                return Err(Failure::new(ErrorCode::Conflict, text));
+            }
+            // It may have ended already.
+            let _ = kill_process(process, Signal::KILL);
+        }
+        sleep(Duration::from_millis(100));
+    }
+    Err(Failure::new(ErrorCode::UnknownOutcome, UNFINISHED))
+}
+
+/// Programs of Qubefabric that run on their own, and what they do.
+fn workers() -> Result<Vec<(Pid, String)>, Failure> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir("/proc").or_fail(ErrorCode::UnknownOutcome, UNFINISHED)? {
+        let path = entry.or_fail(ErrorCode::UnknownOutcome, UNFINISHED)?.path();
+        let number = path.file_name().and_then(|name| name.to_str());
+        let number = number.and_then(|name| name.parse().ok());
+        let Some(process) = number.and_then(Pid::from_raw) else {
+            continue;
+        };
+        if is_worker(&fs::read_link(path.join("exe")).unwrap_or_default()) {
+            let words = fs::read(path.join("cmdline")).unwrap_or_default();
+            let words = String::from_utf8_lossy(&words).into_owned();
+            let duty: Vec<&str> = words.split('\0').skip(1).collect();
+            found.push((process, duty.join(" ")));
+        }
+    }
+    Ok(found)
 }
 
 /// Whether this is the program that does such work, of whatever version. If its file
