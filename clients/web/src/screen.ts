@@ -1,6 +1,7 @@
 // The screen of a virtual machine, with keyboard and mouse.
 
 import { button, element, field, notice, tell } from "./page.js";
+import { activate, roleHint } from "./orders.js";
 import { type Overview, text } from "./server.js";
 
 /** So many milliseconds between two pictures, if somebody works and if not. */
@@ -10,7 +11,6 @@ const SLOW = 1000;
 const WORKING = 5000;
 /** Keys are sent together after so many milliseconds. */
 const TOGETHER = 60;
-const MINUTES = 60;
 
 type Act =
   | { key: string; down: boolean }
@@ -169,8 +169,6 @@ export function screenPage(cube: string, overview: Overview, refresh: () => void
     words.input.value = "";
     canvas.focus();
   };
-  const activate = () =>
-    text({ ask: "activate", role: "commands", minutes: MINUTES }).then(refresh);
   return [
     element("div", { class: "title" }, element("h1", {}, `Screen of ${cube}`), back),
     may
@@ -182,8 +180,8 @@ export function screenPage(cube: string, overview: Overview, refresh: () => void
         )
       : notice(
           "",
-          "To use its keyboard and mouse, you need the role commands. ",
-          button(`Activate commands for ${MINUTES} minutes`, activate),
+          `You can only look. ${roleHint("commands")} `,
+          button("Activate commands for 60 minutes", () => activate("commands").then(refresh)),
         ),
     canvas,
     state,

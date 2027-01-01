@@ -46,7 +46,8 @@ An account *holds* roles. Holding one changes nothing until it is activated, for
 service, for this very order.
 
 With a new version, a role can be added that nobody holds yet. Whoever holds `accounts` gives
-it, in the browser on the page of the account, under **Change roles**.
+it, in the browser on the page **Account**, **People** under **Change roles**. For yourself, press
+**Take it** under **Account**, **Roles**. The web interface also offers it where a role is missing.
 
 An order that was confirmed while the role was active remains valid.
 

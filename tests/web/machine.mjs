@@ -46,8 +46,23 @@ await step("the screen of the machine is there", async () => {
   });
   if (!lit) throw new Error("the picture is dark");
 });
-await step("with the role, its keyboard as well", async () => {
+await step("a role that somebody does not hold yet can be taken at once", async () => {
+  await page.sees("which you do not hold yet");
   await page.press("Activate commands for 60 minutes");
+  await page.sees("Give yourself the role commands");
+  await page.press("Activate accounts for 60 minutes");
+  await page.press("Confirm with passkey");
+  await page.finish();
+});
+await step("the page stays while somebody works with the screen", async () => {
+  await page.sees("Click on the screen to use the keyboard.", 30_000);
+  await page.run(() => void (document.querySelector("canvas").dataset.same = "yes"));
+  // Other pages look again after five seconds.
+  await new Promise((done) => setTimeout(done, 12_000));
+  const same = await page.run(() => document.querySelector("canvas")?.dataset.same === "yes");
+  if (!same) throw new Error("the page has replaced its screen");
+});
+await step("its keyboard can be used", async () => {
   await page.sees("Click on the screen to use the keyboard.", 30_000);
   await page.fill("Type a text", "Hello: you?");
   await page.press("Type it");

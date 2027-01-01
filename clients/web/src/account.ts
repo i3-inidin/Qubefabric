@@ -3,7 +3,7 @@
 import { boxes } from "./choice.js";
 import { externalSection } from "./external.js";
 import { icon } from "./icons.js";
-import { give } from "./orders.js";
+import { canTake, give, take } from "./orders.js";
 import { area, badge, button, element, extra, facts, field, section, table } from "./page.js";
 import { type Overview, text } from "./server.js";
 
@@ -78,11 +78,19 @@ function roles({ me }: Overview, refresh: () => void): HTMLElement {
       ? button("Activate", activate(name), "plain")
       : button("End it", () => endRole(name).then(refresh), "plain"),
   ]);
+  // A new version can bring a role that nobody holds yet.
+  const open = Object.keys(MEANING).filter(canTake);
+  const others = open.map((name) => [
+    name,
+    MEANING[name] ?? "",
+    badge("not yours yet", ""),
+    button("Take it", () => take(name).then(refresh), "plain"),
+  ]);
   return section(
     "Roles",
     element("p", { class: "quiet" }, "Looking is always possible. Changes need an active role."),
     element("div", { class: "fields" }, minutes.whole),
-    table(["Role", "Allows to", "", ""], rows, "You hold no role, so you can only look."),
+    table(["Role", "Allows to", "", ""], [...rows, ...others], "You hold no role, so you can only look."),
   );
 }
 

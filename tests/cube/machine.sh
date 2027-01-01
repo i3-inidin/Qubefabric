@@ -80,6 +80,9 @@ refuses "a Cube without a machine has no screen" 1 "$bin/qf-runtime" machine-scr
 
 echo "Its screen in the browser"
 qf passkey add laptop >"$work/invited" 2>&1
+# As after an update that has brought a new role.
+check "a role can be missing" qf account roles admin \
+    operation,forced-end,incidents,image-trust,connections,internet,keys,data-deletion,logs,accounts
 invitation=$(grep -o "http[^ ]*#invite=[0-9a-f]*" "$work/invited")
 node "$here/../web/machine.mjs" "$invitation" "${PICTURES:-$work}" || failed=1
 

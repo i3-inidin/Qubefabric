@@ -6,6 +6,7 @@ import { button, element, facts, notice } from "./page.js";
 import { prove } from "./passkey.js";
 import {
   type IdentityService,
+  type Overview,
   type Preview,
   type Reply,
   RUNNING,
@@ -20,6 +21,44 @@ import { openWindow, title as nameOf, vouch } from "./voucher.js";
 export type Order = { order: string; [field: string]: unknown };
 
 const MINUTES = 60;
+
+/** The account of this person, and the roles that it holds. */
+let mine = { account: "", roles: [] as string[], may: false };
+
+/** Remembers which roles this person holds. */
+export function rolesFrom({ me, server }: Overview): void {
+  const roles = me.roles.map(({ name }) => name);
+  const account = server.accounts.find(({ name }) => name === me.account);
+  // Whoever gets in through a group has the roles of this group and no others.
+  const may = roles.includes("accounts") && Boolean(account) && !account?.groups;
+  mine = { account: me.account, roles, may };
+}
+
+/** Whether this person does not hold the role yet, but can give it to themselves. */
+export function canTake(role: string): boolean {
+  return mine.may && !mine.roles.includes(role);
+}
+
+/** What somebody reads who needs a role that is not active. */
+export function roleHint(role: string): string {
+  return canTake(role)
+    ? `This needs the role ${role}, which you do not hold yet. You decide about roles, so you can give it to yourself.`
+    : `This needs the role ${role}, which is not active at the moment.`;
+}
+
+/** Gives the role to the own account. Such a change takes the usual way as well. */
+export async function take(role: string): Promise<boolean> {
+  const order = { order: "setRoles", account: mine.account, roles: [...mine.roles, role] };
+  if (!(await give(order, `Give yourself the role ${role}`))) return false;
+  mine.roles.push(role);
+  return true;
+}
+
+/** Activates a role. Whoever does not hold it yet, but may decide so, takes it first. */
+export async function activate(role: string): Promise<void> {
+  if (canTake(role) && !(await take(role))) return;
+  await text({ ask: "activate", role, minutes: MINUTES });
+}
 
 /** Leads through an order. Returns the answer, or null if it was not given. */
 export function give(order: Order, title: string): Promise<string | null> {
@@ -85,11 +124,10 @@ export function give(order: Order, title: string): Promise<string | null> {
     const decision = (preview: Preview): Node[] => {
       const role = preview.missingRole;
       if (role) {
-        const activate = button(`Activate ${role} for ${MINUTES} minutes`, async () => {
-          await text({ ask: "activate", role, minutes: MINUTES }).then(look, failed);
+        const now = button(`Activate ${role} for ${MINUTES} minutes`, async () => {
+          await activate(role).then(look, failed);
         });
-        const hint = `This needs the role ${role}, which is not active at the moment.`;
-        return [notice("warn", hint), buttons(close("Cancel"), activate)];
+        return [notice("warn", roleHint(role)), buttons(close("Cancel"), now)];
       }
       const { passkey, service } = waysToConfirm();
       const ways: Node[] = [];

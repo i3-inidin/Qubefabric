@@ -128,7 +128,8 @@ export class Page {
   /** Presses the first button or link with this name, in a dialog if one is open. */
   press(name, patience) {
     const push = (wanted) => {
-      const place = document.querySelector("dialog") ?? document;
+      // One dialog can open another one, which then lies above it.
+      const place = [...document.querySelectorAll("dialog")].at(-1) ?? document;
       const all = [...place.querySelectorAll("button, a, summary")];
       const found = all.find((one) => one.innerText.trim() === wanted && !one.disabled);
       found?.click();

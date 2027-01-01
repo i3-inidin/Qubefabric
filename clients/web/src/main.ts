@@ -17,6 +17,7 @@ import { ingressPage } from "./ingress.js";
 import { icon } from "./icons.js";
 import { menuOf, row } from "./menus.js";
 import { navigation } from "./navigation.js";
+import { rolesFrom } from "./orders.js";
 import { overviewPage } from "./overview.js";
 import { button, element, informWith, notice, tell } from "./page.js";
 import { confirmWith, data, type Overview, SignedOut, text } from "./server.js";
@@ -28,8 +29,8 @@ import { BACK, handBack } from "./voucher.js";
 
 /** Pages look again by themselves after so many milliseconds. */
 const INTERVAL = 5000;
-/** Except for these, and while somebody describes a Cube. */
-const CALM = ["logs", "logs/orders", "screen"];
+/** Except for these and a screen, and while somebody describes a Cube. */
+const CALM = ["logs", "logs/orders"];
 /** Their submenu is not part of the sidebar. */
 const APART = ["create", "account"];
 
@@ -169,6 +170,7 @@ async function show(asked = true): Promise<void> {
   try {
     const overview = await data<Overview>({ ask: "overview" });
     confirmWith(overview);
+    rolesFrom(overview);
     // Somebody may have gone on to another page in the meantime.
     if (mine !== shown) return;
     const parts = await content(page, rest, overview);
@@ -187,7 +189,8 @@ async function show(asked = true): Promise<void> {
     }
     if (earlier !== location.hash) scrollTo(0, 0);
     earlier = location.hash;
-    if (!CALM.includes([page, ...rest].join("/")) && !document.querySelector("form.calm")) setTimeout(() => void again(mine), INTERVAL);
+    const calm = CALM.includes([page, ...rest].join("/")) || page === "screen";
+    if (!calm && !document.querySelector("form.calm")) setTimeout(() => void again(mine), INTERVAL);
   } catch (error) {
     if (mine !== shown) return;
     if (error instanceof SignedOut) return tell(error);
