@@ -19,6 +19,8 @@ import { navigation } from "./navigation.js";
 import { rolesFrom } from "./orders.js";
 import { overviewPage } from "./overview.js";
 import { button, element, informWith, notice, tell } from "./page.js";
+import { settled } from "./pending.js";
+import { keepPictures, renew, substance } from "./renew.js";
 import { confirmWith, data, SignedOut, text } from "./server.js";
 import { screenPage } from "./screen.js";
 import { storagePage } from "./storage.js";
@@ -35,6 +37,12 @@ let shown = 0;
 let earlier = "";
 /** Somebody has chosen something on this page. */
 let touched = false;
+/** A button of the mouse is down, or a finger. */
+let pressed = false;
+/** How often somebody has pressed something, with the mouse or a key. */
+let clicks = 0;
+/** What the page depends on that is shown. */
+let before = "";
 /** How often somebody has entered something on a page. */
 let entries = 0;
 function place() {
@@ -62,8 +70,8 @@ function above(page, [name = ""]) {
     }
     return page === "cube" || page === "create" ? link("", "Cubes") : null;
 }
-function frame(page, rest, overview, content) {
-    touched = false;
+/** Shows the page. If somebody is looking at it already, as little as possible changes. */
+function frame(page, rest, overview, content, looking = false) {
     document.body.classList.add("console");
     const sub = rest.join("/");
     const menu = menuOf(page, overview);
@@ -71,9 +79,23 @@ function frame(page, rest, overview, content) {
     const tabs = menu.some(([place]) => place === sub)
         ? row(page, sub, menu, APART.includes(page) ? "" : "narrow")
         : null;
+    const sidebar = navigation(page, sub, overview, () => void show());
+    const all = [above(page, rest), title, tabs, ...others];
+    const inside = all.filter((one) => one instanceof Node);
+    const now = overview ? substance(overview) : "";
+    const same = looking && now === before;
+    before = now;
+    const [header, main] = [document.querySelector("header"), document.querySelector("main")];
+    if (same && header && main && renew([header], [sidebar])) {
+        if (!renew([...main.childNodes], inside))
+            main.replaceChildren(...inside);
+        return;
+    }
+    touched = false;
+    keepPictures(sidebar);
     const parts = [
-        navigation(page, sub, overview, () => void show()),
-        element("main", { "data-page": page || "overview" }, above(page, rest), title, tabs, ...others),
+        sidebar,
+        element("main", { "data-page": page || "overview" }, ...inside),
         element("footer", { class: "quiet" }, "Prototype, not released for operation."),
     ];
     // Somebody may have begun the next order before the page has caught up.
@@ -157,8 +179,9 @@ const unfolded = () => [...document.querySelectorAll("details[open] > summary")]
 async function show(asked = true) {
     shown += 1;
     const mine = shown;
-    const before = unfolded();
+    const open = unfolded();
     const entered = entries;
+    const clicked = clicks;
     const [page = "", ...rest] = place();
     try {
         const overview = await data({ ask: "overview" });
@@ -168,17 +191,20 @@ async function show(asked = true) {
         if (mine !== shown)
             return;
         const parts = await content(page, rest, overview);
+        // Whoever is looking at the page should not see how its parts are being filled.
+        if (!asked && earlier === location.hash)
+            await settled();
         if (mine !== shown)
             return;
         // Somebody may have begun to type in the meantime.
         const same = earlier === location.hash;
-        if (same && (entries !== entered || (!asked && busy()))) {
+        if (same && (entries !== entered || (!asked && (clicks !== clicked || busy())))) {
             setTimeout(() => void again(mine), INTERVAL);
             return;
         }
         // What somebody has opened since then stays open.
-        const since = unfolded().filter((name) => !before.includes(name));
-        frame(page, rest, overview, parts);
+        const since = unfolded().filter((name) => !open.includes(name));
+        frame(page, rest, overview, parts, same && !asked);
         for (const one of document.querySelectorAll("details > summary")) {
             if (since.includes(one.innerText))
                 one.parentElement?.setAttribute("open", "");
@@ -201,7 +227,7 @@ async function show(asked = true) {
 }
 /** Whether somebody is doing something that a new page would undo. */
 function busy() {
-    if (touched || document.hidden || document.querySelector('dialog, details[open], figure:hover, .menu-toggle[aria-expanded="true"]'))
+    if (touched || pressed || document.hidden || document.querySelector('dialog, details[open], figure:hover, .menu-toggle[aria-expanded="true"]'))
         return true;
     const here = document.activeElement;
     if (here?.matches("input, textarea, select, pre, svg") || !getSelection()?.isCollapsed)
@@ -221,11 +247,12 @@ async function again(mine) {
     }
     // Whoever uses the keyboard stays where they were.
     const places = () => [...document.querySelectorAll("a, button, summary")];
-    const before = places();
-    const place = before.findIndex((one) => one === document.activeElement);
+    const earlier = places();
+    const here = document.activeElement;
+    const place = earlier.findIndex((one) => one === here);
     await show(false);
     const after = places();
-    if (place >= 0 && after.length === before.length)
+    if (place >= 0 && !here?.isConnected && after.length === earlier.length)
         after[place]?.focus();
 }
 informWith((error) => {
@@ -243,6 +270,18 @@ informWith((error) => {
 document.addEventListener("change", () => {
     touched = true;
 });
+document.addEventListener("click", () => {
+    clicks += 1;
+});
+// A button that is being pressed must not be replaced before it is let go.
+document.addEventListener("pointerdown", () => {
+    pressed = true;
+});
+for (const kind of ["pointerup", "pointercancel"]) {
+    document.addEventListener(kind, () => setTimeout(() => {
+        pressed = false;
+    }));
+}
 // Before the fields hear of it themselves, because some of them ask for a new page.
 for (const kind of ["input", "change"]) {
     const count = ({ target }) => {

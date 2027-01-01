@@ -306,7 +306,8 @@ The charts show averages of one minute for up to 24 hours. They are kept in memo
 they begin anew after a restart of the server. For a Cube, 100 % of the processor is one
 core. The search in the output covers the latest 2 MiB that a Cube has written.
 
-Pages renew themselves every few seconds, unless you are filling something in.
+Pages renew themselves every few seconds, unless you are filling something in. Only what has
+changed is replaced, so you can go on reading and pressing in the meantime.
 
 ## Limits
 

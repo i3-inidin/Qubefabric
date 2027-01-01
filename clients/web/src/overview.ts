@@ -9,6 +9,9 @@ import { badge, element, notice, tell } from "./page.js";
 import { type Cube, type Overview, SignedOut, text } from "./server.js";
 import { hints } from "./updates.js";
 
+/** The quick view looks again after so many milliseconds. */
+const PAUSE = 5000;
+
 const TONES: Record<Cube["state"], string> = {
   running: "good",
   starting: "busy",
@@ -156,15 +159,18 @@ function quickView(cube: Cube, previous?: string): HTMLElement {
     show.setAttribute("aria-expanded", String(open));
     if (!open) return;
     const words = element("pre", {
-      class: "quick-output", tabindex: 0, "aria-label": `Latest output of ${cube.name}`,
+      class: "quick-output", tabindex: 0, "data-own": true, "aria-label": `Latest output of ${cube.name}`,
     }, previous || "Reading …");
     previous = undefined;
     panel.append(words);
     requestAnimationFrame(async () => {
-      if (!words.isConnected) return;
       try {
-        const content = await text({ ask: "output", cube: cube.name, last: 8, find: "" });
-        if (words.isConnected) words.textContent = content || "It has not written anything yet.";
+        while (words.isConnected) {
+          const content = await text({ ask: "output", cube: cube.name, last: 8, find: "" });
+          const next = content || "It has not written anything yet.";
+          if (words.textContent !== next && getSelection()?.isCollapsed) words.textContent = next;
+          await new Promise((done) => setTimeout(done, PAUSE));
+        }
       } catch (error) {
         if (!words.isConnected) return;
         if (error instanceof SignedOut) return tell(error);

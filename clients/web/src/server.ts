@@ -3,6 +3,7 @@
 
 import type { Extends } from "./extension.js";
 import { bytes, forPurpose, join, list } from "./format.js";
+import { expect } from "./pending.js";
 
 /** Any answer of the server. */
 export type Reply =
@@ -95,7 +96,7 @@ export async function request(command: Command): Promise<Reply> {
   const session = current;
   if (!session) throw new SignedOut("Please sign in.");
   const body = JSON.stringify(command);
-  const reply = await send(async (nonce) => {
+  const reply = await expect(send(async (nonce) => {
     const content = join(bytes(nonce), bytes(session.name), bytes(body));
     const signature = await crypto.subtle.sign(
       { name: "ECDSA", hash: "SHA-256" },
@@ -103,7 +104,7 @@ export async function request(command: Command): Promise<Reply> {
       forPurpose("request", content),
     );
     return { kind: "request", session: session.name, body, signature: list(signature) };
-  });
+  }));
   if (reply.kind === "result" && reply.code !== 0 && reply.text.includes("please sign in")) {
     throw new SignedOut(reply.text);
   }

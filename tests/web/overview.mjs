@@ -64,6 +64,37 @@ export async function everywhere({ page, visit }) {
   }
 }
 
+/** A page that looks again by itself must not be built anew, or it flickers. */
+export async function stays({ page, visit }) {
+  for (const place of ["", "cube/web", "cube/web/usage", "storage/folder", "ingress/websites"]) {
+    await visit(place);
+    await new Promise((done) => setTimeout(done, 1000));
+    await page.run(() => {
+      // Every request begins with opening a channel.
+      window.before ??= window.fetch;
+      window.asked = 0;
+      window.fetch = (...all) => {
+        window.asked += 1;
+        return window.before(...all);
+      };
+      const parts = [document.querySelector("header"), document.querySelector("header img")];
+      window.parts = [...parts, ...document.querySelector("main").children];
+      window.words = document.querySelector("main").innerText;
+    });
+    await eventually(`that ${place || "the first page"} looks again`, () => page.run(() => window.asked >= 2));
+    await new Promise((done) => setTimeout(done, 1500));
+    const gone = await page.run(() =>
+      window.parts.filter((one) => !one.isConnected).map((one) => one.outerHTML.slice(0, 200)),
+    );
+    if (gone.length) throw new Error(`${place || "the first page"} was built anew: ${gone.join("\n")}`);
+  }
+  // What is measured is renewed all the same.
+  await visit("");
+  const uptime = () => page.run(() => document.querySelector(".cube-list")?.innerText);
+  const first = await eventually("the list of Cubes", uptime);
+  await eventually("a newer uptime", async () => (await uptime()) !== first);
+}
+
 /** The Cube named page is running and has written a greeting. */
 export async function overview({ page, step, visit, pictures }) {
   await step("what it uses is measured", async () => {

@@ -166,12 +166,13 @@ function numbers(points: Point[]): HTMLElement {
 
 /** One history request supplies both charts and the table for the selected time range. */
 export function usageCharts(cube: string | null, memoryLimit: number | undefined, compact = false) {
-  const processor = element("div", {});
-  const memory = element("div", {});
-  const rows = element("div", {});
+  const processor = element("div", { "data-unit": true });
+  const memory = element("div", { "data-unit": true });
+  const rows = element("div", { "data-unit": true });
   const history = element("details", {}, element("summary", {}, "As numbers"), rows);
   const before = known?.cube === cube ? known : undefined;
-  let points = before?.points ?? [];
+  // The page may be older than what was read last.
+  const points = () => (known?.cube === cube ? known.points : []);
   const buttons = HOURS.map((count) => {
     const label = count === 1 ? "Last hour" : `Last ${count} hours`;
     const made = element(
@@ -194,7 +195,7 @@ export function usageCharts(cube: string | null, memoryLimit: number | undefined
     buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(HOURS[index] === hours)));
     const to = Math.floor(Date.now() / 1000);
     const range: [number, number] = [to - hours * 3600, to];
-    const shown = points.filter(([time]) => time >= range[0] && time <= to);
+    const shown = points().filter(([time]) => time >= range[0] && time <= to);
     const cpu = shown.map(([time, value]): [number, number] => [time, value]);
     const ram = shown.map(([time, , value]): [number, number] => [time, value]);
     const highest = Math.max(1, ...cpu.map(([, value]) => value));
@@ -209,8 +210,7 @@ export function usageCharts(cube: string | null, memoryLimit: number | undefined
   if (!before || Date.now() - before.at >= FRESH) {
     data<{ points: Point[] }>({ ask: "usage", cube })
       .then((answer) => {
-        points = answer.points;
-        known = { cube, points, at: Date.now() };
+        known = { cube, points: answer.points, at: Date.now() };
         draw();
       })
       .catch(tell);

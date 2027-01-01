@@ -1,6 +1,7 @@
 // Talks to the server. Every request is signed here, in the browser, with a key
 // that cannot be read, not even by this page.
 import { bytes, forPurpose, join, list } from "./format.js";
+import { expect } from "./pending.js";
 /** The order is still being carried out. */
 export const RUNNING = 5;
 /** The server has refused or could not do something. */
@@ -50,11 +51,11 @@ export async function request(command) {
     if (!session)
         throw new SignedOut("Please sign in.");
     const body = JSON.stringify(command);
-    const reply = await send(async (nonce) => {
+    const reply = await expect(send(async (nonce) => {
         const content = join(bytes(nonce), bytes(session.name), bytes(body));
         const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, session.key, forPurpose("request", content));
         return { kind: "request", session: session.name, body, signature: list(signature) };
-    });
+    }));
     if (reply.kind === "result" && reply.code !== 0 && reply.text.includes("please sign in")) {
         throw new SignedOut(reply.text);
     }

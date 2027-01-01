@@ -9,7 +9,7 @@ import { Page, eventually } from "./browser.mjs";
 import { create } from "./create.mjs";
 import { network } from "./network.mjs";
 import { outside } from "./outside.mjs";
-import { everywhere, overview, smallScreen } from "./overview.mjs";
+import { everywhere, overview, smallScreen, stays } from "./overview.mjs";
 
 const [invitation, images, pictures, proof, storage, service] = process.argv.slice(2);
 const BUSYBOX =
@@ -425,6 +425,7 @@ await step("the audit shows all of it", async () => {
   await page.picture(join(pictures, "audit.png"));
 });
 await step("every page and every page below it opens", () => everywhere({ page, visit }));
+await step("a page stays while nothing changes", () => stays({ page, visit }));
 await step("roles are decided anew, and one ends early", async () => {
   await visit("account/people");
   await page.press("Change roles");
