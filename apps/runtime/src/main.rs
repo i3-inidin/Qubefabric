@@ -105,7 +105,9 @@ fn base(words: &[&str]) -> Result<String, Failure> {
         ["image-accept" | "image-remove", image] => {
             Ok(format!("{} {}", server()?, library::revision(image)?))
         }
-        ["command-run" | "command-cancel", ..] => commands::base(words),
+        ["command-run" | "command-cancel" | "cube-confine" | "cube-release", ..] => {
+            commands::base(words)
+        }
         ["kms-set"] => kms::revision(),
         ["storage-set", _] => root::revision(),
         ["log-move", _] => logs::revision(),
@@ -156,7 +158,9 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["image-cancel"] => fetch::preview_cancel(),
         ["image-accept", image] => library::preview_accept(image),
         ["image-remove", image] => library::preview_remove(image),
-        ["command-run" | "command-cancel", ..] => commands::check(words),
+        ["command-run" | "command-cancel" | "cube-confine" | "cube-release", ..] => {
+            commands::check(words)
+        }
         ["kms-set"] => kms::preview(&kms::parse(&input()?)?),
         ["storage-set", to] => root::preview(to),
         ["log-move", to] => logs::preview(to),
@@ -243,7 +247,10 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
                 .or_fail(ErrorCode::Invalid, "number of lines")?;
             say(&output(&cube(name)?, last, find)?)
         }
-        ["command-run" | "command-cancel" | "commands", ..] => say(&commands::run(words)?),
+        [
+            "command-run" | "command-cancel" | "commands" | "cube-confine" | "cube-release",
+            ..,
+        ] => say(&commands::run(words)?),
         ["attend", name, by, seconds] => {
             commands::attend(name, by, seconds).map(|()| ExitCode::SUCCESS)
         }

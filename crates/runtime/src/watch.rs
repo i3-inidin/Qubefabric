@@ -18,6 +18,7 @@ use rustix::process::{Signal, set_parent_process_death_signal};
 use crate::cube::{Cube, Lock};
 use crate::guard::Guard;
 use crate::health::{Condition, health};
+use crate::quarantine::is_isolated;
 use crate::record::{End, Record};
 use crate::room::{Logs, halted};
 use crate::schedule::{Step, local_minute, step};
@@ -135,6 +136,10 @@ fn look(cube: &Cube, now: u64, all: &mut HashMap<Id, Attempts>, clock: &mut Cloc
             Some("it is stopped for an update, see: qf update list"),
         );
         return;
+    }
+    if is_isolated(cube) {
+        *attempts = Attempts::default();
+        return note(cube, None);
     }
     match missing(cube) {
         Ok(None) => {

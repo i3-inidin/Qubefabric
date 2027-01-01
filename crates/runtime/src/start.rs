@@ -18,6 +18,7 @@ use crate::group::{self, EndpointGroup};
 use crate::label::Label;
 use crate::manifest::Manifest;
 use crate::process::stop_signal;
+use crate::quarantine::refuse_isolated;
 use crate::record::{End, Phase, Record};
 use crate::remove::latest_generation;
 use crate::room::halted;
@@ -61,7 +62,11 @@ pub(crate) fn replace(
     job: Option<&Job>,
 ) -> Result<String, Failure> {
     check_server()?;
-    let check = || job.map_or_else(|| refuse_held(cube.name()), Job::check);
+    let check = || {
+        refuse_isolated(cube)?;
+        job.map_or_else(|| refuse_held(cube.name()), Job::check)
+    };
+    check()?;
     // Until the run is noted, nobody else knows that the image is needed.
     let _using = stock::using()?;
     stock::keep(images, &manifest.image, trust)?;

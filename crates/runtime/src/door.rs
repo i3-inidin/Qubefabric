@@ -11,12 +11,18 @@ use qf_flow::{Caller, Door};
 use qf_service::{RUN, store};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
+use crate::quarantine::bar;
 use crate::refresh::{Refreshed, look};
 
 const WHAT: &str = "cannot close the Cube to newcomers";
 
 /// What applies to this service.
 pub(crate) fn door(service: &Id) -> Result<Door, Failure> {
+    let bar = bar(service);
+    wish(service).map(|door| Door { bar, ..door })
+}
+
+fn wish(service: &Id) -> Result<Door, Failure> {
     match fs::read(file(service)) {
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(Door::default()),
         data => {

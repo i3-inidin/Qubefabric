@@ -93,6 +93,11 @@ impl Cube {
         self.folder.join("output.log")
     }
 
+    /// Exists while it is cut off, and says why.
+    pub(crate) fn quarantine_file(&self) -> PathBuf {
+        self.folder.join("quarantine.json")
+    }
+
     /// Which commands people have run in it, and what those have said.
     pub(crate) fn commands_file(&self) -> PathBuf {
         self.folder.join("commands.log")

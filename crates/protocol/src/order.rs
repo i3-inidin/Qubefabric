@@ -81,6 +81,20 @@ pub enum Order {
         /// How many seconds it may take.
         seconds: String,
     },
+    /// Cuts a Cube off, because something is wrong with it.
+    ConfineCube {
+        /// Name of the Cube.
+        cube: String,
+        /// `limit`, `separate` or `isolate`.
+        measure: String,
+        /// Why.
+        reason: String,
+    },
+    /// Takes that back.
+    ReleaseCube {
+        /// Name of the Cube.
+        cube: String,
+    },
     /// Ends the command that is running there.
     CancelCommand {
         /// Name of the Cube.

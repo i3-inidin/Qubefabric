@@ -16,6 +16,7 @@ use crate::cube::{Cube, STOCK};
 use crate::door::{callers, describe};
 use crate::manifest::Manifest;
 use crate::preview::contents;
+use crate::quarantine::refuse_isolated;
 use crate::record::Record;
 use crate::start::check_server;
 use crate::status::{Observed, observe, unclear};
@@ -100,6 +101,7 @@ pub fn revision(target: &Target) -> Result<String, Failure> {
 /// Fails if this Cube cannot be updated at the moment.
 pub(super) fn check_update(cube: &Cube) -> Result<(), Failure> {
     check_server()?;
+    refuse_isolated(cube)?;
     let name = cube.name();
     let observed = Record::load(cube)?.map(|record| observe(cube, &record));
     let runs = match observed.transpose()? {

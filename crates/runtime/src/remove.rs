@@ -9,6 +9,7 @@ use qf_service::{DATA, store};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 
 use crate::cube::{Cube, Lock};
+use crate::quarantine::refuse_isolated;
 use crate::record::Record;
 use crate::start::previous;
 use crate::status::{Observed, observe};
@@ -50,6 +51,7 @@ pub fn removable(cube: &Cube) -> Result<(), Failure> {
     if !needing.is_empty() {
         return conflict(format!("{} cannot run without it", needing.join(", ")));
     }
+    refuse_isolated(cube)?;
     refuse_held(name)
 }
 

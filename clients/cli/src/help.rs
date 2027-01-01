@@ -27,6 +27,10 @@ Look, always possible:
                                   without a number, role commands
   qf cube run <name> --cancel     end it
   qf cube commands <name>         show who has run what in it, and what it said
+  qf cube limit <name> <why>      no new connections, role incidents
+  qf cube separate <name> <why>   no connections at all
+  qf cube isolate <name> <why>    the same, and freeze its program
+  qf cube release <name>          take that back
   qf image list                   list the images this server has fetched, and how
                                   far it is with the next one
   qf image suggest <digest>       show a manifest made from what a fetched image says

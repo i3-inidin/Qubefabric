@@ -71,6 +71,7 @@ if [ "$part" = updates ] || [ "$part" = all ]; then
 fi
 if [ "$part" = additions ] || [ "$part" = all ]; then
     . "$here/additions.sh"
+    . "$here/incidents.sh"
 fi
 if [ "$part" = isolation ] || [ "$part" = all ]; then
     . "$here/isolation.sh"

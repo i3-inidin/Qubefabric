@@ -3,6 +3,7 @@
 import { course } from "./chart.js";
 import { commands } from "./commands.js";
 import { short, size } from "./format.js";
+import { cutOff, incident } from "./incident.js";
 import { give } from "./orders.js";
 import { detail, state } from "./overview.js";
 import { button, element, facts, field, notice, section, table, tell } from "./page.js";
@@ -202,6 +203,7 @@ export function cubePage(name: string, overview: Overview, refresh: () => void):
     cube.supervised === false
       ? notice("warn", "Nobody watches this Cube. Please stop it and start it again.")
       : "",
+    cutOff(cube, refresh) ?? "",
     actions(cube, stock, refresh),
     now,
     output(cube),
@@ -213,5 +215,6 @@ export function cubePage(name: string, overview: Overview, refresh: () => void):
       element("a", { href: "#connections" }, "Change connections"),
     ),
     section("Volumes", table(["Name", "Size", ""], own, "It keeps no data.")),
+    cube.state === "new" ? "" : incident(cube, refresh),
   ].filter((part): part is HTMLElement => part !== "");
 }

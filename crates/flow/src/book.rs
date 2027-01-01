@@ -9,7 +9,7 @@ use std::time::Duration;
 use qf_capability::Connection;
 use qf_types::{ErrorCode, Failure, Id};
 
-use crate::{Caller, Door, Rights, Stop};
+use crate::{Bar, Caller, Door, Rights, Stop};
 
 /// Most connections of one endpoint, in both directions together.
 pub const MOST: usize = 1024;
@@ -154,8 +154,10 @@ impl Book {
         pages.rights = pages.rights.take().filter(|rights| !rights.is_over(now));
         let rights = pages.rights.clone();
         let cut = std::mem::take(&mut pages.door.cut);
+        let barred = pages.door.bar == Bar::All;
         let covered = |number: &u64, open: &Open| {
-            let rights = rights.as_deref().filter(|_| !cut.contains(number));
+            let rights = rights.as_deref();
+            let rights = rights.filter(|_| !barred && !cut.contains(number));
             rights.is_some_and(|rights| {
                 let outside = open.outside.as_ref();
                 covers(rights, &open.connection, open.direction)
@@ -223,6 +225,10 @@ impl Book {
             .is_some_and(|rights| !rights.is_over(now) && covers(rights, connection, direction));
         if !permitted {
             return Err(Failure::new(ErrorCode::Denied, "not allowed"));
+        }
+        if pages.door.bar != Bar::None {
+            let text = "it is cut off, see: qf cube status";
+            return Err(Failure::new(ErrorCode::Denied, text));
         }
         if direction == Direction::In && !pages.door.admits(&connection.from) {
             let text = "it is about to be stopped and takes no new connections";

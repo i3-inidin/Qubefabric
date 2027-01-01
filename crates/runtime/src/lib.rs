@@ -50,6 +50,7 @@ mod network;
 mod post;
 mod preview;
 mod process;
+mod quarantine;
 mod record;
 mod refresh;
 mod remove;
@@ -89,6 +90,9 @@ pub use manifest::Manifest;
 pub use preview::{preview_start, preview_stop, revision};
 pub use refresh::{Refreshed, refresh};
 pub use remove::{removable, remove};
+pub use quarantine::{
+    Measure, Quarantine, confine, preview_confine, preview_release, quarantine, release,
+};
 pub use room::{ENOUGH, Level, Logs, Room, halted, space};
 pub use schedule::{Planned, Schedule, planned};
 pub use settings::write_settings;

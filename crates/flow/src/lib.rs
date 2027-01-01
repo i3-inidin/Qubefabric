@@ -33,7 +33,7 @@ mod stop;
 pub use book::{Book, Direction, MOST, Outside, PER_SERVICE, Ticket, WITH_INTERNET};
 pub use carry::{Amount, carry, carry_after};
 pub use dial::{dial, dial_out, doubt, keep_alive, knock};
-pub use door::{Caller, Door, Opening};
+pub use door::{Bar, Caller, Door, Opening};
 pub use names::{Names, OWN_ADDRESS, RESOLVER, SERVICES};
 pub use pace::limit_pace;
 pub use rights::Rights;

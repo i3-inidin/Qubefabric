@@ -1,8 +1,8 @@
-//! Commands that a person runs in a running Cube.
+//! Commands that a person runs in a running Cube, and cutting a Cube off.
 
 use qf_runtime::{
-    Wish, attend_command, cancel_command, order_command, preview_cancel_command, preview_command,
-    recorded_commands, revision,
+    Wish, attend_command, cancel_command, confine, order_command, preview_cancel_command,
+    preview_command, preview_confine, preview_release, recorded_commands, release, revision,
 };
 use qf_types::{ErrorCode, Failure, OrFail};
 
@@ -23,6 +23,10 @@ pub fn check(words: &[&str]) -> Result<String, Failure> {
             preview_command(&cube(name)?, &Wish::parse(&input()?, seconds)?)
         }
         ["command-cancel", name] => preview_cancel_command(&cube(name)?),
+        ["cube-confine", name, _, measure] => {
+            preview_confine(&cube(name)?, measure.parse()?, &reason()?)
+        }
+        ["cube-release", name] => preview_release(&cube(name)?),
         _ => Err(crate::unknown()),
     }
 }
@@ -34,6 +38,10 @@ pub fn run(words: &[&str]) -> Result<String, Failure> {
             order_command(&cube(name)?, by, &Wish::parse(&input()?, seconds)?)
         }
         ["command-cancel", name] => cancel_command(&cube(name)?),
+        ["cube-confine", name, by, measure] => {
+            confine(&cube(name)?, measure.parse()?, by, &reason()?)
+        }
+        ["cube-release", name] => release(&cube(name)?),
         ["commands", name, last] => {
             let last = last
                 .parse()
@@ -42,6 +50,10 @@ pub fn run(words: &[&str]) -> Result<String, Failure> {
         }
         _ => Err(crate::unknown()),
     }
+}
+
+fn reason() -> Result<String, Failure> {
+    String::from_utf8(input()?).or_fail(ErrorCode::Invalid, "reason")
 }
 
 /// Accompanies a command, in a process of its own.

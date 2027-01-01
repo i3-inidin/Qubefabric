@@ -14,6 +14,22 @@ pub struct Door {
     pub opening: Opening,
     /// Numbers of the connections that have to end now, see [`Caller`].
     pub cut: Vec<u64>,
+    /// Whether the service is cut off, in both directions.
+    #[serde(default)]
+    pub bar: Bar,
+}
+
+/// How far a service is cut off from all others, whatever is permitted.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Bar {
+    /// Not at all.
+    #[default]
+    None,
+    /// No new connections.
+    New,
+    /// No connections.
+    All,
 }
 
 /// Who may open new connections, as far as they are permitted at all.

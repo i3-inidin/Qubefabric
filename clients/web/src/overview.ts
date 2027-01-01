@@ -20,6 +20,9 @@ const TONES: Record<Cube["state"], string> = {
 
 /** The state of a Cube in one word. */
 export function state(cube: Cube): HTMLElement {
+  if (cube.quarantine) {
+    return badge({ limit: "limited", separate: "separated", isolate: "isolated" }[cube.quarantine.measure], "bad");
+  }
   if (cube.state === "running" && cube.health?.condition === "unhealthy") return badge("does not work", "bad");
   if (cube.state === "running" && cube.health?.condition === "starting") return badge("getting ready", "busy");
   if (cube.state === "planned" && cube.planned?.failed) return badge("failed", "bad");
@@ -28,6 +31,7 @@ export function state(cube: Cube): HTMLElement {
 
 /** What else is to say about it, in one line. */
 export function detail(cube: Cube): string {
+  if (cube.quarantine) return cube.quarantine.reason;
   if (cube.state === "running") {
     return `for ${duration(cube.seconds ?? 0)}`;
   }

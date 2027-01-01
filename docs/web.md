@@ -158,10 +158,14 @@ no promises. If a Cube ends right after its start, its output usually names what
 
 | Not taken over | What to do |
 |---|---|
-| Files from your computer (`-v ./site:/…`) | Build an image that contains them |
+| Files from your computer (`-v ./site:/…`) | Add single files under **Files** in the form. For many, build an image that contains them |
 | Ports (`-p`) | Publish a website or open the port on the page **Ingress** |
 | Networks and links | Allow the connection on the page **Connections** |
-| Compose files and Helm charts | Create each Cube on its own |
+| Helm charts | Let Helm write the files with `helm template` first |
+
+A **Compose or Kubernetes file** can be read there as well, together with the files that it
+names. Each of its programs becomes a Cube, see
+[settings](cubes.md#coming-from-docker-compose-or-kubernetes).
 
 A folder whose content is to be kept needs a [volume](volumes.md), and so a KMS. Without one,
 its content is lost at every stop. The page says so before the start.
@@ -212,6 +216,11 @@ More about both: [to and from the internet](internet.md).
 | Restart | The same for a running one, once nobody is connected to it any more |
 | Change | Opens its settings as a form. Another image can be chosen there as well |
 | Delete | Deletes a stopped Cube with its volumes and everything permitted to it |
+| Run it now | For a Cube with [times](cubes.md#times): does not wait for the next one |
+| Run it, under **Commands** | Runs a [command](cubes.md#a-command-in-a-running-cube) in the Cube and keeps a record of it |
+
+The form under **Change** contains all [settings](cubes.md): files, health check, times and
+limits as well.
 
 Passwords are stored under **Storage**, or while a Cube is described. They are
 never shown again.

@@ -126,6 +126,7 @@ fn running(report: &Report) -> Value {
         "waiting": report.waiting,
         "health": report.health,
         "planned": report.planned,
+        "quarantine": report.quarantine,
     });
     match &report.state {
         State::Starting => data["state"] = "starting".into(),

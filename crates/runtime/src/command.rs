@@ -17,6 +17,7 @@ use rustix::process::setsid;
 use crate::cube::{Cube, Lock, create_private};
 use crate::inside::{Finish, Tail, Visit};
 use crate::log::Log;
+use crate::quarantine::refuse_isolated;
 use crate::record::Record;
 use crate::status::{Observed, observe};
 
@@ -70,6 +71,7 @@ impl Wish {
 
 /// The present run, if its program is running.
 fn present(cube: &Cube) -> Result<Record, Failure> {
+    refuse_isolated(cube)?;
     let name = cube.name();
     let record = Record::load(cube)?;
     if let Some(record) = record

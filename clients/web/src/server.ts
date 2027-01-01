@@ -249,6 +249,13 @@ export interface Cube {
   health?: { condition: "starting" | "healthy" | "unhealthy"; detail: string; since: number } | null;
   /** Its times, if it does not run always. */
   planned?: { times: string; next: string | null; failed: boolean } | null;
+  /** Whether it is cut off, and why. */
+  quarantine?: {
+    measure: "limit" | "separate" | "isolate";
+    reason: string;
+    by: string;
+    since: number;
+  } | null;
   /** Whether a command of a person is running in it. */
   command?: boolean;
   instance?: string;

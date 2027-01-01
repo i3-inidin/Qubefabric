@@ -33,6 +33,7 @@ pub(super) fn step(job: &Job, cube: &Cube) -> Result<Next, Failure> {
             let door = Door {
                 opening: Opening::Nobody,
                 cut: job.cut.get(name).cloned().unwrap_or_default(),
+                ..Door::default()
             };
             let Some(left) = close(job, name, &door)? else {
                 return Ok(Next::Gone);

@@ -8,6 +8,7 @@ use crate::group::{is_occupied, memory, processor};
 use crate::health::{Health, health};
 use crate::label::Label;
 use crate::process::Process;
+use crate::quarantine::{Quarantine, quarantine};
 use crate::record::{End, Phase, Record, now};
 use crate::schedule::{Planned, planned};
 use crate::wanted;
@@ -55,6 +56,8 @@ pub struct Report {
     pub waiting: Option<String>,
     /// Whether it does its job, if its manifest says how to find out.
     pub health: Option<Health>,
+    /// Whether it is cut off, and why.
+    pub quarantine: Option<Quarantine>,
     /// When it runs, if not always.
     pub planned: Option<Planned>,
 }
@@ -91,6 +94,7 @@ pub fn status(cube: &Cube) -> Result<Report, Failure> {
     let health = matches!(state, State::Running { .. }).then(|| health(cube, &instance));
     Ok(Report {
         health: health.flatten(),
+        quarantine: quarantine(cube)?,
         planned: planned(cube),
         instance,
         label: record.label,
@@ -219,6 +223,9 @@ impl std::fmt::Display for Report {
         writeln!(f, "State     {state}")?;
         if let Some(reason) = &self.waiting {
             writeln!(f, "Waiting   {}", reason.replace('\n', "\n          "))?;
+        }
+        if let Some(quarantine) = &self.quarantine {
+            writeln!(f, "Cut off   {quarantine}")?;
         }
         if let Some(health) = &self.health {
             writeln!(f, "Health    {health}")?;

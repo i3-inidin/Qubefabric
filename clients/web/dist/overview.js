@@ -17,6 +17,9 @@ const TONES = {
 };
 /** The state of a Cube in one word. */
 export function state(cube) {
+    if (cube.quarantine) {
+        return badge({ limit: "limited", separate: "separated", isolate: "isolated" }[cube.quarantine.measure], "bad");
+    }
     if (cube.state === "running" && cube.health?.condition === "unhealthy")
         return badge("does not work", "bad");
     if (cube.state === "running" && cube.health?.condition === "starting")
@@ -27,6 +30,8 @@ export function state(cube) {
 }
 /** What else is to say about it, in one line. */
 export function detail(cube) {
+    if (cube.quarantine)
+        return cube.quarantine.reason;
     if (cube.state === "running") {
         return `for ${duration(cube.seconds ?? 0)}`;
     }

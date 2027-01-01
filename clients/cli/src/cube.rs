@@ -58,6 +58,18 @@ pub fn cube(words: &[&str]) -> Action {
             let cube = (*name).to_owned();
             (name, Action::Ask(Command::Manifest { cube }))
         }
+        [measure @ ("limit" | "separate" | "isolate"), name, reason @ ..] => {
+            let order = Order::ConfineCube {
+                cube: (*name).to_owned(),
+                measure: (*measure).to_owned(),
+                reason: reason.join(" "),
+            };
+            (name, plain(order))
+        }
+        ["release", name] => {
+            let cube = (*name).to_owned();
+            (name, plain(Order::ReleaseCube { cube }))
+        }
         ["log", name, rest @ ..] => (name, log(name, rest)),
         ["run", name, "--cancel"] => {
             let cube = (*name).to_owned();

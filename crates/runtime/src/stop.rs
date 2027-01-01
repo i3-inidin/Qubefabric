@@ -7,6 +7,7 @@ use qf_types::{ErrorCode, Failure, OrFail};
 use crate::cleanup::clean_up;
 use crate::cube::{Cube, Lock, create_private};
 use crate::process::Process;
+use crate::quarantine::{is_isolated, refuse_isolated};
 use crate::record::{End, Record};
 use crate::status::{Observed, observe, observe_alone, unclear};
 use crate::{update, wanted};
@@ -50,6 +51,9 @@ pub enum Stopped {
 /// Fails if the Cube was never started, is just starting, or if its end cannot
 /// be proven.
 pub fn stop(cube: &Cube, force: bool) -> Result<Stopped, Failure> {
+    if !force {
+        refuse_isolated(cube)?;
+    }
     if Record::load(cube)?.is_none() && !cube.is_wanted() {
         let text = format!("cube {} has never been started", cube.name());
         return Err(Failure::new(ErrorCode::Invalid, text));
@@ -123,6 +127,10 @@ pub(crate) fn is_overdue(cube: &Cube, record: &Record) -> bool {
 /// Before a forced end, a stop command that already waited counts: the program
 /// only gets the rest of its time. A full disk does not prevent a forced end.
 fn ask(cube: &Cube, process: &Process, record: &Record, force: bool) -> Result<bool, Failure> {
+    if is_isolated(cube) {
+        // A frozen program hears nothing. Waiting for it makes no sense.
+        return Ok(false);
+    }
     let timeout = Duration::from_secs(record.stop_timeout_seconds.into());
     let deadline = Instant::now() + timeout;
     let asked = cube.asked_file();

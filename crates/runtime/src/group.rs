@@ -62,6 +62,25 @@ pub(crate) fn limit_disk(instance: &str, line: &str) -> io::Result<()> {
     fs::write(path(instance).join("io.max"), line)
 }
 
+/// Freezes all processes of a run, or lets them go on. Returns once that is done.
+pub(crate) fn freeze(instance: &str, frozen: bool) -> io::Result<()> {
+    let group = path(instance);
+    let wanted = if frozen { "1" } else { "0" };
+    fs::write(group.join("cgroup.freeze"), wanted)?;
+    let deadline = Instant::now() + PATIENCE;
+    loop {
+        let events = fs::read_to_string(group.join("cgroup.events"))?;
+        let state = events.lines().find_map(|line| line.strip_prefix("frozen "));
+        if state == Some(wanted) {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(ErrorKind::TimedOut.into());
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 /// Whether this process belongs to the run.
 pub(crate) fn contains(instance: &str, process: i32) -> bool {
     let groups = fs::read_to_string(format!("/proc/{process}/cgroup")).unwrap_or_default();

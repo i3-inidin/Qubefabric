@@ -8,6 +8,7 @@ const MEANING: Record<string, string> = {
   operation: "Start and stop Cubes",
   "forced-end": "End Cubes by force",
   commands: "Run commands in running Cubes",
+  incidents: "Cut Cubes off if something is wrong with them",
   "image-trust": "Decide whose images are accepted",
   connections: "Decide who may reach whom",
   internet: "Decide what is open to and from the internet",

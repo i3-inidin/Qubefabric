@@ -258,6 +258,7 @@ fn a_closed_door_lets_nobody_in_but_disturbs_nobody_inside() {
     let closed = |cut| Door {
         opening: Opening::Nobody,
         cut,
+        ..Door::default()
     };
 
     assert_eq!(shut(&server, &db, &rules, closed(Vec::new())), 0);
@@ -283,6 +284,7 @@ fn a_closed_door_lets_nobody_in_but_disturbs_nobody_inside() {
     let inside = Door {
         opening: Opening::Inside,
         cut: Vec::new(),
+        ..Door::default()
     };
     shut(&server, &db, &rules, inside);
     let (opened, accepted) = meet(&app, &db, &wanted);

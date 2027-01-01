@@ -17,6 +17,8 @@ pub enum Role {
     ForcedEnd,
     /// Run commands in a running Cube, and so see and change everything in it.
     Commands,
+    /// Cut Cubes off if something is wrong with them, and take that back.
+    Incidents,
     /// Decide whose signatures count for images.
     ImageTrust,
     /// Decide which Cubes may reach each other.
@@ -36,10 +38,11 @@ pub enum Role {
 
 impl Role {
     /// All roles.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Operation,
         Self::ForcedEnd,
         Self::Commands,
+        Self::Incidents,
         Self::ImageTrust,
         Self::Connections,
         Self::Internet,
@@ -56,6 +59,7 @@ impl Role {
             Self::Operation => "operation",
             Self::ForcedEnd => "forced-end",
             Self::Commands => "commands",
+            Self::Incidents => "incidents",
             Self::ImageTrust => "image-trust",
             Self::Connections => "connections",
             Self::Internet => "internet",
@@ -100,6 +104,10 @@ pub enum Action {
     RunCommand,
     /// End it.
     CancelCommand,
+    /// Cut a Cube off.
+    ConfineCube,
+    /// Take that back.
+    ReleaseCube,
     /// Replace a Cube by a new version once nobody is connected to it any more.
     UpdateCube,
     /// Replace it by its former version in the same way.
@@ -220,6 +228,9 @@ impl Action {
             }
             Self::RunCommand => (Role::Commands, true, false),
             Self::CancelCommand => (Role::Commands, false, true),
+            // Every second counts.
+            Self::ConfineCube => (Role::Incidents, false, true),
+            Self::ReleaseCube => (Role::Incidents, true, false),
             Self::LimitGateway => (Role::Internet, false, false),
             Self::TrustKey | Self::AcceptImage => (Role::ImageTrust, true, false),
             Self::DistrustKey => (Role::ImageTrust, false, true),
@@ -268,6 +279,8 @@ impl Action {
             Self::ForceEnd => "force-end",
             Self::RunCommand => "run-command",
             Self::CancelCommand => "cancel-command",
+            Self::ConfineCube => "confine-cube",
+            Self::ReleaseCube => "release-cube",
             Self::UpdateCube => "update-cube",
             Self::RevertCube => "revert-cube",
             Self::RestartServer => "restart-server",
@@ -381,6 +394,8 @@ mod tests {
             Action::Restore,
             Action::RunCommand,
             Action::CancelCommand,
+            Action::ConfineCube,
+            Action::ReleaseCube,
             Action::InvitePasskey,
             Action::RemovePasskey,
             Action::AddAccount,

@@ -172,7 +172,7 @@ This is the complete picture. The right column shows when a function arrives.
 |---|---|---|
 | Known weakness | Is reported and watched. It never stops a service by itself | 🟢 First check in area 1 |
 | Attack on a vulnerable service | If it is reachable from the internet, it is isolated at once. This can be configured | Later |
-| Graded reaction | From an alert to complete isolation. An isolated Cube is kept for investigation | Later |
+| Graded reaction | From an alert to complete isolation. An isolated Cube is kept for investigation | 🟡 Area 7, decided by a person |
 | Several voting servers | Four servers decide together. One of them may fail or lie without gaining control | Several servers |
 
 <br>

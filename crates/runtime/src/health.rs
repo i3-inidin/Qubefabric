@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::cube::Cube;
 use crate::inside::{Finish, Tail, Visit};
 use crate::network;
+use crate::quarantine::is_isolated;
 use crate::record::Record;
 use crate::stop::halt;
 
@@ -247,6 +248,10 @@ impl Doctor {
                 Condition::Starting => pause.min(SOON),
                 _ => pause,
             });
+            if is_isolated(&self.cube) {
+                // It is frozen and answers nobody.
+                continue;
+            }
             // While it finishes its work, it need not do its job.
             if self.cube.asked_file().exists() {
                 return;

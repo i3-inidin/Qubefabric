@@ -23,6 +23,22 @@ impl<'a> Checked<'a> {
                 order.input = json!(command).to_string().into_bytes().into();
                 Ok(order)
             }
+            Order::ConfineCube {
+                cube,
+                measure,
+                reason,
+            } => {
+                let words = vec!["cube-confine", name(cube)?, me, measure];
+                let target = format!("incident of cube {cube}");
+                let mut order = Self::plain(Action::ConfineCube, &target, words);
+                order.input = reason.clone().into_bytes().into();
+                Ok(order)
+            }
+            Order::ReleaseCube { cube } => {
+                let words = vec!["cube-release", name(cube)?];
+                let target = format!("incident of cube {cube}");
+                Ok(Self::plain(Action::ReleaseCube, &target, words))
+            }
             Order::CancelCommand { cube } => {
                 let words = vec!["command-cancel", name(cube)?];
                 let target = format!("end of the command in cube {cube}");

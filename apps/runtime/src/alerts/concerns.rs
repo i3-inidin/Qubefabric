@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use qf_quorum::read;
 use qf_runtime::{
-    Condition, Cube, Level, Room, State, gateway_problem, halted, has_gateway, status,
+    Condition, Cube, Level, Room, State, gateway_problem, halted, has_gateway, quarantine, status,
 };
 use qf_types::now;
 
@@ -70,8 +70,13 @@ impl Watch {
     }
 }
 
-/// Why a Cube is not running although it is supposed to.
+/// Why a Cube is not running although it is supposed to, or that it is cut off.
 fn cube_down(cube: &Cube) -> Option<String> {
+    match quarantine(cube) {
+        Ok(None) => {}
+        Ok(Some(present)) => return Some(format!("Cube {} is {present}", cube.name())),
+        Err(failure) => return Some(format!("Cube {}: {failure}", cube.name())),
+    }
     if !cube.is_wanted() {
         return None;
     }

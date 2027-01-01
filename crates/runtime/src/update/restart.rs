@@ -43,12 +43,14 @@ pub(super) fn step(job: &Job, logs: &dyn Logs) -> Result<Next, Failure> {
             Some(_) => Door {
                 opening: Opening::Nobody,
                 cut: job.cut.get(name).cloned().unwrap_or_default(),
+                ..Door::default()
             },
             // What a person has seen must not grow any more. Other Cubes still
             // need it.
             None => Door {
                 opening: Opening::Inside,
                 cut: Vec::new(),
+                ..Door::default()
             },
         };
         let Some(mut callers) = close(job, name, &door)? else {

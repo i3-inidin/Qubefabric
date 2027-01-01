@@ -178,6 +178,7 @@ fn begin(job: &Job) -> Result<Option<Next>, Failure> {
                 let door = Door {
                     opening: Opening::Nobody,
                     cut: Vec::new(),
+                    ..Door::default()
                 };
                 if close(job, cube, &door)?.is_none() {
                     return Ok(Some(Next::Gone));
