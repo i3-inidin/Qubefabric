@@ -10,8 +10,9 @@
 //! - **In:** the gateway listens at the ports that are open and takes visitors to
 //!   the Cube behind them.
 //!
-//! It never looks into the data. Private networks and this server itself are
-//! never reached through it, except for the ports that are open anyway.
+//! It never looks into the data. Private networks are only reached through a rule
+//! that names their addresses, and this server itself through its open ports or a
+//! rule for exactly one address and port.
 //!
 //! It starts without any permission. Its supervisor hands it new ones every
 //! minute, and it ends together with the supervisor.

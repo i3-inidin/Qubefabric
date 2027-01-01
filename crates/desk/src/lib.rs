@@ -12,4 +12,4 @@ mod work;
 pub use crowd::{Crowd, serve};
 pub use desk::Desk;
 pub use guest::receive;
-pub use work::{Place, finish, obey, open, watch};
+pub use work::{Place, finish, halls, obey, open, watch};

@@ -22,10 +22,17 @@ pub fn preview_allow(rule: &Connection) -> Result<String, Failure> {
     }
     let Connection { from, to, port } = rule;
     let text = format!(
-        "Allow     {rule} (TCP)\n\
+        "Allow     {rule} ({})\n\
          Effect    every run of {from} may open connections to {to} on port {port}.\n\
          \u{20}         They are encrypted between the two Cubes\n\
-         Not       connections from {to} to {from}, and other ports"
+         Not       connections from {to} to {from}, and other ports{}",
+        port.kind(),
+        if port.is_udp() {
+            "\nNote      UDP knows no connections. Parcels between the same ports count as one,\n\
+             \u{20}         until there are none for two minutes"
+        } else {
+            ""
+        }
     );
     Ok(format!(
         "{text}{}{}",
@@ -41,10 +48,13 @@ pub fn preview_withdraw(rule: &Connection) -> Result<String, Failure> {
         return Err(Failure::new(ErrorCode::Invalid, text));
     }
     Ok(format!(
-        "Withdraw  {rule} (TCP)\n\
+        "Withdraw  {rule} ({})\n\
          Effect    {} can no longer reach {} on port {}.\n\
          \u{20}         Open connections are cut off at once, data on its way is lost",
-        rule.from, rule.to, rule.port
+        rule.port.kind(),
+        rule.from,
+        rule.to,
+        rule.port
     ))
 }
 

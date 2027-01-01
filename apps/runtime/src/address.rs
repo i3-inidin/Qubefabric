@@ -9,7 +9,7 @@ use std::num::NonZeroU16;
 use std::os::unix::fs::chown;
 use std::path::Path;
 
-use qf_capability::Site;
+use qf_capability::{Port, Site};
 use qf_login::Account;
 use qf_protocol::{OPEN_PORT, open_origin};
 use qf_quorum::{Change, State, change, read};
@@ -31,7 +31,7 @@ fn is_shared(state: &State, name: &str) -> bool {
 pub fn preview_set(name: &str, proof: &Proof) -> Result<String, Failure> {
     let state = read()?;
     if state.address.is_none() {
-        ports::is_free(NonZeroU16::new(OPEN_PORT).unwrap_or(NonZeroU16::MIN))?;
+        ports::is_free(Port::tcp(NonZeroU16::new(OPEN_PORT).unwrap_or(NonZeroU16::MIN)))?;
     }
     let certificate = if proof.automatic && is_shared(&state, name) {
         "is the one of the website with this name".to_owned()

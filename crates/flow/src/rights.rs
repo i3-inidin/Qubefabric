@@ -4,12 +4,17 @@ use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::num::NonZeroU16;
 
-use qf_capability::{Connection, Entry, Exit, Grant, Pass, Passport};
+use qf_capability::{Connection, Entry, Exit, Grant, Pass, Passport, Port};
 use qf_crypto::PublicKey;
 use qf_identity::{Domain, Identity};
 use qf_types::{ErrorCode, Failure, Id};
 
 use crate::Outside;
+
+/// The port of an address, if it has one.
+fn port_of(place: SocketAddr, udp: bool) -> Option<Port> {
+    NonZeroU16::new(place.port()).map(|number| Port::new(number, udp))
+}
 
 /// Everything the endpoint got from its supervisor, checked once.
 pub struct Rights {
@@ -18,7 +23,7 @@ pub struct Rights {
     pub(crate) authority: PublicKey,
     pub(crate) own: Identity,
     outgoing: Vec<Grant>,
-    incoming: Vec<(Id, NonZeroU16)>,
+    incoming: Vec<(Id, Port)>,
     exits: Vec<Exit>,
     entries: Vec<Entry>,
     revision: u64,
@@ -88,7 +93,7 @@ impl Rights {
     }
 
     /// The own permission to reach a service.
-    pub(crate) fn grant(&self, to: &Id, port: NonZeroU16) -> Option<&Grant> {
+    pub(crate) fn grant(&self, to: &Id, port: Port) -> Option<&Grant> {
         let fits = |grant: &&Grant| (&grant.connection.to, grant.connection.port) == (to, port);
         self.outgoing.iter().find(fits)
     }
@@ -122,8 +127,8 @@ impl Rights {
 
     /// Whether a Cube may go to this address, which it got for these names.
     #[must_use]
-    pub fn may_go(&self, from: &Id, place: SocketAddr, names: &[String]) -> bool {
-        let port = NonZeroU16::new(place.port());
+    pub fn may_go(&self, from: &Id, place: SocketAddr, udp: bool, names: &[String]) -> bool {
+        let port = port_of(place, udp);
         self.exits.iter().any(|exit| {
             exit.from == *from && port.is_some_and(|port| exit.to.covers(place.ip(), port, names))
         })
@@ -131,8 +136,8 @@ impl Rights {
 
     /// Whether a rule names exactly this port of this address.
     #[must_use]
-    pub fn names_exactly(&self, from: &Id, place: SocketAddr) -> bool {
-        let port = NonZeroU16::new(place.port());
+    pub fn names_exactly(&self, from: &Id, place: SocketAddr, udp: bool) -> bool {
+        let port = port_of(place, udp);
         self.exits.iter().any(|exit| {
             let covers = |port| exit.to.covers(place.ip(), port, &[]);
             exit.from == *from && exit.to.is_exact() && port.is_some_and(covers)
@@ -149,15 +154,17 @@ impl Rights {
 
     pub(crate) fn permits(&self, connection: &Connection, outside: &Outside) -> bool {
         match outside {
-            Outside::To(place, names) => self.may_go(&connection.from, *place, names),
+            Outside::To(place, names) => {
+                self.may_go(&connection.from, *place, connection.port.is_udp(), names)
+            }
             Outside::Through(port) => self.entries.iter().any(|entry| {
-                (entry.port, &entry.cube, entry.at) == (*port, &connection.to, connection.port)
+                (entry.port, &entry.cube, entry.inside()) == (*port, &connection.to, connection.port)
             }),
         }
     }
 
     /// Whether a service may come in on this port.
-    pub(crate) fn admits(&self, from: &Id, port: NonZeroU16) -> bool {
+    pub(crate) fn admits(&self, from: &Id, port: Port) -> bool {
         let mut rules = self.incoming.iter();
         rules.any(|(service, at)| (service, *at) == (from, port))
     }

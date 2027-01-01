@@ -54,7 +54,7 @@ use keys::trust;
 use kms::Vault;
 use proof::Proof;
 use qf_audit::{Entry, Journal, Step, Writer};
-use qf_capability::{Connection, Entry as Door, Exit, Site};
+use qf_capability::{Connection, Entry as Door, Exit, Port, Site};
 use qf_crypto::{Fingerprint, PublicKey};
 use qf_runtime::{
     Cube, Manifest, Stopped, keep_gateway, output, preview_start, preview_stop, resume, revision,
@@ -203,7 +203,7 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["port-open", port, cube, at, how] => {
             ports::preview_open(&Door::parse(port, cube, at, how)?)
         }
-        ["port-close", port] => ports::preview_close(ports::number(port)?),
+        ["port-close", port] => ports::preview_close(Port::parse(port)?),
         ["site-add", name, cube, port] => {
             let site = Site::parse(name, cube, port)?;
             sites::preview_add(&site, &Proof::parse(&input()?, &site.name)?)
@@ -342,7 +342,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["port-open", port, cube, at, how] => {
             say(&ports::open(&Door::parse(port, cube, at, how)?)?)
         }
-        ["port-close", port] => say(&ports::close(ports::number(port)?)?),
+        ["port-close", port] => say(&ports::close(Port::parse(port)?)?),
         ["site-add", name, cube, port] => {
             let site = Site::parse(name, cube, port)?;
             say(&sites::add(&site, &Proof::parse(&input()?, &site.name)?)?)

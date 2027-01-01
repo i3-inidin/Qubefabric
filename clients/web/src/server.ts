@@ -129,10 +129,11 @@ export interface Overview {
     ownKey: string | null;
     /** Folder with the images that Cubes of this server use. */
     stock: string;
-    connections: { from: string; to: string; port: number }[];
+    /** A port is a number, or one of UDP like `53/udp`. */
+    connections: { from: string; to: string; port: string }[];
     egress: Egress;
     exits: { from: string; to: string }[];
-    ports: { port: number; cube: string; at: number; proxyProtocol: boolean }[];
+    ports: { port: string; cube: string; at: number; proxyProtocol: boolean }[];
     sites: {
       name: string;
       cube: string;

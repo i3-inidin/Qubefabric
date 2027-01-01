@@ -1,7 +1,7 @@
 //! Puts changed permissions in force everywhere at once.
 
-use std::num::NonZeroU16;
 
+use qf_capability::Port;
 use qf_runtime::{Refreshed, refresh};
 use qf_types::{ErrorCode, Failure, Id};
 
@@ -64,9 +64,9 @@ impl Told {
 
     /// The answer after something was permitted that needs these ports of the
     /// server.
-    pub fn permitted(mut self, text: &str, ports: &[NonZeroU16]) -> Result<String, Failure> {
+    pub fn permitted(mut self, text: &str, ports: &[Port]) -> Result<String, Failure> {
         for problem in std::mem::take(&mut self.ports) {
-            let own = |port: &NonZeroU16| problem.starts_with(&format!("port {port} "));
+            let own = |port: &Port| problem.starts_with(&format!("port {port} "));
             if ports.iter().any(own) {
                 self.problems.push(problem);
             } else {

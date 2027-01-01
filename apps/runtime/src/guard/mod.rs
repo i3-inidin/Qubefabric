@@ -77,7 +77,7 @@ impl Guard {
         Ok(Doors {
             ssh: harden::ssh_ports().into_iter().collect(),
             managers: self.managers.clone(),
-            cubes: entries.iter().map(|entry| entry.port.get()).collect(),
+            cubes: entries.iter().map(|entry| entry.port).collect(),
             more: self.more.clone(),
         })
     }

@@ -2,7 +2,7 @@
 // this server.
 
 import { addressSection } from "./address.js";
-import { chooser, form, number } from "./choice.js";
+import { chooser, form, number, portField } from "./choice.js";
 import { actions, output, vitals } from "./cube.js";
 import { give, type Order } from "./orders.js";
 import { state } from "./overview.js";
@@ -14,22 +14,22 @@ import { INGRESS, steps } from "./templates.js";
 type Change = (order: Order, title: string) => Promise<void>;
 
 function ports({ server }: Overview, names: string[], change: Change): HTMLElement {
-  const close = (port: number) => () =>
-    change({ order: "closePort", port: String(port) }, `Close port ${port}`);
+  const close = (port: string) => () =>
+    change({ order: "closePort", port }, `Close port ${port}`);
   const rows = server.ports.map(({ port, cube, at, proxyProtocol }) => [
-    String(port),
+    port,
     `→ ${cube}:${at}`,
     proxyProtocol ? "learns the address of visitors" : "",
     button("Close", close(port), "danger"),
   ]);
-  const port = number("Port of this server");
+  const port = portField("Port of this server");
   const cube = chooser("Leads to the Cube", names);
   const at = number("Port of the Cube");
   const introduce = element("input", { type: "checkbox" });
   const open = () => {
     const order = {
       order: "openPort",
-      port: port.input.value,
+      port: port.value(),
       cube: cube.input.value,
       at: at.input.value,
       proxyProtocol: introduce.checked,
@@ -47,14 +47,15 @@ function ports({ server }: Overview, names: string[], change: Change): HTMLEleme
     form(
       "Open",
       open,
-      port.whole,
+      port.port,
+      port.kind,
       cube.whole,
       at.whole,
       element(
         "label",
         { class: "check" },
         introduce,
-        " The program expects the PROXY protocol with the address of each visitor",
+        " The program expects the PROXY protocol with the address of each visitor (only TCP)",
       ),
     ),
   );

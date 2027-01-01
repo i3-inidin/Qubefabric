@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::io::Write;
 use std::process::Stdio;
 
-use qf_capability::Net;
+use qf_capability::{Net, Port};
 use qf_protocol::OPEN_PORT;
 use qf_types::{ErrorCode, Failure, OrFail};
 use serde::{Deserialize, Serialize};
@@ -94,7 +94,7 @@ pub(super) struct Doors {
     /// Who reaches SSH and the web interface, or everybody.
     pub(super) managers: Vec<Net>,
     /// Ports that lead to Cubes.
-    pub(super) cubes: BTreeSet<u16>,
+    pub(super) cubes: BTreeSet<Port>,
     pub(super) more: Vec<Opening>,
 }
 
@@ -127,9 +127,17 @@ impl Doors {
                 "{family} saddr {net} tcp dport {{ {management} }} accept"
             ));
         }
-        let cubes: BTreeSet<u16> = self.cubes.iter().copied().chain(WEB).collect();
+        let open = |udp| {
+            let ports = self.cubes.iter().filter(move |port| port.is_udp() == udp);
+            ports.map(|port| port.number().get())
+        };
+        let cubes: BTreeSet<u16> = open(false).chain(WEB).collect();
         let cubes = list(&mut cubes.into_iter());
         rules.push(format!("tcp dport {{ {cubes} }} accept"));
+        let cubes = list(&mut open(true));
+        if !cubes.is_empty() {
+            rules.push(format!("udp dport {{ {cubes} }} accept"));
+        }
         rules.extend(self.more.iter().map(Opening::rule));
         rules.push("counter drop".to_owned());
         format!(
@@ -208,12 +216,12 @@ mod tests {
         let doors = Doors {
             ssh: [22].into(),
             managers: vec![Net::parse("203.0.113.7").unwrap()],
-            cubes: [25].into(),
+            cubes: [Port::parse("25").unwrap(), Port::parse("53/udp").unwrap()].into(),
             more: vec![Opening::parse("51820/udp").unwrap()],
         };
         let table = doors.table();
         assert!(table.contains("\nip saddr 203.0.113.7/32 tcp dport { 22, 7443 } accept\n"));
-        assert!(table.contains("\ntcp dport { 25, 80, 443 } accept\n"));
+        assert!(table.contains("\ntcp dport { 25, 80, 443 } accept\nudp dport { 53 } accept\n"));
         assert!(table.contains("\nudp dport 51820-51820 accept\ncounter drop\n"));
         let open = Doors::default().table();
         assert!(open.contains("\ntcp dport { 7443 } accept\n"));

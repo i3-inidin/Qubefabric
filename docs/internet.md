@@ -198,6 +198,10 @@ qf port open 25 --to mail:2525
 qf port close 25
 ```
 
+With `/udp` behind the port, it is one for single parcels: `qf port open 53/udp --to
+names:5300`. Parcels of the same visitor count as one connection until there was none for
+two minutes. The PROXY protocol does not exist for them.
+
 Whoever connects talks to the program itself, so it has to encrypt and to ask who is
 there. It does not see the address of the visitor. If it needs that and understands the
 PROXY protocol, version 2, add `--proxy-protocol`.
@@ -258,7 +262,7 @@ program waits in vain.
 
 ## Limits
 
-- TCP only, so no HTTP/3 and no other protocol over UDP. Questions for names work.
+- TCP and UDP, no other protocol. Websites are shown over TCP only, so without HTTP/3.
 - Certificates for whole groups of names (`*.example.org`) are not fetched. Give your own.
 - At most 2048 connections in each direction, 768 of them for one Cube, and 512 visitors
   from one address. The Cube `ingress` receives up to 450 visitors at once.

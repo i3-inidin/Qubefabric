@@ -1,6 +1,6 @@
 // Parts that several pages share: forms, a choice of Cubes, and what has happened.
 
-import { button, element, field, section, tell } from "./page.js";
+import { button, choice, element, field, section, tell } from "./page.js";
 import { text } from "./server.js";
 
 /** A list to choose from. */
@@ -42,4 +42,18 @@ export function events(names: string[]): HTMLElement {
   if (names.length > 0) load().catch(tell);
   const choice = names.length > 1 ? which.whole : null;
   return section("What happened", choice, button("Read again", load, "plain"), words);
+}
+
+/** A port of TCP or UDP. The result is written like `5432` or `53/udp`. */
+export function portField(label: string) {
+  const port = number(label);
+  const kind = choice(
+    "Kind",
+    [
+      ["", "TCP, connections"],
+      ["/udp", "UDP, single parcels"],
+    ],
+    "",
+  );
+  return { port: port.whole, kind: kind.whole, value: () => port.input.value + kind.input.value };
 }

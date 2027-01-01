@@ -1,7 +1,7 @@
 // The Cube that receives the visitors of websites, and everything that leads into
 // this server.
 import { addressSection } from "./address.js";
-import { chooser, form, number } from "./choice.js";
+import { chooser, form, number, portField } from "./choice.js";
 import { actions, output, vitals } from "./cube.js";
 import { give } from "./orders.js";
 import { state } from "./overview.js";
@@ -9,28 +9,28 @@ import { button, element, notice, section, table } from "./page.js";
 import { websites } from "./sites.js";
 import { INGRESS, steps } from "./templates.js";
 function ports({ server }, names, change) {
-    const close = (port) => () => change({ order: "closePort", port: String(port) }, `Close port ${port}`);
+    const close = (port) => () => change({ order: "closePort", port }, `Close port ${port}`);
     const rows = server.ports.map(({ port, cube, at, proxyProtocol }) => [
-        String(port),
+        port,
         `→ ${cube}:${at}`,
         proxyProtocol ? "learns the address of visitors" : "",
         button("Close", close(port), "danger"),
     ]);
-    const port = number("Port of this server");
+    const port = portField("Port of this server");
     const cube = chooser("Leads to the Cube", names);
     const at = number("Port of the Cube");
     const introduce = element("input", { type: "checkbox" });
     const open = () => {
         const order = {
             order: "openPort",
-            port: port.input.value,
+            port: port.value(),
             cube: cube.input.value,
             at: at.input.value,
             proxyProtocol: introduce.checked,
         };
         return change(order, "Open a port");
     };
-    return section("Open ports", element("p", { class: "quiet" }, "For everything that is no website. Whoever connects talks to the program itself."), table(["Port", "Leads to", "", ""], rows, "None."), form("Open", open, port.whole, cube.whole, at.whole, element("label", { class: "check" }, introduce, " The program expects the PROXY protocol with the address of each visitor")));
+    return section("Open ports", element("p", { class: "quiet" }, "For everything that is no website. Whoever connects talks to the program itself."), table(["Port", "Leads to", "", ""], rows, "None."), form("Open", open, port.port, port.kind, cube.whole, at.whole, element("label", { class: "check" }, introduce, " The program expects the PROXY protocol with the address of each visitor (only TCP)")));
 }
 /** Three steps to a running Cube, with settings that fit. */
 function setUp(overview, refresh) {

@@ -20,6 +20,8 @@ const PATIENCE: Duration = Duration::from_secs(20);
 pub enum Wish {
     /// A connection to this address.
     Connect(SocketAddr),
+    /// A conversation with this address in single parcels (UDP).
+    Speak(SocketAddr),
     /// The answer to a question for a name, see [`dns`](crate::dns).
     Ask(#[serde(with = "bytes")] Vec<u8>),
 }

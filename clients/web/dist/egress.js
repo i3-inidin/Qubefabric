@@ -18,7 +18,7 @@ function permissions({ server }, names, change) {
         button("Withdraw", withdraw(from, to), "danger"),
     ]);
     const cube = chooser("Cube", names);
-    const target = field("Target", { placeholder: "everything" }, "example.org, *.example.org, 192.0.2.0/24, each with :443 for one port only. " +
+    const target = field("Target", { placeholder: "everything" }, "example.org, *.example.org, 192.0.2.0/24, each with :443 for one port only, and with /udp for UDP. " +
         "A service in your own network needs its address: 10.0.0.5:5432");
     const allow = () => {
         const to = target.input.value.trim() || "*";

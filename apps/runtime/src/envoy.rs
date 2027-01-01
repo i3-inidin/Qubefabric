@@ -125,7 +125,7 @@ fn place(way: &Connection) -> (String, Value) {
         "load_assignment": {
             "cluster_name": name,
             "endpoints": [{ "lb_endpoints": [{ "endpoint": { "address": { "socket_address": {
-                "address": way.to.as_str(), "port_value": way.port.get()
+                "address": way.to.as_str(), "port_value": way.port.number().get()
             } } } }] }]
         }
     });

@@ -85,6 +85,20 @@ Only then the first byte of the application is sent.
 There is no weaker choice to fall back to. If the application uses TLS itself, that
 stays untouched inside.
 
+## Parcels instead of connections (UDP)
+
+Some programs send single parcels: name servers, telephony, games, monitoring. Write
+`/udp` behind the port for them:
+
+```
+qf connection allow --from app --to names --port 5300/udp
+```
+
+A permission for TCP says nothing about UDP, and the other way round. UDP knows no
+connections, so the endpoints treat parcels between the same two ports as one. It is
+checked, encrypted and noted like any other connection, and ends when there was no parcel
+for two minutes. As everywhere with UDP, a parcel may get lost.
+
 ## What happens if something fails
 
 | Event | Effect |
@@ -100,7 +114,7 @@ An application always notices a cut-off as an error, never as a regular end.
 
 ## Limits
 
-- TCP only. The way to and from the internet is described in
+- TCP and UDP, no other protocol. The way to and from the internet is described in
   [To and from the internet](internet.md).
 - One server only.
 - At most 1024 connections at once for each Cube, and 256 of them with one other Cube

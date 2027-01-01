@@ -27,7 +27,7 @@ function permissions({ server }: Overview, names: string[], change: Change): HTM
   const target = field(
     "Target",
     { placeholder: "everything" },
-    "example.org, *.example.org, 192.0.2.0/24, each with :443 for one port only. " +
+    "example.org, *.example.org, 192.0.2.0/24, each with :443 for one port only, and with /udp for UDP. " +
       "A service in your own network needs its address: 10.0.0.5:5432",
   );
   const allow = () => {

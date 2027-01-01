@@ -6,7 +6,9 @@ use std::num::NonZeroU16;
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 use serde::{Deserialize, Serialize};
 
-/// One service may open connections to another one on one TCP port. Answers on
+use crate::Port;
+
+/// One service may open connections to another one on one port. Answers on
 /// such a connection are included, connections in the other direction are not.
 ///
 /// It names services and not runs, so it stays valid over restarts.
@@ -18,7 +20,7 @@ pub struct Connection {
     /// The service that is reached.
     pub to: Id,
     /// The port at which it listens.
-    pub port: NonZeroU16,
+    pub port: Port,
 }
 
 /// There is only one way to the internet. It has no ports of its own.
@@ -28,18 +30,18 @@ impl Connection {
     /// The way of a Cube to the internet gateway. Where it may go from there, an
     /// [`Exit`](crate::Exit) says.
     #[must_use]
-    pub fn outward(from: Id) -> Self {
+    pub fn outward(from: Id, udp: bool) -> Self {
         Self {
             from,
             to: Id::internet(),
-            port: OUTWARD,
+            port: Port::new(OUTWARD, udp),
         }
     }
 
     /// The way of visitors from the internet to a Cube. An
     /// [`Entry`](crate::Entry) says through which port they come.
     #[must_use]
-    pub fn inward(to: Id, port: NonZeroU16) -> Self {
+    pub fn inward(to: Id, port: Port) -> Self {
         Self {
             from: Id::internet(),
             to,
@@ -58,10 +60,7 @@ impl Connection {
         let connection = Self {
             from: Id::parse(from).or_fail(ErrorCode::Invalid, "invalid Cube name")?,
             to: Id::parse(to).or_fail(ErrorCode::Invalid, "invalid Cube name")?,
-            port: port.parse().or_fail(
-                ErrorCode::Invalid,
-                "the port must be a number from 1 to 65535",
-            )?,
+            port: Port::parse(port)?,
         };
         if connection.from.is_internet() || connection.to.is_internet() {
             let text = "the internet is no Cube, see: qf internet allow, qf port open";
@@ -78,7 +77,8 @@ impl Connection {
 impl fmt::Display for Connection {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.to.is_internet() {
-            return write!(f, "{} -> internet", self.from);
+            let udp = if self.port.is_udp() { " (UDP)" } else { "" };
+            return write!(f, "{} -> internet{udp}", self.from);
         }
         write!(f, "{} -> {}:{}", self.from, self.to, self.port)
     }
@@ -92,6 +92,8 @@ mod tests {
     fn a_rule_is_complete_or_refused() {
         let rule = Connection::parse("app", "db", "5432").unwrap();
         assert_eq!(rule.to_string(), "app -> db:5432");
+        let rule = Connection::parse("app", "dns", "53/udp").unwrap();
+        assert_eq!(rule.to_string(), "app -> dns:53/udp");
         for (from, to, port) in [
             ("app", "app", "5432"),
             ("app", "db", "0"),

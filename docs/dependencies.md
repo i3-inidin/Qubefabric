@@ -8,6 +8,7 @@ builds refuse to deviate from it.
 | Package | Version | License | Purpose |
 |---|---|---|---|
 | `flate2` | 1.2.0 | MIT OR Apache-2.0 | Unpacks gzip layers of images. Only the `miniz_oxide` backend in safe Rust. |
+| `nix` | 0.31.4 | MIT | Safe access to two kernel functions for UDP that `rustix` does not have: the address a parcel was sent to, and sockets that receive parcels for other addresses. |
 | `openssl` | 0.10.83 | Apache-2.0 | Safe access to the OpenSSL library of the system: ML-DSA signatures, TLS 1.3 between endpoints and to the key management service, and AES-256-GCM with Argon2id for the personal key. |
 | `rustix` | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Safe access to kernel functions: process handles, waiting, sessions, the caller of a local connection, giving up rights, entering the network of a Cube, and a hidden passphrase at the terminal. |
 | `serde` | 1.0.230 | MIT OR Apache-2.0 | Reads typed documents and refuses unknown fields. |
@@ -17,9 +18,9 @@ builds refuse to deviate from it.
 
 ## Used indirectly
 
-`adler2` 2.0.1 (0BSD OR MIT OR Apache-2.0), `bitflags` 2.13.3 (MIT OR
+`adler2` 2.0.1 (0BSD OR MIT OR Apache-2.0), `autocfg` 1.5.2 (Apache-2.0 OR MIT), `bitflags` 2.13.3 (MIT OR
 Apache-2.0), `block-buffer` 0.10.4 (MIT OR Apache-2.0), `cc` 1.16.0 (MIT OR
-Apache-2.0), `cfg-if` 1.0.5 (MIT OR Apache-2.0), `cpufeatures` 0.2.17 (MIT OR Apache-2.0), `crc32fast` 1.5.6 (MIT OR
+Apache-2.0), `cfg-if` 1.0.5 (MIT OR Apache-2.0), `cfg_aliases` 0.2.2 (MIT), `cpufeatures` 0.2.17 (MIT OR Apache-2.0), `crc32fast` 1.5.6 (MIT OR
 Apache-2.0), `crypto-common` 0.1.7 (MIT OR Apache-2.0), `digest` 0.10.7 (MIT OR
 Apache-2.0), `errno` 0.3.15 (MIT OR Apache-2.0), `filetime` 0.2.30
 (MIT/Apache-2.0), `find-msvc-tools` 0.1.18 (MIT OR Apache-2.0), `foreign-types`
@@ -27,7 +28,7 @@ Apache-2.0), `errno` 0.3.15 (MIT OR Apache-2.0), `filetime` 0.2.30
 `generic-array` 0.14.7 (MIT), `itoa` 1.0.19 (MIT OR
 Apache-2.0), `libc` 0.2.192 (MIT OR Apache-2.0), `linux-raw-sys` 0.12.1
 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT), `memchr` 2.8.4 (Unlicense
-OR MIT), `miniz_oxide` 0.9.1 (MIT OR Zlib OR Apache-2.0), `openssl-macros`
+OR MIT), `memoffset` 0.9.1 (MIT), `miniz_oxide` 0.9.1 (MIT OR Zlib OR Apache-2.0), `openssl-macros`
 0.1.2 (MIT OR Apache-2.0), `openssl-sys` 0.9.119 (MIT), `pkg-config` 0.3.34 (MIT
 OR Apache-2.0), `proc-macro2` 1.0.113
 (MIT OR Apache-2.0), `quote` 1.0.47 (MIT OR Apache-2.0), `serde_core` 1.0.230

@@ -1,6 +1,6 @@
 //! What Cubes may reach on the internet, and what is known about both ways.
 
-use qf_capability::{Connection, Exit};
+use qf_capability::{Connection, Exit, Target};
 use qf_quorum::{Change, State, change, read};
 use qf_runtime::gateway_problem;
 use qf_types::{ErrorCode, Failure, Id};
@@ -21,20 +21,20 @@ pub fn preview_allow(exit: &Exit) -> Result<String, Failure> {
     } else {
         ""
     };
+    let kind = kind(to);
     let (place, not) = if to.is_private() {
         let own = if to.is_exact() {
             "connections from there"
         } else {
             "this server itself, and connections from there"
         };
-        let note = "which lies in a private network (TCP)";
-        (note, format!("{own} to {from}"))
+        ("which lies in a private network", format!("{own} to {from}"))
     } else {
         let text = "private networks, this server itself, and connections from the internet";
-        ("on the internet (TCP)", format!("{text}\n\u{20}         to {from}"))
+        ("on the internet", format!("{text}\n\u{20}         to {from}"))
     };
     Ok(format!(
-        "Allow     {from} to open connections to {to} {place}\n\
+        "Allow     {from} to open connections to {to} {place} ({kind})\n\
          Effect    every run of {from} may do that, and may ask for the addresses of names\n\
          Not       {not}\n\
          Yours     what the program sends there, and whether it encrypts it{shared}{}",
@@ -61,11 +61,20 @@ pub fn preview_withdraw(exit: &Exit) -> Result<String, Failure> {
         format!("{from} may still reach {}", others.join(", "))
     };
     Ok(format!(
-        "Withdraw  the way of {from} to {to} on the internet (TCP)\n\
+        "Withdraw  the way of {from} to {to} on the internet ({})\n\
          Effect    {remains}.\n\
          \u{20}         Open connections that are no longer allowed are cut off at once,\n\
-         \u{20}         data on its way is lost"
+         \u{20}         data on its way is lost",
+        kind(to)
     ))
+}
+
+fn kind(to: &Target) -> &'static str {
+    if to.is_udp() {
+        "UDP, no connections over TCP"
+    } else {
+        "TCP"
+    }
 }
 
 /// Permits a way out.

@@ -2,11 +2,10 @@
 
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
-use std::num::NonZeroU16;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use qf_capability::Connection;
+use qf_capability::{Connection, Port};
 use qf_types::{ErrorCode, Failure, Id};
 
 use crate::{Bar, Caller, Door, Rights, Stop};
@@ -38,7 +37,7 @@ pub enum Outside {
     /// A Cube goes to this address. It was told the address for these names.
     To(SocketAddr, Vec<String>),
     /// A visitor has come through this port of the server.
-    Through(NonZeroU16),
+    Through(Port),
 }
 
 /// Decides about every connection of one endpoint.

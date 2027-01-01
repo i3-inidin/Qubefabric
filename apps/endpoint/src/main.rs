@@ -12,6 +12,7 @@ mod internet;
 mod names;
 mod outgoing;
 
+use std::cell::RefCell;
 use std::io::Write;
 use std::net::{Ipv4Addr, Ipv6Addr, TcpListener, UdpSocket};
 use std::os::unix::net::UnixListener;
@@ -21,7 +22,9 @@ use std::sync::Arc;
 use names::Names;
 use qf_desk::{Crowd, Desk, Place, finish, obey, open, serve, watch};
 use qf_flow::link::Event;
-use qf_flow::{MOST, NAMES_PORT, PER_SERVICE, TAKEOVER_PORT, WITH_INTERNET, doubt, limit_pace};
+use qf_flow::{
+    Hall, MOST, NAMES_PORT, PER_SERVICE, TAKEOVER_PORT, WITH_INTERNET, doubt, limit_pace,
+};
 use qf_types::{ErrorCode, Failure, OrFail};
 use rustix::net::sockopt::socket_peercred;
 
@@ -47,6 +50,7 @@ fn run() -> Result<(), Failure> {
         guests,
         mut ear,
     } = open(MOST, PER_SERVICE)?;
+    let halls = qf_desk::halls()?;
     let what = "cannot listen in the Cube";
     // Nothing of the program in the Cube runs yet, so these places are free.
     let applications = TcpListener::bind((Ipv4Addr::LOCALHOST, TAKEOVER_PORT))
@@ -62,6 +66,11 @@ fn run() -> Result<(), Failure> {
     // Without IPv6 in the kernel, no program gets this far with such an address.
     if let Ok(applications) = TcpListener::bind((Ipv6Addr::LOCALHOST, TAKEOVER_PORT)) {
         work(&desk, &names, &own, applications);
+    }
+    let talks = Crowd::new(MOST, MOST);
+    for hall in halls {
+        let hall = Hall::new(hall).or_fail(ErrorCode::Unavailable, what)?;
+        converse(&desk, &talks, hall);
     }
     receive(&desk, &others, guests);
     watch(&desk);
@@ -88,6 +97,22 @@ fn work(desk: &Arc<Desk>, names: &Arc<Names>, own: &Arc<Crowd<()>>, applications
             outgoing::open(desk, &names, app);
         });
     });
+}
+
+/// Takes over the single parcels of the program.
+fn converse(desk: &Arc<Desk>, talks: &Arc<Crowd<()>>, hall: Hall) {
+    let (at, crowd) = (Arc::clone(desk), Arc::clone(talks));
+    let hall = RefCell::new(hall);
+    let accept = move || {
+        loop {
+            match hall.borrow_mut().receive() {
+                Ok(None) => {}
+                Ok(Some(talk)) => return Some(Ok((talk, ()))),
+                Err(error) => return Some(Err(error)),
+            }
+        }
+    };
+    std::thread::spawn(move || serve(&at, &crowd, accept, outgoing::speak));
 }
 
 /// Receives the endpoints of others.

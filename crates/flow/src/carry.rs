@@ -207,7 +207,7 @@ fn inward(
 }
 
 /// The number of bytes, or a note for what to wait.
-fn done(step: Step, wanted: &mut PollFlags) -> Result<Option<usize>, Failure> {
+pub(crate) fn done(step: Step, wanted: &mut PollFlags) -> Result<Option<usize>, Failure> {
     match step {
         Step::Done(count) => return Ok(Some(count)),
         Step::NeedsInput => *wanted |= PollFlags::IN,

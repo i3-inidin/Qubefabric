@@ -316,12 +316,12 @@ fn only_the_gateway_learns_the_way_to_the_internet() {
     assert_eq!(sheet.outgoing.len(), 1);
     assert_eq!(
         sheet.outgoing[0].connection,
-        Connection::outward(app.clone())
+        Connection::outward(app.clone(), false)
     );
     assert!(sheet.exits.is_empty() && sheet.entries.is_empty());
     let gateway = authority.sheet(&Id::internet(), "run").unwrap();
     assert_eq!((gateway.exits.len(), gateway.entries.len()), (2, 2));
-    assert_eq!(gateway.incoming, [Connection::outward(app.clone())]);
+    assert_eq!(gateway.incoming, [Connection::outward(app.clone(), false)]);
     assert_eq!(gateway.outgoing.len(), 2);
     let ingress = authority.sheet(&Id::ingress(), "run").unwrap();
     assert_eq!(ingress.outgoing[0].connection, site.inward());

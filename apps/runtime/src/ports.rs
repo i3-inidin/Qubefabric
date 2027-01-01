@@ -1,20 +1,13 @@
 //! Ports of this server that lead to a Cube.
 
 use std::io::ErrorKind;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpListener};
-use std::num::NonZeroU16;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpListener, UdpSocket};
 
-use qf_capability::Entry;
+use qf_capability::{Entry, Port};
 use qf_quorum::{Change, change, read};
-use qf_types::{ErrorCode, Failure, Id, OrFail};
+use qf_types::{ErrorCode, Failure, Id};
 
 use crate::tell::{tell, unknown_cube};
-
-/// Reads the number of a port.
-pub fn number(port: &str) -> Result<NonZeroU16, Failure> {
-    let what = "the port must be a number from 1 to 65535";
-    port.parse().or_fail(ErrorCode::Invalid, what)
-}
 
 /// Says what opening a port means.
 pub fn preview_open(entry: &Entry) -> Result<String, Failure> {
@@ -30,7 +23,12 @@ pub fn preview_open(entry: &Entry) -> Result<String, Failure> {
         at,
         proxy_protocol,
     } = entry;
-    let known = if *proxy_protocol {
+    let known = if port.is_udp() {
+        format!(
+            "{cube} does not learn their addresses. Parcels of one visitor count as one\n\
+             \u{20}         connection, until there are none for two minutes"
+        )
+    } else if *proxy_protocol {
         format!(
             "{cube} learns the address of each visitor with the PROXY protocol,\n\
              \u{20}         version 2. Its program has to expect that, or it understands nothing"
@@ -39,18 +37,19 @@ pub fn preview_open(entry: &Entry) -> Result<String, Failure> {
         format!("{cube} does not learn the address of its visitors")
     };
     Ok(format!(
-        "Open      port {port} of this server for everybody who can reach it (TCP)\n\
+        "Open      port {port} of this server for everybody who can reach it ({})\n\
          Leads to  {cube}:{at}\n\
          Effect    whoever connects talks to the program of {cube}\n\
          Visitors  {known}\n\
          Yours     whether the program encrypts and asks who is there, and the firewalls\n\
          \u{20}         on and in front of this server{}",
+        port.kind(),
         unknown_cube(cube)?
     ))
 }
 
 /// Says what closing it means.
-pub fn preview_close(port: NonZeroU16) -> Result<String, Failure> {
+pub fn preview_close(port: Port) -> Result<String, Failure> {
     let state = read()?;
     let Some(entry) = state.entries.iter().find(|entry| entry.port == port) else {
         let text = if state.doors().iter().any(|entry| entry.port == port) {
@@ -76,7 +75,7 @@ pub fn open(entry: &Entry) -> Result<String, Failure> {
 }
 
 /// Closes it and makes sure that no visitor is left.
-pub fn close(port: NonZeroU16) -> Result<String, Failure> {
+pub fn close(port: Port) -> Result<String, Failure> {
     let entries = read()?.entries;
     let entry = entries.into_iter().find(|entry| entry.port == port);
     change(Change::Close(port))?;
@@ -87,11 +86,16 @@ pub fn close(port: NonZeroU16) -> Result<String, Failure> {
 }
 
 /// Makes sure that no other program uses the port.
-pub fn is_free(port: NonZeroU16) -> Result<(), Failure> {
+pub fn is_free(port: Port) -> Result<(), Failure> {
     let everywhere: [IpAddr; 2] = [Ipv4Addr::UNSPECIFIED.into(), Ipv6Addr::UNSPECIFIED.into()];
     for address in everywhere {
         // It is given back at once. A server without IPv6 has other errors.
-        let tried = TcpListener::bind((address, port.get()));
+        let place = (address, port.number().get());
+        let tried = if port.is_udp() {
+            UdpSocket::bind(place).map(|_| ())
+        } else {
+            TcpListener::bind(place).map(|_| ())
+        };
         if matches!(tried, Err(error) if error.kind() == ErrorKind::AddrInUse) {
             let text = format!("another program of this server uses port {port}");
             return Err(Failure::new(ErrorCode::Conflict, text));

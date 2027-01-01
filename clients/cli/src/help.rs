@@ -170,6 +170,7 @@ Change, after a preview and your confirmation:
   qf connection allow --from <name> --to <name> --port <number>
                                   let one Cube reach another one, encrypted,
                                   role connections
+                                  For UDP, write the port like 53/udp
   qf connection withdraw --from <name> --to <name> --port <number>
                                   no longer allow it and cut off what is open,
                                   role connections
@@ -177,8 +178,9 @@ Change, after a preview and your confirmation:
                                   let a Cube reach the internet. A target is
                                   example.org, *.example.org, an address or a
                                   range of them, or * for everything, each with
-                                  :port if needed. A private network is only
-                                  reached with its addresses. Role internet
+                                  :port if needed, and with /udp for UDP. A
+                                  private network is only reached with its
+                                  addresses. Role internet
   qf internet withdraw <cube> [--to <target>]
                                   no longer allow it and cut off what is open,
                                   role internet
@@ -189,7 +191,8 @@ Change, after a preview and your confirmation:
                                   its connections, role forced-end
   qf port open <port> --to <cube>:<port> [--proxy-protocol]
                                   lead everybody who connects to this port of the
-                                  server to a Cube, role internet
+                                  server to a Cube, for UDP with a port like
+                                  53/udp, role internet
   qf port close <port>            close it and cut off its visitors, role internet
   qf site add <name> --to <cube>:<port> --automatic
                                   publish a website, role internet. The server

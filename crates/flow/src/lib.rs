@@ -27,6 +27,7 @@ mod line;
 pub mod link;
 mod names;
 mod pace;
+mod parcel;
 mod rights;
 mod stop;
 
@@ -36,11 +37,14 @@ pub use dial::{dial, dial_out, doubt, keep_alive, knock};
 pub use door::{Bar, Caller, Door, Opening};
 pub use names::{Names, OWN_ADDRESS, RESOLVER, SERVICES};
 pub use pace::limit_pace;
+pub use parcel::{Hall, Talk, carry_parcels, carry_talk, open_hall, speak, speak_out};
 pub use rights::Rights;
 pub use stop::Stop;
 
 /// The endpoint takes over the connections of the application here, on the
-/// loopback device of the Cube. The application cannot use these two ports.
+/// loopback device of the Cube. The application cannot use these ports.
 pub const TAKEOVER_PORT: u16 = 15001;
 /// The endpoint answers questions for names here.
 pub const NAMES_PORT: u16 = 15053;
+/// The endpoint takes over single parcels (UDP) here, if the Cube may send any.
+pub const PARCELS_PORT: u16 = 15002;

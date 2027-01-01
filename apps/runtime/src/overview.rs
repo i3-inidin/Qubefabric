@@ -33,7 +33,7 @@ pub fn describe() -> Result<String, Failure> {
         .connections
         .iter()
         .map(|rule| {
-            json!({ "from": rule.from.as_str(), "to": rule.to.as_str(), "port": rule.port.get() })
+            json!({ "from": rule.from.as_str(), "to": rule.to.as_str(), "port": rule.port.to_string() })
         })
         .collect();
     let exits = confirmed.exits.iter();
@@ -44,7 +44,7 @@ pub fn describe() -> Result<String, Failure> {
     let ports: Vec<Value> = ports
         .map(|entry| {
             json!({
-                "port": entry.port.get(),
+                "port": entry.port.to_string(),
                 "cube": entry.cube.as_str(),
                 "at": entry.at.get(),
                 "proxyProtocol": entry.proxy_protocol,

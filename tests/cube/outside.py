@@ -71,6 +71,16 @@ def stay(line):
     line.close()
 
 
+def parcels(address):
+    """Answers every parcel with its sender."""
+    family = socket.AF_INET6 if ":" in address else socket.AF_INET
+    with socket.socket(family, socket.SOCK_DGRAM) as server:
+        server.bind((address, 7001))
+        while True:
+            parcel, sender = server.recvfrom(65535)
+            server.sendto(sender[0].encode() + b" " + parcel, sender)
+
+
 def lines(port, serve):
     with socket.create_server((FIRST, port)) as server:
         while True:
@@ -103,6 +113,8 @@ for work in [
     (names_in_packets,),
     (lines, 53, names_in_lines),
     (lines, 7000, stay),
+    (parcels, FIRST),
+    (parcels, LONG),
     (pages, FIRST, 80),
     (pages, FIRST, 81),
     (pages, SECOND, 80),

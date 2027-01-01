@@ -1,5 +1,8 @@
 //! From the first to the last moment.
 
+use std::io::IoSliceMut;
+use std::mem::MaybeUninit;
+use std::net::UdpSocket;
 use std::os::fd::AsFd;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::sync::Arc;
@@ -10,6 +13,7 @@ use qf_flow::link::{Ear, Event, ORDERS, Order};
 use qf_flow::{Book, Rights};
 use qf_service::{enter, uptime};
 use qf_types::{ErrorCode, Failure, OrFail};
+use rustix::net::{RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, recvmsg};
 use rustix::process::{Resource, Rlimit, setrlimit};
 
 use crate::Desk;
@@ -55,6 +59,35 @@ fn link() -> Result<UnixStream, Failure> {
     let link = UnixStream::from(output.or_fail(ErrorCode::Invalid, what)?);
     link.peer_addr().or_fail(ErrorCode::Invalid, what)?;
     Ok(link)
+}
+
+/// The sockets that the supervisor of a Cube has opened for it: this process may not
+/// open any that take parcels for other addresses. They come before anything else.
+///
+/// # Errors
+///
+/// Fails if somebody else has started it.
+pub fn halls() -> Result<Vec<UdpSocket>, Failure> {
+    let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(4))];
+    let mut notes = RecvAncillaryBuffer::new(&mut space);
+    let mut word = [0; 1];
+    let output = std::io::stdout();
+    let got = recvmsg(
+        output.as_fd(),
+        &mut [IoSliceMut::new(&mut word)],
+        &mut notes,
+        RecvFlags::CMSG_CLOEXEC,
+    );
+    if got.or_fail(ErrorCode::Invalid, "please use qf")?.bytes != 1 {
+        return Err(Failure::new(ErrorCode::Invalid, "please use qf"));
+    }
+    let mut halls = Vec::new();
+    for note in notes.drain() {
+        if let RecvAncillaryMessage::ScmRights(sockets) = note {
+            halls.extend(sockets.map(UdpSocket::from));
+        }
+    }
+    Ok(halls)
 }
 
 /// Enough for all permitted connections, and not more than that.

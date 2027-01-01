@@ -7,17 +7,18 @@ use std::num::NonZeroU16;
 use qf_types::{ErrorCode, Failure, OrFail};
 use serde::{Deserialize, Serialize};
 
-use crate::Net;
+use crate::{Net, Port};
 use crate::place::{is_private, is_public, lies_closed, lies_private};
 
 /// Where a Cube may go: a name, all names below one, an address, a range of
-/// addresses or `*` for everything, each with a port or for all ports.
+/// addresses or `*` for everything, each with a port or for all ports. It is about
+/// connections (TCP), or with `/udp` about single parcels.
 ///
 /// ```
 /// use qf_capability::Target;
 /// for text in [
 ///     "*", "*:443", "example.org", "*.example.org:443", "192.0.2.0/24", "2001:db8::/32",
-///     "[2001:db8::1]:443", "10.0.0.5:5432",
+///     "[2001:db8::1]:443", "10.0.0.5:5432", "*:443/udp", "192.0.2.0/24/udp",
 /// ] {
 ///     assert_eq!(Target::parse(text).unwrap().to_string(), text);
 /// }
@@ -27,6 +28,7 @@ use crate::place::{is_private, is_public, lies_closed, lies_private};
 pub struct Target {
     place: Place,
     port: Option<NonZeroU16>,
+    udp: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -45,6 +47,10 @@ impl Target {
     ///
     /// `Invalid` if it is none, or if nobody can be allowed to go there.
     pub fn parse(text: &str) -> Result<Self, Failure> {
+        let (text, udp) = match text.strip_suffix("/udp") {
+            Some(text) => (text, true),
+            None => (text, false),
+        };
         let (place, port) = split(text);
         let port = port
             .map(|port| {
@@ -66,7 +72,7 @@ impl Target {
         } else {
             Place::Name(host(place)?)
         };
-        Ok(Self { place, port })
+        Ok(Self { place, port, udp })
     }
 
     /// Whether a connection to this address is covered. `names` are the names
@@ -75,8 +81,9 @@ impl Target {
     /// An address in a private network is only covered by a range that lies in one.
     /// Otherwise whoever decides what a name means could open the way there.
     #[must_use]
-    pub fn covers(&self, address: IpAddr, port: NonZeroU16, names: &[String]) -> bool {
-        if self.port.is_some_and(|own| own != port) {
+    pub fn covers(&self, address: IpAddr, port: Port, names: &[String]) -> bool {
+        let other = self.port.is_some_and(|own| own != port.number());
+        if other || self.udp != port.is_udp() {
             return false;
         }
         match &self.place {
@@ -89,6 +96,12 @@ impl Target {
                 is_public(address) && (named || self.is_everywhere())
             }
         }
+    }
+
+    /// Whether it is about single parcels.
+    #[must_use]
+    pub const fn is_udp(&self) -> bool {
+        self.udp
     }
 
     /// Whether it lies in a private network.
@@ -149,7 +162,8 @@ impl fmt::Display for Target {
             Some(port) if place.contains(':') => write!(f, "[{place}]:{port}"),
             Some(port) => write!(f, "{place}:{port}"),
             None => f.write_str(&place),
-        }
+        }?;
+        f.write_str(if self.udp { "/udp" } else { "" })
     }
 }
 
@@ -218,7 +232,7 @@ mod tests {
 
     fn covers(target: &str, address: &str, port: u16, names: &[&str]) -> bool {
         let names: Vec<String> = names.iter().map(|&name| name.to_owned()).collect();
-        let port = NonZeroU16::new(port).unwrap();
+        let port = Port::tcp(NonZeroU16::new(port).unwrap());
         let target = Target::parse(target).unwrap();
         target.covers(address.parse().unwrap(), port, &names)
     }
@@ -319,5 +333,9 @@ mod tests {
         assert!(target("10.0.0.5:5432").is_exact() && target("10.0.0.5:5432").is_private());
         assert!(!target("10.0.0.5").is_exact() && !target("10.0.0.0/8:5432").is_exact());
         assert!(!target("0.0.0.0/0").is_private());
+        assert!(!covers("*:443/udp", "192.0.2.1", 443, &[]));
+        let port = Port::parse("443/udp").unwrap();
+        let covers = |text| target(text).covers("192.0.2.1".parse().unwrap(), port, &[]);
+        assert!(covers("*:443/udp") && covers("*/udp") && !covers("*:443"));
     }
 }

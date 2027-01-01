@@ -1,8 +1,7 @@
 //! What is confirmed, and how it may change.
 
-use std::num::NonZeroU16;
 
-use qf_capability::{Connection, Entry, Exit, Site};
+use qf_capability::{Connection, Entry, Exit, Port, Site};
 use qf_crypto::{Fingerprint, PublicKey};
 use qf_login::{ADMINISTERING, AccountRecord, Passkey};
 use qf_types::{ErrorCode, Failure};
@@ -63,7 +62,7 @@ pub enum Change {
     /// Opens a port of the server to the internet.
     Open(Entry),
     /// Closes it.
-    Close(NonZeroU16),
+    Close(Port),
     /// Publishes a website.
     AddSite(Site),
     /// Changes where its pages come from and how it treats its visitors.

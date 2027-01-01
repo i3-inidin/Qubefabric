@@ -1,7 +1,10 @@
 //! One endpoint process, seen from its supervisor.
 
 use std::fs::{self, Permissions};
-use std::os::fd::OwnedFd;
+use std::io::IoSlice;
+use std::mem::MaybeUninit;
+use std::net::UdpSocket;
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::os::unix::fs::{PermissionsExt, chown};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::process::{Child, Stdio};
@@ -11,10 +14,12 @@ use std::time::{Duration, Instant};
 use qf_flow::link::{EVENTS, Ear, Event, Order, say};
 use qf_service::{ENDPOINTS, meeting_place};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
+use rustix::net::{SendAncillaryBuffer, SendAncillaryMessage, SendFlags, sendmsg};
 
 use crate::group::EndpointGroup;
 use crate::keeper::News;
-use crate::post::Post;
+use crate::network;
+use crate::post::{Kind, Post};
 
 const WHAT: &str = "cannot start the endpoint";
 /// How long the endpoint may take to deliver the last data.
@@ -40,6 +45,17 @@ pub(crate) fn open_place(service: &Id) -> Result<UnixListener, Failure> {
     listener.or_fail(ErrorCode::Unavailable, WHAT)
 }
 
+/// Gives sockets to the endpoint that it may not open itself.
+fn hand_over(link: &UnixStream, halls: &[UdpSocket]) -> Result<(), Failure> {
+    let halls: Vec<BorrowedFd<'_>> = halls.iter().map(AsFd::as_fd).collect();
+    let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(4))];
+    let mut notes = SendAncillaryBuffer::new(&mut space);
+    notes.push(SendAncillaryMessage::ScmRights(&halls));
+    let word = [IoSlice::new(b"s")];
+    let sent = sendmsg(link, &word, &mut notes, SendFlags::empty());
+    sent.or_fail(ErrorCode::Unavailable, WHAT).map(|_| ())
+}
+
 impl Endpoint {
     /// Starts an endpoint in the network of this thread. The kernel ends it as
     /// soon as this thread is gone. `number` tells its messages from those of an
@@ -51,6 +67,9 @@ impl Endpoint {
         news: SyncSender<News>,
     ) -> Result<Self, Failure> {
         let (link, theirs) = UnixStream::pair().or_fail(ErrorCode::Unavailable, WHAT)?;
+        if matches!(post.kind, Kind::Cube(..)) {
+            hand_over(&link, &network::open_halls()?)?;
+        }
         let place = place.try_clone().or_fail(ErrorCode::Unavailable, WHAT)?;
         let ear = link.try_clone().or_fail(ErrorCode::Unavailable, WHAT)?;
         let group = EndpointGroup::of(&post.instance);

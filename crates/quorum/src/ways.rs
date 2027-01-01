@@ -2,9 +2,8 @@
 //! change.
 
 use std::collections::BTreeSet;
-use std::num::NonZeroU16;
 
-use qf_capability::{Connection, Entry, Exit, Site};
+use qf_capability::{Connection, Entry, Exit, Port, Site};
 use qf_types::{ErrorCode, Failure};
 
 use crate::State;
@@ -15,10 +14,10 @@ impl State {
     pub fn ways(&self) -> BTreeSet<Connection> {
         let mut ways: BTreeSet<Connection> = self.connections.iter().cloned().collect();
         let exits = self.exits.iter();
-        ways.extend(exits.map(|exit| Connection::outward(exit.from.clone())));
+        ways.extend(exits.map(|exit| Connection::outward(exit.from.clone(), exit.to.is_udp())));
         ways.extend(self.sites.iter().flat_map(Site::inwards));
         let doors = self.doors().into_iter();
-        ways.extend(doors.map(|entry| Connection::inward(entry.cube, entry.at)));
+        ways.extend(doors.map(|entry| Connection::inward(entry.cube.clone(), entry.inside())));
         ways
     }
 
@@ -48,7 +47,7 @@ impl State {
         add(&mut self.entries, entry)
     }
 
-    pub(crate) fn close(&mut self, port: NonZeroU16) -> Result<(), Failure> {
+    pub(crate) fn close(&mut self, port: Port) -> Result<(), Failure> {
         let count = self.entries.len();
         self.entries.retain(|entry| entry.port != port);
         if self.entries.len() == count {
@@ -96,7 +95,7 @@ impl State {
         Ok(())
     }
 
-    fn is_free(&self, port: NonZeroU16) -> Result<(), Failure> {
+    fn is_free(&self, port: Port) -> Result<(), Failure> {
         let doors = self.doors();
         let Some(entry) = doors.iter().find(|entry| entry.port == port) else {
             return Ok(());

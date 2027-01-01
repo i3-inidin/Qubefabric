@@ -10,6 +10,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use qf_capability::Port;
 use qf_crypto::PublicKey;
 use qf_flow::Names;
 use qf_flow::link::{Event, Order};
@@ -73,6 +74,8 @@ struct Work {
     problem: Option<String>,
     /// Connections it was not allowed to open.
     refusals: Refusals,
+    /// Whether single parcels (UDP) get to the endpoint.
+    parcels: bool,
 }
 
 impl Keeper {
@@ -107,6 +110,7 @@ impl Keeper {
             waiting: VecDeque::new(),
             problem: None,
             refusals: Refusals::default(),
+            parcels: false,
         };
         let requested = sender.clone();
         std::thread::spawn(move || {
@@ -255,6 +259,8 @@ impl Work {
         let passport = self.papers.passport(key)?;
         let sheet = &passport.sheet;
         let wanted = sheet.revision;
+        let parcels = sheet.outgoing.iter();
+        let parcels = parcels.map(|grant| grant.connection.port).any(Port::is_udp);
         let called = sheet.outgoing.iter().map(|grant| &grant.connection.to);
         let callers = sheet.incoming.iter().map(|connection| &connection.from);
         called
@@ -265,6 +271,13 @@ impl Work {
             passport: Box::new(passport),
             door: door(&self.post.service)?,
         };
+        let mut trouble = None;
+        if matches!(self.post.kind, Kind::Cube(..)) && parcels != self.parcels {
+            match network::let_parcels(parcels) {
+                Ok(()) => self.parcels = parcels,
+                Err(failure) => trouble = Some(format!("UDP does not work: {failure}")),
+            }
+        }
         let deadline = Instant::now() + PATIENCE;
         let told = endpoint.tell(&order, deadline);
         let event = told.and_then(|()| self.answer(deadline));
@@ -272,9 +285,10 @@ impl Work {
             Ok(Event::Renewed {
                 revision,
                 ended,
-                problems,
+                mut problems,
                 callers,
             }) if revision == wanted => {
+                problems.extend(trouble);
                 if problems.is_empty() {
                     self.solved();
                 } else {

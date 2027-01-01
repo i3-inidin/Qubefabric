@@ -1,7 +1,7 @@
 // Who may reach whom.
-import { chooser, events } from "./choice.js";
+import { chooser, events, portField } from "./choice.js";
 import { give } from "./orders.js";
-import { button, element, field, section, table } from "./page.js";
+import { button, element, section, table } from "./page.js";
 /** The page. */
 export function connectionsPage(overview, refresh) {
     const { cubes, connections } = overview.server;
@@ -14,18 +14,18 @@ export function connectionsPage(overview, refresh) {
     const rows = connections.map((rule) => [
         rule.from,
         `→ ${rule.to}`,
-        String(rule.port),
-        button("Withdraw", () => change("withdraw", { ...rule, port: String(rule.port) }), "danger"),
+        rule.port,
+        button("Withdraw", () => change("withdraw", rule), "danger"),
     ]);
     const from = chooser("From", names);
     const to = chooser("To", names);
     to.input.selectedIndex = Math.min(1, names.length - 1);
-    const port = field("Port", { type: "number", min: 1, max: 65535, required: true });
-    const form = element("form", { class: "fields" }, from.whole, to.whole, port.whole);
+    const port = portField("Port");
+    const form = element("form", { class: "fields" }, from.whole, to.whole, port.port, port.kind);
     const allow = button("Allow", async () => {
         if (!form.reportValidity())
             return;
-        const rule = { from: from.input.value, to: to.input.value, port: port.input.value };
+        const rule = { from: from.input.value, to: to.input.value, port: port.value() };
         await change("allow", rule);
     });
     form.addEventListener("submit", (event) => event.preventDefault());

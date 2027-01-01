@@ -7,7 +7,7 @@ use qf_types::{ErrorCode, Failure, Id, OrFail};
 use serde::{Deserialize, Serialize};
 
 use crate::target::host;
-use crate::{Connection, Entry, Manner, Wanted};
+use crate::{Connection, Entry, Manner, Port, Wanted};
 
 /// Where the ingress listens inside of its Cube. A program without any rights
 /// cannot use the usual ports.
@@ -91,7 +91,7 @@ impl Site {
         Connection {
             from: Id::ingress(),
             to: self.cube.clone(),
-            port: self.port,
+            port: Port::tcp(self.port),
         }
     }
 
@@ -101,7 +101,7 @@ impl Site {
         let others = self.manner.paths.iter().map(|branch| Connection {
             from: Id::ingress(),
             to: branch.cube.clone(),
-            port: branch.port,
+            port: Port::tcp(branch.port),
         });
         std::iter::once(self.inward()).chain(others).collect()
     }

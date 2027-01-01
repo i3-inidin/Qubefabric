@@ -89,3 +89,13 @@ no_stray_key() { # only the issuer and the local authority store a private key
 nothing_left() { # nothing_left <name>
     ! ls -d "$groups/$1"-* 2>/dev/null && ! ls -d "$data/$1/bundle" 2>/dev/null
 }
+echoing() { # echoing <name> <port>: a program in this Cube that answers every parcel.
+    # Only with `&` behind it.
+    exec nsenter -t "$(pid "$1")" -n python3 -c '
+import socket, sys
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
+    server.bind(("198.19.0.1", int(sys.argv[1])))
+    while True:
+        parcel, sender = server.recvfrom(65535)
+        server.sendto(sender[0].encode() + b" " + parcel, sender)' "$2"
+}

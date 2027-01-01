@@ -98,6 +98,37 @@ check "the application side shows the text" sh -c "grep -v UNIX '$work/trace' | 
 check "between the Cubes there is traffic" sh -c "[ \$(grep -c 'UNIX' '$work/trace') -gt 10 ]"
 check "but never the text" sh -c "! grep UNIX '$work/trace' | grep -q $marker"
 
+echo "Single parcels (UDP)"
+parcels() { # parcels <name> <address> <port> <count> <size>: all of them have to come back
+    nsenter -t "$(pid "$1")" -n python3 -c '
+import socket, sys
+address, port, count, size = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
+    client.settimeout(5)
+    client.connect((address, port))
+    for number in range(count):
+        parcel = str(number).encode().ljust(size, b".")
+        client.send(parcel)
+        answer = client.recv(65535)
+        if answer != b"198.18.0.1 " + parcel:
+            sys.exit("a wrong answer: %r" % answer[:80])' "$2" "$3" "$4" "$5"
+}
+echoing db 5300 &
+echoing=$!
+refuses "without a permission nothing arrives" 1 parcels app 198.18.0.1 5300 1 10
+check "one for TCP is none for UDP" qf connection allow --from app --to db --port 5300
+refuses "so it stays closed" 1 parcels app 198.18.0.1 5300 1 10
+check "UDP is allowed" qf connection allow --from app --to db --port 5300/udp
+check "parcels arrive, and so do the answers" eventually parcels app 198.18.0.1 5300 50 400
+check "large ones as well" parcels app 198.18.0.1 5300 5 50000
+check "that was noted" noted app "opened   app -> db:5300/udp, encrypted to run 1 of db"
+refuses "another port stays closed" 1 parcels app 198.18.0.1 5301 1 10
+check "that was noted" noted app "refused  app -> db:5301/udp: not allowed"
+check "UDP is withdrawn" qf connection withdraw --from app --to db --port 5300/udp
+refuses "then nothing arrives any more" 1 parcels app 198.18.0.1 5300 1 10
+check "the other one is withdrawn" qf connection withdraw --from app --to db --port 5300
+kill "$echoing"
+
 echo "Withdrawal"
 check "a connection survives the renewal of its permission" wait "$long"
 within app psql -h db -U postgres -c "select pg_sleep(100)" >"$work/busy" 2>&1 &

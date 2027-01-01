@@ -65,7 +65,7 @@ This has become the [label L2](labels.md).
 
 ## Boundaries
 
-- TCP only. UDP follows when something needs it.
+- TCP only. UDP came later, see [Connections](connections.md).
 - Without a rule nothing is reachable, not even the name.
 - A rule names services, not runs. It stays valid over restarts.
 - No way to the internet and none from outside. That is area 5.

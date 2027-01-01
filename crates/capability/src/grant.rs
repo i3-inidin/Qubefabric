@@ -52,11 +52,12 @@ impl Grant {
     }
 
     fn bytes(&self) -> Vec<u8> {
+        let port = self.connection.port;
         join(&[
             self.connection.from.as_str().as_bytes(),
             self.connection.to.as_str().as_bytes(),
-            b"tcp",
-            &self.connection.port.get().to_be_bytes(),
+            if port.is_udp() { b"udp" } else { b"tcp" },
+            &port.number().get().to_be_bytes(),
             self.identity.as_bytes(),
             &self.revision.to_be_bytes(),
             &self.since.to_be_bytes(),

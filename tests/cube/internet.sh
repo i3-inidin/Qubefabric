@@ -136,6 +136,36 @@ with socket.create_connection(("198.19.0.53", 53), 5) as line:
 }
 check "a long answer about a name arrives completely" long
 
+echo "Single parcels (UDP)"
+# Sends two parcels and says what came back.
+speaking='
+import socket, sys
+address, port = sys.argv[1], int(sys.argv[2])
+family = socket.AF_INET6 if ":" in address else socket.AF_INET
+with socket.socket(family, socket.SOCK_DGRAM) as client:
+    client.settimeout(5)
+    client.connect((address, port))
+    for word in (b"one", b"two"):
+        client.send(word)
+        answer = client.recv(100)
+        print(answer.decode())
+        if not answer.endswith(b" " + word):
+            sys.exit("a wrong answer")'
+speak() { nsenter -t "$(pid "$1")" -n python3 -c "$speaking" "$2" "$3"; }
+heard() { speak "$@" | grep -q "^$here_is two"; }
+refuses "what is allowed for TCP is not for UDP" 1 speak other "$shop" 7001
+check "UDP is allowed for one port" qf internet allow other --to "$shop:7001/udp"
+check "the preview says so" grep -q "$shop:7001/udp" "$work/check"
+check "parcels go out and answers come back" eventually heard other "$shop" 7001
+check "that was noted" noted "opened   other -> .*$shop:7001.* (UDP)"
+refuses "another port stays closed" 1 speak other "$shop" 7002
+check "that was noted" noted "refused  other -> .*$shop:7002.* (UDP): not allowed"
+check "IPv6 is allowed" qf internet allow other --to "[$long]:7001/udp"
+check "it works the same way" speak other "$long" 7001
+check "the first is withdrawn" qf internet withdraw other --to "$shop:7001/udp"
+refuses "then nothing comes back any more" 1 speak other "$shop" 7001
+check "the second as well" qf internet withdraw other --to "[$long]:7001/udp"
+
 echo "A network of one's own"
 refuses "a Cube does not get there" 1 fetch app "http://$near/"
 check "one address and port is allowed" qf internet allow app --to "$near:80"
@@ -197,6 +227,20 @@ check "the log names the visitor" noted "opened   port 80 -> web:8080, visitor $
 check "the status says so" says web "reachable from the internet, port 80 of this server leads to its port 8080"
 refuses "it cannot be opened twice" 1 qf port open 80 --to app:80
 check "many visitors at once are served" sh -c "ip netns exec outside curl -s -Z --parallel-immediate --parallel-max 100 -o /dev/null -w '%{http_code}\n' 'http://$here_is/?[1-300]' | grep -c 200 | grep -qx 300"
+
+echo "A port for single parcels (UDP)"
+echoing web 5300 &
+refuses "the PROXY protocol does not fit" 1 qf port open 7100/udp --to web:5300 --proxy-protocol
+check "it is opened" qf port open 7100/udp --to web:5300
+visitor() { outside python3 -c "$speaking" "$1" 7100; }
+check "a visitor gets answers" eventually visitor "$here_is"
+check "also with IPv6" visitor "$six"
+check "the log names the visitor" noted "opened   port 7100/udp -> web:5300, visitor $shop"
+check "the same port is free for TCP" qf port open 7100 --to web:8080
+check "both can be closed" qf port close 7100
+check "the other one still works" visitor "$here_is"
+check "it is closed" qf port close 7100/udp
+refuses "nobody gets answers any more" 1 visitor "$here_is"
 
 echo "The address of a visitor"
 check "a program that writes down what it gets" shell box \

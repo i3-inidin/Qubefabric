@@ -1,13 +1,15 @@
 //! Cubes that want to go out.
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, UdpSocket};
 use std::num::NonZeroU16;
 use std::os::unix::net::UnixStream;
 
-use qf_capability::is_private;
+use qf_capability::{Port, is_private};
 use qf_desk::Desk;
 use qf_flow::gate::{Outcome, Wish, hear, reply};
-use qf_flow::{Outside, Rights, Stop, Ticket, carry, dial_out, dns};
+use qf_flow::{
+    Outside, Rights, Stop, Ticket, carry, carry_parcels, dial_out, dns, speak_out,
+};
 use qf_service::uptime;
 use qf_types::{ErrorCode, Failure, Id};
 
@@ -17,12 +19,19 @@ use crate::memory::Memory;
 /// So many names are looked up again at most.
 const SEARCHED: usize = 32;
 
+/// The way to a place on the internet.
+enum Place {
+    Line(TcpStream),
+    Parcels(UdpSocket),
+}
+
 /// Checks who is calling and fulfils their wish, if they may have it.
 pub fn receive(desk: &Desk, memory: &Memory, socket: UnixStream) {
     let Some(guest) = qf_desk::receive(desk, socket) else {
         return;
     };
     let from = guest.connection.from.clone();
+    let proven = guest.connection.port.is_udp();
     let heard = guest.welcome().and_then(|(channel, ticket, stop)| {
         let (channel, wish) = hear(channel, &stop)?;
         Ok((channel, ticket, stop, wish))
@@ -31,6 +40,7 @@ pub fn receive(desk: &Desk, memory: &Memory, socket: UnixStream) {
         Ok(heard) => heard,
         Err(failure) => return desk.refused(format!("failed   {from}: {failure}")),
     };
+    let udp = matches!(wish, Wish::Speak(_));
     let to = match wish {
         Wish::Ask(question) => {
             let outcome = answer(desk, memory, &from, &question).unwrap_or_else(refusal);
@@ -38,12 +48,17 @@ pub fn receive(desk: &Desk, memory: &Memory, socket: UnixStream) {
             let _ = reply(channel, &stop, &outcome);
             return;
         }
-        Wish::Connect(to) => to,
+        Wish::Connect(to) | Wish::Speak(to) => to,
     };
-    let names = known_names(desk, memory, &from, to);
+    if udp != proven {
+        let text = "the proof is about something else".to_owned();
+        let _ = reply(channel, &stop, &Outcome::Denied(text));
+        return;
+    }
+    let names = known_names(desk, memory, &from, to, udp);
     let place = describe(to, &names);
-    let text = format!("{from} -> {place}");
-    let opened = connect(desk, &ticket, &from, to, names.clone(), &stop);
+    let text = format!("{from} -> {place}{}", if udp { " (UDP)" } else { "" });
+    let opened = connect(desk, &ticket, &from, (to, udp), names.clone(), &stop);
     let app = match opened {
         Ok(app) => app,
         Err(failure) => {
@@ -59,7 +74,10 @@ pub fn receive(desk: &Desk, memory: &Memory, socket: UnixStream) {
         Err(failure) => return desk.refused(format!("failed   {text}: {failure}")),
     };
     desk.note(format!("opened   {text}"));
-    let (mut amount, result) = carry(app, channel, &stop);
+    let (mut amount, result) = match app {
+        Place::Line(line) => carry(line, channel, &stop),
+        Place::Parcels(socket) => carry_parcels(&socket, channel, &stop),
+    };
     drop(ticket);
     // Seen from the Cube, as everywhere.
     std::mem::swap(&mut amount.sent, &mut amount.received);
@@ -68,12 +86,18 @@ pub fn receive(desk: &Desk, memory: &Memory, socket: UnixStream) {
 
 /// The names for which this Cube got the address. A program that asked an earlier
 /// gateway does not ask again, so its permitted names are looked up once more.
-fn known_names(desk: &Desk, memory: &Memory, from: &Id, to: SocketAddr) -> Vec<String> {
+fn known_names(
+    desk: &Desk,
+    memory: &Memory,
+    from: &Id,
+    to: SocketAddr,
+    udp: bool,
+) -> Vec<String> {
     let names = memory.names(from, to.ip());
     let Some(rights) = uptime().and_then(|now| desk.book.rights(now)).ok() else {
         return names;
     };
-    if rights.may_go(from, to, &names) || !memory.may_search(from) {
+    if rights.may_go(from, to, udp, &names) || !memory.may_search(from) {
         return names;
     }
     for name in rights.names_for(from).into_iter().take(SEARCHED) {
@@ -93,10 +117,10 @@ fn connect(
     desk: &Desk,
     ticket: &Ticket,
     from: &Id,
-    to: SocketAddr,
+    (to, udp): (SocketAddr, bool),
     names: Vec<String>,
     stop: &Stop,
-) -> Result<std::net::TcpStream, Failure> {
+) -> Result<Place, Failure> {
     // First the rules, so that nobody learns anything about this server.
     ticket.leads(Outside::To(to, names)).map_err(|failure| {
         if failure.code() != ErrorCode::Denied || !is_private(to.ip()) {
@@ -106,11 +130,14 @@ fn connect(
         Failure::new(ErrorCode::Denied, text)
     })?;
     let rights = desk.book.rights(uptime()?)?;
-    if is_own(to.ip()) && !is_open(&rights, to) && !rights.names_exactly(from, to) {
+    if is_own(to.ip()) && !is_open(&rights, to, udp) && !rights.names_exactly(from, to, udp) {
         let text = "this is the server itself";
         return Err(Failure::new(ErrorCode::Denied, text));
     }
-    dial_out(to, stop)
+    if udp {
+        return speak_out(to).map(Place::Parcels);
+    }
+    dial_out(to, stop).map(Place::Line)
 }
 
 /// Whether the address belongs to this server. The system would then use the same
@@ -133,8 +160,8 @@ fn way(to: IpAddr) -> std::io::Result<IpAddr> {
 }
 
 /// Whether anybody on the internet can reach this port of the server.
-fn is_open(rights: &Rights, to: SocketAddr) -> bool {
-    let port = NonZeroU16::new(to.port());
+fn is_open(rights: &Rights, to: SocketAddr, udp: bool) -> bool {
+    let port = NonZeroU16::new(to.port()).map(|number| Port::new(number, udp));
     rights
         .entries()
         .iter()

@@ -191,7 +191,7 @@ fn accept(to: &Endpoint, socket: UnixStream, port: u16) -> Result<End, Refusal> 
 fn meet(from: &Endpoint, to: &Endpoint, connection: &Connection) -> (Opened, Result<End, Refusal>) {
     let (here, there) = UnixStream::pair().unwrap();
     thread::scope(|scope| {
-        let accepted = scope.spawn(|| accept(to, there, connection.port.get()));
+        let accepted = scope.spawn(|| accept(to, there, connection.port.number().get()));
         let opened = open(from, connection, here);
         (opened, accepted.join().unwrap())
     })

@@ -23,6 +23,7 @@ mod manner;
 mod net;
 mod pass;
 mod place;
+mod port;
 mod site;
 mod target;
 
@@ -35,6 +36,7 @@ pub use net::Net;
 pub use pass::{Pass, Passport};
 pub use site::Site;
 pub use place::{is_private, is_public};
+pub use port::Port;
 pub use target::Target;
 
 /// How long a grant or a pass is good for, in seconds. If nobody can renew

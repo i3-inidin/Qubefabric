@@ -5,7 +5,7 @@ use std::net::{SocketAddr, TcpStream};
 
 use qf_capability::Connection;
 use qf_desk::Desk;
-use qf_flow::carry;
+use qf_flow::{Talk, carry, carry_talk};
 use qf_flow::gate::{Outcome, Wish, wish};
 use qf_types::{ErrorCode, Failure};
 
@@ -38,6 +38,25 @@ pub fn open(desk: &Desk, app: TcpStream, to: SocketAddr) {
     }
 }
 
+/// Takes a conversation in single parcels to an address on the internet.
+pub fn speak(desk: &Desk, talk: Talk) {
+    let to = talk.to;
+    match send(desk, &Wish::Speak(to)) {
+        Ok((reached, Outcome::Open(place))) => {
+            let text = format!("a conversation with the internet, {place} (UDP)");
+            desk.note(format!("opened   {text}"));
+            let (amount, result) = carry_talk(&talk, reached.channel, &reached.stop);
+            drop(reached.ticket);
+            desk.note_end(&text, amount, result);
+        }
+        Ok(_) => desk.refused(format!("failed   parcels to {to}: {}", unclear())),
+        Err(failure) => {
+            desk.refused(format!("refused  parcels to {to} (UDP): {failure}"));
+            talk.rest();
+        }
+    }
+}
+
 /// Lets the gateway answer a question for a name.
 pub fn ask(desk: &Desk, question: Vec<u8>) -> Result<Vec<u8>, Failure> {
     match send(desk, &Wish::Ask(question))? {
@@ -48,7 +67,8 @@ pub fn ask(desk: &Desk, question: Vec<u8>) -> Result<Vec<u8>, Failure> {
 
 fn send(desk: &Desk, what: &Wish) -> Result<(Reached, Outcome), Failure> {
     let from = rights(desk)?.service().clone();
-    let mut reached = reach(desk, &Connection::outward(from))?;
+    let udp = matches!(what, Wish::Speak(_));
+    let mut reached = reach(desk, &Connection::outward(from, udp))?;
     let (channel, outcome) = wish(reached.channel, &reached.stop, what)?;
     reached.channel = channel;
     Ok((reached, outcome))
