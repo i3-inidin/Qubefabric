@@ -311,7 +311,7 @@ await step("the page of the firewall shows that it is off", async () => {
   await page.sees("Trial");
   await page.sees("5432@203.0.113.0/24");
   await page.picture(join(pictures, "firewall.png"));
-  await page.press("Cancel");
+  await page.finish("Cancel");
   await visit("cube/page");
 });
 await step("somebody is told when something is wrong", async () => {
@@ -418,7 +418,7 @@ await step("roles are decided anew, and one ends early", async () => {
   await page.press("Change roles");
   await page.press("Look at what will happen");
   await page.sees("holds exactly these roles already");
-  await page.press("Close");
+  await page.finish("Close");
   await page.press("End it");
   await page.sees("Minutes");
   await page.picture(join(pictures, "account.png"));

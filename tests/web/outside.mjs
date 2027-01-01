@@ -73,7 +73,7 @@ export async function outside({ page, step, visit, confirm, pictures, service })
     await page.fill("Name of the group", "operators");
     await submit("Name of the group", ["accounts"]);
     await page.sees("a group cannot give the role accounts");
-    await page.press("Close");
+    await page.finish("Close");
     await submit("Name of the group", ["operation"]);
     await confirm("Confirm with passkey", "members of operators can sign in");
   });
@@ -91,7 +91,7 @@ export async function outside({ page, step, visit, confirm, pictures, service })
     await page.press("Activate accounts for 60 minutes");
     await page.press(`Confirm with ${NAME}`);
     await page.sees("it did not ask who you are again");
-    await page.press("Close");
+    await page.finish("Close");
     await rm(join(service, "forgetful"));
   });
   await step("then the service confirms it", async () => {

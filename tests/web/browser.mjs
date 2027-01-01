@@ -138,11 +138,11 @@ export class Page {
   }
 
   /** Closes a dialog. The page goes on by itself then, and would undo what comes too early. */
-  async finish() {
-    await this.press("Done");
-    const gone = () =>
-      [...document.querySelectorAll("dialog button")].every((one) => one.innerText.trim() !== "Done");
-    await eventually("the end of the dialog", () => this.run(gone));
+  async finish(name = "Done") {
+    await this.press(name);
+    const gone = (name) =>
+      [...document.querySelectorAll("dialog button")].every((one) => one.innerText.trim() !== name);
+    await eventually("the end of the dialog", () => this.run(gone, name));
   }
 
   /** Presses the button with this name in the line of a table with this text. */

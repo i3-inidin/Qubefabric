@@ -182,8 +182,8 @@ async function show(asked = true): Promise<void> {
     const parts = await content(page, detail, overview);
     if (mine !== shown) return;
     // Somebody may have begun to type in the meantime.
-    const begun = entries !== entered && earlier === location.hash;
-    if (begun || (!asked && busy())) {
+    const same = earlier === location.hash;
+    if (same && (entries !== entered || (!asked && busy()))) {
       setTimeout(() => void again(mine), INTERVAL);
       return;
     }
