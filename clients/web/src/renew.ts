@@ -11,10 +11,10 @@ const OWN = "[data-own]";
 /** Parts whose content is replaced as a whole, for example a chart. */
 const UNIT = "[data-unit]";
 
-/** Measured, counted by the clock, or only said about something. */
-const PASSING = [
-  "usage", "seconds", "secondsLeft", "minutesLeft", "daysLeft", "filledMib", "detail", "sent", "looked", "checked",
-];
+/** Measured, or only said about something. */
+const PASSING = ["usage", "seconds", "filledMib", "detail", "sent", "looked", "checked"];
+/** They run down. Without a value, nothing runs. */
+const LEFT = ["secondsLeft", "minutesLeft", "daysLeft"];
 
 /**
  * Everything that the orders of a page can depend on. Measured values change all
@@ -24,7 +24,7 @@ export function substance({ me, server }: Overview): string {
   const host = { ...server.host, seconds: 0, cpuPercent: 0, memoryMib: 0, diskFreeMib: 0 };
   const cubes = server.cubes.map((cube) => ({ ...cube, memoryMib: 0 }));
   return JSON.stringify({ me, server: { ...server, host, cubes } }, (name, value: unknown) => {
-    return PASSING.includes(name) && value !== null ? 0 : value;
+    return PASSING.includes(name) || (LEFT.includes(name) && value !== null) ? 0 : value;
   });
 }
 

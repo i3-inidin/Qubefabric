@@ -44,8 +44,8 @@ let touched = false;
 let pressed = false;
 /** How often somebody has pressed something, with the mouse or a key. */
 let clicks = 0;
-/** What the page depends on that is shown. */
-let before = "";
+/** What the page depends on that is shown, and what its sidebar does. */
+let before = { all: "", roles: "" };
 /** How often somebody has entered something on a page. */
 let entries = 0;
 
@@ -90,12 +90,13 @@ function frame(page: string, rest: string[], overview: Overview | null, content:
   const all = [above(page, rest), title, tabs, ...others];
   const inside = all.filter((one): one is Node => one instanceof Node);
   untouched(inside);
-  const now = overview ? substance(overview) : "";
-  const same = looking && now === before;
+  const roles = overview?.me.roles.map(({ name, minutesLeft }) => (minutesLeft === null ? "" : name));
+  const now = { all: overview ? substance(overview) : "", roles: String(roles) };
+  const last = before;
   before = now;
   const [header, main] = [document.querySelector("header"), document.querySelector("main")];
-  if (same && header && main && renew([header], [sidebar])) {
-    if (!renew([...main.childNodes], inside)) main.replaceChildren(...inside);
+  if (looking && header && main && now.roles === last.roles && renew([header], [sidebar])) {
+    if (now.all !== last.all || !renew([...main.childNodes], inside)) main.replaceChildren(...inside);
     return;
   }
   touched = false;
