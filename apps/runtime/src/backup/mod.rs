@@ -1,18 +1,22 @@
 //! Backups of this server: when they are made, and what is known about them.
 
+mod export;
 mod plan;
 mod restore;
+mod scope;
+mod source;
 mod work;
 
-use qf_backup::{Name, Place};
+use qf_backup::Place;
 use qf_types::{Failure, date, now};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::job::Job;
-use crate::{root, unknown};
+use crate::{input, root, unknown};
 
 pub use plan::{is_time, keep, today_at};
+pub use scope::{forget, of as scope};
 pub use work::work;
 
 /// Making a backup and bringing one back exclude each other.
@@ -27,8 +31,6 @@ const OLD: u64 = 2 * 24 * 60 * 60;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct State {
-    /// Whether a backup is brought back. Otherwise one is made.
-    returns: bool,
     /// What exactly, for people.
     about: String,
     started: u64,
@@ -38,13 +40,23 @@ struct State {
     failure: Option<String>,
 }
 
+/// Whether this is about backups and other copies.
+pub fn knows(words: &[&str]) -> bool {
+    let first = words.first().copied().unwrap_or_default();
+    first.starts_with("backup-")
+        || ["backups", "restore", "cube-export", "cube-import", "export-delete"].contains(&first)
+}
+
 /// Changes with everything that an order depends on.
 pub fn base(words: &[&str]) -> Result<String, Failure> {
     match words {
         ["backup-set", ..] | ["backup-off"] => {
             let present = plan::load()?.map_or_else(
                 || "no plan".to_owned(),
-                |plan| format!("{} {} {}", plan.folder.display(), plan.time, plan.kept),
+                |plan| {
+                    let (folder, kept) = (plan.folder.display(), plan.describe_kept());
+                    format!("{folder} {} {kept}", plan.time)
+                },
             );
             Ok(format!("{} {present}", root::revision()?))
         }
@@ -52,7 +64,12 @@ pub fn base(words: &[&str]) -> Result<String, Failure> {
         ["backup-cancel"] => Ok(JOB
             .read::<State>()
             .map_or_else(|| "none".to_owned(), |state| state.started.to_string())),
-        ["restore", _, cube @ ..] => restore::revision(cube.first().copied()),
+        ["backup-scope", cube, _] => scope::revision(cube),
+        ["cube-export", cube] => qf_runtime::revision(&crate::cube(cube)?),
+        ["export-delete", name] => Ok(export::open(name)?.2.ended.to_string()),
+        ["restore" | "backup-try" | "cube-import", ..] => {
+            restore::revision(source::Wish::of(words)?.target())
+        }
         _ => Err(unknown()),
     }
 }
@@ -60,7 +77,7 @@ pub fn base(words: &[&str]) -> Result<String, Failure> {
 /// Says what an order would do.
 pub fn check(words: &[&str]) -> Result<String, Failure> {
     match words {
-        ["backup-set", folder, time, kept] => plan::preview(folder, time, kept),
+        ["backup-set", folder, rest @ ..] => plan::preview(folder, four(rest)?),
         ["backup-off"] => plan::preview_off(),
         ["backup-now"] => plan::preview_now(),
         ["backup-cancel"] => {
@@ -73,8 +90,11 @@ pub fn check(words: &[&str]) -> Result<String, Failure> {
                  Effect    earlier backups stay as they are. What is half done is not used"
             ))
         }
-        ["restore", name] => restore::preview(&Name::parse(name)?, None),
-        ["restore", name, cube] => restore::preview(&Name::parse(name)?, Some(cube)),
+        ["backup-scope", cube, scope] => scope::preview(cube, scope),
+        ["cube-export", cube] => export::preview(cube, &input()?),
+        ["export-delete", name] => export::preview_delete(name),
+        ["restore" | "backup-try", ..] => restore::preview(words, &[]),
+        ["cube-import", ..] => restore::preview(words, &input()?),
         _ => Err(unknown()),
     }
 }
@@ -82,7 +102,7 @@ pub fn check(words: &[&str]) -> Result<String, Failure> {
 /// Carries an order out.
 pub fn run(words: &[&str]) -> Result<String, Failure> {
     match words {
-        ["backup-set", folder, time, kept] => plan::set(folder, time, kept),
+        ["backup-set", folder, rest @ ..] => plan::set(folder, four(rest)?),
         ["backup-off"] => plan::off(),
         ["backup-now"] => {
             plan::expect()?;
@@ -93,26 +113,47 @@ pub fn run(words: &[&str]) -> Result<String, Failure> {
             JOB.cancel()?;
             Ok("it is being ended".to_owned())
         }
-        ["restore", name] => restore::begin(&["restore-work", name]),
-        ["restore", name, cube] => restore::begin(&["restore-work", name, cube]),
+        ["backup-scope", cube, scope] => scope::set(cube, scope),
+        ["cube-export", cube] => {
+            JOB.begin(&["export-work", cube], &input()?)?;
+            Ok(format!("cube {cube} is being exported"))
+        }
+        ["export-delete", name] => export::delete(name),
+        ["restore" | "backup-try", ..] => restore::begin(words, &[]),
+        ["cube-import", ..] => restore::begin(words, &input()?),
         ["backups"] => list(),
         ["backups", "data"] => data().map(|data| data.to_string()),
         _ => Err(unknown()),
     }
 }
 
-/// Lists all backups in the folder for people.
+/// The times of day, and how many of the latest, of weeks and of months are kept.
+fn four<'a>(words: &[&'a str]) -> Result<[&'a str; 4], Failure> {
+    words.try_into().map_err(|_| unknown())
+}
+
+/// Lists all exports and backups in their folders for people.
 fn list() -> Result<String, Failure> {
-    let Some(plan) = plan::load()? else {
-        return Ok("no backups are made. To change that: qf backup set <name>".to_owned());
-    };
-    let mut lines = vec![format!(
-        "Folder    {}\nMade      every day at {}, the latest {} are kept",
-        plan.folder.display(),
-        plan.time,
-        plan.kept
+    let plan = plan::load()?;
+    let mut lines = vec![plan.as_ref().map_or_else(
+        || "no backups are made. To change that: qf backup set <name>".to_owned(),
+        |plan| {
+            format!(
+                "Folder    {}\nMade      every day at {}\nKept      {}",
+                plan.folder.display(),
+                plan.describe_times(),
+                plan.describe_kept()
+            )
+        },
     )];
     lines.extend(about(JOB.read(), JOB.is_running()));
+    for (name, about) in export::list()? {
+        let (cubes, when) = (about.cubes.join(", "), date(about.ended));
+        lines.push(format!("Export    {name}, cube {cubes} from {}, {when}", about.host));
+    }
+    let Some(plan) = plan else {
+        return Ok(lines.join("\n"));
+    };
     lines.extend(warning()?.map(|text| format!("WARNING   {text}")));
     for (name, about) in Place::new(&plan.folder).list()? {
         let private = if about.private {
@@ -144,11 +185,14 @@ fn about(state: Option<State>, running: bool) -> Option<String> {
 
 /// The same as data, together with the list.
 fn data() -> Result<Value, Failure> {
+    let exports = export::data()?;
     let Some(plan) = plan::load()? else {
-        return Ok(json!({ "all": [], "problem": null }));
+        return Ok(json!({ "all": [], "problem": null, "exports": exports }));
     };
     Ok(match Place::new(&plan.folder).list() {
-        Err(failure) => json!({ "all": [], "problem": failure.to_string() }),
+        Err(failure) => {
+            json!({ "all": [], "problem": failure.to_string(), "exports": exports })
+        },
         Ok(all) => {
             let all = all.into_iter().map(|(name, about)| {
                 let mut data = json!(about);
@@ -156,7 +200,7 @@ fn data() -> Result<Value, Failure> {
                 data["begun"] = name.begun().into();
                 data
             });
-            json!({ "all": all.collect::<Vec<_>>(), "problem": null })
+            json!({ "all": all.collect::<Vec<_>>(), "problem": null, "exports": exports })
         }
     })
 }

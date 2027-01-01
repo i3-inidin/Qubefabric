@@ -200,10 +200,9 @@ export interface Alerts {
 
 /** When backups are made, and how the latest one went. */
 export interface Backup {
-  plan: { folder: string; time: string; kept: number } | null;
+  plan: { folder: string; time: string; kept: number; weeks: number; months: number } | null;
   /** The latest work, making a backup or bringing one back. */
   latest: {
-    returns: boolean;
     about: string;
     started: number;
     ended: number | null;
@@ -273,6 +272,8 @@ export interface Cube {
   health?: { condition: "starting" | "healthy" | "unhealthy"; detail: string; since: number } | null;
   /** Its times, if it does not run always. */
   planned?: { times: string; next: string | null; failed: boolean } | null;
+  /** What of it belongs into backups: `everything`, `settings` or `nothing`. */
+  backup?: string | null;
   /** What is known about its image and its behavior. */
   care?: {
     care: {

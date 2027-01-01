@@ -1,42 +1,16 @@
 //! Brings one Cube back from a backup, or everything that is missing here.
 
-use std::path::PathBuf;
-
-use qf_backup::{Blocks, CubeCopy, Name, Pair, Place, Private, Sheet, VolumeCopy};
-use qf_capability::Site;
-use qf_crypto::PublicKey;
-use qf_kms::Wrapped;
 use qf_quorum::{State as Confirmed, read};
-use qf_runtime::{Cube, Manifest, adopt};
-use qf_supply::Trust;
-use qf_types::{ErrorCode, Failure, Id, OrFail, date};
-use qf_volume::{Keys, Volume, bring_back};
+use qf_runtime::{Cube, Manifest, Measure, adopt, confine};
+use qf_types::{ErrorCode, Failure, date};
+use qf_volume::{Volume, bring_back};
 
-use super::work::{Progress, purpose};
-use super::{JOB, plan};
+use super::JOB;
+use super::source::{Chosen, Wish};
+use super::work::Progress;
 use crate::kms::Vault;
 use crate::proof::Proof;
 use crate::{connections, internet, keys, ports, removal, secrets, sites};
-
-/// A backup that was opened, and what of it is wanted.
-struct Chosen {
-    sheet: Sheet,
-    private: Option<Private>,
-    cubes: Vec<CubeCopy>,
-    images: PathBuf,
-    blocks: Blocks,
-    host: String,
-}
-
-/// What comes back, for people.
-pub(super) fn name(words: &[&str]) -> String {
-    let when = Name::parse(words[0]).map(|name| date(name.begun()));
-    let when = when.unwrap_or_else(|_| words[0].to_owned());
-    match words.get(1) {
-        Some(cube) => format!("the return of cube {cube} as of {when}"),
-        None => format!("the return of everything that is missing, as of {when}"),
-    }
-}
 
 /// Changes with everything that would be lost.
 pub(super) fn revision(cube: Option<&str>) -> Result<String, Failure> {
@@ -51,112 +25,28 @@ pub(super) fn revision(cube: Option<&str>) -> Result<String, Failure> {
 }
 
 /// Lets a process of its own do it.
-pub(super) fn begin(words: &[&str]) -> Result<String, Failure> {
-    JOB.begin(words, &[])?;
+pub(super) fn begin(words: &[&str], passphrase: &[u8]) -> Result<String, Failure> {
+    JOB.begin(&[&["return-work"][..], words].concat(), passphrase)?;
     Ok("it is being brought back".to_owned())
 }
 
-fn choose(name: &Name, cube: Option<&str>) -> Result<Chosen, Failure> {
-    let place = Place::new(&plan::expect()?.folder);
-    let open = |key: &Wrapped| Vault.open(key, &purpose(name));
-    let about = place.about(name)?;
-    let (sheet, private) = place.read(name, &open)?;
-    let one = cube.map(|cube| Id::parse(cube).or_fail(ErrorCode::Invalid, "name of the Cube"));
-    let one = one.transpose()?;
-    let is_wanted = |copy: &&CubeCopy| match &one {
-        Some(one) => copy.name == *one,
-        // What is there already stays as it is.
-        None => !Cube::new(copy.name.clone()).exists(),
-    };
-    let cubes: Vec<CubeCopy> = sheet.cubes.iter().filter(is_wanted).cloned().collect();
-    if let (Some(one), true) = (&one, cubes.is_empty()) {
-        let text = format!("there is no cube {one} in this backup");
-        return Err(Failure::new(ErrorCode::Invalid, text));
-    }
-    Ok(Chosen {
-        images: place.images(name),
-        blocks: place.blocks(name),
-        host: about.host,
-        sheet,
-        private,
-        cubes,
-    })
-}
-
-impl Chosen {
-    /// Whether a rule about these Cubes comes back as well.
-    fn concerns(&self, cubes: &[&Id]) -> bool {
-        let mut names = self.cubes.iter().map(|copy| &copy.name);
-        names.any(|name| cubes.contains(&name))
-    }
-
-    fn pair(&self, site: &Site) -> Option<&Pair> {
-        self.private.as_ref()?.certificates.get(&site.name)
-    }
-
-    /// Keys that are needed for the images but not trusted here.
-    fn keys(&self) -> Result<Vec<PublicKey>, Failure> {
-        let trusted = keys::trust()?;
-        let mut needed: Vec<PublicKey> = Vec::new();
-        for copy in &self.cubes {
-            let image = Manifest::parse(copy.manifest.as_bytes())?.image;
-            if trusted.approve(&self.images, &image).is_ok() {
-                continue;
-            }
-            for pem in &self.sheet.image_keys {
-                let key = PublicKey::from_pem(pem.as_bytes())?;
-                let alone = Trust::new(vec![key.clone()]);
-                let approves = alone.approve(&self.images, &image).is_ok();
-                let listed = needed
-                    .iter()
-                    .any(|other| other.fingerprint() == key.fingerprint());
-                if approves && !listed {
-                    needed.push(key);
-                }
-            }
-        }
-        Ok(needed)
-    }
-
-    /// Secrets that these Cubes use: those that come back, those that stay, and
-    /// those that somebody has to store again.
-    fn secrets(&self) -> Result<[Vec<String>; 3], Failure> {
-        let [mut back, mut stay, mut missing] = [const { Vec::new() }; 3];
-        for copy in &self.cubes {
-            for one in Manifest::parse(copy.manifest.as_bytes())?.secrets {
-                let kept = self.private.as_ref();
-                let list = if secrets::exists(&one.name)? {
-                    &mut stay
-                } else if kept.is_some_and(|private| private.secrets.contains_key(&one.name)) {
-                    &mut back
-                } else {
-                    &mut missing
-                };
-                if !list.contains(&one.name) {
-                    list.push(one.name);
-                }
-            }
-        }
-        Ok([back, stay, missing])
-    }
-}
-
 /// Says what would come back, and what would be lost for it.
-pub(super) fn preview(name: &Name, cube: Option<&str>) -> Result<String, Failure> {
-    let chosen = choose(name, cube)?;
-    let mut lines = vec![format!(
-        "Bring back {} as of {}, from {}",
-        cube.map_or_else(
-            || "everything that is missing here".to_owned(),
-            |cube| format!("cube {cube}")
-        ),
-        date(name.begun()),
-        chosen.host
-    )];
+pub(super) fn preview(words: &[&str], passphrase: &[u8]) -> Result<String, Failure> {
+    let wish = Wish::of(words)?;
+    let chosen = Chosen::open(&wish, passphrase)?;
+    let what = match &wish {
+        Wish::Missing(_) => "Bring back everything that is missing here".to_owned(),
+        Wish::One(_, cube) => format!("Bring back cube {cube}"),
+        Wish::Trial(_, cube, _) => format!("Try out  cube {cube}"),
+        Wish::Import(export, _) => format!("Import    {export}"),
+    };
+    let when = date(chosen.begun);
+    let mut lines = vec![format!("{what} as of {when}, from {}", chosen.host)];
     for copy in &chosen.cubes {
-        let here = Cube::new(copy.name.clone());
+        let name = chosen.name(copy);
+        let here = Cube::new(name.clone());
         if here.is_wanted() {
-            let text = format!("cube {0} is supposed to run. Stop it first", copy.name);
+            let text = format!("cube {name} is supposed to run. Stop it first");
             return Err(Failure::new(ErrorCode::Conflict, text));
         }
         let state = if here.exists() {
@@ -164,22 +54,22 @@ pub(super) fn preview(name: &Name, cube: Option<&str>) -> Result<String, Failure
         } else {
             "is not there at the moment"
         };
-        lines.push(format!("Cube      {} {state}", copy.name));
-        for volume in &copy.volumes {
-            let volume = open_volume(copy, volume)?;
+        lines.push(format!("Cube      {name} {state}"));
+        for part in &copy.volumes {
             // Better to find out now than after an hour.
-            volume.check_key(&Vault)?;
-            lines.push(match Volume::find(&copy.name, &volume.name)? {
+            let size = chosen.check_volume(copy, part)?;
+            lines.push(match Volume::find(name, &part.name)? {
                 Some(_) => format!(
                     "Lost      everything in its volume {} that was written since then",
-                    volume.name
+                    part.name
                 ),
-                None => format!(
-                    "Volume    {}, {} MiB, with its data",
-                    volume.name,
-                    volume.size_mib()
-                ),
+                None => format!("Volume    {}, {size} MiB, with its data", part.name),
             });
+        }
+        let wanted = Manifest::parse(copy.manifest.as_bytes())?.volumes;
+        if copy.volumes.len() < wanted.len() {
+            let text = "WITHOUT   the data of its volumes, it is not in this backup";
+            lines.push(text.to_owned());
         }
     }
     for key in chosen.keys()? {
@@ -200,7 +90,7 @@ pub(super) fn preview(name: &Name, cube: Option<&str>) -> Result<String, Failure
     }
     if !missing.is_empty() {
         lines.push(format!(
-            "Missing   the secrets {}. They are not in the backup, please store them first",
+            "Missing   the secrets {}. Please store them first",
             missing.join(", ")
         ));
     }
@@ -222,20 +112,29 @@ pub(super) fn preview(name: &Name, cube: Option<&str>) -> Result<String, Failure
                 .to_owned(),
         );
     }
-    let effect = "Effect    Cubes that were supposed to run then are started by themselves";
-    lines.push(effect.to_owned());
+    lines.push(match &wish {
+        Wish::Trial(.., target) => format!(
+            "Effect    it starts next to the present one, without any connections. The present\n\
+             \u{20}         one is not affected. Look at its output, and run commands in it\n\
+             End       qf cube stop {target}, then qf cube remove {target}"
+        ),
+        Wish::Import(..) => "Effect    it starts by itself if it did where it comes from\n\
+             Not       permissions and websites. Decide here what it may reach"
+            .to_owned(),
+        _ => "Effect    Cubes that were supposed to run then are started by themselves".to_owned(),
+    });
     Ok(lines.join("\n"))
-}
-
-fn open_volume(copy: &CubeCopy, volume: &VolumeCopy) -> Result<Volume, Failure> {
-    Volume::from_about(copy.name.clone(), volume.name.clone(), &volume.about)
 }
 
 /// Brings everything back. What does not work with a permission is only
 /// mentioned: the data is there, and a person can permit it again.
-pub(super) fn carry_out(words: &[&str], progress: &mut Progress) -> Result<String, Failure> {
-    let name = Name::parse(words[0])?;
-    let chosen = choose(&name, words.get(1).copied())?;
+pub(super) fn carry_out(
+    words: &[&str],
+    passphrase: &[u8],
+    progress: &mut Progress,
+) -> Result<String, Failure> {
+    let wish = Wish::of(words)?;
+    let chosen = Chosen::open(&wish, passphrase)?;
     for key in chosen.keys()? {
         keys::add(&key)?;
     }
@@ -260,19 +159,25 @@ pub(super) fn carry_out(words: &[&str], progress: &mut Progress) -> Result<Strin
         hints.extend((rule.permit)().err().map(|failure| failure.to_string()));
     }
     for copy in &chosen.cubes {
-        progress.say(format!("cube {}", copy.name))?;
+        let name = chosen.name(copy);
+        progress.say(format!("cube {name}"))?;
         let manifest = Manifest::parse(copy.manifest.as_bytes())?;
-        let cube = Cube::new(copy.name.clone());
+        let cube = Cube::new(name.clone());
         adopt(
             &cube,
             &manifest,
             &chosen.images,
             &trust,
-            copy.wanted,
+            copy.wanted || wish.is_trial(),
             || {
+                if wish.is_trial() {
+                    // Before it runs: it must not disturb anybody for a moment.
+                    let reason = "a trial of a backup";
+                    confine(&cube, Measure::Separate, "the return of a backup", reason)?;
+                }
                 for part in &copy.volumes {
-                    let volume = open_volume(copy, part)?;
-                    let what = format!("volume {} of cube {}", volume.name, copy.name);
+                    let volume = chosen.volume(copy, part)?;
+                    let what = format!("volume {} of cube {name}", volume.name);
                     bring_back(&volume, &Vault, |file| {
                         let mut step = |bytes| progress.step(bytes, &what);
                         chosen.blocks.bring(&part.map, file, &mut step)
@@ -282,11 +187,16 @@ pub(super) fn carry_out(words: &[&str], progress: &mut Progress) -> Result<Strin
             },
         )?;
     }
-    let names: Vec<&str> = chosen.cubes.iter().map(|copy| copy.name.as_str()).collect();
+    let names: Vec<&str> = chosen.cubes.iter().map(|copy| chosen.name(copy).as_str()).collect();
     let mut text = if names.is_empty() {
         "nothing was missing".to_owned()
     } else {
-        format!("{} came back", names.join(", "))
+        let how = match wish {
+            Wish::Trial(..) => "runs without connections",
+            Wish::Import(..) => "is here",
+            _ => "came back",
+        };
+        format!("{} {how}", names.join(", "))
     };
     for hint in hints {
         text.push_str(&format!(". Not permitted again: {hint}"));

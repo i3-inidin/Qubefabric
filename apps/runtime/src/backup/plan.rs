@@ -8,13 +8,13 @@ use std::process::{Command, Stdio};
 use std::thread::sleep;
 use std::time::Duration;
 
-use qf_backup::Place;
+use qf_backup::{Kept, Place};
 use qf_service::{DATA, store};
 use qf_types::{ErrorCode, Failure, OrFail, now};
 use qf_volume::all_go_on;
 use serde::{Deserialize, Serialize};
 
-use super::JOB;
+use super::{JOB, scope};
 use crate::{kms, root};
 
 const WHAT: &str = "plan for backups";
@@ -28,10 +28,16 @@ const AGAIN: u64 = 60 * 60;
 pub(super) struct Plan {
     /// Full path of the folder, best on another disk.
     pub(super) folder: PathBuf,
-    /// Time of day, for example `02:30`, by the clock of the server.
+    /// Times of day, for example `02:30,14:30`, by the clock of the server.
     pub(super) time: String,
-    /// How many are kept.
+    /// How many of the latest are kept.
     pub(super) kept: usize,
+    /// Of how many weeks the last one is kept as well.
+    #[serde(default)]
+    pub(super) weeks: usize,
+    /// The same for months.
+    #[serde(default)]
+    pub(super) months: usize,
     /// When that was decided, in seconds since 1970.
     pub(super) since: u64,
 }
@@ -73,20 +79,58 @@ pub(super) fn note(last: &Last) -> Result<(), Failure> {
     keep_file("last.json", last)
 }
 
-fn parse(folder: &str, time: &str, kept: &str) -> Result<Plan, Failure> {
-    let folder = place(folder)?;
-    let invalid = |text| Failure::new(ErrorCode::Invalid, text);
-    let kept = kept.parse().ok().filter(|kept| (1..=366).contains(kept));
-    let kept = kept.ok_or_else(|| invalid("between 1 and 366 backups can be kept"))?;
-    if !is_time(time) {
-        return Err(invalid("a time of day looks like this: 02:30"));
+impl Plan {
+    /// Reads what a person wants: the times of day, and how many of the latest, of
+    /// weeks and of months are kept.
+    fn parse(folder: &str, rest: [&str; 4]) -> Result<Self, Failure> {
+        let [time, kept, weeks, months] = rest;
+        let folder = place(folder)?;
+        let invalid = |text| Failure::new(ErrorCode::Invalid, text);
+        let number = |text: &str, least: usize, most: usize| {
+            let number = text.parse().ok();
+            number.filter(|number| (least..=most).contains(number))
+        };
+        let kept = number(kept, 1, 366);
+        let kept = kept.ok_or_else(|| invalid("between 1 and 366 backups can be kept"))?;
+        let weeks = number(weeks, 0, 520).ok_or_else(|| invalid("at most 520 weeks"))?;
+        let months = number(months, 0, 120).ok_or_else(|| invalid("at most 120 months"))?;
+        if !time.split(',').all(is_time) || time.split(',').count() > 24 {
+            let text = "a time of day looks like this: 02:30, several like this: 02:30,14:30";
+            return Err(invalid(text));
+        }
+        Ok(Self {
+            folder,
+            time: time.to_owned(),
+            kept,
+            weeks,
+            months,
+            since: now(),
+        })
     }
-    Ok(Plan {
-        folder,
-        time: time.to_owned(),
-        kept,
-        since: now(),
-    })
+
+    pub(super) const fn kept(&self) -> Kept {
+        Kept {
+            latest: self.kept,
+            weeks: self.weeks,
+            months: self.months,
+        }
+    }
+
+    /// Which ones are kept, for people.
+    pub(super) fn describe_kept(&self) -> String {
+        let mut text = format!("the latest {}", self.kept);
+        for (count, what) in [(self.weeks, "weeks"), (self.months, "months")] {
+            if count > 0 {
+                text.push_str(&format!(", the last one of each of {count} {what}"));
+            }
+        }
+        text
+    }
+
+    /// When they are made, for people.
+    pub(super) fn describe_times(&self) -> String {
+        self.time.replace(',', " and ")
+    }
 }
 
 /// The folder of this name. The present one may stay where it is, wherever that is.
@@ -113,26 +157,35 @@ pub fn is_time(text: &str) -> bool {
 }
 
 /// Says what the plan means.
-pub(super) fn preview(folder: &str, time: &str, kept: &str) -> Result<String, Failure> {
-    let plan = parse(folder, time, kept)?;
+pub(super) fn preview(folder: &str, rest: [&str; 4]) -> Result<String, Failure> {
+    let plan = Plan::parse(folder, rest)?;
     let before = load()?.map_or_else(String::new, |before| {
         format!(
             "\nBefore    in {} at {}. What is there stays there",
             before.folder.display(),
-            before.time
+            before.describe_times()
         )
     });
     let mut text = format!(
         "Back up   all Cubes with their volumes and the settings of this server\n\
          Into      {}/qubefabric{}\n\
-         When      every day at {time}\n\
-         Kept      the latest {} of this server{before}\n\
+         When      every day at {}\n\
+         Kept      {} of this server{before}\n\
          Effect    Cubes keep running. A program that writes to its volume waits\n\
          \u{20}         meanwhile, about a second for every GiB in it",
         plan.folder.display(),
         root::note_new(&plan.folder),
-        plan.kept
+        plan.describe_times(),
+        plan.describe_kept()
     );
+    let (without, settings) = scope::exceptions()?;
+    if !settings.is_empty() {
+        let names = settings.join(", ");
+        text.push_str(&format!("\nOnly      the settings of {names}, without volumes"));
+    }
+    if !without.is_empty() {
+        text.push_str(&format!("\nNot       {}", without.join(", ")));
+    }
     text.push_str(if kms::current()?.is_some() {
         "\nEncrypted volumes, secrets and private keys, with a key in the KMS. The rest of\n\
          \u{20}         the settings and the images can be read by whoever has the folder"
@@ -150,12 +203,12 @@ pub(super) fn preview(folder: &str, time: &str, kept: &str) -> Result<String, Fa
 }
 
 /// Makes backups according to this plan from now on.
-pub(super) fn set(folder: &str, time: &str, kept: &str) -> Result<String, Failure> {
-    let plan = parse(folder, time, kept)?;
+pub(super) fn set(folder: &str, rest: [&str; 4]) -> Result<String, Failure> {
+    let plan = Plan::parse(folder, rest)?;
     root::create(&plan.folder)?;
     Place::new(&plan.folder).prepare()?;
     keep_file("plan.json", &plan)?;
-    Ok(format!("a backup is made every day at {time}"))
+    Ok(format!("a backup is made every day at {}", plan.describe_times()))
 }
 
 pub(super) fn preview_off() -> Result<String, Failure> {
@@ -209,8 +262,13 @@ fn is_due() -> Result<bool, Failure> {
     if last.failure.is_some() && now() > last.begun + AGAIN {
         return Ok(true);
     }
-    let moment = today_at(&plan.time)?;
-    Ok(moment <= now() && last.begun.max(plan.since) < moment)
+    for time in plan.time.split(',') {
+        let moment = today_at(time)?;
+        if moment <= now() && last.begun.max(plan.since) < moment {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// The time of day at the place of this server. Only the system knows the rules
@@ -228,7 +286,7 @@ pub fn today_at(time: &str) -> Result<u64, Failure> {
     text.trim().parse().or_fail(ErrorCode::Unavailable, what)
 }
 
-fn keep_file(name: &str, content: &impl Serialize) -> Result<(), Failure> {
+pub(super) fn keep_file(name: &str, content: &impl Serialize) -> Result<(), Failure> {
     let data = serde_json::to_vec(content).or_fail(ErrorCode::Invalid, WHAT)?;
     let mut folder = DirBuilder::new();
     let created = folder.recursive(true).mode(0o700).create(file(""));
@@ -237,7 +295,7 @@ fn keep_file(name: &str, content: &impl Serialize) -> Result<(), Failure> {
         .or_fail(ErrorCode::Unavailable, WHAT)
 }
 
-fn file(name: &str) -> PathBuf {
+pub(super) fn file(name: &str) -> PathBuf {
     Path::new(DATA).join("backup").join(name)
 }
 

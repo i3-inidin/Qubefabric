@@ -4,7 +4,7 @@ use qf_crypto::{digest, join};
 use qf_types::Digest;
 use serde::{Deserialize, Serialize};
 
-use crate::CareOrder;
+use crate::{CareOrder, CopyOrder};
 
 /// Something that changes the server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -306,10 +306,14 @@ pub enum Order {
     SetBackup {
         /// Name of a folder for them in the one for backups and logs.
         folder: String,
-        /// Time of day, for example `02:30`.
+        /// Times of day, for example `02:30` or `02:30,14:30`.
         time: String,
-        /// How many of them are kept.
+        /// How many of the latest are kept.
         kept: String,
+        /// Of how many weeks the last one is kept as well.
+        weeks: String,
+        /// The same for months.
+        months: String,
     },
     /// Makes no more backups.
     ClearBackup,
@@ -363,6 +367,9 @@ pub enum Order {
     /// Cares for Cubes that run.
     #[serde(untagged)]
     Care(CareOrder),
+    /// Takes care of copies of Cubes.
+    #[serde(untagged)]
+    Copies(CopyOrder),
 }
 
 /// What an order would do, in words for the person who decides.

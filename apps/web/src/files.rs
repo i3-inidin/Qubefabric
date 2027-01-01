@@ -35,6 +35,7 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/format.js", SCRIPT, "dist/format.js";
     "/care.js", SCRIPT, "dist/care.js";
     "/yaml.js", SCRIPT, "dist/yaml.js";
+    "/exports.js", SCRIPT, "dist/exports.js";
     "/images.js", SCRIPT, "dist/images.js";
     "/incident.js", SCRIPT, "dist/incident.js";
     "/ingress.js", SCRIPT, "dist/ingress.js";

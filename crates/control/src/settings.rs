@@ -12,6 +12,7 @@ impl<'a> Checked<'a> {
     pub(crate) fn of_server(order: &'a Order, me: &'a str) -> Result<Self, Failure> {
         match order {
             Order::Care(order) => Self::of_care(order),
+            Order::Copies(order) => Self::of_copies(order),
             Order::RunCommand {
                 cube,
                 command,
@@ -148,8 +149,14 @@ impl<'a> Checked<'a> {
                 let words = vec!["alerts-test"];
                 Ok(Self::plain(Action::TestAlerts, "alerts", words))
             }
-            Order::SetBackup { folder, time, kept } => {
-                let words = vec!["backup-set", folder, time, kept];
+            Order::SetBackup {
+                folder,
+                time,
+                kept,
+                weeks,
+                months,
+            } => {
+                let words = vec!["backup-set", folder, time, kept, weeks, months];
                 Ok(Self::plain(Action::SetBackup, "backup", words))
             }
             Order::ClearBackup => {

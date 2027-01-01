@@ -8,19 +8,18 @@ use std::path::{Path, PathBuf};
 
 use qf_crypto::digest;
 use qf_crypto::secret::{protect, reveal};
-use qf_kms::Wrapped;
 use qf_service::store;
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::{Blocks, Map, Private, Sheet};
+use crate::{Blocks, Holder, Kept, Map, Private, Sheet};
 
 const READ: &str = "cannot read the backup";
 const WRITE: &str = "cannot write the backup";
 
-/// Wraps a key with the KMS.
-pub type Seal<'a> = dyn Fn(&[u8]) -> Result<Wrapped, Failure> + 'a;
+/// Protects a key, for example with the KMS.
+pub type Seal<'a> = dyn Fn(&[u8]) -> Result<Holder, Failure> + 'a;
 
 /// The name of one backup: a server and a time.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,7 +84,7 @@ pub struct About {
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Sealed {
-    key: Wrapped,
+    key: Holder,
     #[serde(with = "qf_crypto::bytes")]
     data: Vec<u8>,
 }
@@ -155,7 +154,7 @@ impl Place {
         server.join("backups").join(name.begun.to_string())
     }
 
-    /// Completes a backup. `seal` wraps a key with the KMS, if there is one. The
+    /// Completes a backup. `seal` protects the key of the private part. The
     /// description comes last: without it there is no backup.
     ///
     /// # Errors
@@ -233,8 +232,7 @@ impl Place {
         read(&self.folder(name).join("about.json"))
     }
 
-    /// The settings, and with the KMS also the private part. `open` opens a
-    /// wrapped key.
+    /// The settings, and the private part if there is one. `open` opens its key.
     ///
     /// # Errors
     ///
@@ -242,7 +240,7 @@ impl Place {
     pub fn read(
         &self,
         name: &Name,
-        open: &dyn Fn(&Wrapped) -> Result<Vec<u8>, Failure>,
+        open: &dyn Fn(&Holder) -> Result<Vec<u8>, Failure>,
     ) -> Result<(Sheet, Option<Private>), Failure> {
         let folder = self.folder(name);
         let data = fs::read(folder.join("sheet.json")).or_fail(ErrorCode::Unavailable, READ)?;
@@ -262,21 +260,20 @@ impl Place {
         Ok((sheet, Some(content.private)))
     }
 
-    /// Keeps so many of the latest backups of this server, and removes everything
-    /// that only older or interrupted ones need. Returns the settings of those
-    /// that stay.
+    /// Keeps these backups of this server, and removes everything that only others
+    /// or interrupted ones need. Returns the settings of those that stay.
     ///
     /// # Errors
     ///
     /// Fails if the disk does, or if a remaining one cannot be read. Nothing it
     /// could need is removed then.
-    pub fn tidy(&self, server: &Id, kept: usize) -> Result<Vec<Sheet>, Failure> {
+    pub fn tidy(&self, server: &Id, kept: Kept) -> Result<Vec<Sheet>, Failure> {
         let what = "cannot remove old backups";
         let all = self.list()?.into_iter().map(|(name, _)| name);
-        let own: Vec<Name> = all
-            .filter(|name| name.server == *server)
-            .take(kept.max(1))
-            .collect();
+        let mut own: Vec<Name> = all.filter(|name| name.server == *server).collect();
+        let begun: Vec<u64> = own.iter().map(Name::begun).collect();
+        let kept = kept.choose(&begun);
+        own.retain(|name| kept.contains(&name.begun));
         let place = self.0.join(server.as_str()).join("backups");
         for begun in names(&place)? {
             if !own.iter().any(|name| name.begun.to_string() == begun) {
@@ -315,12 +312,12 @@ fn names(folder: &Path) -> Result<Vec<String>, Failure> {
 
 #[cfg(test)]
 mod tests {
-    use qf_kms::Kms;
+    use qf_kms::{Kms, Wrapped};
 
     use super::*;
 
-    fn wrapped(key: &[u8]) -> Wrapped {
-        Wrapped {
+    fn wrapped(key: &[u8]) -> Holder {
+        Holder::Kms(Wrapped {
             kms: Kms {
                 address: "https://kms.example.org".to_owned(),
                 authority: String::new(),
@@ -328,7 +325,7 @@ mod tests {
             },
             // Good enough for a test.
             text: qf_crypto::bytes::web_text(key),
-        }
+        })
     }
 
     fn empty() -> Sheet {
@@ -370,13 +367,18 @@ mod tests {
             let content = Some((&private, &seal as &Seal<'_>));
             place.store(&name, &about, &empty(), content).unwrap();
         }
-        assert_eq!(place.tidy(&server, 2).unwrap().len(), 2);
+        let kept = Kept {
+            latest: 2,
+            weeks: 0,
+            months: 0,
+        };
+        assert_eq!(place.tidy(&server, kept).unwrap().len(), 2);
         let all = place.list().unwrap();
         let names: Vec<String> = all.iter().map(|(name, _)| name.to_string()).collect();
         assert_eq!(names, ["one/300", "one/200"]);
 
         let name = Name::parse("one/300").unwrap();
-        let open = |_: &Wrapped| Ok(used.borrow().clone());
+        let open = |_: &Holder| Ok(used.borrow().clone());
         let (_, content) = place.read(&name, &open).unwrap();
         assert_eq!(content.unwrap().secrets["password"], "swordfish");
         let sheet = place.folder(&name).join("sheet.json");

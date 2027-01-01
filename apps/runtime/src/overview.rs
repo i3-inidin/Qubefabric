@@ -115,6 +115,7 @@ fn cube(cube: &Cube) -> Value {
     data["former"] = cube.has_former().into();
     data["command"] = has_command(cube).into();
     data["care"] = care::about(cube).unwrap_or(Value::Null);
+    data["backup"] = json!(backup::scope(cube.name()).ok());
     data
 }
 

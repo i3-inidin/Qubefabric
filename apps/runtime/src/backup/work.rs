@@ -1,13 +1,15 @@
 //! The process that makes a backup or brings one back.
 
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
 use qf_audit::{Entry, Journal, Step, Writer};
-use qf_backup::{About, Blocks, CubeCopy, Map, Name, Place, Private, Seal, Sheet, VolumeCopy};
-use qf_kms::Wrapped;
+use qf_backup::{
+    About, Blocks, CubeCopy, Holder, Kept, Map, Name, Place, Private, Seal, Sheet, VolumeCopy,
+};
 use qf_quorum::read;
 use qf_runtime::{Cube, Manifest, copy_image, manifest};
 use qf_supply::{Trust, sweep};
@@ -15,13 +17,15 @@ use qf_types::{Digest, ErrorCode, Failure, Id, OrFail, now};
 use qf_volume::{Keys, Still, Volume};
 use rustix::fs::statvfs;
 
-use super::plan::{self, Last, Plan};
-use super::{JOB, State, restore};
+use super::plan::{self, Last};
+use super::scope::Scope;
+use super::source::Wish;
+use super::{JOB, State, export, restore, scope};
 use crate::keys::trust;
 use crate::kms::{Vault, current};
 use crate::{secrets, sites, usage};
 
-const MIB: u64 = 1024 * 1024;
+pub(super) const MIB: u64 = 1024 * 1024;
 /// The other disk never gets completely full.
 const KEPT_FREE: u64 = 1024 * MIB;
 /// A volume that never stands still for long enough is given up.
@@ -68,14 +72,22 @@ impl Progress {
 /// Does the work these words name, and notes how it went.
 pub fn work(words: &[&str]) -> Result<(), Failure> {
     let _lock = JOB.enter()?;
-    let returns = words[0] == "restore-work";
+    let (action, about) = match words {
+        ["return-work", rest @ ..] => {
+            let action = match rest[0] {
+                "backup-try" => "try-backup",
+                "cube-import" => "import-cube",
+                _ => "restore",
+            };
+            (action, Wish::of(rest)?.describe())
+        }
+        ["export-work", cube] => ("export-cube", format!("the export of cube {cube}")),
+        _ => ("back-up", "a backup of this server".to_owned()),
+    };
+    let makes = action == "back-up";
+    let passphrase = if makes { Vec::new() } else { crate::input()? };
     let state = State {
-        returns,
-        about: if returns {
-            restore::name(&words[1..])
-        } else {
-            "a backup of this server".to_owned()
-        },
+        about,
         started: now(),
         ended: None,
         detail: "beginning".to_owned(),
@@ -84,17 +96,17 @@ pub fn work(words: &[&str]) -> Result<(), Failure> {
     JOB.note(&state)?;
     JOB.started()?;
     let mut last = plan::last();
-    if !returns {
+    if makes {
         last.begun = state.started;
         // An interruption counts as a failure.
         last.failure = Some("it was interrupted".to_owned());
         plan::note(&last)?;
     }
     let mut progress = Progress::new(state);
-    let result = if returns {
-        restore::carry_out(&words[1..], &mut progress)
-    } else {
-        back_up(&mut progress)
+    let result = match words {
+        ["return-work", rest @ ..] => restore::carry_out(rest, &passphrase, &mut progress),
+        ["export-work", cube] => export::carry_out(cube, &passphrase, &mut progress),
+        _ => back_up(&mut progress),
     };
     let mut state = progress.state;
     state.ended = Some(now());
@@ -102,7 +114,7 @@ pub fn work(words: &[&str]) -> Result<(), Failure> {
         Ok(text) => state.detail.clone_from(text),
         Err(failure) => state.failure = Some(failure.to_string()),
     }
-    if !returns {
+    if makes {
         last = Last {
             begun: last.begun,
             succeeded: if result.is_ok() {
@@ -118,16 +130,15 @@ pub fn work(words: &[&str]) -> Result<(), Failure> {
             plan::note(&last)?;
         }
     }
-    record(&state);
+    record(action, &state);
     JOB.note(&state)
 }
 
-fn record(state: &State) {
+fn record(action: &str, state: &State) {
     let (step, detail) = match &state.failure {
         None => (Step::Done, state.detail.clone()),
         Some(failure) => (Step::Failed, failure.clone()),
     };
-    let action = if state.returns { "restore" } else { "back-up" };
     // The work itself is done, with or without this entry.
     let _ = Writer.record(Entry {
         actor: "server".to_owned(),
@@ -159,10 +170,18 @@ fn back_up(progress: &mut Progress) -> Result<String, Failure> {
         let Ok(text) = manifest(&cube) else {
             continue;
         };
+        let scope = scope::of(cube.name())?;
+        if scope == Scope::Nothing {
+            continue;
+        }
         progress.say(format!("cube {}", cube.name()))?;
+        let blocks = place.blocks(&name);
         let copy = CubeCopy {
             name: cube.name().clone(),
-            volumes: volumes(cube.name(), &plan, &place.blocks(&name), progress)?,
+            volumes: match scope {
+                Scope::Everything => volumes(cube.name(), &plan.folder, &blocks, progress)?,
+                _ => Vec::new(),
+            },
             wanted: cube.is_wanted(),
             manifest: text,
         };
@@ -183,6 +202,7 @@ fn back_up(progress: &mut Progress) -> Result<String, Failure> {
         Private {
             secrets: secrets::all()?,
             certificates: sites::pairs(&state),
+            volumes: BTreeMap::new(),
         }
     } else {
         Private::default()
@@ -196,11 +216,11 @@ fn back_up(progress: &mut Progress) -> Result<String, Failure> {
         image_keys: state.image_keys,
     };
     progress.say("the settings".to_owned())?;
-    let seal = |key: &[u8]| -> Result<Wrapped, Failure> { Vault.wrap(key, &purpose(&name)) };
+    let seal = |key: &[u8]| Vault.wrap(key, &purpose(&name)).map(Holder::Kms);
     let content = has_kms.then_some((&private, &seal as &Seal<'_>));
     place.store(&name, &about, &sheet, content)?;
     progress.say("removing what is not needed any more".to_owned())?;
-    tidy(&place, &name, &server, plan.kept)?;
+    tidy(&place, &name, &server, plan.kept())?;
     let count = about.cubes.len();
     let mut text = format!("{count} Cubes, {} MiB in their volumes", about.filled_mib);
     for hint in hints {
@@ -222,9 +242,9 @@ fn image(copy: &CubeCopy, trust: &Trust, to: &Path) -> Option<String> {
 }
 
 /// All volumes of a Cube as they were at one and the same moment.
-fn volumes(
+pub(super) fn volumes(
     cube: &Id,
-    plan: &Plan,
+    folder: &Path,
     blocks: &Blocks,
     progress: &mut Progress,
 ) -> Result<Vec<VolumeCopy>, Failure> {
@@ -235,7 +255,7 @@ fn volumes(
     let mut copy = |volume: &Volume| -> Result<Map, Failure> {
         let what = format!("volume {} of cube {cube}", volume.name);
         blocks.keep(&volume.data()?, &mut |bytes| {
-            has_room(&plan.folder)?;
+            has_room(folder)?;
             progress.step(bytes, &what)
         })
     };
@@ -291,7 +311,7 @@ fn has_room(folder: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-fn tidy(place: &Place, name: &Name, server: &Id, kept: usize) -> Result<(), Failure> {
+fn tidy(place: &Place, name: &Name, server: &Id, kept: Kept) -> Result<(), Failure> {
     let sheets = place.tidy(server, kept)?;
     let cubes = sheets.iter().flat_map(|sheet| &sheet.cubes);
     let images: Vec<Digest> = cubes

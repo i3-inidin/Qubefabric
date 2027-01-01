@@ -89,12 +89,14 @@ refuses "changed settings are noticed" 1 qf backup restore "$first"
 check "the reason is named" grep -q "changed the settings" "$work/answer"
 cp "$work/sheet.json" "$sheet"
 
+. "$here/copies.sh"
+
 echo "Every day"
 mv "$backup/qubefabric" "$backup/away"
 refuses "a missing disk is noticed" 1 qf backup now
 mv "$backup/away" "$backup/qubefabric"
 next=$(date -d "+1 minute" +%H:%M)
-check "the time comes soon" qf backup set "$backup" --at "$next" --keep 2
+check "the time comes soon" qf backup set "$backup" --at "00:00,$next" --keep 2
 before=$(latest)
 another() { [ "$(latest)" != "$before" ]; }
 soon() { patiently another || patiently another; }

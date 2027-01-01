@@ -98,16 +98,31 @@ Change, after a preview and your confirmation:
   qf storage set <folder>         choose the folder in which backups and logs get
                                   their places, best on another disk. What is
                                   missing is created, role operation
-  qf backup set <name> [--at <time>] [--keep <number>]
+  qf backup set <name> [--at <time,time>] [--keep <number>]
+           [--weeks <number>] [--months <number>]
                                   make a backup of all Cubes every day in a folder
-                                  of this name there, at 02:30 and 14 of them if
-                                  you do not say otherwise, role operation
+                                  of this name there, at 02:30, and keep the
+                                  latest 14 if you do not say otherwise. Also
+                                  the last one of so many weeks and months,
+                                  role operation
+  qf backup scope <cube> everything|settings|nothing
+                                  decide what of a Cube belongs into backups,
+                                  role operation
   qf backup off                   make no more, role operation
   qf backup now                   make one now, role operation
   qf backup cancel                end what is under way, role operation
   qf backup restore <backup> [--cube <name>]
                                   bring a Cube back, or everything that is missing
                                   here, role data-deletion
+  qf backup try <backup> <cube> --as <name>
+                                  start a Cube from a backup next to the present
+                                  one, without connections, role operation
+  qf backup export <cube>         write a Cube into a folder for another server,
+                                  protected with a passphrase, role keys
+  qf backup import <export> --as <name>
+                                  take one over, role image-trust
+  qf backup delete-export <export>
+                                  delete such a folder, role data-deletion
   qf alert set <https://...>      tell this web address when something is wrong,
                                   role operation
   qf alert set <smtps://...> --from <address> --to <address,address>

@@ -233,7 +233,9 @@ never shown again.
 
 On the page **Backups** you decide once where they go and when. Folders are created by
 themselves inside of the one that you choose there for backups and logs. The same page brings a
-Cube back, or everything that is missing. More about it: [backups](backup.md).
+Cube back, or everything that is missing, tries out a Cube from a backup without touching
+the present one, and takes a Cube to another server. What of a Cube belongs into backups is
+decided on its own page. More about it: [backups](backup.md).
 
 ## Alerts
 

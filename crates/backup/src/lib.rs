@@ -11,6 +11,8 @@
 //! stored again. So every backup is complete by itself, but only takes the room
 //! for what has changed.
 //!
+//! A single Cube that is taken elsewhere has the same form in a folder of its own.
+//!
 //! **What others can read:** volumes stay encrypted, their keys are wrapped by the
 //! KMS. Secrets and private keys of websites are encrypted in the same way. The
 //! settings of Cubes, their images and names can be read by whoever has the folder.
@@ -20,9 +22,13 @@
 //! nothing would show that somebody has changed them.
 
 mod blocks;
+mod holder;
+mod kept;
 mod place;
 mod sheet;
 
 pub use blocks::{Blocks, Map};
+pub use holder::Holder;
+pub use kept::Kept;
 pub use place::{About, Name, Place, Seal};
 pub use sheet::{CubeCopy, Pair, Private, Sheet, VolumeCopy};

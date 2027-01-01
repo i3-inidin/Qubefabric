@@ -6,12 +6,14 @@
 //! message is worthless on any other connection.
 
 mod care;
+mod copies;
 mod message;
 mod order;
 mod proof;
 mod transport;
 
 pub use care::CareOrder;
+pub use copies::CopyOrder;
 pub use message::{
     Command, Greeting, Message, Reply, exit, passkey_content, request_content, sign_in_content,
 };

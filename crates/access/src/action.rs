@@ -109,6 +109,14 @@ pub enum Action {
     CancelBackup,
     /// Bring a Cube back, and replace what is there.
     Restore,
+    /// Start one from a backup next to it, to see whether it works.
+    TryBackup,
+    /// Write one into a folder, readable with a passphrase.
+    ExportCube,
+    /// Take one over from such a folder.
+    ImportCube,
+    /// Delete such a folder.
+    DeleteExport,
     /// Add a passkey to the own account.
     InvitePasskey,
     /// Remove one from it.
@@ -153,6 +161,7 @@ impl Action {
             | Self::TestAlerts
             | Self::CheckImages
             | Self::SetBackup
+            | Self::TryBackup
             | Self::BackUp => (Role::Operation, false, false),
             Self::StopCube | Self::CancelUpdate | Self::CancelFetch | Self::CancelBackup => {
                 (Role::Operation, false, true)
@@ -173,7 +182,10 @@ impl Action {
             Self::SetCare | Self::SetCarePlan | Self::InstallNewest => {
                 (Role::ImageTrust, true, false)
             }
-            Self::TrustKey | Self::AcceptImage => (Role::ImageTrust, true, false),
+            // An import brings its image along, and the trust in whoever signed it.
+            Self::TrustKey | Self::AcceptImage | Self::ImportCube => {
+                (Role::ImageTrust, true, false)
+            }
             Self::DistrustKey => (Role::ImageTrust, false, true),
             Self::Allow => (Role::Connections, true, false),
             Self::Withdraw => (Role::Connections, false, true),
@@ -186,10 +198,13 @@ impl Action {
             Self::WithdrawExit | Self::ClosePort | Self::RemoveSite | Self::ClearAddress => {
                 (Role::Internet, false, true)
             }
-            Self::SetKms => (Role::Keys, true, false),
-            Self::DeleteVolume | Self::RemoveCube | Self::RemoveSecret | Self::Restore => {
-                (Role::DataDeletion, true, false)
-            }
+            // From then on, the KMS does not protect the exported data any more.
+            Self::SetKms | Self::ExportCube => (Role::Keys, true, false),
+            Self::DeleteVolume
+            | Self::RemoveCube
+            | Self::RemoveSecret
+            | Self::DeleteExport
+            | Self::Restore => (Role::DataDeletion, true, false),
             // Solves the very problem that nothing can be recorded.
             Self::MoveLogs => (Role::Logs, true, true),
             Self::InvitePasskey | Self::AddAccount | Self::SetRoles | Self::ReplaceKey => {
@@ -260,6 +275,10 @@ impl Action {
             Self::BackUp => "back-up",
             Self::CancelBackup => "cancel-backup",
             Self::Restore => "restore",
+            Self::TryBackup => "try-backup",
+            Self::ExportCube => "export-cube",
+            Self::ImportCube => "import-cube",
+            Self::DeleteExport => "delete-export",
             Self::InvitePasskey => "invite-passkey",
             Self::RemovePasskey => "remove-passkey",
             Self::AddAccount => "add-account",

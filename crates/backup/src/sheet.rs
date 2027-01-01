@@ -60,6 +60,9 @@ pub struct Private {
     pub secrets: BTreeMap<String, String>,
     /// Certificates by website.
     pub certificates: BTreeMap<String, Pair>,
+    /// Keys of volumes by name, if they go to a server that may have another KMS.
+    #[serde(default)]
+    pub volumes: BTreeMap<String, String>,
 }
 
 /// A certificate with its private key, in PEM form.

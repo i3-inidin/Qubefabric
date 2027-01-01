@@ -134,10 +134,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
             | "passkey-remove",
             ..,
         ] => server(),
-        [
-            "backup-set" | "backup-off" | "backup-now" | "backup-cancel" | "restore",
-            ..,
-        ] => backup::base(words),
+        words if backup::knows(words) => backup::base(words),
         words => updates::base(words),
     }
 }
@@ -215,10 +212,7 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["account-remove", name] => accounts::preview_remove(name),
         ["passkey-invite", account, name] => accounts::preview_invite(account, name),
         ["passkey-remove", account, name] => accounts::preview_remove_passkey(account, name),
-        [
-            "backup-set" | "backup-off" | "backup-now" | "backup-cancel" | "restore",
-            ..,
-        ] => backup::check(words),
+        words if backup::knows(words) => backup::check(words),
         words => updates::check(words),
     }
 }
@@ -366,11 +360,10 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["account-remove", name] => say(&accounts::remove(name)?),
         ["passkey-add", account] => say(&accounts::add_passkey(account, &input()?)?),
         ["passkey-remove", account, name] => say(&accounts::remove_passkey(account, name)?),
-        ["backup-work" | "restore-work", ..] => backup::work(words).map(|()| ExitCode::SUCCESS),
-        [
-            "backup-set" | "backup-off" | "backup-now" | "backup-cancel" | "backups" | "restore",
-            ..,
-        ] => say(&backup::run(words)?),
+        ["backup-work" | "return-work" | "export-work", ..] => {
+            backup::work(words).map(|()| ExitCode::SUCCESS)
+        }
+        words if backup::knows(words) => say(&backup::run(words)?),
         words => say(&updates::run(words)?),
     }
 }

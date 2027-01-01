@@ -14,6 +14,7 @@
 
 mod care;
 mod control;
+mod copies;
 mod enter;
 mod execution;
 mod lookup;

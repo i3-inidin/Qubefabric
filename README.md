@@ -149,7 +149,8 @@ This is the complete picture. The right column shows when a function arrives.
 | Automatic start | Everything that is supposed to run starts again after a crash or a restart of the server | 🟡 Area 3 |
 | Copies on several servers | A volume survives the loss of a server | Several servers |
 | Databases with failover | The database decides which member writes. Qubefabric follows and directs the connections | Several servers |
-| Backup and restore | Every day to a folder on another disk. One Cube comes back, or everything that is missing | 🟡 Area 7 |
+| Backup and restore | Several times a day to a folder on another disk, kept for days, weeks and months. One Cube comes back, or everything that is missing. A backup can be tried out next to the running Cube | 🟡 Area 7 |
+| Move a Cube | Export it with its data, protected by a passphrase, and import it on another server | 🟡 Area 7 |
 | Export and import | A tenant can take data and configuration to another installation | Later |
 
 ### Administration

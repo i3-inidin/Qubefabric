@@ -11,14 +11,15 @@ a decision it is `/srv/qubefabric-data`. Better is one on another disk, or on an
 computer that the server has mounted. The page **Backups** shows the disks of the server
 with their free room, so that you can take one.
 
-**2. Decide when.** A name for the folder, a time of day, and how many backups are kept.
+**2. Decide when.** A name for the folder, one or more times of day, and how many backups
+are kept: the latest ones, and if you like also the last one of each week and each month.
 
 Folders that are missing are created. The same on the command line:
 
 ```sh
 qf role activate operation
 qf storage set /srv/disk/qubefabric-data
-qf backup set backups --at 02:30 --keep 14
+qf backup set backups --at 02:30,14:30 --keep 14 --weeks 8 --months 12
 qf backup now
 qf backup list
 ```
@@ -42,6 +43,14 @@ backups and logs continue at their place until you change them as well.
 
 **The KMS and its key are not in it.** Without them, nobody can open the volumes, not
 even from a backup. Back the KMS up separately.
+
+Not every Cube needs the same. On its page under **Backups**, or with
+`qf backup scope <cube>`, you choose:
+
+- `everything`, as long as nobody decides otherwise
+- `settings`: its settings and its image, but not its volumes. For data that can be made
+  again
+- `nothing`
 
 Every backup is complete by itself. Parts that are there already are not stored a
 second time, so the next one only takes room for what has changed.
@@ -72,6 +81,51 @@ qf backup restore <backup>
 
 Permissions, ports and websites of these Cubes come back as well. A secret that exists
 here stays as it is. Cubes that were running at that time are started by themselves.
+
+## Try a backup out
+
+A backup that nobody has tried is a hope. **Try out** starts a Cube from it next to the
+present one, under a name of its own:
+
+```sh
+qf backup try <backup> db --as db-trial
+```
+
+It gets a copy of its volumes as they were then. It is cut off from all connections, so it
+cannot send mail twice or confuse another Cube. Look at its output, and run commands in it
+to see whether the data is right. Then stop and delete it. The present Cube is not touched.
+
+Its image must be accepted here, and its secrets must be stored here.
+
+## Take a Cube to another server
+
+An export is a folder with one Cube: its settings, image, volumes and secrets. A
+passphrase protects it, so the other server may have another KMS.
+
+On the page **Backups**, choose **Export a Cube**. Then copy the folder from `exports` in
+the folder for backups and logs to the same place on the other server, and choose **Import
+a Cube** there. On the command line:
+
+```sh
+qf role activate keys
+qf backup export db
+qf backup list
+```
+
+On the other server:
+
+```sh
+qf role activate image-trust
+qf backup import <export> --as db
+```
+
+- The passphrase needs at least 12 characters. Without it, nobody can open the export.
+- Whoever has the folder and the passphrase can read everything. The KMS cannot take that
+  back. Delete the export when you do not need it any more.
+- The name must be free on the other server. Nothing is ever replaced.
+- Permissions and websites are not part of it. Decide there what the Cube may reach.
+- The preview names the key its image was signed with, if it is not accepted there yet.
+- The Cube keeps running on the first server. Stop it there before others write to both.
 
 ## After the loss of the server
 

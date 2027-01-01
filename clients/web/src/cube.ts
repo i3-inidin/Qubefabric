@@ -3,6 +3,7 @@
 import { careOf } from "./care.js";
 import { course } from "./chart.js";
 import { commands } from "./commands.js";
+import { scopeOf } from "./exports.js";
 import { short, size } from "./format.js";
 import { cutOff, incident } from "./incident.js";
 import { give } from "./orders.js";
@@ -216,6 +217,7 @@ export function cubePage(name: string, overview: Overview, refresh: () => void):
       element("a", { href: "#connections" }, "Change connections"),
     ),
     section("Volumes", table(["Name", "Size", ""], own, "It keeps no data.")),
+    cube.state === "new" ? "" : scopeOf(cube, refresh),
     careOf(cube, overview, refresh),
     cube.state === "new" ? "" : incident(cube, refresh),
   ].filter((part): part is HTMLElement => part !== "");

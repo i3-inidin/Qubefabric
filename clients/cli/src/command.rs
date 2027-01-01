@@ -1,6 +1,6 @@
 //! Reads the command and decides what to do.
 
-use qf_protocol::{Command, Order};
+use qf_protocol::{Command, CopyOrder, Order};
 
 use crate::alert::{Receiver, alert};
 use crate::backup::backup;
@@ -64,6 +64,8 @@ pub enum Draft {
     },
     /// An order without any files.
     Plain(Order),
+    /// One that needs a passphrase.
+    Locked(CopyOrder),
     /// Store a secret of this name.
     SetSecret(String),
     /// Ask a Cube to stop.
@@ -363,6 +365,12 @@ mod tests {
             "backup cancel",
             "backup restore one/1",
             "backup restore one/1 --cube web",
+            "backup set backups --at 02:30,14:30 --weeks 8 --months 12",
+            "backup scope web settings",
+            "backup try one/1 web --as web-trial",
+            "backup export web",
+            "backup import web-1 --as web",
+            "backup delete-export web-1",
             "image fetch nginx:1.29",
             "image fetch nginx:1.29 --offline",
             "image fetch example.org/app --account kim --secret registry --offline",

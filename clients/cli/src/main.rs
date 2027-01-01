@@ -21,7 +21,7 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use command::{Action, Draft};
-use qf_protocol::{Order, exit};
+use qf_protocol::{CopyOrder, Order, exit};
 use qf_types::{ErrorCode, Failure, OrFail};
 
 const USAGE: u8 = 2;
@@ -51,6 +51,22 @@ fn main() -> ExitCode {
     }))
 }
 
+/// Asks for the passphrase of an export, and twice for a new one.
+fn lock(mut order: CopyOrder) -> Result<CopyOrder, Failure> {
+    if let CopyOrder::ExportCube { passphrase, .. } | CopyOrder::ImportCube { passphrase, .. } =
+        &mut order
+    {
+        *passphrase = terminal::secret("Passphrase of the export: ")?;
+    }
+    if let CopyOrder::ExportCube { passphrase, .. } = &order
+        && terminal::secret("Once more: ")? != *passphrase
+    {
+        let text = "these were two different passphrases";
+        return Err(Failure::new(ErrorCode::Invalid, text));
+    }
+    Ok(order)
+}
+
 /// Replaces file names by what the files contain. The server never opens a file
 /// just because its name was mentioned, except for the image folder.
 fn complete(draft: Draft) -> Result<Order, Failure> {
@@ -77,6 +93,7 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
             images: full_path(&images, "image folder")?,
         },
         Draft::Plain(order) => order,
+        Draft::Locked(order) => Order::Copies(lock(order)?),
         Draft::SetSecret(name) => Order::SetSecret {
             value: terminal::secret(&format!("Content of the secret {name}: "))?,
             name,

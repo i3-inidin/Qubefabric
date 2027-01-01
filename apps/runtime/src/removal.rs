@@ -5,7 +5,7 @@ use qf_runtime::{Cube, removable, remove};
 use qf_types::{ErrorCode, Failure, Id};
 use qf_volume::{Volume, delete};
 
-use crate::{care, connections, internet, ports, sites, volumes};
+use crate::{backup, care, connections, internet, ports, sites, volumes};
 
 /// Changes with everything that would be lost.
 pub fn revision(cube: &Cube) -> Result<String, Failure> {
@@ -65,6 +65,7 @@ pub fn carry_out(cube: &Cube) -> Result<String, Failure> {
     }
     remove(cube)?;
     care::forget(name);
+    backup::forget(name);
     Ok(format!("cube {name} was deleted"))
 }
 

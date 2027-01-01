@@ -3,6 +3,7 @@
 import { moment, size } from "./format.js";
 import { give } from "./orders.js";
 import { button, element, extra, facts, field, notice, section, table, tell } from "./page.js";
+import { type Export, exportsSection } from "./exports.js";
 import { rootFolder } from "./root.js";
 import { data, type Overview } from "./server.js";
 
@@ -46,7 +47,16 @@ function plan(overview: Overview, refresh: () => void): HTMLElement {
     { required: true, value: present ?? "backups" },
     `It is created in ${overview.server.storage} if it is missing`,
   );
-  const time = field("Every day at", { type: "time", required: true, value: plan?.time ?? "02:30" });
+  const time = field(
+    "Every day at",
+    {
+      required: true,
+      pattern: "[0-2][0-9]:[0-5][0-9](,[0-2][0-9]:[0-5][0-9])*",
+      title: "For example 02:30 or 02:30,14:30",
+      value: plan?.time ?? "02:30",
+    },
+    "Several times like this: 02:30,14:30",
+  );
   const kept = field("Keep the latest", {
     type: "number",
     min: 1,
@@ -54,17 +64,29 @@ function plan(overview: Overview, refresh: () => void): HTMLElement {
     required: true,
     value: plan?.kept ?? 14,
   });
+  const weeks = field(
+    "And the last one of so many weeks",
+    { type: "number", min: 0, max: 520, required: true, value: plan?.weeks ?? 0 },
+    "0 for none",
+  );
+  const months = field(
+    "And the last one of so many months",
+    { type: "number", min: 0, max: 120, required: true, value: plan?.months ?? 0 },
+    "0 for none",
+  );
   const send = () =>
     give(
       {
         order: "setBackup",
         folder: folder.input.value.trim(),
-        time: time.input.value.slice(0, 5),
+        time: time.input.value.trim(),
         kept: kept.input.value,
+        weeks: weeks.input.value,
+        months: months.input.value,
       },
       "Daily backup",
     ).then(refresh);
-  const inputs = [folder.whole, time.whole, kept.whole];
+  const inputs = [folder.whole, time.whole, kept.whole, weeks.whole, months.whole];
   const hint = keys
     ? null
     : element(
@@ -94,8 +116,13 @@ function plan(overview: Overview, refresh: () => void): HTMLElement {
     "Daily backup",
     facts([
       ["Folder", element("code", {}, plan.folder)],
-      ["Every day at", plan.time],
-      ["Kept", `the latest ${plan.kept}`],
+      ["Every day at", plan.time.replaceAll(",", " and ")],
+      [
+        "Kept",
+        `the latest ${plan.kept}` +
+          (plan.weeks ? `, the last one of each of ${plan.weeks} weeks` : "") +
+          (plan.months ? `, the last one of each of ${plan.months} months` : ""),
+      ],
     ]),
     element(
       "div",
@@ -119,6 +146,20 @@ function row(entry: Entry, refresh: () => void): Node[] {
     give({ order: "restore", backup: entry.name, cube: which.value || null }, "Bring back").then(
       refresh,
     );
+  // Next to the present one, so that nothing is lost by looking.
+  const attempt = () => {
+    const cube = which.value || entry.cubes[0];
+    if (!cube) return;
+    const order = { order: "tryBackup", backup: entry.name, cube, name: `${cube}-trial` };
+    return give(order, `Try out ${cube}`).then(refresh);
+  };
+  const buttons = element(
+    "div",
+    { class: "buttons left" },
+    which,
+    button("Bring back", back, "plain"),
+    entry.cubes.length ? button("Try out", attempt, "plain") : null,
+  );
   return [
     element("span", {}, moment(entry.begun)),
     element("span", {}, entry.host),
@@ -129,7 +170,7 @@ function row(entry: Entry, refresh: () => void): Node[] {
       size(entry.filledMib),
       ...(entry.private ? [] : [element("br"), "without secrets"]),
     ),
-    element("div", { class: "buttons left" }, which, button("Bring back", back, "plain")),
+    buttons,
   ];
 }
 
@@ -137,10 +178,12 @@ function row(entry: Entry, refresh: () => void): Node[] {
 export function backupsPage(overview: Overview, refresh: () => void): Node[] {
   const now = latest(overview, refresh);
   const list = element("div", {}, element("p", { class: "quiet" }, "Looking into the folder …"));
+  const elsewhere = element("div", {}, element("p", { class: "quiet" }, "Looking into the folder …"));
   // The other disk may be slow, and the rest of the page does not need it.
-  if (overview.server.backup.plan) {
-    data<{ all: Entry[]; problem: string | null }>({ ask: "backupList" })
-      .then(({ all, problem }) => {
+  if (overview.server.storage) {
+    data<{ all: Entry[]; problem: string | null; exports: Export[] }>({ ask: "backupList" })
+      .then(({ all, problem, exports }) => {
+        elsewhere.replaceChildren(exportsSection(exports, overview, refresh));
         const rows = all.map((entry) => row(entry, refresh));
         const heads = ["Made", "Server", "Cubes", "In volumes", ""];
         list.replaceChildren(
@@ -164,11 +207,13 @@ export function backupsPage(overview: Overview, refresh: () => void): Node[] {
               "p",
               { class: "quiet" },
               "A Cube comes back with its settings, image, volumes, secrets and permissions. " +
-                "Stop it first if it still runs.",
+                "Stop it first if it still runs. Try out starts it next to the present one, " +
+                "under a name of its own and without connections.",
             ),
             list,
           ),
         ]
       : []),
+    ...(overview.server.storage ? [elsewhere] : []),
   ];
 }

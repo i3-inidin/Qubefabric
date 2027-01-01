@@ -293,6 +293,35 @@ await step("everything is backed up", async () => {
   await page.picture(join(pictures, "backups.png"));
   await visit("cube/page");
 });
+await step("a Cube belongs into backups without its volumes", async () => {
+  await page.fill("What belongs into them", "settings");
+  await page.press("Save for backups");
+  await confirm("Confirm", "cube page is backed up with its settings and its image");
+});
+await step("a Cube is taken elsewhere, and comes from there", async () => {
+  await visit("backups");
+  await page.press("Export a Cube");
+  await page.fill("Cube", "page");
+  await page.fill("Passphrase", "only used in these tests");
+  await page.press("Look at the export");
+  await page.press("Activate keys for 60 minutes");
+  await confirm("Confirm with passkey", "cube page is being exported");
+  await page.sees("cube page is in", 60_000);
+  await visit("");
+  await visit("backups");
+  await page.press("Import a Cube");
+  await page.fill("Name of the Cube here", "moved");
+  await page.fill("Its passphrase", "only used in these tests");
+  await page.press("Look at the import");
+  await confirm("Confirm with passkey", "it is being brought back");
+  await page.sees("moved is here", 60_000);
+  await page.picture(join(pictures, "exports.png"));
+  await visit("cube/moved");
+  await page.press("Delete");
+  await page.press("Activate data-deletion for 60 minutes");
+  await confirm("Confirm with passkey", "cube moved was deleted");
+  await visit("cube/page");
+});
 await step("somebody is told when something is wrong", async () => {
   await visit("alerts");
   await page.sees("Nobody yet.");
@@ -309,7 +338,6 @@ await step("somebody is told when something is wrong", async () => {
 });
 await step("it is deleted", async () => {
   await page.press("Delete");
-  await page.press("Activate data-deletion for 60 minutes");
   await confirm("Confirm with passkey", "cube page was deleted");
   await page.sees("New Cube");
 });

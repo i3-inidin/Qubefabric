@@ -10,8 +10,8 @@ const MEANING = {
     "image-trust": "Decide whose images are accepted",
     connections: "Decide who may reach whom",
     internet: "Decide what is open to and from the internet",
-    keys: "Connect the server to a KMS",
-    "data-deletion": "Delete volumes for good",
+    keys: "Connect the server to a KMS, and export Cubes with their keys",
+    "data-deletion": "Delete data for good, or replace it from a backup",
     logs: "Move the logs",
     accounts: "Decide who may sign in, and how",
 };
