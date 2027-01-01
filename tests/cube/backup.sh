@@ -25,9 +25,9 @@ refuses "a folder anywhere is refused" 1 qf backup set "$work/backup"
 check "the way is named" grep -q "qf storage set" "$work/answer"
 refuses "folders of the system are no place for data" 1 qf storage set /etc/data
 check "a folder for backups and logs is chosen" qf storage set "$work/data"
-check "the preview says that it is new" grep -q "the folder is not there yet" "$work/check"
 # The free room changes until somebody confirms, and then the order would be refused.
-check "it names the size of the disk only" grep -q "^Disk      [0-9]* MiB in all$" "$work/check"
+check "the preview says that it is new, and how large the disk is" \
+    grep -zq "the folder is not there yet.*Disk      [0-9]* MiB in all" "$work/check"
 check "it is there" test -d "$work/data"
 refuses "a name does not lead out of it" 1 qf backup set ../elsewhere
 refuses "it does not lie within Qubefabric" 1 qf backup set /var/lib/qubefabric-prototype/cubes
