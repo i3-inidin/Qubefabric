@@ -101,7 +101,8 @@ fn place(folder: &str) -> Result<PathBuf, Failure> {
     }
 }
 
-fn is_time(text: &str) -> bool {
+/// Whether this is a time of day like `02:30`.
+pub fn is_time(text: &str) -> bool {
     let number = |text: &str, most: u32| {
         text.len() == 2
             && text.bytes().all(|byte| byte.is_ascii_digit())
@@ -214,7 +215,7 @@ fn is_due() -> Result<bool, Failure> {
 
 /// The time of day at the place of this server. Only the system knows the rules
 /// for that.
-fn today_at(time: &str) -> Result<u64, Failure> {
+pub fn today_at(time: &str) -> Result<u64, Failure> {
     let what = "cannot find out the time of day";
     let output = Command::new("/usr/bin/date")
         .arg(format!("--date=today {time}"))

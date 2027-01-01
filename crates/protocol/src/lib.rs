@@ -5,11 +5,13 @@
 //! [`Reply`]. The random number is part of every signature, so a recorded
 //! message is worthless on any other connection.
 
+mod care;
 mod message;
 mod order;
 mod proof;
 mod transport;
 
+pub use care::CareOrder;
 pub use message::{
     Command, Greeting, Message, Reply, exit, passkey_content, request_content, sign_in_content,
 };

@@ -217,7 +217,8 @@ fn expect(image: &str) -> Result<PathBuf, Failure> {
     Err(Failure::new(ErrorCode::Invalid, text))
 }
 
-fn folder(image: &Digest) -> PathBuf {
+/// Where a fetched image lies.
+pub fn folder(image: &Digest) -> PathBuf {
     place().join("stock").join(image.hex())
 }
 
@@ -226,7 +227,7 @@ fn parse<T: serde::de::DeserializeOwned>(data: &[u8]) -> Result<T, Failure> {
 }
 
 /// Reads a regular file. A pipe or device would block or never end.
-fn read(path: &Path) -> Result<Vec<u8>, Failure> {
+pub fn read(path: &Path) -> Result<Vec<u8>, Failure> {
     let data = path.symlink_metadata();
     let data = data.or_fail(ErrorCode::Unavailable, WHAT)?;
     if !data.is_file() || data.len() > LARGEST {

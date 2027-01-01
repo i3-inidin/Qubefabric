@@ -5,6 +5,7 @@
 
 mod alert;
 mod backup;
+mod care;
 mod command;
 mod cube;
 mod help;

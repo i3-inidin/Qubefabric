@@ -4,6 +4,8 @@ use qf_crypto::{digest, join};
 use qf_types::Digest;
 use serde::{Deserialize, Serialize};
 
+use crate::CareOrder;
+
 /// Something that changes the server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
@@ -13,6 +15,9 @@ use serde::{Deserialize, Serialize};
     deny_unknown_fields
 )]
 pub enum Order {
+    /// Cares for Cubes that run.
+    #[serde(untagged)]
+    Care(CareOrder),
     /// Starts a Cube.
     StartCube {
         /// Name of the Cube.
@@ -409,6 +414,17 @@ mod tests {
         assert_eq!(serde_json::from_str::<Command>(&text).unwrap(), command);
         let extended = text.replace("\"web\"", "\"web\",\"force\":true");
         assert!(serde_json::from_str::<Command>(&extended).is_err());
+    }
+
+    #[test]
+    fn orders_of_other_kinds_look_the_same() {
+        let order = Order::Care(CareOrder::InstallNewest {
+            cube: "web".to_owned(),
+        });
+        let text = serde_json::to_string(&order).unwrap();
+        assert_eq!(text, r#"{"order":"installNewest","cube":"web"}"#);
+        assert_eq!(serde_json::from_str::<Order>(&text).unwrap(), order);
+        assert!(serde_json::from_str::<Order>(r#"{"order":"unknown"}"#).is_err());
     }
 
     #[test]

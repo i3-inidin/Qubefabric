@@ -144,6 +144,23 @@ await step("what it uses is measured", async () => {
   await visit("cube/page");
   await page.sees("Last 24 hours");
 });
+await step("its image is checked", async () => {
+  await visit("images");
+  await page.press("Check now");
+  await confirm("Confirm", "the images are being checked");
+  await page.sees(", complete", 120_000);
+  await visit("cube/page");
+  await page.sees("unknown: the image has no package list");
+  await page.sees("its origin is no name that could lead to a newer one");
+});
+await step("somebody decides what happens by itself", async () => {
+  await page.press("Decide what happens by itself");
+  await page.fill("If it does something strange", "isolate");
+  await page.press("Look at what will happen");
+  await page.sees("the Cube is frozen without connections");
+  await confirm("Confirm with passkey", "is as decided");
+  await page.picture(join(pictures, "care.png"));
+});
 await step("a connection is allowed", async () => {
   await visit("connections");
   await page.fill("From", "page");

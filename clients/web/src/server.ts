@@ -159,6 +159,16 @@ export interface Overview {
     kms: { address: string; key: string } | null;
     backup: Backup;
     alerts: Alerts;
+    /** The checks of images in use. */
+    care: {
+      /** Time of day, or never. */
+      time: string | null;
+      running: boolean;
+      detail: string | null;
+      latest: number | null;
+      succeeded: number | null;
+      failure: string | null;
+    };
     updates: Update[];
     window: { times: string; ask: boolean } | null;
     /** Folder in which backups and logs get their places. */
@@ -214,6 +224,20 @@ export interface Update {
   urgent: boolean;
 }
 
+/** A known weakness of a package in an image. */
+export interface Weakness {
+  id: string;
+  component: string;
+  version: string;
+  /** In tenths, if somebody has rated it. */
+  score: number | null;
+  about: string;
+  /** Since which version the package does not have it any more. */
+  fixed: string | null;
+  since: number;
+  noted: boolean;
+}
+
 /** What is used at the moment. */
 export interface Usage {
   /** For a Cube 100 is one core, for the server all of them. */
@@ -249,6 +273,33 @@ export interface Cube {
   health?: { condition: "starting" | "healthy" | "unhealthy"; detail: string; since: number } | null;
   /** Its times, if it does not run always. */
   planned?: { times: string; next: string | null; failed: boolean } | null;
+  /** What is known about its image and its behavior. */
+  care?: {
+    care: {
+      versions: string;
+      severity: string;
+      weakness: string;
+      behavior: string;
+      account: string;
+      secret: string;
+    };
+    notices: { text: string; since: number }[];
+    checked: number | null;
+    failure: string | null;
+    /** Why weaknesses of this image cannot be known. */
+    unclear: string | null;
+    trouble: string | null;
+    source: string | null;
+    critical: number;
+    high: number;
+    all: number;
+    /** New weaknesses that matter, in one line. */
+    open: string | null;
+    newer: string | null;
+    /** Whether its name can lead to a newer version. */
+    followed: boolean;
+    attempt: { at: number; failure: string | null } | null;
+  } | null;
   /** Whether it is cut off, and why. */
   quarantine?: {
     measure: "limit" | "separate" | "isolate";

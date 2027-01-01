@@ -47,6 +47,19 @@ pub fn inspect(images: &Path) -> Result<Inspected, Failure> {
     })
 }
 
+/// Reads which packages an accepted image consists of.
+///
+/// # Errors
+///
+/// Fails if the image is damaged or incomplete.
+pub fn contents(images: &Path, approval: &Approval) -> Result<Contents, Failure> {
+    let mut collector = Collector::default();
+    for layer in Image::open(images, approval)?.layers() {
+        collector.add(layer?)?;
+    }
+    Ok(collector.contents())
+}
+
 impl Inspected {
     /// What is known about its content.
     #[must_use]

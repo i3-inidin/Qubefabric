@@ -47,6 +47,7 @@ mod limits;
 mod log;
 mod manifest;
 mod network;
+mod notice;
 mod post;
 mod preview;
 mod process;
@@ -87,12 +88,15 @@ pub use given::{Safe, Use};
 pub use health::{Check, Condition, Health};
 pub use label::Label;
 pub use manifest::Manifest;
+pub use notice::{Sign, signs};
 pub use preview::{preview_start, preview_stop, revision};
-pub use refresh::{Refreshed, refresh};
-pub use remove::{removable, remove};
 pub use quarantine::{
     Measure, Quarantine, confine, preview_confine, preview_release, quarantine, release,
 };
+pub use refresh::{Refreshed, refresh};
+pub use remove::{removable, remove};
+pub use refresh::{Refreshed, refresh};
+pub use remove::{removable, remove};
 pub use room::{ENOUGH, Level, Logs, Room, halted, space};
 pub use schedule::{Planned, Schedule, planned};
 pub use settings::write_settings;

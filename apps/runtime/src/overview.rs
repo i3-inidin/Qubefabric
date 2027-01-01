@@ -9,6 +9,7 @@ use qf_types::{ErrorCode, Failure, now};
 use qf_volume::Volume;
 use serde_json::{Value, json};
 
+use crate::care;
 use crate::{
     address, alerts, backup, certificates, egress, fetch, kms, library, logs, proof, root, secrets,
     signer, sites, updates, usage,
@@ -91,6 +92,7 @@ pub fn describe() -> Result<String, Failure> {
         "storage": root::revision()?,
         "backup": backup::overview()?,
         "alerts": alerts::data()?,
+        "care": care::overview()?,
         "updates": updates,
         "window": window,
     });
@@ -112,6 +114,7 @@ fn cube(cube: &Cube) -> Value {
     data["wanted"] = cube.is_wanted().into();
     data["former"] = cube.has_former().into();
     data["command"] = has_command(cube).into();
+    data["care"] = care::about(cube).unwrap_or(Value::Null);
     data
 }
 

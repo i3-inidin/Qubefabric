@@ -99,7 +99,7 @@ manifest box '["/bin/sh", "-c", "echo run"]'
 with clock box '.schedule = { everyMinutes: 1 } | del(.restart)'
 check "a Cube with times starts" begin start clock clock
 check "the preview names them" grep -q "^Times     now, and every minute" "$work/check"
-check "its first run is over" eventually says clock "ended with exit code 0"
+check "its first run is over" eventually says clock "^State     ended, exit code 0"
 check "the next one is known" says clock "^Next      20"
 with both clock '.restart = true'
 refuses "always and at times exclude each other" 1 begin update clock both
@@ -119,7 +119,7 @@ manifest box "$(jq -n --arg script "$waits" '["/bin/sh", "-c", $script]')"
 begin start client box >/dev/null
 qf connection allow --from client --to slow --port 8000 >/dev/null
 check "three megabytes get through" qf cube run client -- sh -c \
-    'began=$(date +%s); dd if=/dev/zero bs=1000 count=3000 2>/dev/null | nc -w 5 slow 8000 | wc -c; echo "took $(($(date +%s) - began))"'
+    'began=$(date +%s); dd if=/dev/zero bs=1000 count=3000 2>/dev/null | nc -w 30 slow 8000 | wc -c; echo "took $(($(date +%s) - began))"'
 took=$(sed -n 's/^took //p' "$work/check")
 # One megabyte per second in each direction. Without the limit it takes no second.
 check "all of them" grep -q "^3000000$" "$work/check"
@@ -130,7 +130,7 @@ qf cube stop slow >/dev/null
 echo "The times go on"
 check "it runs again by itself" reaches clock 2
 check "a failed run is repeated once" reaches fails 2
-check "it does not run any more" says fails "ended with exit code 1"
+check "it does not run any more" says fails "^State     ended, exit code 1"
 check "somebody can run it at once" begin start fails fails
 check "a stop ends the plan" qf cube stop clock
 refuses "then there is no next time" 1 says clock "^Next"

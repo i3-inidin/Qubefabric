@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use crate::job::Job;
 use crate::{root, unknown};
 
-pub use plan::keep;
+pub use plan::{is_time, keep, today_at};
 pub use work::work;
 
 /// Making a backup and bringing one back exclude each other.

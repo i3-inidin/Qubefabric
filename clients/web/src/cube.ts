@@ -1,5 +1,6 @@
 // One Cube: what it does, what it says, and what can be done with it.
 
+import { careOf } from "./care.js";
 import { course } from "./chart.js";
 import { commands } from "./commands.js";
 import { short, size } from "./format.js";
@@ -215,6 +216,7 @@ export function cubePage(name: string, overview: Overview, refresh: () => void):
       element("a", { href: "#connections" }, "Change connections"),
     ),
     section("Volumes", table(["Name", "Size", ""], own, "It keeps no data.")),
+    careOf(cube, overview, refresh),
     cube.state === "new" ? "" : incident(cube, refresh),
   ].filter((part): part is HTMLElement => part !== "");
 }

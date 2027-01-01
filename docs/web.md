@@ -138,6 +138,10 @@ password of your account at the registry under **Storage** first.
 
 More about it is explained in [trust](trust.md#images-that-the-server-fetches).
 
+Images in use are checked every day for new weaknesses and newer versions. The time can be
+changed here. On the page of a Cube, **Versions and weaknesses** shows what was found, installs
+a newer version and decides what happens by itself, see [care](care.md).
+
 ## From Docker
 
 Under **New Cube** you give the name of an image, such as `redis:8`, or a complete

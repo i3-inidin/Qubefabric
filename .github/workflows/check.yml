@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [cubes, connections, volumes, internet, updates, additions, isolation, alerts, web]
+        part: [cubes, connections, volumes, internet, updates, additions, care, isolation, alerts, web]
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:

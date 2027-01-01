@@ -15,7 +15,7 @@ use std::time::Duration;
 use qf_runtime::Safe;
 use qf_service::IMAGES;
 use qf_supply::Reference;
-use qf_types::{ErrorCode, Failure, Id, OrFail, now, printable};
+use qf_types::{Digest, ErrorCode, Failure, Id, OrFail, now, printable};
 use rustix::process::{Pid, Signal, kill_process_group};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -127,7 +127,7 @@ pub fn work(name: &str, order: &[u8]) -> Result<(), Failure> {
     JOB.note(&job)?;
     JOB.started()?;
     let folder = library::place().join("work");
-    let result = examine(&folder, order).and_then(|()| library::take(&folder));
+    let result = examine(&JOB, &folder, None, order).and_then(|()| library::take(&folder));
     let _ = library::clear(&folder);
     match result {
         Ok(_) => {
@@ -141,8 +141,28 @@ pub fn work(name: &str, order: &[u8]) -> Result<(), Failure> {
     }
 }
 
-/// Runs `qf-images` without any rights.
-fn examine(folder: &Path, order: &[u8]) -> Result<(), Failure> {
+/// Fetches an image as a part of other work, and waits for it.
+pub fn obtain(
+    job: &Job,
+    reference: &Reference,
+    account: Option<(String, String)>,
+) -> Result<Digest, Failure> {
+    let _lock = JOB.lock()?;
+    library::prepare()?;
+    let order = json!({
+        "reference": reference.to_string(),
+        "account": account,
+        "offline": false,
+    });
+    let folder = library::place().join("work");
+    let result = examine(job, &folder, None, order.to_string().as_bytes());
+    let result = result.and_then(|()| library::take(&folder));
+    let _ = library::clear(&folder);
+    result
+}
+
+/// Runs `qf-images` without any rights, for this job. `mode` is a further word for it.
+pub fn examine(job: &Job, folder: &Path, mode: Option<&str>, order: &[u8]) -> Result<(), Failure> {
     library::clear(folder)?;
     DirBuilder::new()
         .mode(0o700)
@@ -152,6 +172,7 @@ fn examine(folder: &Path, order: &[u8]) -> Result<(), Failure> {
     let program = std::env::current_exe().or_fail(ErrorCode::Unavailable, WHAT)?;
     let mut child = Command::new(program.with_file_name("qf-images"))
         .arg(folder)
+        .args(mode)
         .env_clear()
         .current_dir("/")
         // Also takes away all further groups.
@@ -173,7 +194,7 @@ fn examine(folder: &Path, order: &[u8]) -> Result<(), Failure> {
         if let Some(status) = child.try_wait().or_fail(ErrorCode::Unavailable, WHAT)? {
             break status;
         }
-        if !stopped && JOB.is_cancelled() {
+        if !stopped && job.is_cancelled() {
             stopped = true;
             if let Some(group) = group {
                 let _ = kill_process_group(group, Signal::KILL);
@@ -182,7 +203,7 @@ fn examine(folder: &Path, order: &[u8]) -> Result<(), Failure> {
         sleep(PAUSE);
     };
     if stopped {
-        return JOB.go_on();
+        return job.go_on();
     }
     if status.success() {
         return Ok(());

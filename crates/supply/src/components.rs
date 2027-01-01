@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::io::Read;
 
 use qf_types::{Digest, ErrorCode, Failure, OrFail};
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::checked::LayerReader;
@@ -24,7 +25,7 @@ const ALPINE: [&str; 2] = ["lib/apk/db/installed", "usr/lib/apk/db/installed"];
 const SYSTEM: [&str; 2] = ["etc/os-release", "usr/lib/os-release"];
 
 /// An installed package.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Component {
     /// Name of the package.
     pub name: String,
@@ -37,7 +38,7 @@ pub struct Component {
 }
 
 /// The distribution inside an image.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct System {
     /// Short name, for example `debian`.
     pub id: String,
@@ -48,7 +49,7 @@ pub struct System {
 }
 
 /// Everything known about the content of an image.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Contents {
     /// The distribution, if the image names one.
     pub system: Option<System>,

@@ -1,8 +1,9 @@
 //! Commands about one Cube.
 
-use qf_protocol::{Command, Order};
+use qf_protocol::{CareOrder, Command, Order};
 use qf_types::Id;
 
+use crate::care::{care, order};
 use crate::command::{Action, Draft, options, unknown};
 use crate::upkeep::plain;
 
@@ -58,7 +59,11 @@ pub fn cube(words: &[&str]) -> Action {
             let cube = (*name).to_owned();
             (name, Action::Ask(Command::Manifest { cube }))
         }
-        [measure @ ("limit" | "separate" | "isolate"), name, reason @ ..] => {
+        [
+            measure @ ("limit" | "separate" | "isolate"),
+            name,
+            reason @ ..,
+        ] => {
             let order = Order::ConfineCube {
                 cube: (*name).to_owned(),
                 measure: (*measure).to_owned(),
@@ -69,6 +74,15 @@ pub fn cube(words: &[&str]) -> Action {
         ["release", name] => {
             let cube = (*name).to_owned();
             (name, plain(Order::ReleaseCube { cube }))
+        }
+        ["care", name, rest @ ..] => (name, care(name, rest)),
+        ["newest", name] => {
+            let cube = (*name).to_owned();
+            (name, order(CareOrder::InstallNewest { cube }))
+        }
+        ["known", name] => {
+            let cube = (*name).to_owned();
+            (name, order(CareOrder::NoteFindings { cube }))
         }
         ["log", name, rest @ ..] => (name, log(name, rest)),
         ["run", name, "--cancel"] => {

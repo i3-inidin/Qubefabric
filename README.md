@@ -128,6 +128,7 @@ This is the complete picture. The right column shows when a function arrives.
 | Graphics cards | Assigns a card to one tenant, for example for an AI model server | Later |
 | Health, times and commands | See whether a Cube really works, let it run at certain times, and run a command in it with a record | 🟡 Area 7 |
 | Coming from Docker, Compose or Kubernetes | Reads existing files and fills in the settings for each service. It names what needs a decision | 🟡 Area 7 |
+| Newer versions | Looks every day whether there is a newer version of an image. Shows it, tells you, or installs it | 🟡 Area 7 |
 | Extensions | Additional checks inside the boundary, such as a virus scanner, with rights of their own | Later |
 
 ### Connections
@@ -170,9 +171,10 @@ This is the complete picture. The right column shows when a function arrives.
 
 | Function | What it means | When |
 |---|---|---|
-| Known weakness | Is reported and watched. It never stops a service by itself | 🟢 First check in area 1 |
+| Known weakness | Images in use are checked every day. A weakness is reported, and stops no service unless you have decided that | 🟡 Area 7 |
+| Strange behavior | Notices programs that do not come from the image, and attempts to reach what is not permitted | 🟡 Area 7 |
 | Attack on a vulnerable service | If it is reachable from the internet, it is isolated at once. This can be configured | Later |
-| Graded reaction | From an alert to complete isolation. An isolated Cube is kept for investigation | 🟡 Area 7, decided by a person |
+| Graded reaction | From an alert to complete isolation, by a person or by the server. An isolated Cube is kept for investigation | 🟡 Area 7 |
 | Several voting servers | Four servers decide together. One of them may fail or lie without gaining control | Several servers |
 
 <br>

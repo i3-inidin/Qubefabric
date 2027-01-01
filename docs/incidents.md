@@ -11,6 +11,8 @@ Then you can cut it off, without losing what helps to find out what has happened
 | `qf cube separate web "sends much data"` | All of them end | Runs on |
 | `qf cube isolate web "a foreign program runs"` | All of them end | Is frozen, with everything in its memory |
 
+The server can do the same by itself, if you have [decided that](care.md) for the Cube.
+
 This needs the role `incidents`. There is no fresh proof, because every second counts. In the
 browser, it is at the end of the page of the Cube.
 

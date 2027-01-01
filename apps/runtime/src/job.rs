@@ -74,7 +74,8 @@ impl Job {
         writeln!(stdout(), "{STARTED}").or_fail(ErrorCode::Unavailable, self.what)
     }
 
-    fn lock(&self) -> Result<File, Failure> {
+    /// Keeps others from doing this work until the result is dropped.
+    pub fn lock(&self) -> Result<File, Failure> {
         let file = File::create(self.file("lock")).or_fail(ErrorCode::Unavailable, self.what)?;
         // Somebody may just be looking whether it is held.
         for _ in 0..10 {

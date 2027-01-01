@@ -6,7 +6,7 @@ use qf_runtime::{
 };
 use qf_types::{ErrorCode, Failure, OrFail};
 
-use crate::{cube, input};
+use crate::{care, cube, input};
 
 /// Names the run that an order is about.
 pub fn base(words: &[&str]) -> Result<String, Failure> {
@@ -41,7 +41,11 @@ pub fn run(words: &[&str]) -> Result<String, Failure> {
         ["cube-confine", name, by, measure] => {
             confine(&cube(name)?, measure.parse()?, by, &reason()?)
         }
-        ["cube-release", name] => release(&cube(name)?),
+        ["cube-release", name] => {
+            let cube = cube(name)?;
+            care::note(&cube)?;
+            release(&cube)
+        }
         ["commands", name, last] => {
             let last = last
                 .parse()

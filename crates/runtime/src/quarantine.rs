@@ -81,7 +81,9 @@ impl Measure {
                 "it opens and accepts no new connections. Who is connected may finish. \
                  Its program runs on"
             }
-            Self::Separate => "all its connections end, and it gets no new ones. Its program runs on",
+            Self::Separate => {
+                "all its connections end, and it gets no new ones. Its program runs on"
+            }
             Self::Isolate => {
                 "all its connections end, and its program is frozen with everything in its \
                  memory. It neither starts nor is updated until somebody releases it"
@@ -93,7 +95,11 @@ impl Measure {
 impl std::fmt::Display for Quarantine {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let (word, since) = (self.measure.word(), date(self.since));
-        write!(f, "{word} since {since} UTC by {}: {}", self.by, self.reason)
+        write!(
+            f,
+            "{word} since {since} UTC by {}: {}",
+            self.by, self.reason
+        )
     }
 }
 
@@ -109,7 +115,9 @@ pub fn quarantine(cube: &Cube) -> Result<Option<Quarantine>, Failure> {
         data => {
             let data = data.or_fail(ErrorCode::UnknownOutcome, what)?;
             let quarantine = serde_json::from_slice(&data);
-            quarantine.or_fail(ErrorCode::UnknownOutcome, what).map(Some)
+            quarantine
+                .or_fail(ErrorCode::UnknownOutcome, what)
+                .map(Some)
         }
     }
 }
@@ -163,7 +171,11 @@ fn check(cube: &Cube, measure: Measure) -> Result<(), Failure> {
 pub fn preview_confine(cube: &Cube, measure: Measure, reason: &str) -> Result<String, Failure> {
     check(cube, measure)?;
     let name = cube.name();
-    let mut text = format!("Cube      {name} is {}\nEffect    {}", measure.word(), measure.effect());
+    let mut text = format!(
+        "Cube      {name} is {}\nEffect    {}",
+        measure.word(),
+        measure.effect()
+    );
     if let Ok(present) = callers(name)
         && !present.is_empty()
     {
@@ -173,7 +185,10 @@ pub fn preview_confine(cube: &Cube, measure: Measure, reason: &str) -> Result<St
         text = format!("{text}\nSo far    {present}");
     }
     let end = format!("until somebody takes it back: qf cube release {name}");
-    Ok(format!("{text}\nReason    {}\nLasts     {end}", tidy(reason)))
+    Ok(format!(
+        "{text}\nReason    {}\nLasts     {end}",
+        tidy(reason)
+    ))
 }
 
 /// Cuts a Cube off. `by` is a person or a part of the server.
@@ -296,14 +311,18 @@ mod tests {
 
     #[test]
     fn grades_are_read_and_follow_each_other() {
-        let measures = ["limit", "separate", "isolate"].map(|word| word.parse::<Measure>().unwrap());
+        let measures =
+            ["limit", "separate", "isolate"].map(|word| word.parse::<Measure>().unwrap());
         assert!(measures.is_sorted());
         assert!("freeze".parse::<Measure>().is_err());
     }
 
     #[test]
     fn a_reason_is_one_line() {
-        assert_eq!(tidy(" seen\u{1b}[2J\nin the logs "), "seen\u{fffd}[2J in the logs");
+        assert_eq!(
+            tidy(" seen\u{1b}[2J\nin the logs "),
+            "seen\u{fffd}[2J in the logs"
+        );
         assert_eq!(tidy("  "), "no reason was given");
     }
 }

@@ -40,6 +40,9 @@ This takes the same path. Only the version before the present one is kept. **The
 on volumes do not go back.** Whether an older program can read them is a question for
 the product inside the Cube.
 
+Newer versions of an image can be found and installed by the server, see
+[care](care.md#newer-versions).
+
 ## Not wanting to wait
 
 Some connections never end by themselves. After ten minutes without letting anybody in,

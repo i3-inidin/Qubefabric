@@ -561,6 +561,7 @@ dependencies = [
  "qf-supply",
  "qf-types",
  "qf-volume",
+ "qf-weakness",
  "rustix",
  "serde",
  "serde_json",
@@ -656,6 +657,7 @@ version = "0.0.1"
 dependencies = [
  "qf-supply",
  "qf-types",
+ "serde",
  "serde_json",
 ]
 

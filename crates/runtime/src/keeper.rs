@@ -22,6 +22,7 @@ use crate::endpoint::{Endpoint, open_place};
 use crate::gateway::note_problem;
 use crate::log::Log;
 use crate::network;
+use crate::notice::Refusals;
 use crate::post::{Kind, Post};
 use crate::record::now;
 use crate::refresh::{self, Refreshed, Wish};
@@ -70,6 +71,8 @@ struct Work {
     waiting: VecDeque<News>,
     /// The latest one that was written down.
     problem: Option<String>,
+    /// Connections it was not allowed to open.
+    refusals: Refusals,
 }
 
 impl Keeper {
@@ -103,6 +106,7 @@ impl Keeper {
             sender: sender.clone(),
             waiting: VecDeque::new(),
             problem: None,
+            refusals: Refusals::default(),
         };
         let requested = sender.clone();
         std::thread::spawn(move || {
@@ -356,6 +360,14 @@ impl Work {
         if let Event::Note(text) = event {
             // The endpoint talks to strangers. Its words are not trusted.
             let line: String = printable(&text).replace('\n', " ");
+            // What others try with this Cube says nothing about it.
+            let own = line.strip_prefix("refused  ").is_some_and(|rest| {
+                let rest = rest.strip_prefix(self.post.service.as_str()).unwrap_or(rest);
+                rest.starts_with("a connection to ") || rest.starts_with(" -> ")
+            });
+            if own && matches!(self.post.kind, Kind::Cube(..)) {
+                self.refusals.count(&self.post.service, now());
+            }
             self.write(&line.chars().take(500).collect::<String>());
         }
     }

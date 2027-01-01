@@ -33,7 +33,7 @@ An account *holds* roles. Holding one changes nothing until it is activated, for
 | `forced-end` | End a Cube that does not stop in time, cut off connections for an update | yes |
 | `commands` | [Run commands](cubes.md#a-command-in-a-running-cube) in a running Cube, and so see and change everything in it | yes |
 | `incidents` | [Cut a Cube off](incidents.md) if something is wrong with it, and take that back | yes, for taking it back |
-| `image-trust` | Decide whose signatures count for images | yes, for a new key |
+| `image-trust` | Decide whose signatures count for images, accept and replace them, decide about the [care](care.md) for Cubes | yes, for a new key |
 | `connections` | Decide which Cubes may reach each other | yes, for a new permission |
 | `internet` | Decide what Cubes may reach on the internet, and what can be reached from there | yes, for anything new |
 | `keys` | Connect the server to a key management service | yes |

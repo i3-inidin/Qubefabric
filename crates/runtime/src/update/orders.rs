@@ -204,7 +204,14 @@ pub fn force(target: &Target, shown: &[u8]) -> Result<String, Failure> {
     };
     for cube in &cubes {
         let cut = Vec::new();
-        set_door(cube, &Door { opening, cut, ..Door::default() })?;
+        set_door(
+            cube,
+            &Door {
+                opening,
+                cut,
+                ..Door::default()
+            },
+        )?;
     }
     if !Seen::now(&job)?.is_part_of(&shown) {
         let text = "somebody else has connected since you looked. Nobody new is let in any more, \

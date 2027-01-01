@@ -147,6 +147,15 @@ pub enum Command {
         /// How many lines.
         last: u32,
     },
+    /// Shows weaknesses and newer versions of the image of a Cube, and what happens by
+    /// itself.
+    Care {
+        /// Name of the Cube.
+        cube: String,
+        /// All weaknesses as data.
+        #[serde(default)]
+        data: bool,
+    },
     /// Lists the keys whose images are accepted.
     TrustedKeys,
     /// Lists who may reach whom.

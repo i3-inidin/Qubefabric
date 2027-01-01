@@ -49,6 +49,23 @@ impl<'a> Registry<'a> {
         progress(self.folder, "asking the registry");
         fs::create_dir_all(self.folder.join("blobs/sha256"))
             .or_fail(ErrorCode::Unavailable, STORE)?;
+        let (found, data, document) = self.find()?;
+        self.parts(document.image()?, &document.layers)?;
+        let stored = fs::write(self.blob(&found), &data);
+        stored.or_fail(ErrorCode::Unavailable, STORE)?;
+        let usual = "application/vnd.oci.image.manifest.v1+json".to_owned();
+        let kind = document.media_type.unwrap_or(usual);
+        complete(self.folder, &found, data.len(), &kind)
+    }
+
+    /// Which image the registry has under this name now. Nothing else of it is
+    /// fetched.
+    pub fn newest(&self) -> Result<Digest, Failure> {
+        self.find().map(|(found, ..)| found)
+    }
+
+    /// Finds the document that describes the image for this computer.
+    fn find(&self) -> Result<(Digest, Vec<u8>, Document), Failure> {
         let wanted = self.reference.digest.as_ref();
         let name = wanted.map_or_else(|| self.reference.tag.clone(), Digest::to_string);
         let (mut found, mut data) = self.document(&name, wanted)?;
@@ -58,12 +75,7 @@ impl<'a> Registry<'a> {
             (found, data) = self.document(&wanted.to_string(), Some(&wanted))?;
             document = Document::read(&data)?;
         }
-        self.parts(document.image()?, &document.layers)?;
-        let stored = fs::write(self.blob(&found), &data);
-        stored.or_fail(ErrorCode::Unavailable, STORE)?;
-        let usual = "application/vnd.oci.image.manifest.v1+json".to_owned();
-        let kind = document.media_type.unwrap_or(usual);
-        complete(self.folder, &found, data.len(), &kind)
+        Ok((found, data, document))
     }
 
     /// Fetches the configuration and all layers.

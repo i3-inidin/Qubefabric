@@ -1,4 +1,5 @@
 // Images: fetching them, looking at what is in them, and accepting them.
+import { checks } from "./care.js";
 import { moment, short, size } from "./format.js";
 import { give } from "./orders.js";
 import { area, badge, button, element, extra, field, notice, section, table } from "./page.js";
@@ -74,6 +75,7 @@ export function imagesPage(overview, refresh) {
         ...(now ? [now] : []),
         fetching(overview, refresh),
         all(overview, refresh),
+        checks(overview, refresh),
         trusted(overview, refresh),
     ];
 }

@@ -31,6 +31,16 @@ Look, always possible:
   qf cube separate <name> <why>   no connections at all
   qf cube isolate <name> <why>    the same, and freeze its program
   qf cube release <name>          take that back
+  qf cube care <name>             weaknesses and newer versions of its image, and what
+                                  happens by itself. To change that, role image-trust:
+      --versions show|tell|install    newer versions of its image
+      --severity low|medium|high|critical    which weaknesses matter
+      --weakness off|tell|limit|separate|isolate    what happens then
+      --behavior off|tell|limit|separate|isolate    if it does something strange
+  qf cube newest <name>           install the newer version of its image
+  qf cube known <name>            no more alerts about what was found, role incidents
+  qf image check                  check the images of all Cubes now
+      --daily <time>|off          do that every day, role image-trust
   qf image list                   list the images this server has fetched, and how
                                   far it is with the next one
   qf image suggest <digest>       show a manifest made from what a fetched image says

@@ -1,7 +1,8 @@
 //! Commands about images and the keys that sign them.
 
-use qf_protocol::{Command, Order};
+use qf_protocol::{CareOrder, Command, Order};
 
+use crate::care::order;
 use crate::command::{Action, Draft, options, unknown};
 use crate::upkeep::plain;
 
@@ -29,6 +30,10 @@ pub fn image(words: &[&str]) -> Action {
             name: String::new(),
         }),
         ["fetch", name, rest @ ..] if !name.starts_with("--") => fetch(name, rest),
+        ["check"] => order(CareOrder::CheckImages {}),
+        ["check", "--daily", time] => order(CareOrder::SetCarePlan {
+            time: (*time).to_owned(),
+        }),
         ["cancel"] => plain(Order::CancelFetch),
         ["accept", image] => plain(Order::AcceptImage {
             image: (*image).to_owned(),

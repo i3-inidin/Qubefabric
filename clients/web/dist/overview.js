@@ -1,5 +1,6 @@
 // The first page: how the server and all Cubes are doing.
 import { duration, size } from "./format.js";
+import { findings } from "./care.js";
 import { course } from "./chart.js";
 import { egressState } from "./egress.js";
 import { badge, element, notice, section, table, tell } from "./page.js";
@@ -183,6 +184,7 @@ export function overviewPage(overview) {
     return [
         ...warnings(overview),
         ...hints(overview),
+        ...findings(overview),
         section("Cubes", element("a", { href: "#create", class: "button" }, "New Cube"), table(["Name", "State", "Processor", "Memory", ""], rows, "No Cube has been started here yet.")),
         platform(overview),
         host(overview),

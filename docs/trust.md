@@ -85,6 +85,8 @@ started with.
 
 **Not possible yet:** images whose parts are packed with zstd.
 
+Images in use are checked again every day, see [care](care.md).
+
 ## Identity of a run
 
 Every start creates a new key. The issuer of the server signs what the key belongs
@@ -118,5 +120,4 @@ in [connections](connections.md).
 | Missing | Planned with |
 |---|---|
 | Withdrawing a single identity while its Cube runs. Today the Cube is stopped or its connections are withdrawn | after the prototype |
-| Looking for new weaknesses of images in use | after the prototype |
 | Proof of origin by the maker of an image, more than one database for weaknesses | after the prototype |

@@ -81,6 +81,13 @@ pub(crate) fn freeze(instance: &str, frozen: bool) -> io::Result<()> {
     }
 }
 
+/// All processes of a run.
+pub(crate) fn processes(instance: &str) -> Vec<i32> {
+    let list = fs::read_to_string(path(instance).join("cgroup.procs"));
+    let list = list.unwrap_or_default();
+    list.lines().filter_map(|line| line.parse().ok()).collect()
+}
+
 /// Whether this process belongs to the run.
 pub(crate) fn contains(instance: &str, process: i32) -> bool {
     let groups = fs::read_to_string(format!("/proc/{process}/cgroup")).unwrap_or_default();

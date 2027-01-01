@@ -11,6 +11,7 @@ impl<'a> Checked<'a> {
     /// Reads the order of the account `me`.
     pub(crate) fn of_server(order: &'a Order, me: &'a str) -> Result<Self, Failure> {
         match order {
+            Order::Care(order) => Self::of_care(order),
             Order::RunCommand {
                 cube,
                 command,

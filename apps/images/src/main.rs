@@ -5,6 +5,7 @@
 //! it finds is checked again before anybody relies on it.
 
 mod documents;
+mod look;
 mod registry;
 
 use std::fs;
@@ -20,9 +21,10 @@ use rustix::process::{
 };
 use rustix::thread::set_no_new_privs;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
-/// Largest order.
-const INPUT_LIMIT: u64 = 256 * 1024;
+/// Largest order. It can name all packages of an image.
+const INPUT_LIMIT: u64 = 16 * 1024 * 1024;
 
 /// What to fetch. It comes from the helper with root rights.
 #[derive(Deserialize)]
@@ -38,7 +40,13 @@ struct Order {
 
 fn main() -> ExitCode {
     let folder = std::env::args_os().nth(1).unwrap_or_default();
-    match prepare().and_then(|order| work(&order, Path::new(&folder))) {
+    let folder = Path::new(&folder);
+    let result = match std::env::args().nth(2).as_deref() {
+        None => prepare().and_then(|order| work(&order, folder)),
+        Some("look") => prepare().and_then(|order| look::look(&order, folder)),
+        Some(_) => Err(Failure::new(ErrorCode::Invalid, "please use qf")),
+    };
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
             let _ = writeln!(stderr(), "{failure}");
@@ -48,7 +56,7 @@ fn main() -> ExitCode {
 }
 
 /// Gives up everything that could be misused and reads the order.
-fn prepare() -> Result<Order, Failure> {
+fn prepare<T: DeserializeOwned>() -> Result<T, Failure> {
     let what = "cannot prepare the work";
     if geteuid().is_root() {
         let text = "this program does not work with root rights";

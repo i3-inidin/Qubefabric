@@ -32,6 +32,9 @@ There is one receiver at a time. `qf alert off` ends it.
 | A Cube runs, but its [health check](cubes.md#health) fails | After a minute |
 | The latest run of a Cube with [times](cubes.md#times) has failed, and so have its repetitions | After a minute |
 | A Cube is [cut off](incidents.md) | After a minute |
+| A Cube does [something strange](care.md#strange-behavior) | After a minute, until somebody knows about it |
+| A [weakness](care.md#known-weaknesses) that matters has become known | After the daily check |
+| There is a newer version of an image, or it could not be installed | If that was [decided](care.md#newer-versions) for the Cube |
 | All Cubes were stopped because the logs cannot be written | After a minute |
 | A disk fills up | The one with the logs as soon as the server warns, that of the server from 90 % |
 | No backup could be made | As soon as the server warns, see [backups](backup.md) |

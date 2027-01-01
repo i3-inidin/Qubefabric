@@ -1,13 +1,20 @@
 // Reads Compose and Kubernetes files as the web interface does, without a browser.
 // Needs nothing but Node.js: node tests/web/files.mjs
 
-import { deepEqual, equal, match, throws } from "node:assert/strict";
+import { deepEqual, equal, match, ok, throws } from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 
 const dist = "../../clients/web/dist";
 // The scripts only need a page once they are used.
 const { documents } = await import(`${dist}/yaml.js`);
 const { fromCompose } = await import(`${dist}/compose.js`);
 const { cron, fromKubernetes } = await import(`${dist}/kubernetes.js`);
+
+// The web service only serves what it knows.
+const served = readFileSync(new URL("../../apps/web/src/files.rs", import.meta.url), "utf8");
+for (const name of readdirSync(new URL(dist, import.meta.url))) {
+  ok(served.includes(`"dist/${name}"`), `${name} is not in files.rs`);
+}
 
 const notes = (line) => line.notes.join("\n");
 

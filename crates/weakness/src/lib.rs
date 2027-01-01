@@ -4,6 +4,9 @@
 //! operator or the server. The connection is made by `curl`, a separate
 //! program, with the certificates of the system.
 
+mod detail;
+mod score;
+
 use std::collections::BTreeSet;
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -12,6 +15,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use qf_supply::{Contents, System, Weakness, Weaknesses};
 use qf_types::{ErrorCode, Failure, OrFail};
 use serde_json::{Value, json};
+
+pub use detail::{Detail, describe};
 
 const SERVICE: &str = "osv.dev";
 const ADDRESS: &str = "https://api.osv.dev/v1/querybatch";
@@ -61,8 +66,9 @@ fn look_up_with(
     })
 }
 
-/// Name of the collection for a distribution.
-fn collection(system: &System) -> Option<String> {
+/// Name of the collection in the database for a distribution, if it has one.
+#[must_use]
+pub fn collection(system: &System) -> Option<String> {
     let mut parts = system.version.split('.');
     match system.id.as_str() {
         "debian" => Some(format!(
@@ -138,12 +144,20 @@ fn misunderstood(why: &str) -> Failure {
 }
 
 fn ask(question: &Value) -> Result<Value, Failure> {
+    let header = ["--header", "Content-Type: application/json"];
+    let rest = ["--data-binary", "@-", ADDRESS];
+    let arguments = [header.as_slice(), &rest].concat();
+    let data = curl(&arguments, question.to_string().as_bytes())?;
+    serde_json::from_slice(&data).map_err(|_| misunderstood("it is no JSON"))
+}
+
+/// Runs curl, which reads the input, and returns the answer.
+fn curl(arguments: &[&str], input: &[u8]) -> Result<Vec<u8>, Failure> {
     let what = "cannot ask for known weaknesses";
     let mut child = Command::new("/usr/bin/curl")
         .args(["--proto", "=https", "--fail", "--silent", "--show-error"])
         .args(["--max-time", "60", "--retry", "2"])
-        .args(["--header", "Content-Type: application/json"])
-        .args(["--data-binary", "@-", ADDRESS])
+        .args(arguments)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -151,7 +165,7 @@ fn ask(question: &Value) -> Result<Value, Failure> {
         .or_fail(ErrorCode::Unavailable, what)?;
     if let Some(mut stdin) = child.stdin.take() {
         // If curl ends early, its exit code tells why.
-        let _ = stdin.write_all(question.to_string().as_bytes());
+        let _ = stdin.write_all(input);
     }
     let output = child
         .wait_with_output()
@@ -161,7 +175,7 @@ fn ask(question: &Value) -> Result<Value, Failure> {
         let text = format!("{what}: {}", reason.trim());
         return Err(Failure::new(ErrorCode::Unavailable, text));
     }
-    serde_json::from_slice(&output.stdout).map_err(|_| misunderstood("it is no JSON"))
+    Ok(output.stdout)
 }
 
 #[cfg(test)]

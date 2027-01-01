@@ -9,6 +9,7 @@ mod address;
 mod admission;
 mod alerts;
 mod backup;
+mod care;
 mod certificates;
 mod commands;
 mod connections;
@@ -108,6 +109,9 @@ fn base(words: &[&str]) -> Result<String, Failure> {
         ["command-run" | "command-cancel" | "cube-confine" | "cube-release", ..] => {
             commands::base(words)
         }
+        ["care-set" | "care-plan" | "care-now" | "care-install" | "care-known", ..] => {
+            care::base(words)
+        }
         ["kms-set"] => kms::revision(),
         ["storage-set", _] => root::revision(),
         ["log-move", _] => logs::revision(),
@@ -160,6 +164,9 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["image-remove", image] => library::preview_remove(image),
         ["command-run" | "command-cancel" | "cube-confine" | "cube-release", ..] => {
             commands::check(words)
+        }
+        ["care-set" | "care-plan" | "care-now" | "care-install" | "care-known", ..] => {
+            care::check(words)
         }
         ["kms-set"] => kms::preview(&kms::parse(&input()?)?),
         ["storage-set", to] => root::preview(to),
@@ -254,12 +261,19 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["attend", name, by, seconds] => {
             commands::attend(name, by, seconds).map(|()| ExitCode::SUCCESS)
         }
+        ["care-work", ..] => care::work(words).map(|()| ExitCode::SUCCESS),
+        [
+            "care" | "care-set" | "care-plan" | "care-now" | "care-install" | "care-known",
+            ..,
+        ] => say(&care::run(words)?),
         ["gateway"] => keep_gateway(admit_gateway).map(|()| ExitCode::SUCCESS),
         ["watch"] => {
             std::thread::spawn(usage::keep);
             std::thread::spawn(backup::keep);
             std::thread::spawn(certificates::keep);
             std::thread::spawn(alerts::keep);
+            std::thread::spawn(care::keep);
+            std::thread::spawn(care::watch_behavior);
             watch(Arc::new(logs::Disk)).map(|()| ExitCode::SUCCESS)
         }
         ["resume", name] => {
