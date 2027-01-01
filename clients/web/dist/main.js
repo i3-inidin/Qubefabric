@@ -20,7 +20,7 @@ import { rolesFrom } from "./orders.js";
 import { overviewPage } from "./overview.js";
 import { button, element, informWith, notice, tell } from "./page.js";
 import { settled } from "./pending.js";
-import { keepPictures, renew, substance } from "./renew.js";
+import { keepPictures, renew, substance, untouched } from "./renew.js";
 import { confirmWith, data, SignedOut, text } from "./server.js";
 import { screenPage } from "./screen.js";
 import { storagePage } from "./storage.js";
@@ -82,6 +82,7 @@ function frame(page, rest, overview, content, looking = false) {
     const sidebar = navigation(page, sub, overview, () => void show());
     const all = [above(page, rest), title, tabs, ...others];
     const inside = all.filter((one) => one instanceof Node);
+    untouched(inside);
     const now = overview ? substance(overview) : "";
     const same = looking && now === before;
     before = now;

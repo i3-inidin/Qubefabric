@@ -74,3 +74,16 @@ export function keepPictures(made) {
             one.replaceWith(before);
     }
 }
+/** What a new page has entered by itself does not count as entered by somebody. */
+export function untouched(parts) {
+    for (const part of parts) {
+        if (!(part instanceof Element) || part.isConnected)
+            continue;
+        for (const one of part.querySelectorAll("input:not([type=password]), textarea")) {
+            if (one.type === "checkbox")
+                one.defaultChecked = one.checked;
+            else if (one.value !== one.defaultValue)
+                one.defaultValue = one.value;
+        }
+    }
+}
