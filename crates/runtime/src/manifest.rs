@@ -182,7 +182,12 @@ impl Manifest {
         ] {
             within(name, limit.unwrap_or(1).into(), 1, 1_000_000)?;
         }
-        within("outputMib", document.output_mib.unwrap_or(2).into(), 2, 10_240)?;
+        within(
+            "outputMib",
+            document.output_mib.unwrap_or(2).into(),
+            2,
+            10_240,
+        )?;
         let restart = document.starts_again()?;
         document
             .check_additions(restart)

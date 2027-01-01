@@ -87,7 +87,14 @@ fn set(address: &str, rest: &[&str]) -> Action {
 fn rules(rest: &[&str]) -> Action {
     let mut values = ["90", "off", "off", "off", "1", "24"];
     for pair in rest.chunks(2) {
-        let options = ["--disk", "--memory", "--processor", "--cube-memory", "--after", "--again"];
+        let options = [
+            "--disk",
+            "--memory",
+            "--processor",
+            "--cube-memory",
+            "--after",
+            "--again",
+        ];
         let place = match pair {
             [option, _] => options.iter().position(|known| known == option),
             _ => None,
@@ -123,8 +130,14 @@ mod tests {
         else {
             panic!("not understood");
         };
-        assert_eq!((disk.as_str(), memory.as_str(), after.as_str()), ("90", "80", "1"));
+        assert_eq!(
+            (disk.as_str(), memory.as_str(), after.as_str()),
+            ("90", "80", "1")
+        );
         assert!(matches!(alert(&["rules", "--disk"]), Action::Refuse(_)));
-        assert!(matches!(alert(&["off", "--name", "team"]), Action::Change(_)));
+        assert!(matches!(
+            alert(&["off", "--name", "team"]),
+            Action::Change(_)
+        ));
     }
 }

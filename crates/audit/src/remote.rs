@@ -73,7 +73,9 @@ pub fn answer(audit: &Audit, caller: Service, question: Question) -> Result<Repl
         Question::Expire(before, up_to) if caller == Service::Host => {
             audit.expire(before, up_to).map(Reply::Expired)
         }
-        Question::Move(_) | Question::Expire(..) => Err(Failure::new(ErrorCode::Denied, "not for this service")),
+        Question::Move(_) | Question::Expire(..) => {
+            Err(Failure::new(ErrorCode::Denied, "not for this service"))
+        }
     }
 }
 

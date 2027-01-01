@@ -143,9 +143,10 @@ fn base(words: &[&str]) -> Result<String, Failure> {
         words if backup::knows(words) => backup::base(words),
         words if system::knows(words) => system::base(words),
         ["guard-set" | "guard-keep" | "guard-harden", ..] => guard::base(),
-        ["log-keep" | "log-forward" | "log-forward-off" | "log-forward-test", ..] => {
-            forward::base()
-        }
+        [
+            "log-keep" | "log-forward" | "log-forward-off" | "log-forward-test",
+            ..,
+        ] => forward::base(),
         words => updates::base(words),
     }
 }

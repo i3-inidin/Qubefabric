@@ -142,9 +142,12 @@ export class Page {
       const label = labels.find((one) => one.firstElementChild?.innerText.trim() === wanted);
       const input = label?.querySelector("input, select, textarea");
       if (!input) return false;
-      input.value = text;
+      // A choice can be named by its words.
+      const option = [...(input.options ?? [])].find((one) => one.innerText.trim() === text);
+      const value = option ? option.value : text;
+      input.value = value;
       input.dispatchEvent(new Event("change", { bubbles: true }));
-      return input.value === text;
+      return input.value === value;
     };
     return eventually(`a field "${name}"`, () => this.run(write, name, value));
   }

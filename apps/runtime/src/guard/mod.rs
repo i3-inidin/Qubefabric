@@ -118,15 +118,16 @@ pub fn check(words: &[&str]) -> Result<String, Failure> {
         ["guard-set", state, managers, more] => preview(&Guard::parse(state, managers, more)?),
         ["guard-keep"] => {
             expect_trial()?;
-            Ok("Keep      the firewall as it is now. It does not return to the one before".to_owned())
+            Ok(
+                "Keep      the firewall as it is now. It does not return to the one before"
+                    .to_owned(),
+            )
         }
         ["guard-harden", passwords, kernel] => {
             let (refused, strict) = choices(passwords, kernel)?;
             let words = match (harden::takes_passwords(), refused) {
                 (None, _) => "there is no SSH on this server",
-                (_, true) => {
-                    "only keys are accepted, no passwords. Who is signed in stays so"
-                }
+                (_, true) => "only keys are accepted, no passwords. Who is signed in stays so",
                 (_, false) => "decided by the other settings of this server, as before",
             };
             let kernel = if strict {

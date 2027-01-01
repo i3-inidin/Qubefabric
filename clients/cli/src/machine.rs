@@ -34,12 +34,10 @@ pub fn machine(words: &[&str]) -> Action {
                 more,
             }
         }
-        ["harden", "--ssh-passwords", passwords, "--kernel", kernel] => {
-            ServerOrder::HardenServer {
-                passwords: (*passwords).to_owned(),
-                kernel: (*kernel).to_owned(),
-            }
-        }
+        ["harden", "--ssh-passwords", passwords, "--kernel", kernel] => ServerOrder::HardenServer {
+            passwords: (*passwords).to_owned(),
+            kernel: (*kernel).to_owned(),
+        },
         ["daily", "--qubefabric", qubefabric, "--packages", packages] => {
             ServerOrder::SetSoftwarePlan {
                 qubefabric: (*qubefabric).to_owned(),

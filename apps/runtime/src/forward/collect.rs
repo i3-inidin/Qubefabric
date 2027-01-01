@@ -145,7 +145,10 @@ fn read(
         let text = part(file, start)?;
         // Half a line is sent once the rest of it is there. In a file that was
         // replaced, there will be no rest.
-        let whole = text.iter().rposition(|&byte| byte == b'\n').map(|at| at + 1);
+        let whole = text
+            .iter()
+            .rposition(|&byte| byte == b'\n')
+            .map(|at| at + 1);
         let whole = match whole {
             Some(whole) => whole,
             None if text.len() as u64 == PART || index < last => text.len(),
@@ -184,7 +187,11 @@ mod tests {
         let files = [folder.join("previous"), folder.join("present")];
         let add = |index: usize, text: &str| {
             let mut options = fs::OpenOptions::new();
-            let mut file = options.create(true).append(true).open(&files[index]).unwrap();
+            let mut file = options
+                .create(true)
+                .append(true)
+                .open(&files[index])
+                .unwrap();
             file.write_all(text.as_bytes()).unwrap();
         };
         let mut place = None;

@@ -69,8 +69,9 @@ qf cube start speaks --manifest "$work/box.json" --images "$images/box" >/dev/nu
 check "so is what a Cube writes" patiently told logs "spoken by a Cube"
 check "nothing is sent twice" test "$first" = 1
 touch "$inbox/refuse"
+# Something new has to be sent for that.
+qf cube stop speaks --force >/dev/null
 check "that it fails is shown" patiently sh -c "'$bin/qf-runtime' server | grep -q 'which fails'"
-qf cube stop speaks >/dev/null
 rm "$inbox/refuse"
 check "later it goes on" long told logs '"action":"stop-cube"'
 check "the audit has no gap there" sh -c "grep -o '\"number\":[0-9]*' '$inbox/logs' | cut -d: -f2 |

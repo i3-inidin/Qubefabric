@@ -120,7 +120,6 @@ fn end(confirmed: &[&str]) -> Result<(), Failure> {
 /// and would write to the data again.
 fn end_work() -> Result<(), Failure> {
     let what = "work of Qubefabric in the background is not over";
-    let worker = format!("{PROGRAMS}/qf-runtime");
     for _ in 0..100 {
         let mut left = false;
         for entry in fs::read_dir("/proc").or_fail(ErrorCode::UnknownOutcome, what)? {
@@ -128,10 +127,7 @@ fn end_work() -> Result<(), Failure> {
             let Some(number) = path.file_name().and_then(|name| name.to_str()) else {
                 continue;
             };
-            // A program that was exchanged meanwhile still begins like this.
-            let program = fs::read_link(path.join("exe")).unwrap_or_default();
-            let program = program.to_string_lossy();
-            if !program.starts_with(&worker) {
+            if !is_worker(&fs::read_link(path.join("exe")).unwrap_or_default()) {
                 continue;
             }
             let words = fs::read(path.join("cmdline")).unwrap_or_default();
@@ -152,6 +148,13 @@ fn end_work() -> Result<(), Failure> {
         sleep(Duration::from_millis(100));
     }
     Err(Failure::new(ErrorCode::UnknownOutcome, what))
+}
+
+/// Whether this is the program that does such work, of whatever version. If its file
+/// is gone, the kernel adds that to the name.
+fn is_worker(program: &Path) -> bool {
+    let name = program.file_name().and_then(|name| name.to_str());
+    program.starts_with(PROGRAMS) && name.is_some_and(|name| name.starts_with("qf-runtime"))
 }
 
 /// If the supervisor of a Cube disappears, the resource group of the run stays

@@ -43,7 +43,7 @@ pub(super) struct Target {
     pub(super) certificate: String,
     /// What it wants to know, with commas between. Empty for everything.
     #[serde(default)]
-    topics: String,
+    pub(super) topics: String,
 }
 
 impl Target {
