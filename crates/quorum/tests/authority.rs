@@ -69,9 +69,10 @@ fn start_over(name: &str) -> Change {
     let name = Id::parse(name).unwrap();
     Change::StartOver(record(Account {
         name,
-        key,
+        key: Some(key),
         roles: vec![ADMINISTERING.to_owned()],
         passkeys: Vec::new(),
+            external: None,
     }))
 }
 
@@ -93,9 +94,10 @@ fn somebody_can_always_decide_about_accounts() {
     let other = |roles: Vec<String>| {
         Change::AddAccount(record(Account {
             name: Id::parse("kim").unwrap(),
-            key: SigningKey::generate().unwrap().public().unwrap(),
+            key: SigningKey::generate().unwrap().public().ok(),
             roles,
             passkeys: Vec::new(),
+            external: None,
         }))
     };
     let remove = |name: &str| Change::RemoveAccount(name.to_owned());
@@ -120,8 +122,8 @@ fn somebody_can_always_decide_about_accounts() {
     let pem = String::from_utf8(key.to_pem().unwrap()).unwrap();
     let replace = || Change::ReplaceKey("kim".to_owned(), pem.clone());
     let state = authority.change(replace()).unwrap();
-    let kim = Account::from_record(&state.accounts[1]).unwrap();
-    assert_eq!(kim.key.fingerprint(), key.fingerprint());
+    let kim = Account::from_record(&state.accounts[1], None).unwrap();
+    assert_eq!(kim.key.unwrap().fingerprint(), key.fingerprint());
     assert!(authority.change(replace()).is_err());
     assert_eq!(authority.change(remove("admin")).unwrap().accounts.len(), 1);
 }

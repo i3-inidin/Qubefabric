@@ -19,6 +19,8 @@ pub enum Factor {
     Key(Fingerprint),
     /// The passkey of this name.
     Passkey(Vec<u8>),
+    /// What an identity service says. This is the name there.
+    External(String),
 }
 
 /// The key of a session.
@@ -77,6 +79,7 @@ impl Sessions {
         account: &Account,
         factor: Factor,
         key: SessionKey,
+        minutes: u64,
     ) -> Result<String, Failure> {
         let now = Instant::now();
         self.0.retain(|_, session| session.ends > now);
@@ -88,7 +91,7 @@ impl Sessions {
             account: account.name.clone(),
             factor,
             key,
-            ends: now + Duration::from_secs(LONGEST_MINUTES * 60),
+            ends: now + Duration::from_secs(minutes.min(LONGEST_MINUTES) * 60),
         };
         self.0.insert(name.clone(), session);
         Ok(name)

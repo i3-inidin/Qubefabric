@@ -15,6 +15,7 @@ impl<'a> Checked<'a> {
             Order::Copies(order) => Self::of_copies(order),
             Order::Server(order) => Ok(Self::of_software(order)),
             Order::Site(order) => Self::of_site(order),
+            Order::External(order) => Self::of_external(order),
             Order::RunCommand {
                 cube,
                 command,
@@ -202,7 +203,7 @@ impl<'a> Checked<'a> {
     }
 }
 
-fn known(roles: &[String]) -> Result<(), Failure> {
+pub(crate) fn known(roles: &[String]) -> Result<(), Failure> {
     let Some(role) = roles.iter().find(|role| Role::parse(role).is_none()) else {
         return Ok(());
     };

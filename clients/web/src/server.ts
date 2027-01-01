@@ -24,6 +24,14 @@ export interface Preview {
 /** An order or question. The fields must be in the order of the protocol. */
 export type Command = { ask: string; [field: string]: unknown };
 
+/** What a browser needs to send somebody to the identity service. */
+export interface IdentityService {
+  issuer: string;
+  authorize: string;
+  client: string;
+  scopes: string;
+}
+
 /** An open session. */
 export interface Session {
   name: string;
@@ -63,6 +71,18 @@ export async function send(
 }
 
 let current: Session | undefined;
+/** How this person can confirm something. */
+let means: { passkey: boolean; service: IdentityService | null } = { passkey: true, service: null };
+
+/** Remembers what the person has for confirming. */
+export function confirmWith({ me }: Overview): void {
+  means = { passkey: me.passkeys.length > 0 || !me.external, service: me.external };
+}
+
+/** How this person can confirm something. */
+export function waysToConfirm() {
+  return means;
+}
 
 /** Uses this session from now on. */
 export function use(session: Session | undefined): void {
@@ -113,6 +133,8 @@ export interface Overview {
     minutesLeft: number;
     roles: { name: string; minutesLeft: number | null }[];
     passkeys: { name: string; synced: boolean; inUse: boolean }[];
+    /** The service that vouches for this account, if one does. */
+    external: IdentityService | null;
   };
   server: {
     protected: boolean;
@@ -169,7 +191,32 @@ export interface Overview {
       trouble: string | null;
     } | null;
     keys: string[];
-    accounts: { name: string; roles: string[] }[];
+    accounts: {
+      name: string;
+      roles: string[];
+      /** Whether there is a personal key. */
+      key: boolean;
+      /** Name at the identity service, if that opens the account. */
+      external: string | null;
+      /** The groups through which this person got in, if it was not by themselves. */
+      groups: string[] | null;
+    }[];
+    external: {
+      service: {
+        issuer: string;
+        client: string;
+        scopes: string;
+        claim: string;
+        minutes: number;
+        dated: boolean;
+        authority: string;
+        groups: { name: string; roles: string[] }[];
+      } | null;
+      /** Where the service has to send people back to. */
+      places: string[];
+      /** People it knows, but this server does not. */
+      waiting: { subject: string; name: string; at: number }[];
+    };
     kms: {
       provider: string;
       title: string;

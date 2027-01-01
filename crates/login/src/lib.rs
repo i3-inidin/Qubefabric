@@ -7,12 +7,14 @@
 //! With it, they can add passkeys for the web interface, see [`Passkey`]. Hardware
 //! keys count as passkeys as well.
 //!
-//! **Not covered yet:** external identity services.
+//! An identity service elsewhere can vouch for further people, see [`Service`].
 
 mod accounts;
+mod external;
 mod passkey;
 mod sessions;
 
 pub use accounts::{ADMINISTERING, Account, AccountRecord, Accounts};
+pub use external::{External, Group, LOCAL_ROLES, Person, Service, USUAL_MINUTES, nonce};
 pub use passkey::Passkey;
 pub use sessions::{Factor, LONGEST_MINUTES, Session, SessionKey, Sessions};

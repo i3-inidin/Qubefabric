@@ -30,6 +30,16 @@ export async function send(message) {
     return (await post(`/api/send/${opened.channel}`, content));
 }
 let current;
+/** How this person can confirm something. */
+let means = { passkey: true, service: null };
+/** Remembers what the person has for confirming. */
+export function confirmWith({ me }) {
+    means = { passkey: me.passkeys.length > 0 || !me.external, service: me.external };
+}
+/** How this person can confirm something. */
+export function waysToConfirm() {
+    return means;
+}
 /** Uses this session from now on. */
 export function use(session) {
     current = session;

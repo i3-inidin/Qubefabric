@@ -17,6 +17,7 @@
 //! **Not covered yet:** several servers, which confirm each other's state.
 
 mod authority;
+mod people;
 mod remote;
 mod standing;
 mod state;

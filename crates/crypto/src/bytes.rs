@@ -14,6 +14,37 @@ pub fn web_text(bytes: &[u8]) -> String {
     text.trim_end_matches('=').to_owned()
 }
 
+/// The opposite of [`web_text`].
+#[must_use]
+pub fn read_web_text(text: &str) -> Option<Vec<u8>> {
+    let mut text = text
+        .trim_end_matches('=')
+        .replace('-', "+")
+        .replace('_', "/");
+    while !text.len().is_multiple_of(4) {
+        text.push('=');
+    }
+    read(&text)
+}
+
+/// Fields as a web form sends them.
+#[must_use]
+pub fn form(fields: &[(&str, &str)]) -> String {
+    let fields = fields.iter().map(|(name, value)| format!("{name}={}", form_text(value)));
+    fields.collect::<Vec<_>>().join("&")
+}
+
+/// One value of it.
+#[must_use]
+pub fn form_text(value: &str) -> String {
+    let parts = value.bytes().map(|byte| match byte {
+        b'-' | b'.' | b'_' | b'~' => char::from(byte).to_string(),
+        byte if byte.is_ascii_alphanumeric() => char::from(byte).to_string(),
+        byte => format!("%{byte:02X}"),
+    });
+    parts.collect()
+}
+
 /// What a web server stores of a password. It is a weak form, without any salt, but
 /// the only one that Envoy knows.
 #[must_use]

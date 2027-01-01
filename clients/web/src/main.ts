@@ -15,10 +15,11 @@ import { imagesPage } from "./images.js";
 import { ingressPage } from "./ingress.js";
 import { overviewPage } from "./overview.js";
 import { button, element, informWith, notice, tell } from "./page.js";
-import { data, type Overview, SignedOut, text } from "./server.js";
+import { confirmWith, data, type Overview, SignedOut, text } from "./server.js";
 import { storagePage } from "./storage.js";
 import { template, templatesPage } from "./templates.js";
 import { updatesPage } from "./updates.js";
+import { BACK, handBack } from "./voucher.js";
 
 const PAGES: [string, string][] = [
   ["", "Cubes"],
@@ -159,6 +160,7 @@ async function show(asked = true): Promise<void> {
   const detail = rest.join("/");
   try {
     const overview = await data<Overview>({ ask: "overview" });
+    confirmWith(overview);
     // Somebody may have gone on to another page in the meantime.
     if (mine !== shown) return;
     const parts = await content(page, detail, overview);
@@ -227,6 +229,10 @@ document.addEventListener("change", () => {
 });
 
 async function start(): Promise<void> {
+  if (location.pathname === BACK) {
+    document.body.replaceChildren(handBack());
+    return;
+  }
   const code = location.hash.match(/^#invite=([0-9a-z]+)$/i)?.[1];
   if (code) {
     // The code does not stay in the address or in the history.

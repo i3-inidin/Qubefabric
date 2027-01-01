@@ -57,3 +57,22 @@ export function portField(label: string) {
   );
   return { port: port.whole, kind: kind.whole, value: () => port.input.value + kind.input.value };
 }
+
+/** Boxes for all roles, with what each of them allows. */
+export function boxes(meanings: Record<string, string>, held: string[]) {
+  const all = Object.keys(meanings).map((role) =>
+    element("input", { type: "checkbox", value: role, checked: held.includes(role) }),
+  );
+  const labels = all.map((box) =>
+    element(
+      "label",
+      { class: "check" },
+      box,
+      element("span", {}, box.value, element("span", { class: "hint" }, meanings[box.value] ?? "")),
+    ),
+  );
+  return {
+    whole: element("div", { class: "all" }, ...labels),
+    chosen: () => all.filter((box) => box.checked).map((box) => box.value),
+  };
+}

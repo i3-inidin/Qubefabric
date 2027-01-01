@@ -7,6 +7,7 @@
 
 mod care;
 mod copies;
+mod external;
 mod message;
 mod order;
 mod proof;
@@ -16,11 +17,14 @@ mod transport;
 
 pub use care::CareOrder;
 pub use copies::CopyOrder;
+pub use external::ExternalOrder;
 pub use message::{
     Command, Greeting, Message, Reply, exit, passkey_content, request_content, sign_in_content,
 };
 pub use order::{Order, Preview};
-pub use proof::{Assertion, OPEN_PORT, ORIGIN, Proof, Registration, WEB_PORT, open_origin};
+pub use proof::{
+    Assertion, OPEN_PORT, ORIGIN, Proof, Registration, Voucher, WEB_PORT, open_origin,
+};
 pub use server::ServerOrder;
 pub use site::SiteOrder;
 pub use transport::{receive, send};

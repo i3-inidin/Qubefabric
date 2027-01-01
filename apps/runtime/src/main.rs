@@ -15,6 +15,7 @@ mod commands;
 mod connections;
 mod egress;
 mod envoy;
+mod external;
 mod fetch;
 mod forward;
 mod guard;
@@ -144,6 +145,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
             ..,
         ] => server(),
         words if backup::knows(words) => backup::base(words),
+        words if external::knows(words) => external::base(),
         words if system::knows(words) => system::base(words),
         ["guard-set" | "guard-keep" | "guard-harden", ..] => guard::base(),
         [
@@ -230,6 +232,7 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["passkey-invite", account, name] => accounts::preview_invite(account, name),
         ["passkey-remove", account, name] => accounts::preview_remove_passkey(account, name),
         words if backup::knows(words) => backup::check(words),
+        words if external::knows(words) => external::check(words),
         words if system::knows(words) => system::check(words),
         ["guard-set" | "guard-keep" | "guard-harden", ..] => guard::check(words),
         ["log-forward"] => forward::check(words, &input()?),
@@ -392,6 +395,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
             backup::work(words).map(|()| ExitCode::SUCCESS)
         }
         words if backup::knows(words) => say(&backup::run(words)?),
+        words if external::knows(words) => say(&external::run(words)?),
         ["system-work", ..] => system::work(words).map(|()| ExitCode::SUCCESS),
         words if system::knows(words) => say(&system::run(words)?),
         ["guard-set" | "guard-keep" | "guard-harden", ..] => say(&guard::run(words)?),

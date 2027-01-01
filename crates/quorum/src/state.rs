@@ -2,7 +2,7 @@
 
 use qf_capability::{Connection, Entry, Exit, Port, Site};
 use qf_crypto::{Fingerprint, PublicKey};
-use qf_login::{ADMINISTERING, AccountRecord, Passkey};
+use qf_login::{ADMINISTERING, AccountRecord, Group, Passkey, Service};
 use qf_types::{ErrorCode, Failure};
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +38,9 @@ pub struct State {
     /// The name under which the web interface is reached from the internet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub address: Option<String>,
+    /// The identity service that may vouch for people.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service: Option<Service>,
 }
 
 /// A change of the state. Nothing else can be changed.
@@ -83,6 +86,19 @@ pub enum Change {
     AddPasskey(String, Passkey),
     /// Removes the passkey of the second name from the account of the first.
     RemovePasskey(String, String),
+    /// Decides which identity service may vouch for people, if any.
+    SetService(Option<Box<Service>>),
+    /// Lets the members of this group in.
+    SetGroup(Group),
+    /// No longer lets them in.
+    RemoveGroup(String),
+    /// Lets somebody in for whom the service vouches, into a new account or the one of
+    /// this name.
+    LetIn(AccountRecord),
+    /// Lets in whoever belongs to these groups, or no longer, if there are none.
+    SeeMember(AccountRecord),
+    /// The service no longer vouches for this account.
+    Unlink(String),
 }
 
 impl State {
@@ -109,6 +125,7 @@ impl State {
                 next.entries.clear();
                 next.sites.clear();
                 next.address = None;
+                next.service = None;
                 next.epoch += 1;
             }
             Change::TrustKey(pem) => {
@@ -161,19 +178,25 @@ impl State {
                 next.expect_administrator()?;
             }
             Change::SetRoles(name, roles) => {
-                next.account(&name)?.roles = roles;
+                next.own_account(&name)?.roles = roles;
                 next.expect_administrator()?;
             }
             Change::ReplaceKey(name, key) => {
-                next.account(&name)?.replace_key(key)?;
+                next.own_account(&name)?.replace_key(key)?;
             }
+            change @ (Change::SetService(_)
+            | Change::SetGroup(_)
+            | Change::RemoveGroup(_)
+            | Change::LetIn(_)
+            | Change::SeeMember(_)
+            | Change::Unlink(_)) => next.change_people(change)?,
             Change::AddPasskey(name, passkey) => {
                 let known = |one: &AccountRecord| one.passkeys.iter().any(|p| p.id == passkey.id);
                 if self.accounts.iter().any(known) {
                     let text = "this passkey belongs to an account already";
                     return Err(Failure::new(ErrorCode::Conflict, text));
                 }
-                let account = next.account(&name)?;
+                let account = next.own_account(&name)?;
                 if account.passkeys.iter().any(|one| one.name == passkey.name) {
                     let text = format!("there is a passkey {} already", passkey.name);
                     return Err(Failure::new(ErrorCode::Conflict, text));
@@ -202,16 +225,15 @@ impl State {
         Ok(next)
     }
 
-    fn expect_administrator(&self) -> Result<(), Failure> {
-        let administers = |one: &AccountRecord| one.roles.iter().any(|r| r == ADMINISTERING);
-        if self.accounts.iter().any(administers) {
+    pub(crate) fn expect_administrator(&self) -> Result<(), Failure> {
+        if self.accounts.iter().any(AccountRecord::administers) {
             return Ok(());
         }
-        let text = format!("nobody else holds the role {ADMINISTERING}");
+        let text = format!("nobody else with a personal key holds the role {ADMINISTERING}");
         Err(Failure::new(ErrorCode::Conflict, text))
     }
 
-    fn account(&mut self, name: &str) -> Result<&mut AccountRecord, Failure> {
+    pub(crate) fn account(&mut self, name: &str) -> Result<&mut AccountRecord, Failure> {
         let mut accounts = self.accounts.iter_mut();
         accounts.find(|one| one.name() == name).ok_or_else(|| {
             let text = format!("there is no account {name}");

@@ -7,6 +7,7 @@ use crate::backup::backup;
 use crate::cube::cube;
 use crate::help::HELP;
 use crate::image::image;
+use crate::external::{self, external};
 use crate::kms::{Connect, kms};
 use crate::log::{Forwarding, log};
 use crate::machine::machine;
@@ -133,6 +134,8 @@ pub enum Draft {
     ForwardLogs(Forwarding),
     /// Connect the server to a KMS. Files and the secret are missing.
     SetKms(Box<Connect>),
+    /// Connect it to an identity service. The same is missing.
+    SetExternal(Box<external::Connect>),
     /// Delete a volume.
     DeleteVolume {
         /// The Cube it belongs to.
@@ -209,6 +212,7 @@ pub fn decide(arguments: &[String]) -> Action {
         ["site", rest @ ..] => site(rest),
         ["address", rest @ ..] => address(rest),
         ["kms", rest @ ..] => kms(rest),
+        ["external", rest @ ..] => external(rest),
         ["log", rest @ ..] => log(rest),
         ["storage", "set", folder] => plain(Order::SetStorage {
             folder: (*folder).to_owned(),

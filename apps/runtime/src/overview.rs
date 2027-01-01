@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 
 use crate::care;
 use crate::{
-    address, alerts, backup, certificates, egress, fetch, forward, guard, kms, library, logs,
-    manner, proof, root, secrets, signer, sites, system, updates, usage,
+    address, alerts, backup, certificates, egress, external, fetch, forward, guard, kms, library,
+    logs, manner, proof, root, secrets, signer, sites, system, updates, usage,
 };
 
 /// Describes everything.
@@ -88,6 +88,7 @@ pub fn describe() -> Result<String, Failure> {
         "address": address::data(&confirmed),
         "keys": keys(&confirmed)?,
         "accounts": accounts(&confirmed),
+        "external": external::data(&confirmed)?,
         "kms": kms::connection()?,
         "logs": room(),
         "forwarding": forward::data()?,
@@ -187,7 +188,20 @@ fn keys(confirmed: &Confirmed) -> Result<Vec<String>, Failure> {
 fn accounts(confirmed: &Confirmed) -> Vec<Value> {
     let accounts = confirmed.accounts.iter();
     accounts
-        .map(|account| json!({ "name": account.name(), "roles": account.roles }))
+        .map(|account| {
+            let service = confirmed.service.as_ref();
+            let roles = match (account.groups(), service) {
+                (Some(groups), Some(service)) => service.roles(groups),
+                _ => account.roles.clone(),
+            };
+            json!({
+                "name": account.name(),
+                "roles": roles,
+                "key": account.has_key(),
+                "external": account.external.as_ref().map(|one| &one.subject),
+                "groups": account.groups(),
+            })
+        })
         .collect()
 }
 

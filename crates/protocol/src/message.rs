@@ -5,7 +5,7 @@ use qf_types::Failure;
 use serde::{Deserialize, Serialize};
 
 use crate::order::{Order, Preview};
-use crate::proof::{Assertion, Proof, Registration};
+use crate::proof::{Assertion, Proof, Registration, Voucher};
 
 /// Exit codes shared by all programs.
 pub mod exit {
@@ -45,6 +45,17 @@ pub enum Message {
         session_key: Vec<u8>,
         /// Made over [`passkey_content`].
         proof: Assertion,
+    },
+    /// Asks which identity service people can use for signing in.
+    External,
+    /// Opens a session with its answer.
+    SignInExternal {
+        /// The random number.
+        challenge: String,
+        /// Public key of the new session, as browsers export it.
+        session_key: Vec<u8>,
+        /// Obtained for [`passkey_content`].
+        voucher: Voucher,
     },
     /// Asks what an invitation is for.
     Invitation {
@@ -169,6 +180,8 @@ pub enum Command {
         /// Name of the Cube.
         cube: String,
     },
+    /// Shows the identity service and whom it lets in.
+    External,
     /// Shows how the connection to the KMS is doing.
     Kms,
     /// Shows the certificate of this server for the KMS.

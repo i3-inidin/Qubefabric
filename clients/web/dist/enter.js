@@ -1,8 +1,9 @@
 // Getting in: signing in with a passkey, and adding one with an invitation.
 import { bytes, join, list } from "./format.js";
-import { button, element, notice } from "./page.js";
+import { button, element, notice, tell } from "./page.js";
 import { create, prove } from "./passkey.js";
 import { Refused, send, use } from "./server.js";
+import { offered, openWindow, title, vouch } from "./voucher.js";
 /** The session outlives a reload of the page. Its key cannot be read. */
 const STORE = "session";
 function store(mode, work) {
@@ -35,31 +36,48 @@ function expect(reply, kind) {
         return reply;
     throw new Refused(reply.kind === "result" ? reply.text : "The server gave an unexpected answer.");
 }
-async function signIn() {
-    const begun = expect(await send(() => ({ kind: "begin" })), "challenge");
+/** Opens a session with whatever `message` makes of the random number and the key. */
+async function open(message) {
+    const { challenge } = expect(await send(() => ({ kind: "begin" })), "challenge");
     const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, [
         "sign",
         "verify",
     ]);
     const key = new Uint8Array(await crypto.subtle.exportKey("spki", pair.publicKey));
-    const proof = await prove("sign-in", join(bytes(begun.challenge), key));
-    const reply = await send(() => ({
-        kind: "signInWithPasskey",
-        challenge: begun.challenge,
-        sessionKey: list(key),
-        proof,
-    }));
+    const made = await message(challenge, list(key), join(bytes(challenge), key));
+    const reply = await send(() => made);
     const session = { name: expect(reply, "signedIn").session, key: pair.privateKey };
     await store("readwrite", (all) => all.put(session, STORE));
     use(session);
 }
+const withPasskey = () => open(async (challenge, sessionKey, content) => {
+    const proof = await prove("sign-in", content);
+    return { kind: "signInWithPasskey", challenge, sessionKey, proof };
+});
+const withService = (service) => {
+    const place = openWindow();
+    return open(async (challenge, sessionKey, content) => {
+        const voucher = await vouch(service, place, "sign-in", content);
+        return { kind: "signInExternal", challenge, sessionKey, voucher };
+    }).catch((error) => {
+        place.close();
+        throw error;
+    });
+};
 function frame(...children) {
     const logo = element("img", { src: "/icon.svg", alt: "", width: 56, height: 56 });
     return element("main", { class: "enter" }, logo, element("h1", {}, "Qubefabric"), ...children);
 }
 /** The page for signing in. */
 export function signInPage(entered, reason = "") {
-    return frame(reason ? notice("warn", reason) : "", element("p", {}, "Sign in with the passkey of this device."), button("Sign in", () => signIn().then(entered), "large"), element("details", {}, element("summary", {}, "No passkey yet?"), element("p", {}, "Sign in on the command line and create an invitation there:"), element("pre", {}, "qf role activate accounts\nqf passkey add <name of this device>")));
+    const other = element("div", {});
+    offered().then((service) => {
+        if (!service)
+            return;
+        const label = `Sign in with ${title(service)}`;
+        other.append(button(label, () => withService(service).then(entered), "large plain"));
+    }, tell);
+    return frame(reason ? notice("warn", reason) : "", element("p", {}, "Sign in with the passkey of this device."), button("Sign in", () => withPasskey().then(entered), "large"), other, element("details", {}, element("summary", {}, "No passkey yet?"), element("p", {}, "Sign in on the command line and create an invitation there:"), element("pre", {}, "qf role activate accounts\nqf passkey add <name of this device>")));
 }
 /** The page behind an invitation. */
 export async function invitationPage(code, done) {

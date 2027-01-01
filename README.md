@@ -162,6 +162,7 @@ This is the complete picture. The right column shows when a function arrives.
 | Audit | Records who did what. A server that cannot write it stops all Cubes, and warns long before that | 🟡 Area 3 |
 | Web interface | The same functions and the same rules as the command line | 🟡 Area 4 |
 | Accounts and roles | Several people with the rights they need | 🟡 Area 7 |
+| Sign in with an account from elsewhere | Connect Microsoft Entra ID, Keycloak or another service with OpenID Connect. Let single people in, or groups with roles | 🟡 Area 7 |
 | Alerts | A mail or a message when something is wrong, and when that is over | 🟡 Area 7 |
 | Passkeys and hardware keys | Signing in without a password | 🟡 Area 4 |
 | Updates without cut connections | Waits until a Cube is idle. An administrator can still decide to go ahead | 🟡 Area 6 |

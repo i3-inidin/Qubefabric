@@ -54,12 +54,15 @@ impl<E: Executor, J: Journal> Control<E, J> {
         };
 
         let expected = shown.digest(order);
-        let proven = proof.is_some_and(|proof| {
-            let (account, purpose) = (&caller.account, Purpose::Confirmation);
-            account
-                .verify(purpose, expected.as_bytes(), proof)
-                .is_some()
-        });
+        let content = expected.as_bytes();
+        let proven = match proof {
+            None => false,
+            Some(Proof::External(voucher)) => self.is_vouched(caller, content, voucher)?,
+            Some(proof) => {
+                let purpose = Purpose::Confirmation;
+                caller.account.verify(purpose, content, proof).is_some()
+            }
+        };
         let permitted = if expected.to_string() == digest {
             authorize(action, &self.active(caller), proven)
         } else {

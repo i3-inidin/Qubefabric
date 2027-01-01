@@ -31,6 +31,6 @@ This is not a release. Use it on machines without real data only.
 
 ## Known limits
 
-- An external identity service cannot be connected yet.
+- An external [identity service](external.md) can only be connected since area 7.
 - The page does not know an image that was not signed yet. Signing stays on the command
   line, because its key does not belong on the server.

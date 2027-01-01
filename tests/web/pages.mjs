@@ -1,13 +1,15 @@
 // A person uses the web interface. Called by tests/cube/web.sh with the address
 // of an invitation, the folder of an image, a folder for pictures, a certificate
-// with its key, without the end of their names, and a folder that does not exist yet.
+// with its key, without the end of their names, a folder that does not exist yet, and
+// the folder of an identity service.
 import { request } from "node:https";
 import { join } from "node:path";
 import { Page, eventually } from "./browser.mjs";
 import { create } from "./create.mjs";
 import { network } from "./network.mjs";
+import { outside } from "./outside.mjs";
 
-const [invitation, images, pictures, proof, storage] = process.argv.slice(2);
+const [invitation, images, pictures, proof, storage, service] = process.argv.slice(2);
 const BUSYBOX =
   "mirror.gcr.io/library/busybox@sha256:3c6ae8008e2c2eedd141725c30b20d9c36b026eb796688f88205845ef17aa213";
 const page = await Page.start();
@@ -419,6 +421,7 @@ await step("roles are decided anew, and one ends early", async () => {
   await page.sees("Minutes");
   await page.picture(join(pictures, "account.png"));
 });
+await outside({ page, step, visit, confirm, pictures, service });
 await step("signing out ends the session", async () => {
   await page.press("Sign out");
   await page.sees("Sign in with the passkey of this device.");

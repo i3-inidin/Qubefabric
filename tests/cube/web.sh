@@ -30,7 +30,15 @@ check "its code is not in the audit" sh -c "! grep -rq '${invitation##*=}' '$aud
 pictures=${PICTURES:-$work}
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=www.example.org" \
     -addext "subjectAltName=DNS:www.example.org" -days 30 -keyout "$work/site.key" -out "$work/site.pem" 2>/dev/null
-node "$here/../web/pages.mjs" "$invitation" "$images/box" "$pictures" "$work/site" "$work/storage" >"$work/pages" 2>&1 &
+mkdir "$work/service"
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=localhost" \
+    -addext "subjectAltName=DNS:localhost" -days 2 -keyout "$work/service.key" -out "$work/service/service.pem" 2>/dev/null
+python3 "$here/../web/provider.py" "$work/service/service.pem" "$work/service.key" "$work/service" &
+provider=$!
+BROWSER_TRUSTS=$(openssl x509 -in "$work/service/service.pem" -noout -pubkey |
+    openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64)
+export BROWSER_TRUSTS
+node "$here/../web/pages.mjs" "$invitation" "$images/box" "$pictures" "$work/site" "$work/storage" "$work/service" >"$work/pages" 2>&1 &
 person=$!
 for _ in $(seq 840); do
     grep -q "signed in again" "$work/pages" && break
@@ -41,7 +49,11 @@ qf whoami >"$work/seen" 2>&1
 check "the command line lists the passkey" grep -q "^Passkey   laptop" "$work/seen"
 check "it removes it" qf passkey remove laptop
 wait "$person" || failed=1
+kill "$provider"
 cat "$work/pages"
+qf audit --last 300 >"$work/seen" 2>&1
+check "the audit names who signed in through the service" grep -q "mia  sign-in .*https://localhost:9444" "$work/seen"
+check "and who came through a group" grep -q "server  see-groups  account ole  done" "$work/seen"
 check "the folder for backups was created" test -d "$work/storage/daily/qubefabric"
 qf role activate operation >/dev/null
 for name in ingress web db tool greeter cache postgres; do

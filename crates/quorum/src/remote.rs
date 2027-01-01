@@ -109,7 +109,7 @@ impl Accounts for Registry {
         accounts
             .find(|account| account.name() == name.as_str())
             .ok_or_else(|| Failure::new(ErrorCode::Denied, "there is no such account"))
-            .and_then(Account::from_record)
+            .and_then(|account| Account::from_record(account, state.service.as_ref()))
     }
 
     fn owner(&self, passkey: &[u8]) -> Result<Account, Failure> {
@@ -118,10 +118,14 @@ impl Accounts for Registry {
         accounts
             .find(|account| account.passkeys.iter().any(|one| one.id == passkey))
             .ok_or_else(|| Failure::new(ErrorCode::Denied, "there is no such passkey"))
-            .and_then(Account::from_record)
+            .and_then(|account| Account::from_record(account, state.service.as_ref()))
     }
 
     fn address(&self) -> Result<Option<String>, Failure> {
         Ok(read()?.address)
+    }
+
+    fn service(&self) -> Result<Option<qf_login::Service>, Failure> {
+        Ok(read()?.service)
     }
 }

@@ -24,6 +24,20 @@ pub enum Proof {
     Key(Vec<u8>),
     /// The answer of a passkey. It does not yet.
     Passkey(Assertion),
+    /// The answer of an identity service.
+    External(Voucher),
+}
+
+/// What an identity service gives the browser. Only this server can exchange it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Voucher {
+    /// Valid once.
+    pub code: String,
+    /// Proves that it belongs to the browser that has asked.
+    pub verifier: String,
+    /// Address of the page that has asked.
+    pub origin: String,
 }
 
 /// What a passkey answers.

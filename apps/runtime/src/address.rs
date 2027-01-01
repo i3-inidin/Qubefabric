@@ -80,7 +80,7 @@ pub fn preview_clear() -> Result<String, Failure> {
 fn lost(state: &State, address: Option<&str>) -> Result<String, Failure> {
     let mut lost = Vec::new();
     for record in &state.accounts {
-        let account = Account::from_record(record)?;
+        let account = Account::from_record(record, None)?;
         let ending = account.passkeys.iter().filter(|one| !one.fits(address));
         lost.extend(ending.map(|one| format!("{} of {}", one.name, account.name)));
     }

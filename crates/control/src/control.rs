@@ -81,6 +81,12 @@ impl<E: Executor, J: Journal> Control<E, J> {
                 session_key,
                 proof,
             } => self.sign_in_with_passkey(challenge, session_key, proof),
+            Message::External => self.external(),
+            Message::SignInExternal {
+                challenge,
+                session_key,
+                voucher,
+            } => self.sign_in_external(challenge, session_key, voucher),
             Message::Invitation { code } => self.invited(code),
             Message::Enroll { code, made } => self.enroll(code, made),
             Message::SignIn {
@@ -171,6 +177,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
             Command::Sites => self.look(&["sites"]),
             Command::Internet => self.look(&["internet"]),
             Command::ConnectionLog { cube } => self.look(&["connection-log", name(&cube)?]),
+            Command::External => self.look(&["external"]),
             Command::Kms => self.look(&["kms"]),
             Command::KmsCertificate => self.look(&["kms-certificate"]),
             Command::Volumes => self.look(&["volumes"]),

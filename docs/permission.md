@@ -17,7 +17,8 @@ personal key in a file, protected by a passphrase. The server only knows the
 public part and never sees the passphrase.
 
 With it, they can add passkeys for the [web interface](web.md) and let further people
-in. Both are optional.
+in. They can also connect an [identity service](external.md), so people sign in with an
+account they have elsewhere. All of this is optional.
 
 A session lasts eight hours at most. It has a key of its own that stays on the
 computer where the person signed in. Every request is signed with it.
@@ -39,10 +40,10 @@ An account *holds* roles. Holding one changes nothing until it is activated, for
 | `keys` | Connect the server to a key management service, and export Cubes with their keys | yes |
 | `data-deletion` | Delete Cubes, volumes, secrets and exports for good, and replace data from a backup | yes |
 | `logs` | Move the [logs](logs.md), decide how long they are kept, send them to another server | yes |
-| `accounts` | Decide who may sign in, and with which passkeys | yes, for letting somebody in |
+| `accounts` | Decide who may sign in, with which passkeys, and which [identity service](external.md) vouches for people | yes, for letting somebody in |
 
-*Fresh proof* means that the passphrase or the passkey is asked for again, for this
-very order.
+*Fresh proof* means that the passphrase or the passkey is asked for again, or the identity
+service, for this very order.
 
 With a new version, a role can be added that nobody holds yet. Whoever holds `accounts` gives
 it, in the browser on the page of the account, under **Change roles**.
@@ -102,5 +103,4 @@ Old sessions of a replaced key end at once.
 
 | Missing | Planned with |
 |---|---|
-| External identity services | not assigned to an area yet |
 | A separate log server | several servers |

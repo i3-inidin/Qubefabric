@@ -258,6 +258,18 @@ Change, after a preview and your confirmation:
                                   use another personal key for your own account,
                                   role accounts
   qf account remove <name>        no longer let them, role accounts
+  qf external status              show the identity service and whom it lets in
+  qf external set --issuer <https://...> --client <name there> [--minutes <n>]
+                  [--scopes <scope,scope>] [--groups <field>] [--certificate <file>]
+                  [--dated off]   let a service elsewhere vouch for people in the web
+                                  interface, role accounts
+  qf external group <group> --roles <role,role>
+                                  let the members of a group in, role accounts
+  qf external group <group> off   no longer let them in, role accounts
+  qf external let-in <name there> --as <account> [--roles <role,role>]
+                                  let one person in, role accounts
+  qf external unlink <account>    no longer let the service open it, role accounts
+  qf external off                 end all of it, role accounts
 
 Without a server:
   qf image key <file>             create a key for signing images

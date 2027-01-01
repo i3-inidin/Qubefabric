@@ -14,6 +14,7 @@ macro_rules! files {
 /// Address, kind and content.
 const FILES: &[(&str, &str, &[u8])] = files! {
     "/", "text/html; charset=utf-8", "public/index.html";
+    "/external", "text/html; charset=utf-8", "public/index.html";
     "/style.css", "text/css; charset=utf-8", "public/style.css";
     "/icon.svg", "image/svg+xml", "public/icon.svg";
     "/account.js", SCRIPT, "dist/account.js";
@@ -32,6 +33,8 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/docker.js", SCRIPT, "dist/docker.js";
     "/egress.js", SCRIPT, "dist/egress.js";
     "/enter.js", SCRIPT, "dist/enter.js";
+    "/external.js", SCRIPT, "dist/external.js";
+    "/voucher.js", SCRIPT, "dist/voucher.js";
     "/format.js", SCRIPT, "dist/format.js";
     "/care.js", SCRIPT, "dist/care.js";
     "/yaml.js", SCRIPT, "dist/yaml.js";

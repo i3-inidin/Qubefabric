@@ -159,6 +159,12 @@ pub enum Action {
     ReplaceKey,
     /// No longer let them.
     RemoveAccount,
+    /// Decide which identity service vouches for people, and for whom.
+    SetExternal,
+    /// Let somebody in for whom it vouches.
+    LetIn,
+    /// No longer let them in this way.
+    EndExternal,
 }
 
 /// What an action needs.
@@ -254,10 +260,15 @@ impl Action {
             Self::MoveLogs => (Role::Logs, true, true),
             Self::KeepLogs | Self::ForwardLogs => (Role::Logs, true, false),
             Self::TestForwarding => (Role::Logs, false, false),
-            Self::InvitePasskey | Self::AddAccount | Self::SetRoles | Self::ReplaceKey => {
-                (Role::Accounts, true, false)
+            Self::InvitePasskey
+            | Self::AddAccount
+            | Self::SetRoles
+            | Self::ReplaceKey
+            | Self::SetExternal
+            | Self::LetIn => (Role::Accounts, true, false),
+            Self::RemovePasskey | Self::RemoveAccount | Self::EndExternal => {
+                (Role::Accounts, false, true)
             }
-            Self::RemovePasskey | Self::RemoveAccount => (Role::Accounts, false, true),
         };
         Rule {
             role,
@@ -347,6 +358,9 @@ impl Action {
             Self::SetRoles => "set-roles",
             Self::ReplaceKey => "replace-key",
             Self::RemoveAccount => "remove-account",
+            Self::SetExternal => "set-external",
+            Self::LetIn => "let-in",
+            Self::EndExternal => "end-external",
         }
     }
 }

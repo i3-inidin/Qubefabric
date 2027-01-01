@@ -79,6 +79,17 @@ impl<E: Executor, J: Journal> Control<E, J> {
         Ok(Reply::Challenge { challenge })
     }
 
+    /// Whether this random number was handed out for an attempt. It is used up then.
+    pub(crate) fn takes(&self, challenge: &str) -> bool {
+        let mut state = self.state();
+        let open = &mut state.entrance.challenges;
+        let now = Instant::now();
+        let place = open
+            .iter()
+            .position(|(other, until)| other == challenge && *until > now);
+        place.map(|place| open.remove(place)).is_some()
+    }
+
     /// Signs in with a passkey.
     pub(crate) fn sign_in_with_passkey(
         &self,
@@ -87,16 +98,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
         proof: &Assertion,
     ) -> Result<Reply, Failure> {
         let content = passkey_content(challenge, key);
-        let known = {
-            let mut state = self.state();
-            let open = &mut state.entrance.challenges;
-            let now = Instant::now();
-            let place = open
-                .iter()
-                .position(|(other, until)| other == challenge && *until > now);
-            place.map(|place| open.remove(place)).is_some()
-        };
-        let found = if known {
+        let found = if self.takes(challenge) {
             self.accounts.owner(&proof.id)
         } else {
             Err(Failure::new(ErrorCode::Denied, "unknown attempt"))
@@ -121,7 +123,9 @@ impl<E: Executor, J: Journal> Control<E, J> {
         let opened = found.and_then(|account| {
             let factor = account.verify(Purpose::SignIn, content, proof);
             let factor = factor.ok_or_else(|| Failure::new(ErrorCode::Denied, "wrong key"))?;
-            let session = self.state().sessions.open(&account, factor.clone(), key?)?;
+            let minutes = LONGEST_MINUTES;
+            let mut state = self.state();
+            let session = state.sessions.open(&account, factor.clone(), key?, minutes)?;
             Ok((account, factor, session))
         });
         let Ok((account, factor, session)) = opened else {
@@ -130,19 +134,29 @@ impl<E: Executor, J: Journal> Control<E, J> {
             return Err(Failure::new(ErrorCode::Denied, "sign-in refused"));
         };
         let detail = match factor {
-            Factor::Key(_) => "",
             Factor::Passkey(_) => "with a passkey",
+            Factor::Key(_) | Factor::External(_) => "",
         };
+        self.welcome(&account, session, detail, LONGEST_MINUTES)
+    }
+
+    /// Records that somebody has signed in. Otherwise they are not.
+    pub(crate) fn welcome(
+        &self,
+        account: &Account,
+        session: String,
+        detail: &str,
+        minutes: u64,
+    ) -> Result<Reply, Failure> {
         let entry = event(account.name.as_str(), "sign-in", "", Step::Done, detail);
         if let Err(failure) = self.journal.record(entry) {
             self.state().sessions.close(&session);
             return Err(failure);
         }
-        let minutes = LONGEST_MINUTES;
         Ok(Reply::SignedIn { session, minutes })
     }
 
-    fn count_refusal(&self) {
+    pub(crate) fn count_refusal(&self) {
         let mut state = self.state();
         let entrance = &mut state.entrance;
         entrance.refusals += 1;

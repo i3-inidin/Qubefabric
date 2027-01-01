@@ -14,8 +14,11 @@ pub fn account(caller: &Caller<'_>, active: Option<&Activations>) -> String {
     let mut text = format!(
         "Account   {}\nKey       {}",
         account.name,
-        account.key.fingerprint()
+        account.key_name()
     );
+    if let Some(external) = &account.external {
+        let _ = write!(text, "\nVouched   by {}", external.issuer);
+    }
     for passkey in &account.passkeys {
         let place = if passkey.synced {
             "copied to other devices by its provider"

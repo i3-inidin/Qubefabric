@@ -14,6 +14,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
     /// Everything at a glance: `me` is described here, `server` by the helper.
     pub(crate) fn overview(&self, caller: &Caller<'_>) -> Result<Reply, Failure> {
         let server = self.data(&["overview"])?;
+        let external = self.voucher(&caller.account)?;
         let state = self.state();
         let active = state.roles.get(caller.name);
         let roles: Vec<Value> = caller
@@ -25,7 +26,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
             })
             .collect();
         let used = match &caller.session.factor {
-            Factor::Key(_) => None,
+            Factor::Key(_) | Factor::External(_) => None,
             Factor::Passkey(id) => Some(id),
         };
         let passkeys = caller.account.passkeys.iter();
@@ -40,7 +41,8 @@ impl<E: Executor, J: Journal> Control<E, J> {
             .collect();
         let me = json!({
             "account": caller.account.name.as_str(),
-            "key": caller.account.key.fingerprint().to_string(),
+            "key": caller.account.key_name(),
+            "external": external,
             "minutesLeft": caller.session.minutes_left(),
             "roles": roles,
             "passkeys": passkeys,

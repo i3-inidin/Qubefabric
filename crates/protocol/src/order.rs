@@ -4,7 +4,7 @@ use qf_crypto::{digest, join};
 use qf_types::Digest;
 use serde::{Deserialize, Serialize};
 
-use crate::{CareOrder, CopyOrder, ServerOrder, SiteOrder};
+use crate::{CareOrder, CopyOrder, ExternalOrder, ServerOrder, SiteOrder};
 
 /// Something that changes the server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -399,6 +399,9 @@ pub enum Order {
     /// See [`SiteOrder`].
     #[serde(untagged)]
     Site(SiteOrder),
+    /// See [`ExternalOrder`].
+    #[serde(untagged)]
+    External(ExternalOrder),
 }
 
 /// What an order would do, in words for the person who decides.

@@ -21,12 +21,13 @@ pub fn administrator(name: &str, key: &Path) -> Result<Account, Failure> {
     let pem = std::fs::read(key).or_fail(ErrorCode::Invalid, "public key")?;
     Ok(Account {
         name: Id::parse(name).or_fail(ErrorCode::Invalid, "account name")?,
-        key: PublicKey::from_pem(&pem)?,
+        key: Some(PublicKey::from_pem(&pem)?),
         roles: Role::ALL
             .iter()
             .map(|role| role.name().to_owned())
             .collect(),
         passkeys: Vec::new(),
+        external: None,
     })
 }
 
@@ -40,7 +41,7 @@ pub fn apply(account: &Account, action: &str) -> Result<State, Failure> {
         step,
         detail: detail.to_owned(),
     };
-    let detail = format!("key {}", account.key.fingerprint());
+    let detail = format!("key {}", account.key_name());
     Writer.record(entry(Step::Confirmed, &detail))?;
     let result = change(Change::StartOver(account.to_record()?));
     let step = if result.is_ok() {
@@ -89,7 +90,7 @@ pub fn start_over(name: &str, key: &Path) -> Result<(), Failure> {
          Ends      all connections between Cubes and with the internet. A running Cube gets new ones only after \
          it was started again",
         account.name,
-        account.key.fingerprint()
+        account.key_name()
     ))?;
     let state = apply(&account, "start-over")?;
     say(&format!("{name} is now the only administrator"));

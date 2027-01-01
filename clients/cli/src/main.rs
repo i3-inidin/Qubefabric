@@ -8,6 +8,7 @@ mod backup;
 mod care;
 mod command;
 mod cube;
+mod external;
 mod help;
 mod image;
 mod kms;
@@ -202,6 +203,7 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
             output: to.output,
         }),
         Draft::SetKms(connect) => connect.complete()?,
+        Draft::SetExternal(connect) => connect.complete()?,
         Draft::DeleteVolume { cube, volume } => Order::DeleteVolume { cube, volume },
         Draft::InvitePasskey(name) => Order::InvitePasskey { name },
         Draft::RemovePasskey(name) => Order::RemovePasskey { name },

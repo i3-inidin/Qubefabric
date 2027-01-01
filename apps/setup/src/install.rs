@@ -56,7 +56,7 @@ pub fn install(name: &str, key: &Path, chip: bool) -> Result<(), Failure> {
         LINKS[0].0,
         LINKS[1].0,
         account.name,
-        account.key.fingerprint(),
+        account.key_name(),
     ))?;
     // Time has passed while the person was reading.
     if check()? != version {

@@ -12,6 +12,7 @@ use openssl::ssl::{
     SslVersion,
 };
 use openssl::x509::store::X509StoreBuilder;
+pub use qf_crypto::bytes::{form, read_web_text};
 use qf_types::{ErrorCode, Failure, OrFail};
 use serde_json::Value;
 
@@ -171,31 +172,6 @@ pub fn sign_in(client: &Client<'_>, path: &str, body: &str) -> Result<String, Fa
     }
     let reason = text(&body, "/error_description").or_else(|_| text(&body, "/error"));
     Err(refusal(status, "sign-in", reason.unwrap_or_default()))
-}
-
-/// Fields as a web form sends them.
-pub fn form(fields: &[(&str, &str)]) -> String {
-    let fields = fields.iter().map(|(name, value)| {
-        let value = value.bytes().map(|byte| match byte {
-            b'-' | b'.' | b'_' | b'~' => char::from(byte).to_string(),
-            byte if byte.is_ascii_alphanumeric() => char::from(byte).to_string(),
-            byte => format!("%{byte:02X}"),
-        });
-        format!("{name}={}", value.collect::<String>())
-    });
-    fields.collect::<Vec<_>>().join("&")
-}
-
-/// The opposite of [`qf_crypto::bytes::web_text`].
-pub fn read_web_text(text: &str) -> Option<Vec<u8>> {
-    let mut text = text
-        .trim_end_matches('=')
-        .replace('-', "+")
-        .replace('_', "/");
-    while text.len() % 4 != 0 {
-        text.push('=');
-    }
-    qf_crypto::bytes::read(&text)
 }
 
 /// The reason of a refusal for people.

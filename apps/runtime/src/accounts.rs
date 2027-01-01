@@ -20,9 +20,10 @@ fn wanted(name: &str, input: &[u8]) -> Result<Account, Failure> {
     known(&wanted.roles)?;
     Ok(Account {
         name: Id::parse(name).or_fail(ErrorCode::Invalid, "account")?,
-        key: PublicKey::from_pem(wanted.key.as_bytes())?,
+        key: Some(PublicKey::from_pem(wanted.key.as_bytes())?),
         roles: wanted.roles,
         passkeys: Vec::new(),
+        external: None,
     })
 }
 
@@ -55,7 +56,7 @@ pub fn preview_add(name: &str, input: &[u8]) -> Result<String, Failure> {
         let text = format!("there is an account {name} already");
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
-    let key = account.key.fingerprint();
+    let key = account.key_name();
     let roles = if account.roles.is_empty() {
         "none, this person can only look".to_owned()
     } else {
@@ -79,23 +80,43 @@ pub fn add(name: &str, input: &[u8]) -> Result<String, Failure> {
 pub fn preview_remove(name: &str) -> Result<String, Failure> {
     let state = read()?;
     let account = find(&state, name)?;
-    let administers = |one: &&AccountRecord| one.roles.iter().any(|role| role == ADMINISTERING);
-    if state
-        .accounts
-        .iter()
-        .filter(administers)
-        .all(|one| one.name() == name)
-    {
+    if is_last(&state, name) {
         let text = format!("nobody else holds the role {ADMINISTERING}, so {name} has to stay");
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
+    let back = match account.groups() {
+        Some(groups) => format!(
+            "\nReturns   with the next sign-in, as long as {name} belongs to {}",
+            groups.join(", ")
+        ),
+        None => String::new(),
+    };
     Ok(format!(
         "Remove    account {name} with {} passkeys\n\
          Effect    sessions and rights of {name} end at once, running Cubes continue\n\
-         Remaining {} other accounts",
+         Remaining {} other accounts{back}",
         account.passkeys.len(),
         state.accounts.len() - 1
     ))
+}
+
+/// Whether nobody else with a personal key decides about accounts.
+fn is_last(state: &State, name: &str) -> bool {
+    let mut administrators = state.accounts.iter().filter(|one| one.administers());
+    administrators.all(|one| one.name() == name)
+}
+
+/// What is decided at the identity service cannot be changed here.
+fn expect_own(account: &AccountRecord) -> Result<(), Failure> {
+    let Some(groups) = account.groups() else {
+        return Ok(());
+    };
+    let text = format!(
+        "{} gets in through the group {}, so this is decided there",
+        account.name(),
+        groups.join(", ")
+    );
+    Err(Failure::new(ErrorCode::Invalid, text))
 }
 
 /// Removes an account.
@@ -113,7 +134,9 @@ fn roles(input: &[u8]) -> Result<Vec<String>, Failure> {
 /// Says what other roles mean.
 pub fn preview_roles(name: &str, input: &[u8]) -> Result<String, Failure> {
     let state = read()?;
-    let present = find(&state, name)?.roles;
+    let present = find(&state, name)?;
+    expect_own(&present)?;
+    let present = present.roles;
     let wanted = roles(input)?;
     let missing = |from: &[String], others: &[String]| -> Vec<String> {
         let roles = from.iter().filter(|role| !others.contains(role));
@@ -124,9 +147,7 @@ pub fn preview_roles(name: &str, input: &[u8]) -> Result<String, Failure> {
         let text = format!("{name} holds exactly these roles already");
         return Err(Failure::new(ErrorCode::Invalid, text));
     }
-    let administers = |one: &&AccountRecord| one.roles.iter().any(|role| role == ADMINISTERING);
-    let mut others = state.accounts.iter().filter(administers);
-    if lost.iter().any(|role| role == ADMINISTERING) && others.all(|one| one.name() == name) {
+    if lost.iter().any(|role| role == ADMINISTERING) && is_last(&state, name) {
         let text = format!("nobody else holds the role {ADMINISTERING}, so {name} has to keep it");
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
@@ -154,10 +175,10 @@ pub fn set_roles(name: &str, input: &[u8]) -> Result<String, Failure> {
 
 /// Says what another personal key means.
 pub fn preview_key(name: &str, input: &[u8]) -> Result<String, Failure> {
-    let present = Account::from_record(&find(&read()?, name)?)?
-        .key
-        .fingerprint();
-    let key = PublicKey::from_pem(input)?.fingerprint();
+    let present = find(&read()?, name)?;
+    expect_own(&present)?;
+    let present = Account::from_record(&present, None)?.key_name();
+    let key = PublicKey::from_pem(input)?.fingerprint().to_string();
     if key == present {
         let text = "this is the key in use already";
         return Err(Failure::new(ErrorCode::Invalid, text));
@@ -180,7 +201,9 @@ pub fn replace_key(name: &str, input: &[u8]) -> Result<String, Failure> {
 
 /// Says what an invitation means.
 pub fn preview_invite(account: &str, name: &str) -> Result<String, Failure> {
-    if passkey(&find(&read()?, account)?, name).is_some() {
+    let record = find(&read()?, account)?;
+    expect_own(&record)?;
+    if passkey(&record, name).is_some() {
         let text = format!("there is a passkey {name} already");
         return Err(Failure::new(ErrorCode::Conflict, text));
     }

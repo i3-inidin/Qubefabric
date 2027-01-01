@@ -3,7 +3,8 @@
 import { bytes, checksum, hex, join } from "./format.js";
 import { button, element, facts, notice } from "./page.js";
 import { prove } from "./passkey.js";
-import { RUNNING, Refused, request, text } from "./server.js";
+import { RUNNING, Refused, request, text, waysToConfirm, } from "./server.js";
+import { openWindow, title as nameOf, vouch } from "./voucher.js";
 const MINUTES = 60;
 /** Leads through an order. Returns the answer, or nothing if it was not given. */
 export function give(order, title) {
@@ -31,12 +32,19 @@ export function give(order, title) {
             const again = button("Look again", look);
             show(notice("bad", element("pre", {}, words)), buttons(close("Close"), again));
         };
-        const carryOut = async (preview) => {
+        const carryOut = async (preview, service) => {
             try {
+                const place = service && openWindow();
                 const confirmation = await digest(preview, order);
-                const proof = preview.needsProof
-                    ? { passkey: await prove("confirmation", confirmation, cancelled.signal) }
-                    : null;
+                const { signal } = cancelled;
+                let proof = null;
+                if (service && place) {
+                    show(element("p", { class: "quiet", role: "status" }, "Confirm it in the other window …"), buttons(close("Cancel")));
+                    proof = { external: await vouch(service, place, "confirmation", confirmation, signal) };
+                }
+                else if (preview.needsProof) {
+                    proof = { passkey: await prove("confirmation", confirmation, signal) };
+                }
                 // Closed while the device was asking: nothing is sent any more.
                 if (!dialog.open)
                     return;
@@ -72,8 +80,17 @@ export function give(order, title) {
                 const hint = `This needs the role ${role}, which is not active at the moment.`;
                 return [notice("warn", hint), buttons(close("Cancel"), activate)];
             }
-            const label = preview.needsProof ? "Confirm with passkey" : "Confirm";
-            return [buttons(close("Cancel"), button(label, () => carryOut(preview)))];
+            const { passkey, service } = waysToConfirm();
+            const ways = [];
+            if (preview.needsProof && service) {
+                const look = passkey ? "plain" : "";
+                ways.push(button(`Confirm with ${nameOf(service)}`, () => carryOut(preview, service), look));
+            }
+            if (!preview.needsProof || passkey) {
+                const label = preview.needsProof ? "Confirm with passkey" : "Confirm";
+                ways.push(button(label, () => carryOut(preview)));
+            }
+            return [buttons(close("Cancel"), ...ways)];
         };
         document.body.append(dialog);
         dialog.showModal();

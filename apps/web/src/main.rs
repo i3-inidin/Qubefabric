@@ -115,7 +115,9 @@ fn answer(request: &Request, origin: &str, relay: &Relay, who: IpAddr) -> Respon
         return Response::empty(421);
     }
     if request.method == "GET" {
-        return files::find(&request.path).unwrap_or_else(|| Response::empty(404));
+        // What follows is only read by the page.
+        let path = request.path.split('?').next().unwrap_or_default();
+        return files::find(path).unwrap_or_else(|| Response::empty(404));
     }
     let own_page = request.header("origin") == Some(origin)
         && request.header("content-type") == Some("application/json");

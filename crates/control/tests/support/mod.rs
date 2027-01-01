@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use qf_audit::{Entry, Journal, Line, Reading, Step};
 use qf_control::{Control, Executor, Outcome};
 use qf_crypto::{Purpose, SigningKey};
-use qf_login::{Account, Accounts};
+use qf_login::{Account, Accounts, Service};
 use qf_protocol::{
     Command, Message, Order, Preview, Proof, Reply, request_content, sign_in_content,
 };
@@ -115,6 +115,10 @@ impl Accounts for Admin {
     fn address(&self) -> Result<Option<String>, Failure> {
         Ok(None)
     }
+
+    fn service(&self) -> Result<Option<Service>, Failure> {
+        Ok(None)
+    }
 }
 
 /// The server under test.
@@ -137,9 +141,10 @@ impl Server {
         let person = SigningKey::generate().unwrap();
         let account = Account {
             name: Id::parse("admin").unwrap(),
-            key: person.public().unwrap(),
+            key: person.public().ok(),
             roles: roles.iter().map(|&role| role.to_owned()).collect(),
             passkeys: Vec::new(),
+            external: None,
         };
         let accounts = Admin(Arc::new(Mutex::new(Ok(account))));
         let (helper, audit) = (Helper::default(), Memory::default());

@@ -183,6 +183,9 @@ mod tests {
             Action::SetRoles,
             Action::ReplaceKey,
             Action::RemoveAccount,
+            Action::SetExternal,
+            Action::LetIn,
+            Action::EndExternal,
         ] {
             let role = action.rule().role;
             let others: Vec<Role> = Role::ALL.into_iter().filter(|&r| r != role).collect();

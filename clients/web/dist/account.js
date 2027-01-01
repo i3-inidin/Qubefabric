@@ -1,4 +1,6 @@
 // The own account with its roles and passkeys, and those of others.
+import { boxes } from "./choice.js";
+import { externalSection } from "./external.js";
 import { give } from "./orders.js";
 import { area, badge, button, element, extra, facts, field, section, table } from "./page.js";
 import { text } from "./server.js";
@@ -67,17 +69,8 @@ function passkeys({ me }, refresh) {
     }));
     return section("Passkeys", table(["Name", "Stored", "", ""], rows, "None."), form);
 }
-/** Boxes for all roles. */
-function choice(held) {
-    const boxes = Object.keys(MEANING).map((role) => element("input", { type: "checkbox", value: role, checked: held.includes(role) }));
-    const labels = boxes.map((box) => element("label", { class: "check" }, box, element("span", {}, box.value, element("span", { class: "hint" }, MEANING[box.value] ?? ""))));
-    return {
-        whole: element("div", { class: "all" }, ...labels),
-        chosen: () => boxes.filter((box) => box.checked).map((box) => box.value),
-    };
-}
 function changeRoles(account, refresh) {
-    const { whole, chosen } = choice(account.roles);
+    const { whole, chosen } = boxes(MEANING, account.roles);
     const dialog = element("dialog", {}, element("h2", {}, `Roles of ${account.name}`), whole);
     const look = async () => {
         const roles = chosen();
@@ -99,17 +92,19 @@ function personalKey({ me }, refresh) {
 }
 function others(overview, refresh) {
     const remove = (account) => () => give({ order: "removeAccount", account }, `Remove ${account}`).then(refresh);
+    const unlink = (account) => () => give({ order: "unlink", account }, `Unlink ${account} from the identity service`).then(refresh);
     const rows = overview.server.accounts.map((account) => [
         account.name === overview.me.account ? `${account.name}, you` : account.name,
         account.roles.join(", ") || "none, can only look",
-        element("div", { class: "buttons left" }, button("Change roles", () => changeRoles(account, refresh), "plain"), account.name === overview.me.account
+        account.groups ? `through ${account.groups.join(", ")}` : account.external ? "identity service as well" : "",
+        element("div", { class: "buttons left" }, account.groups ? null : button("Change roles", () => changeRoles(account, refresh), "plain"), account.external && !account.groups ? button("Unlink", unlink(account.name), "plain") : null, account.name === overview.me.account
             ? null
             : button("Remove", remove(account.name), "danger")),
     ]);
     const name = field("Name", { required: true });
     const key = element("textarea", { rows: 5, required: true, spellcheck: "false" });
-    const { whole: boxes, chosen } = choice([]);
-    const form = element("form", { class: "fields" }, name.whole, element("label", { class: "all" }, element("span", {}, "Their public key"), key), boxes);
+    const { whole: all, chosen } = boxes(MEANING, []);
+    const form = element("form", { class: "fields" }, name.whole, element("label", { class: "all" }, element("span", {}, "Their public key"), key), all);
     form.addEventListener("submit", (event) => event.preventDefault());
     form.append(button("Look at what will happen", async () => {
         if (!form.reportValidity())
@@ -119,18 +114,20 @@ function others(overview, refresh) {
         await give(order, `Add ${account}`).then(refresh);
     }));
     const hint = "They create their key with: qf account key <file>";
-    return section("Accounts", table(["Name", "Roles", ""], rows, "None."), element("details", {}, element("summary", {}, "Let another person sign in"), element("p", { class: "quiet" }, hint), form));
+    return section("Accounts", table(["Name", "Roles", "Signs in", ""], rows, "None."), element("details", {}, element("summary", {}, "Let another person sign in"), element("p", { class: "quiet" }, hint), form));
 }
 /** The page. */
 export function accountPage(overview, refresh, leave) {
     const { me } = overview;
+    const mine = overview.server.accounts.find(({ name }) => name === me.account);
     return [
         element("h1", {}, "Account"),
         facts([["Name", me.account], ["Session", `ends in ${me.minutesLeft} min at the latest`]]),
         element("div", { class: "buttons left" }, button("Sign out", leave, "plain")),
         roles(overview, refresh),
-        passkeys(overview, refresh),
-        personalKey(overview, refresh),
+        // Whoever gets in through a group only does so as long as they belong to it.
+        ...(mine?.groups ? [] : [passkeys(overview, refresh), personalKey(overview, refresh)]),
         others(overview, refresh),
+        externalSection(overview, refresh, MEANING),
     ];
 }

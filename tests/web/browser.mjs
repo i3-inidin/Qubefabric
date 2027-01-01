@@ -28,6 +28,8 @@ async function launch(folder) {
     "--remote-debugging-port=0",
     `--user-data-dir=${folder}`,
     "--window-size=1200,900",
+    // The service of outside.mjs has a certificate that nobody vouches for.
+    `--ignore-certificate-errors-spki-list=${process.env.BROWSER_TRUSTS ?? ""}`,
     "about:blank",
   ];
   for (const program of PROGRAMS) {
