@@ -71,14 +71,14 @@ qf role activate commands >/dev/null
 # this one gets in from outside. It needs no libraries.
 echo '#include <unistd.h>
 int main(void) { return sleep(500); }' | gcc -static -x c -o /dev/shm/hidden -
-hidden() { # hidden <name> <folder of its group>: runs it in this Cube
+hidden() { # hidden <name> <folder of its group> [<program>]: runs it in this Cube
     python3 -c '
 import os, sys
-program = os.open("/dev/shm/hidden", os.O_RDONLY)
+program = os.open("/dev/shm/" + sys.argv[3], os.O_RDONLY)
 open(sys.argv[2] + "/cgroup.procs", "w").write(str(os.getpid()))
 os.chroot("/proc/" + sys.argv[1] + "/root")
 os.chdir("/")
-os.execve(program, ["hidden"], {})' "$(pid "$1")" "$groups/$2"
+os.execve(program, ["hidden"], {})' "$(pid "$1")" "$groups/$2" "${3-hidden}"
 }
 hidden data data-1 &
 check "a program from nowhere isolates it" patiently says data "^Cut off   isolated since .* by the watch over its behavior: it runs a program"
@@ -94,15 +94,17 @@ check "many refused connections are noticed" patiently cares old "^NOTICED   .*c
 refuses "it is not cut off for that" 1 says old "^Cut off"
 
 echo "An attack"
-check "every weakness of this Cube matters" qf cube care old --severity low
+# The image of this Cube has weaknesses, and nothing strange of it is known by now.
+cp /dev/shm/hidden /dev/shm/other
+check "every weakness of this Cube matters" qf cube care data --severity low --behavior tell
 check "it is said what happens then" grep -q "can be reached from the internet" "$work/check"
 qf role activate internet >/dev/null
-check "it can be reached from the internet" qf port open 7300 --to old:80
-hidden old old-3 &
-check "something strange isolates it at once" patiently says old "^Cut off   isolated since .* by the watch over its behavior: it runs a program"
-check "the reason is named" says old "it can be reached from the internet, and .* is known"
+check "it can be reached from the internet" qf port open 7300 --to data:80
+hidden data data-1 other &
+check "something strange isolates it at once" patiently says data "^Cut off   isolated since .* by the watch over its behavior: it runs a program"
+check "the reason is named" says data "it can be reached from the internet, and .* is known"
 qf port close 7300 >/dev/null
-qf cube release old >/dev/null
+qf cube release data >/dev/null
 qf cube stop old >/dev/null
 qf cube stop data >/dev/null
-rm /dev/shm/hidden
+rm /dev/shm/hidden /dev/shm/other

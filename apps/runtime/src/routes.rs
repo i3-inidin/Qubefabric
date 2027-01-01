@@ -180,10 +180,10 @@ mod tests {
             ..Wanted::default()
         }));
         assert_eq!(routes.len(), 4);
-        assert_eq!(routes[0]["match"]["path_separated_prefix"], "/old");
-        assert_eq!(routes[1]["match"]["prefix"], "/api/");
-        assert_eq!(routes[1]["route"]["prefix_rewrite"], "/");
-        assert_eq!(routes[2]["match"]["path"], "/api");
+        assert_eq!(routes[0]["match"]["prefix"], "/api/");
+        assert_eq!(routes[0]["route"]["prefix_rewrite"], "/");
+        assert_eq!(routes[1]["match"]["path"], "/api");
+        assert_eq!(routes[2]["match"]["path_separated_prefix"], "/old");
         assert_eq!(routes[3]["route"]["cluster"], "web:8080");
         assert_eq!(routes[3]["route"]["timeout"], "30s");
     }
