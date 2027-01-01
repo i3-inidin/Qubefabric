@@ -58,6 +58,7 @@ if [ -e /dev/kvm ]; then
 fi
 check "its disk arrives" long writes "The disk is ready"
 check "the guest starts, and does what it was told" long writes "hello from the guest"
+[ "$failed" = 0 ] || qf cube log vm --last 1000 2>&1 | tail -n 80 | sed "s/^/        | /"
 check "it reaches another Cube by its name" long writes "greetings to the guest"
 check "but nothing that was not allowed" long writes "example.org is not reached"
 [ ! -e /dev/kvm ] || check "the processor helps" sh -c \

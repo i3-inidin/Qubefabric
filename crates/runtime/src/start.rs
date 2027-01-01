@@ -205,7 +205,11 @@ fn run(
     let stock = Path::new(STOCK);
     let approval = trust.approve(stock, &manifest.image)?;
     let image = Image::open(stock, &approval)?;
-    let signal = stop_signal(image.defaults().stop_signal.as_deref())?;
+    let signal = match &manifest.machine {
+        // The signal of the image is for QEMU, which would end without the guest.
+        Some(_) => stop_signal(None)?,
+        None => stop_signal(image.defaults().stop_signal.as_deref())?,
+    };
     let secrets = fetch(manifest, keys)?;
     let attached = manifest.extends.as_ref();
     let attached = attached.map(|one| one.attach(cube)).transpose()?;

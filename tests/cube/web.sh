@@ -65,6 +65,7 @@ answered() { qf assistant answer >"$work/answered" 2>&1 && grep -q "There is no 
 check "and answers there" eventually answered
 check "with what it suggests" grep -q 'order: {"order":"backUp"}' "$work/answered"
 check "it may have read what the Cube has written" grep -q "hello page" "$work/service/asked"
+grep -q "hello page" "$work/service/asked" || grep -o "# Latest output of.\{0,600\}" "$work/service/asked"
 check "one's questions can be deleted" qf assistant forget
 qf role activate logs >/dev/null
 check "it is not needed any more" qf assistant off

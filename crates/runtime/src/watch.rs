@@ -164,6 +164,12 @@ fn look(cube: &Cube, now: u64, all: &mut HashMap<Id, Attempts>, clock: &mut Cloc
             }
             if halted().is_some() {
                 note(cube, Some("the logs cannot be written, see: qf server"));
+            } else if let Some(owner) = missing_owner(cube) {
+                // It can start right after it, whatever has been before.
+                attempts.count = 0;
+                attempts.next = now;
+                let text = format!("it belongs to cube {owner}, which is not running");
+                note(cube, Some(&text));
             } else if let Some(needed) = still_needed(cube) {
                 let text = format!("it needs cube {needed}, which is not ready yet");
                 note(cube, Some(&text));
@@ -203,6 +209,16 @@ fn missing(cube: &Cube) -> Result<Option<String>, Failure> {
     Ok(Some(format!(
         "{instance} has ended, {end}. It is being started again"
     )))
+}
+
+/// The Cube to which this one belongs, if it does not run.
+fn missing_owner(cube: &Cube) -> Option<String> {
+    let owner = wanted::manifest(cube).ok()?.extends?.cube;
+    let other = Cube::new(Id::parse(&owner).ok()?);
+    let record = Record::load(&other).ok().flatten();
+    let runs =
+        record.is_some_and(|record| matches!(observe(&other, &record), Ok(Observed::Alive { .. })));
+    (!runs).then_some(owner)
 }
 
 /// A Cube that has to run before this one, but does not yet.

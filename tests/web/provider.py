@@ -84,8 +84,9 @@ class Service(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers["Content-Length"])
         sent = dict(urllib.parse.parse_qsl(self.rfile.read(length).decode()))
-        pair = f"{CLIENT}:{urllib.parse.quote_plus(SECRET)}".encode()
-        if self.headers["Authorization"] != "Basic " + base64.b64encode(pair).decode():
+        pair = (self.headers["Authorization"] or "").removeprefix("Basic ")
+        pair = base64.b64decode(pair).decode().split(":")
+        if [urllib.parse.unquote_plus(part) for part in pair] != [CLIENT, SECRET]:
             self.answer(401, {"error": "invalid_client"})
             return
         found = codes.pop(sent.get("code"), None)

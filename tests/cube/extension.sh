@@ -29,8 +29,9 @@ check "the other Cube starts" shop
 refuses "it cannot use a volume that does not exist" 1 helper scanner "$look" false '.extends.volumes[0].name = "other"'
 refuses "nor have volumes of its own" 1 helper scanner "$look" false '.volumes = [{ name: "a", path: "/a", sizeMib: 64 }]'
 check "the extension starts" helper scanner "$look" false '.restart = true'
-check "the preview names the other Cube" grep -q "^Belongs   to cube shop, starts after it and ends with it" "$work/check"
-check "and what it may do" grep -q '^Shared    volume files at "/scan", only reads' "$work/check"
+cp "$work/check" "$work/seen"
+check "the preview names the other Cube" grep -q "^Belongs   to cube shop, starts after it and ends with it" "$work/seen"
+check "and what it may do" grep -q '^Shared    volume files at "/scan", only reads' "$work/seen"
 check "it reads files that only the other Cube can read" eventually wrote scanner "^harmless"
 check "it cannot write" eventually wrote scanner "^cannot write"
 check "it does not see the other programs" eventually wrote scanner "^sees nobody"
@@ -45,7 +46,7 @@ echo "Together"
 check "the other Cube stops, and its extensions with it" qf cube stop shop
 closed_files() { ! grep -q volumes/shop /proc/self/mountinfo; }
 check "its volume is closed" closed_files
-check "the extension waits" patiently says scanner "Waiting   it needs cube shop"
+check "the extension waits" patiently says scanner "Waiting   it belongs to cube shop, which is not running"
 refuses "by hand it does not start either" 1 helper scanner "$look" false '.restart = true'
 check "the reason is named" grep -q "it belongs to cube shop, which is not running" "$work/answer"
 check "the other Cube starts again" shop

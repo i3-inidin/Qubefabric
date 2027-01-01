@@ -3,7 +3,14 @@
 # shellcheck shell=sh disable=SC2154
 
 echo "== A newer version of Qubefabric"
-renewed() { vm 'qf server' >"$work/server" 2>&1; grep -q -- "$1" "$work/server"; }
+renewed() { # a new version ends all sessions
+    vm 'qf server' >"$work/server" 2>&1
+    if grep -q "please sign in" "$work/server"; then
+        vm "echo 'a passphrase for tests' | qf login admin --key /srv/qubefabric/admin.key" >/dev/null 2>&1
+        vm 'qf server' >"$work/server" 2>&1
+    fi
+    grep -q -- "$1" "$work/server"
+}
 patiently() { # patiently <tries> <command...>: looks every five seconds
     tries=$1
     shift
@@ -43,6 +50,7 @@ check "the preview names what is new" test "$?" = 0
 check "it is built and used" patiently 360 renewed "^Version   $newer"
 check "nothing newer is left" sh -c "! grep -q '^Newer ' '$work/server'"
 check "both Cubes run" vm "pgrep -f '[n]ginx: master' && pgrep -f '[g]rep title'"
+vm "pgrep -f '[g]rep title'" >/dev/null || vm "qf cube list"
 check "everybody signs in again" vm \
     "echo 'a passphrase for tests' | qf login admin --key /srv/qubefabric/admin.key"
 check "with the role" vm "qf role activate operation"

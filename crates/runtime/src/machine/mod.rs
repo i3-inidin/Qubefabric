@@ -171,7 +171,7 @@ impl Machine {
         if self.user_data.is_some() {
             options.push(format!(
                 "-drive if=none,id=seed,format=raw,readonly=on,file.driver=vvfat,\
-                 file.dir={SEED},file.label=CIDATA"
+                 file.dir={SEED},file.label=cidata"
             ));
             options.push(format!("-device {disk},drive=seed"));
         }
@@ -214,7 +214,8 @@ impl Machine {
         vec![
             given(
                 "meta-data",
-                format!("instance-id: machine-{}\n", name.unwrap_or_default()),
+                // This is JSON and YAML at once.
+                format!("{{\"instance-id\": \"machine-{}\"}}\n", name.unwrap_or_default()),
             ),
             given("user-data", data.clone()),
         ]
