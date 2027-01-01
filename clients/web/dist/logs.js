@@ -8,7 +8,7 @@ export function place({ server }, refresh) {
     const { folder, detail } = server.logs;
     const name = field("Name of the folder", { value: "logs", required: true }, `It is created in ${server.storage}`);
     const move = () => give({ order: "moveLogs", to: name.input.value.trim() }, "Move the logs").then(refresh);
-    return section("Where logs lie", facts([["Folder", element("code", {}, folder || "unknown")], ["Room", detail]]), extra("Move them", "Look at what will happen", [name.whole], move), rootNote());
+    return section("Where logs lie", facts([["Folder", element("code", {}, folder || "unknown")], ["Room", detail]]), rootNote(), extra("Move them", "Look at what will happen", [name.whole], move));
 }
 /** The part about the time. */
 export function keeping({ server }, refresh) {

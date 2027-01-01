@@ -26,7 +26,9 @@ impl Process {
         };
         let handle = match pidfd_open(number, PidfdFlags::empty()) {
             Ok(handle) => Self { handle, pid },
-            Err(Errno::SRCH) => return Ok(None),
+            // No process has this number. While one is just being cleared away, or if
+            // the number belongs to a thread by now, kernels use the other two words.
+            Err(Errno::SRCH | Errno::INVAL | Errno::NOENT) => return Ok(None),
             Err(error) => return Err(error).or_fail(ErrorCode::Unavailable, "cannot find process"),
         };
         // First the handle, then the comparison. The other way round, the
@@ -152,6 +154,17 @@ mod tests {
         assert!(listens(status, 15) && listens(status, 3));
         assert!(!listens(status, 1) && !listens(status, 2));
         assert!(!listens("", 15));
+    }
+
+    #[test]
+    fn a_number_that_names_no_process_means_that_it_has_ended() {
+        // The kernel answers for a thread as for a process that is being cleared away.
+        let thread = std::thread::spawn(|| {
+            let place = fs::read_link("/proc/thread-self").unwrap();
+            let number = place.file_name().unwrap().to_str().unwrap();
+            Process::find(number.parse().unwrap(), 1).unwrap().is_none()
+        });
+        assert!(thread.join().unwrap());
     }
 
     #[test]

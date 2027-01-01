@@ -19,8 +19,8 @@ export function place({ server }: Overview, refresh: () => void): HTMLElement {
   return section(
     "Where logs lie",
     facts([["Folder", element("code", {}, folder || "unknown")], ["Room", detail]]),
-    extra("Move them", "Look at what will happen", [name.whole], move),
     rootNote(),
+    extra("Move them", "Look at what will happen", [name.whole], move),
   );
 }
 
