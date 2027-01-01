@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::Duration;
 
-use qf_capability::Net;
+use qf_capability::{Net, Port};
 use qf_quorum::read;
 use qf_service::DATA;
 use qf_types::{ErrorCode, Failure, OrFail, now};
@@ -162,7 +162,7 @@ fn preview(new: &Guard) -> Result<String, Failure> {
     } else {
         format!("only {}", list(&new.managers))
     };
-    let cubes: Vec<u16> = doors.cubes.iter().copied().collect();
+    let cubes: Vec<Port> = doors.cubes.iter().copied().collect();
     let cubes = if cubes.is_empty() {
         "websites".to_owned()
     } else {
