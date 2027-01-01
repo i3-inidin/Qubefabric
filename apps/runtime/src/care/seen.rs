@@ -111,8 +111,7 @@ impl Seen {
         let first = self.checked.is_none();
         self.unclear = None;
         let details = answer.details.unwrap_or_default().into_iter();
-        let details: BTreeMap<String, Detail> =
-            details.map(|one| (one.id.clone(), one)).collect();
+        let details: BTreeMap<String, Detail> = details.map(|one| (one.id.clone(), one)).collect();
         let before = std::mem::take(&mut self.found);
         for one in found {
             let same = |known: &&Known| known.id == one.id && known.component == one.component;
@@ -287,7 +286,12 @@ mod tests {
         let open = second.open(Severity::Critical);
         assert_eq!(open.len(), 1);
         assert_eq!(open[0].fixed.as_deref(), Some("2"));
-        assert!(second.summary(Severity::High).unwrap().contains("openssl: new, 9.5"));
+        assert!(
+            second
+                .summary(Severity::High)
+                .unwrap()
+                .contains("openssl: new, 9.5")
+        );
         // What does not apply any more is gone.
         let third = second.learn(&acceptance, answer(&["old"]));
         assert_eq!(third.found.len(), 1);

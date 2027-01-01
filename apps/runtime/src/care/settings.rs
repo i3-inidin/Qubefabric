@@ -220,9 +220,17 @@ impl std::fmt::Display for Care {
         writeln!(f, "Versions  newer ones of its image: {versions}")?;
         let (severity, weakness) = (self.severity.words(), self.weakness.words());
         writeln!(f, "Weakness  if {severity} becomes known: {weakness}")?;
-        write!(f, "Behavior  if it does something strange: {}", self.behavior.words())?;
+        write!(
+            f,
+            "Behavior  if it does something strange: {}",
+            self.behavior.words()
+        )?;
         if !self.account.is_empty() {
-            write!(f, "\nRegistry  as {}, with the secret {}", self.account, self.secret)?;
+            write!(
+                f,
+                "\nRegistry  as {}, with the secret {}",
+                self.account, self.secret
+            )?;
         }
         Ok(())
     }

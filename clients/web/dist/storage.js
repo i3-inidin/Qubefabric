@@ -48,7 +48,9 @@ export function storagePage(overview, refresh) {
     const place = field("Name of the folder", { value: "logs", required: true }, `It is created in ${storage}`);
     return [
         element("h1", {}, "Storage"),
-        section("Volumes", table(["Cube", "Name", "Size", "", "Key", ""], data, "There are no volumes.")),
+        section("Volumes", table(["Cube", "Name", "Size", "", "Key", ""], data, "There are no volumes."), volumes.length
+            ? element("p", { class: "quiet" }, "For more room, press Change on the page of the Cube and choose a larger size.")
+            : null),
         secretsSection(overview, refresh),
         kms(overview, refresh),
         section("Folder for backups and logs", element("p", { class: "quiet" }, "Backups and logs get folders of their own in it. Best on another disk than the server."), rootFolder(refresh)),

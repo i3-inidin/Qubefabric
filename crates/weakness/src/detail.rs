@@ -62,7 +62,9 @@ fn read(entry: &Value, collection: &str) -> Result<Detail, Failure> {
     let id = id.ok_or_else(|| misunderstood("an entry has no name"))?;
     let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
     let ratings = list(&entry["severity"]);
-    let scores = ratings.iter().filter_map(|one| score(one["score"].as_str()?));
+    let scores = ratings
+        .iter()
+        .filter_map(|one| score(one["score"].as_str()?));
     let text = entry["summary"].as_str().or(entry["details"].as_str());
     let text = text.unwrap_or_default().replace(char::is_control, " ");
     let mut about: String = text.chars().take(LONGEST).collect();

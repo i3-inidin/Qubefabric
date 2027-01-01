@@ -162,8 +162,16 @@ check "its volume can be deleted" eventually qf volume delete inner data
 
 echo "Limits"
 check "it stops" qf cube stop db
-refuses "another size is not possible yet" 3 database 1024
-check "the reason is named" grep -q "changing the size of volume data" "$work/answer"
+room() { df -m --output=size "/run/qubefabric-prototype/volumes/"* | tail -n 1 | tr -d ' '; }
+check "it starts with more room" database 1024
+check "the preview says so" grep -q "1024 MiB, encrypted, keeps its data from before, grows from 512 MiB" "$work/check"
+check "its data is still there" patiently remembers
+check "there is more room in it" test "$(room)" -gt 900
+check "it stops" qf cube stop db
+check "a smaller size changes nothing" database 512
+check "the preview says so" grep -q "1024 MiB, encrypted, .* volumes never get smaller" "$work/check"
+check "its data is still there" patiently remembers
+check "it stops" qf cube stop db
 manifest box '["/bin/true"]'
 jq '.volumes = [{ name: "big", path: "/big", sizeMib: 16000000 }]' "$work/box.json" >"$work/big.json"
 refuses "a volume that does not fit is refused" 1 qf cube start big --manifest "$work/big.json" --images "$images/box"

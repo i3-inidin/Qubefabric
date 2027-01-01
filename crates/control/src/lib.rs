@@ -12,8 +12,8 @@
 //! A confirmed preview takes effect once. If its answer gets lost, a separate
 //! question tells what became of it.
 
-mod control;
 mod care;
+mod control;
 mod enter;
 mod execution;
 mod lookup;

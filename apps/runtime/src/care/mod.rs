@@ -207,7 +207,10 @@ pub fn concerns() -> BTreeMap<String, String> {
         if let Ok(notices) = Notices::of(name)
             && let Some(latest) = notices.open.last()
         {
-            all.insert(format!("behavior {name}"), format!("Cube {name}: {}", latest.sign.text));
+            all.insert(
+                format!("behavior {name}"),
+                format!("Cube {name}: {}", latest.sign.text),
+            );
         }
         let Some((image, seen)) = found(&cube) else {
             continue;
@@ -271,7 +274,9 @@ pub fn about(cube: &Cube) -> Result<Value, Failure> {
     let count = |least: u8, below: u8| {
         let found = seen.iter().flat_map(|seen| &seen.found);
         let scores = found.filter_map(|one| one.score);
-        scores.filter(|score| (least..below).contains(score)).count()
+        scores
+            .filter(|score| (least..below).contains(score))
+            .count()
     };
     let newer = seen.as_ref().zip(image.as_ref());
     let attempt = Attempt::of(cube.name());
@@ -304,7 +309,11 @@ fn describe(cube: &Cube) -> Result<String, Failure> {
     let name = cube.name();
     let mut lines = vec![format!("Cube      {name}\n{}", Care::of(name)?)];
     for notice in Notices::of(name)?.open {
-        lines.push(format!("NOTICED   {} UTC: {}", date(notice.since), notice.sign.text));
+        lines.push(format!(
+            "NOTICED   {} UTC: {}",
+            date(notice.since),
+            notice.sign.text
+        ));
     }
     let image = image(cube)?;
     let Some(seen) = Seen::of(&image)? else {
@@ -313,9 +322,13 @@ fn describe(cube: &Cube) -> Result<String, Failure> {
     };
     lines.push(format!("Image     {}", seen.source));
     if seen.newer(&image).is_some() {
-        lines.push(format!("Newer     there is a newer version: qf cube newest {name}"));
+        lines.push(format!(
+            "Newer     there is a newer version: qf cube newest {name}"
+        ));
     }
-    let checked = seen.checked.map_or_else(|| "not yet".to_owned(), |at| date(at) + " UTC");
+    let checked = seen
+        .checked
+        .map_or_else(|| "not yet".to_owned(), |at| date(at) + " UTC");
     let result = seen.unclear.map_or_else(
         || format!("{} known weaknesses", seen.found.len()),
         |reason| format!("weaknesses unknown: {reason}"),
@@ -323,7 +336,11 @@ fn describe(cube: &Cube) -> Result<String, Failure> {
     lines.push(format!("Checked   {checked}, {result}"));
     lines.extend(seen.failure.map(|text| format!("Problem   {text}")));
     lines.extend(seen.trouble.map(|text| format!("Problem   {text}")));
-    for one in seen.found.iter().filter(|one| !one.noted || one.score >= Some(70)) {
+    for one in seen
+        .found
+        .iter()
+        .filter(|one| !one.noted || one.score >= Some(70))
+    {
         let score = one.score.map_or_else(
             || " ?  ".to_owned(),
             |score| format!("{:>2}.{}", score / 10, score % 10),

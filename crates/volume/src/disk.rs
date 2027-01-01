@@ -13,8 +13,9 @@ use qf_types::{ErrorCode, Failure, Id, OrFail};
 use rustix::fs::{FallocateFlags, fallocate, statvfs};
 
 use crate::copy::go_on;
+use crate::grow::{extend, fill_up};
 use crate::owner::move_along;
-use crate::store::{Keys, Note, Spec, Volume, create_folder, folder, mounts, purpose, use_keys};
+use crate::store::{Keys, Spec, Volume, create_folder, folder, mounts, use_keys};
 use crate::tools::{Tool, run};
 
 /// Two keys of 256 bits each, as AES-256-XTS needs them.
@@ -63,8 +64,8 @@ impl Opened {
     }
 }
 
-/// Opens all volumes of a Cube. Missing ones are created. Either all of them are
-/// open on return or none.
+/// Opens all volumes of a Cube. Missing ones are created, and those that are
+/// wanted larger grow. Either all of them are open on return or none.
 ///
 /// # Errors
 ///
@@ -79,25 +80,44 @@ pub fn open_all(cube: &Id, specs: &[Spec], keys: &dyn Keys) -> Result<Vec<Opened
 
 fn open(cube: &Id, spec: &Spec, keys: &dyn Keys) -> Result<Opened, Failure> {
     let name = Id::parse(&spec.name).or_fail(ErrorCode::Invalid, "volume name")?;
-    let volume = match Volume::find(cube, &name)? {
-        Some(volume) if volume.size_mib() != spec.size_mib => {
-            return Err(Failure::not_available_yet(&format!(
-                "changing the size of volume {name} from {} to {} MiB",
-                volume.size_mib(),
-                spec.size_mib
-            )));
-        }
+    let mut volume = match Volume::find(cube, &name)? {
         Some(volume) => {
             let key = keys.open(volume.key(), &volume.purpose())?;
+            if spec.size_mib > volume.size_mib() {
+                close(&volume)?;
+                extend(&volume, spec.size_mib)?;
+            }
             unlock(&volume, &key)?;
             volume
         }
         None => create(cube, &name, spec.size_mib, keys)?,
     };
-    mount(&volume).map(|source| Opened {
+    let source = mount(&volume)?;
+    if spec.size_mib > volume.size_mib() {
+        fill_up(&mut volume, spec.size_mib)?;
+    }
+    Ok(Opened {
         source,
         path: spec.path.clone(),
     })
+}
+
+/// Fails if the disk does not have room for so much more.
+///
+/// # Errors
+///
+/// `Exhausted` with the reason.
+pub fn expect_room(size_mib: u64) -> Result<(), Failure> {
+    let what = "cannot look at the disk of the server";
+    let disk = statvfs(DATA).or_fail(ErrorCode::Unavailable, what)?;
+    if disk.f_bavail * disk.f_frsize >= (size_mib + KEPT_MIB) * MIB {
+        return Ok(());
+    }
+    let text = format!(
+        "there is no room for a volume of {size_mib} MiB. {KEPT_MIB} MiB must stay free \
+         for the logs and the server itself"
+    );
+    Err(Failure::new(ErrorCode::Exhausted, text))
 }
 
 /// Creates a volume. Its note is written last: without one, whatever is there
@@ -105,37 +125,17 @@ fn open(cube: &Id, spec: &Spec, keys: &dyn Keys) -> Result<Opened, Failure> {
 fn create(cube: &Id, name: &Id, size_mib: u64, keys: &dyn Keys) -> Result<Volume, Failure> {
     let what = "cannot create the volume";
     let mut key = [0; KEY_BYTES];
-    let mut id = [0; 16];
-    rand_bytes(&mut key)
-        .and_then(|()| rand_bytes(&mut id))
-        .or_fail(ErrorCode::Unavailable, "no random numbers")?;
-    let id: String = id.iter().map(|byte| format!("{byte:02x}")).collect();
+    rand_bytes(&mut key).or_fail(ErrorCode::Unavailable, "no random numbers")?;
     let _same = use_keys()?;
     // First of all: without the KMS, not even a file is created.
-    let wrapped = keys.wrap(&key, &purpose(cube, name, &id))?;
-    let volume = Volume {
-        cube: cube.clone(),
-        name: name.clone(),
-        note: Note {
-            id,
-            size_mib,
-            key: wrapped,
-        },
-    };
+    let volume = Volume::with_key(cube, name, size_mib, &key, keys)?;
 
     let place = folder(cube, name);
     if place.exists() {
         // Before measuring: it takes the very room that is needed.
         fs::remove_dir_all(&place).or_fail(ErrorCode::Unavailable, what)?;
     }
-    let disk = statvfs(DATA).or_fail(ErrorCode::Unavailable, what)?;
-    if disk.f_bavail * disk.f_frsize < (size_mib + KEPT_MIB) * MIB {
-        let text = format!(
-            "there is no room for a volume of {size_mib} MiB. {KEPT_MIB} MiB must stay free \
-             for the logs and the server itself"
-        );
-        return Err(Failure::new(ErrorCode::Exhausted, text));
-    }
+    expect_room(size_mib)?;
     create_folder(cube, name)?;
     let made = fill(&volume, &key).and_then(|()| volume.save());
     if let Err(failure) = made {

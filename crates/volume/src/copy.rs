@@ -131,7 +131,7 @@ impl Volume {
     ///
     /// See [`Keys::open`].
     pub fn check_key(&self, keys: &dyn Keys) -> Result<(), Failure> {
-        keys.open(self.key(), &self.purpose()).map(|_| ())
+        self.secret_key(keys).map(|_| ())
     }
 }
 
@@ -153,7 +153,7 @@ pub fn bring_back(
         let text = format!("volume {} is in use", volume.name);
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
-    let key = keys.open(volume.key(), &volume.purpose())?;
+    let key = volume.secret_key(keys)?;
     create_folder(&volume.cube, &volume.name)?;
     let draft = folder(&volume.cube, &volume.name).join("draft.luks");
     let _ = fs::remove_file(&draft);

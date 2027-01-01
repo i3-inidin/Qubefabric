@@ -61,16 +61,20 @@ check "it is the former version" slowly run_of old 3
 
 echo "Strange behavior"
 check "somebody decides about that" qf cube care data --behavior isolate
-# A program that only exists in memory. Everything that can be written to is closed for
-# programs anyway.
 qf role activate commands >/dev/null
-qf cube run data --seconds 600 -- perl -e '
-    my $name = "hidden"; my $file = syscall(319, $name, 0); open(my $out, ">&=", $file);
-    binmode $out; open(my $in, "<", "/usr/bin/sleep"); binmode $in; local $/; print $out <$in>;
-    $out->flush; exec("/proc/self/fd/$file", "500")' >/dev/null
+# A program from elsewhere. Everything a Cube can write to is closed for programs, so
+# this one gets in from outside. It needs no libraries.
+cp "/proc/$(pid old)/root/bin/busybox" /dev/shm/hidden
+python3 -c '
+import os, sys
+program = os.open("/dev/shm/hidden", os.O_RDONLY)
+open(sys.argv[2] + "/cgroup.procs", "w").write(str(os.getpid()))
+os.chroot("/proc/" + sys.argv[1] + "/root")
+os.chdir("/")
+os.execve(program, ["sleep", "500"], {})' "$(pid data)" "$groups/data-1" &
 check "a program from nowhere isolates it" patiently says data "^Cut off   isolated since .* by the watch over its behavior: it runs a program"
 check "it is frozen" grep -q "^frozen 1" "$groups/data-1/cgroup.events"
-check "it is named" cares data "^NOTICED   .*does not come from its image: /memfd:hidden"
+check "it is named" cares data "^NOTICED   .*does not come from its image: /dev/shm/hidden"
 check "somebody knows about it" qf cube known data
 refuses "nobody hears of it any more" 1 cares data "^NOTICED"
 check "it is released" qf cube release data
@@ -81,3 +85,4 @@ check "many refused connections are noticed" patiently cares old "^NOTICED   .*c
 refuses "it is not cut off for that" 1 says old "^Cut off"
 qf cube stop old >/dev/null
 qf cube stop data >/dev/null
+rm /dev/shm/hidden

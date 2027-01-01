@@ -95,8 +95,6 @@ pub use quarantine::{
 };
 pub use refresh::{Refreshed, refresh};
 pub use remove::{removable, remove};
-pub use refresh::{Refreshed, refresh};
-pub use remove::{removable, remove};
 pub use room::{ENOUGH, Level, Logs, Room, halted, space};
 pub use schedule::{Planned, Schedule, planned};
 pub use settings::write_settings;

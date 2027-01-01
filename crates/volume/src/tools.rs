@@ -15,6 +15,7 @@ pub(crate) enum Tool {
     Mount,
     Unmount,
     Freeze,
+    Resize,
 }
 
 impl Tool {
@@ -25,6 +26,7 @@ impl Tool {
             Self::Mount => ["/usr/bin/mount", "/bin/mount"],
             Self::Unmount => ["/usr/bin/umount", "/bin/umount"],
             Self::Freeze => ["/usr/sbin/fsfreeze", "/sbin/fsfreeze"],
+            Self::Resize => ["/usr/sbin/resize2fs", "/sbin/resize2fs"],
         }
     }
 

@@ -110,6 +110,15 @@ belongs to the user of the program. Programs cannot be started from it.
 qf volume list
 ```
 
+## More room
+
+Write a larger `sizeMib` into the manifest and start the Cube with it, or press **Change**
+on its page. The volume grows when the new version starts, and keeps its data. The room is
+taken at once, and the preview refuses more than the disk has.
+
+A volume never gets smaller. A smaller number changes nothing, so the way back to the
+former version of a Cube stays open.
+
 ## Delete a volume
 
 Stopping a Cube never deletes its data. This is an order of its own:
@@ -136,6 +145,5 @@ qf volume delete db data
 
 | Missing | Planned with |
 |---|---|
-| Changing the size of a volume | after the prototype |
 | Copies on several servers | several servers |
 | Other kinds of KMS | after the prototype |

@@ -362,7 +362,9 @@ impl Work {
             let line: String = printable(&text).replace('\n', " ");
             // What others try with this Cube says nothing about it.
             let own = line.strip_prefix("refused  ").is_some_and(|rest| {
-                let rest = rest.strip_prefix(self.post.service.as_str()).unwrap_or(rest);
+                let rest = rest
+                    .strip_prefix(self.post.service.as_str())
+                    .unwrap_or(rest);
                 rest.starts_with("a connection to ") || rest.starts_with(" -> ")
             });
             if own && matches!(self.post.kind, Kind::Cube(..)) {

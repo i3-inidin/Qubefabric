@@ -7,7 +7,7 @@ use std::path::Path;
 
 use qf_supply::{Approval, Image, Trust};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
-use qf_volume::Volume;
+use qf_volume::{Volume, expect_room};
 
 use crate::cube::Cube;
 use crate::given::PLACE;
@@ -152,14 +152,25 @@ pub(crate) fn contents(
     }
     for volume in &manifest.volumes {
         let name = Id::parse(&volume.name).or_fail(ErrorCode::Invalid, "volume name")?;
-        let known = if Volume::find(cube.name(), &name)?.is_some() {
-            "keeps its data from before"
-        } else {
-            "new and empty"
+        let wanted = volume.size_mib;
+        let (size, known) = match Volume::find(cube.name(), &name)? {
+            None => (wanted, "new and empty".to_owned()),
+            Some(present) => {
+                let (size, known) = (present.size_mib(), "keeps its data from before");
+                if wanted > size {
+                    expect_room(wanted - size)?;
+                    (wanted, format!("{known}, grows from {size} MiB"))
+                } else if wanted < size {
+                    let never = "volumes never get smaller";
+                    (size, format!("{known} and its size, {never}"))
+                } else {
+                    (size, known.to_owned())
+                }
+            }
         };
         text = format!(
-            "{text}\nVolume    {name} at {:?}, {} MiB, encrypted, {known}",
-            volume.path, volume.size_mib
+            "{text}\nVolume    {name} at {:?}, {size} MiB, encrypted, {known}",
+            volume.path
         );
     }
     Ok(text)

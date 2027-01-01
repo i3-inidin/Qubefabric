@@ -111,5 +111,11 @@ fn foreign(process: i32) -> Option<String> {
     let path = fs::read_link(place.join("exe")).ok()?;
     let path = path.to_string_lossy();
     let path = path.strip_suffix(" (deleted)").unwrap_or(&path);
-    Some(printable(path).replace('\n', " ").chars().take(LONGEST).collect())
+    Some(
+        printable(path)
+            .replace('\n', " ")
+            .chars()
+            .take(LONGEST)
+            .collect(),
+    )
 }

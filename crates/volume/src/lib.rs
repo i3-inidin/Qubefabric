@@ -15,14 +15,15 @@
 //! has brought back an older state of the whole disk. How much of a volume is in
 //! use can be seen from outside.
 //!
-//! **Not covered yet:** changing the size, several copies on several servers.
+//! **Not covered yet:** several copies on several servers.
 
 mod copy;
 mod disk;
+mod grow;
 mod owner;
 mod store;
 mod tools;
 
 pub use copy::{Still, all_go_on, bring_back};
-pub use disk::{Opened, close, close_all, open_all};
+pub use disk::{Opened, close, close_all, expect_room, open_all};
 pub use store::{Keys, Spec, Volume, allocated, delete, hold_keys, rewrap};

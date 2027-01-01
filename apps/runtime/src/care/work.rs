@@ -10,9 +10,9 @@ use qf_types::{Digest, ErrorCode, Failure, Id, OrFail, now};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::JOB;
 use super::seen::{Attempt, Seen, image, no_newer, tidy};
 use super::settings::{Care, Reaction, Versions, load, place, save};
-use super::JOB;
 use crate::keys::trust;
 use crate::{fetch, library};
 
@@ -110,7 +110,9 @@ fn look(image: &Digest, cubes: &[Cube]) -> Result<Seen, Failure> {
     let stock = Path::new(STOCK);
     let approval = trust()?.approve(stock, image)?;
     let acceptance = approval.acceptance();
-    let list = place().join("packages").join(format!("{}.json", image.hex()));
+    let list = place()
+        .join("packages")
+        .join(format!("{}.json", image.hex()));
     let packages: Contents = match load(&list)? {
         Some(packages) => packages,
         None => {

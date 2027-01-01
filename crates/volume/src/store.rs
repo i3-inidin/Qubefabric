@@ -5,6 +5,7 @@ use std::io::ErrorKind;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::path::{Path, PathBuf};
 
+use openssl::rand::rand_bytes;
 use qf_kms::Wrapped;
 use qf_service::{DATA, RUN, store};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
@@ -65,6 +66,38 @@ pub(crate) struct Note {
 }
 
 impl Volume {
+    /// Describes a new volume whose content has this key. Nothing is created.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the KMS does not wrap the key.
+    pub fn with_key(
+        cube: &Id,
+        name: &Id,
+        size_mib: u64,
+        key: &[u8],
+        keys: &dyn Keys,
+    ) -> Result<Self, Failure> {
+        let mut id = [0; 16];
+        rand_bytes(&mut id).or_fail(ErrorCode::Unavailable, "no random numbers")?;
+        let id: String = id.iter().map(|byte| format!("{byte:02x}")).collect();
+        let key = keys.wrap(key, &purpose(cube, name, &id))?;
+        Ok(Self {
+            cube: cube.clone(),
+            name: name.clone(),
+            note: Note { id, size_mib, key },
+        })
+    }
+
+    /// The key itself. **Secret.** Only needed to take the volume elsewhere.
+    ///
+    /// # Errors
+    ///
+    /// See [`Keys::open`].
+    pub fn secret_key(&self, keys: &dyn Keys) -> Result<Vec<u8>, Failure> {
+        keys.open(self.key(), &self.purpose())
+    }
+
     /// Finds a volume. `None` if it was never created completely.
     ///
     /// # Errors

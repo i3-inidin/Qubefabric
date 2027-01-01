@@ -82,6 +82,13 @@ export function storagePage(overview: Overview, refresh: () => void): Node[] {
     section(
       "Volumes",
       table(["Cube", "Name", "Size", "", "Key", ""], data, "There are no volumes."),
+      volumes.length
+        ? element(
+            "p",
+            { class: "quiet" },
+            "For more room, press Change on the page of the Cube and choose a larger size.",
+          )
+        : null,
     ),
     secretsSection(overview, refresh),
     kms(overview, refresh),

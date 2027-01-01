@@ -49,7 +49,9 @@ impl Notices {
         let open = std::mem::take(&mut notices.open);
         let count = open.len();
         if count > 0 {
-            notices.known.extend(open.into_iter().map(|one| one.sign.key));
+            notices
+                .known
+                .extend(open.into_iter().map(|one| one.sign.key));
             save(&Self::file(cube), &notices)?;
         }
         Ok(count)
@@ -104,7 +106,12 @@ fn look(cube: &Cube) -> Result<(), Failure> {
     };
     save(&Notices::file(cube.name()), &notices)?;
     record("notice", cube.name(), &Ok(sign.text.clone()));
-    react(cube, care.behavior, "the watch over its behavior", &sign.text)
+    react(
+        cube,
+        care.behavior,
+        "the watch over its behavior",
+        &sign.text,
+    )
 }
 
 #[cfg(test)]
