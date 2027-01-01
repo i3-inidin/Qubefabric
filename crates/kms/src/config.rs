@@ -17,6 +17,8 @@ pub enum Provider {
     Azure,
     /// Google Cloud KMS.
     Google,
+    /// `OVHcloud` KMS.
+    Ovh,
 }
 
 impl Provider {
@@ -28,6 +30,7 @@ impl Provider {
             Self::Aws => "AWS KMS",
             Self::Azure => "Azure Key Vault",
             Self::Google => "Google Cloud KMS",
+            Self::Ovh => "OVHcloud KMS",
         }
     }
 
@@ -59,11 +62,12 @@ pub struct Kms {
     /// Name of the key in the KMS that wraps the volume keys.
     pub key: String,
     /// The part of the KMS that it belongs to: a namespace of `OpenBao`, a region
-    /// of AWS, a tenant of Azure.
+    /// of AWS, a tenant of Azure, a domain of `OVHcloud`.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub realm: String,
     /// Who the server is there: the path for signing in at `OpenBao`, an access
-    /// key of AWS, an application of Azure.
+    /// key of AWS, an application of Azure, a service account of `OVHcloud`. There it is
+    /// empty if the token of a local user is used.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub account: String,
 }
@@ -79,7 +83,7 @@ impl Kms {
                 }
                 Provider::Aws => format!("https://kms.{}.amazonaws.com", self.realm),
                 Provider::Google => "https://cloudkms.googleapis.com".to_owned(),
-                Provider::OpenBao | Provider::Azure => String::new(),
+                Provider::OpenBao | Provider::Azure | Provider::Ovh => String::new(),
             };
         }
         self
@@ -134,9 +138,30 @@ impl Kms {
             Provider::Google if !(realm.is_empty() && account.is_empty()) => {
                 "the file of the service account says everything about the access"
             }
+            Provider::Ovh if !word(realm, b"-") => "the ID of the OKMS domain is needed",
+            Provider::Ovh if !word(key, b"-") => "the ID of the key is needed, not its name",
+            Provider::Ovh if !(account.is_empty() || word(account, b"-_./:")) => {
+                "the client ID of the service account is needed, or nothing for a token"
+            }
             _ => return Ok(()),
         };
         Err(Failure::new(ErrorCode::Invalid, problem))
+    }
+
+    /// Where a service account of `OVHcloud` signs in, and its client ID. None if there is
+    /// a token instead. Customers in other parts of the world sign in elsewhere: then the
+    /// name of that place stands before the ID, as in `ca.ovh.com/<ID>`.
+    pub(crate) fn service_account(&self) -> Option<(&str, &str)> {
+        if self.account.is_empty() {
+            return None;
+        }
+        let usual = if self.address.ends_with(".ovh.us") {
+            "us.ovhcloud.com"
+        } else {
+            "www.ovh.com"
+        };
+        let account = self.account.as_str();
+        Some(account.split_once('/').unwrap_or((usual, account)))
     }
 
     /// Where an application signs in at Azure.
@@ -247,6 +272,16 @@ mod tests {
         assert_eq!(sign_in, "https://login.microsoftonline.com/0a-1b");
         let key = "projects/p/locations/europe-west3/keyRings/r/cryptoKeys/k";
         assert!(kms(Provider::Google, ["", key, "", ""]).check().is_ok());
+        let domain = "https://eu-west-rbx.okms.ovh.net";
+        for (account, place) in [
+            ("", None),
+            ("EU.0a1b", Some(("www.ovh.com", "EU.0a1b"))),
+            ("ca.ovh.com/CA.0a", Some(("ca.ovh.com", "CA.0a"))),
+        ] {
+            let ovh = kms(Provider::Ovh, [domain, "0a-1b", "2c-3d", account]);
+            assert!(ovh.check().is_ok(), "{account}");
+            assert_eq!(ovh.service_account(), place);
+        }
         for wrong in [
             // One's own KMS is only trusted with its certificate.
             kms(Provider::OpenBao, ["https://kms.example", "one", "", ""]),
@@ -255,6 +290,10 @@ mod tests {
             kms(Provider::Azure, [vault, "one", "", "2c-3d"]),
             kms(Provider::Azure, ["", "one", "0a-1b", "2c-3d"]),
             kms(Provider::Google, ["", "one", "", ""]),
+            kms(Provider::Ovh, ["", "0a-1b", "2c-3d", ""]),
+            kms(Provider::Ovh, [domain, "0a-1b", "", ""]),
+            kms(Provider::Ovh, [domain, "my key", "2c-3d", ""]),
+            kms(Provider::Ovh, [domain, "0a-1b", "2c-3d", "a b"]),
             kms(Provider::Google, ["https://a.example/b", key, "", ""]),
         ] {
             assert!(wrong.check().is_err(), "accepted {wrong:?}");

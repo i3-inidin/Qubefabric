@@ -365,6 +365,10 @@ await step("the form for the KMS follows the provider", async () => {
   await page.fill("Who runs the KMS", "AWS KMS");
   await page.fill("Region", "eu-central-1");
   await page.picture(join(pictures, "kms.png"));
+  await page.fill("Who runs the KMS", "OVHcloud KMS");
+  await page.fill("ID of the OKMS domain", "domain-1");
+  await page.sees("An access policy has to let it");
+  await page.picture(join(pictures, "kms-ovh.png"));
 });
 await step("ingress is set up in three steps", async () => {
   await visit("ingress");

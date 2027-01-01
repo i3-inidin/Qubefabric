@@ -235,6 +235,10 @@ Change, after a preview and your confirmation:
                                   the same with Azure Key Vault
   qf kms set --provider google --account-file <file> --key <key>
                                   the same with Google Cloud KMS
+  qf kms set --provider ovh --address <https://...> --domain <ID>
+      [--account <client ID>] --key <ID of the key>
+                                  the same with OVHcloud KMS. Without an account,
+                                  the token of a local user is asked for
   qf volume delete <cube> <name>  delete a volume with its data for good,
                                   role data-deletion
   qf log move --to <name>         move the logs to a folder of this name in the one

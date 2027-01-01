@@ -146,11 +146,15 @@ cloud() { # cloud <secret> <options...>: answers the question for the secret, an
 aws() { cloud "$1" --provider aws --address https://127.0.0.1:8211 --region eu-test-1 --account AKIATEST --key "$2"; }
 azure() { cloud "$1" --provider azure --address https://127.0.0.1:8212 --tenant https://127.0.0.1:8212/tenant-1 --account app-1 --key "$2"; }
 google() { qf kms set --certificate "$kms/ca.pem" --provider google --address https://127.0.0.1:8213 --account-file "$1" --key "$2"; }
+ovh() { # ovh <secret> <key> [<account>]
+    cloud "$1" --provider ovh --address https://127.0.0.1:8214 --domain domain-1 --key "$2" ${3:+--account "$3"}
+}
 google_key=projects/one/locations/here/keyRings/ring/cryptoKeys/server-1
 works() { qf kms status 2>&1 | grep -q "^State     works"; }
 again() { # the volume is opened with the key from this KMS
     kill -KILL "$(pid db)"
-    patiently remembers
+    # After several ends in a row, the next start comes later.
+    patiently remembers || patiently remembers || patiently remembers
 }
 refuses "AWS: a wrong secret is refused" 1 aws wrong alias/server-1
 check "the reason is named" grep -q "InvalidSignatureException" "$work/answer"
@@ -159,7 +163,9 @@ check "it is connected" aws "aws secret/+=" alias/server-1
 check "the running database is switched over" grep -q "1 switched over" "$work/check"
 check "it works" works
 check "its volume can be opened" again
-check "the secret is nowhere in the audit" sh -c "! qf audit --last 300 2>&1 | grep -q 'aws secret'"
+qf audit --last 300 >"$work/seen" 2>&1
+check "the audit names the connection, but no secret" sh -c \
+    "grep -q 'connection to the KMS' '$work/seen' && ! grep -q 'aws secret' '$work/seen'"
 refuses "Azure: a wrong secret is refused" 1 azure wrong server-1
 check "the reason is named" grep -q "AADSTS7000215" "$work/answer"
 check "it is connected" azure "azure secret&=+" server-1
@@ -171,6 +177,20 @@ refuses "Google: a key without permission is refused" 1 google "$kms/account.jso
 check "it is connected" google "$kms/account.json" "$google_key"
 check "the running database is switched over" grep -q "1 switched over" "$work/check"
 check "its volume can be opened" again
+refuses "OVHcloud: a wrong secret is refused" 1 ovh wrong key-1 127.0.0.1:8214/EU.app-1
+check "the reason is named" grep -q "invalid_client" "$work/answer"
+refuses "so is a wrong token" 1 ovh wrong key-1
+check "the reason is named" grep -q "Unauthorized access" "$work/answer"
+refuses "and a key that does not exist" 1 ovh token.of.a-user other
+check "a token is enough" ovh token.of.a-user key-1
+check "the running database is switched over" grep -q "1 switched over" "$work/check"
+check "a service account signs in" ovh "ovh secret&=+" key-1 127.0.0.1:8214/EU.app-1
+check "the running database is switched over" grep -q "1 switched over" "$work/check"
+check "it works" works
+check "its volume can be opened" again
+qf audit --last 300 >"$work/seen" 2>&1
+check "no secret is in the audit" sh -c \
+    "grep -q 'connection to the KMS' '$work/seen' && ! grep -q 'ovh secret\|of.a-user' '$work/seen'"
 check "back to the first one" connect "$address" "$kms/ca.pem" two
 check "the running database is switched over" grep -q "1 switched over" "$work/check"
 check "its volume can be opened" again

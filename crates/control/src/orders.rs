@@ -216,7 +216,7 @@ impl<'a> Checked<'a> {
                 account,
                 secret,
             } => {
-                let known = ["openbao", "aws", "azure", "google"];
+                let known = ["openbao", "aws", "azure", "google", "ovh"];
                 let provider = known
                     .into_iter()
                     .find(|name| name == provider || provider.is_empty() && *name == known[0]);

@@ -9,6 +9,7 @@ const PROVIDERS = {
         key: ["Name of the key", "server-1", "With the path of the engine before it if that is not transit"],
         realm: ["Namespace", "", "Only if the KMS has any"],
         account: ["Path for signing in", "cert", "Only if it is not cert"],
+        free: ["realm", "account"],
         before: "The KMS has to accept the certificate of this server first. It proves itself with it.",
         certificate: true,
     },
@@ -38,6 +39,26 @@ const PROVIDERS = {
         before: "Create a key and a service account that may encrypt and decrypt with it.",
         certificate: false,
     },
+    ovh: {
+        title: "OVHcloud KMS",
+        address: [
+            "Address of the region",
+            "https://eu-west-rbx.okms.ovh.net",
+            "On the page of your OKMS domain, under Connection details",
+        ],
+        realm: ["ID of the OKMS domain", "", "On the same page, under General information"],
+        account: [
+            "Client ID of the service account",
+            "",
+            "Empty if you use the token of a local user. For an account in Canada, ca.ovh.com/ stands before it",
+        ],
+        key: ["ID of the key", "", "Not its name. A symmetric key (AES) for encrypt and decrypt"],
+        secret: ["Client secret, or the token", "", ""],
+        free: ["account"],
+        before: "Create a symmetric key in your OKMS domain, and a service account or a local user with a token. " +
+            "An access policy has to let it use serviceKey/encrypt and serviceKey/decrypt there.",
+        certificate: false,
+    },
 };
 /** The fields for this provider, and the order they make. */
 function fields(name, overview) {
@@ -54,8 +75,8 @@ function fields(name, overview) {
     const kept = current ? "Empty: the one from before" : "";
     const address = line(provider.address, current?.address, true, "url");
     const key = line(provider.key, current?.key);
-    const realm = line(provider.realm, current?.realm, name !== "openbao");
-    const account = line(provider.account, current?.account, name !== "openbao");
+    const realm = line(provider.realm, current?.realm, !provider.free?.includes("realm"));
+    const account = line(provider.account, current?.account, !provider.free?.includes("account"));
     const [label, placeholder] = provider.secret ?? ["", ""];
     const secret = line(provider.secret && [label, placeholder, kept], "", !current, "password");
     const file = name === "google"

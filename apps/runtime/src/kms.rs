@@ -238,7 +238,7 @@ const fn limit(provider: Provider) -> &'static str {
             "whoever records the connection cannot open it later with a quantum\n\
              \u{20}         computer. The certificates of both sides do not withstand one"
         }
-        Provider::Aws | Provider::Google => {
+        Provider::Aws | Provider::Google | Provider::Ovh => {
             "the provider decides whether the connection withstands quantum\n\
              \u{20}         computers. Its certificate does not. It could open all keys"
         }

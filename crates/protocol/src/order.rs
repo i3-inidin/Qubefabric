@@ -250,7 +250,7 @@ pub enum Order {
     ClearAddress,
     /// Connects the server to a key management service.
     SetKms {
-        /// `openbao` if empty, `aws`, `azure` or `google`.
+        /// `openbao` if empty, `aws`, `azure`, `google` or `ovh`.
         #[serde(default)]
         provider: String,
         /// Its address, empty if the provider has only one.
@@ -259,7 +259,7 @@ pub enum Order {
         authority: String,
         /// Name of the key there.
         key: String,
-        /// Its namespace, region or tenant.
+        /// Its namespace, region, tenant or domain.
         #[serde(default)]
         realm: String,
         /// Who the server is there.

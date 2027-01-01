@@ -7,7 +7,7 @@
 //!
 //! The server always makes the connection, the KMS never does. Every provider
 //! offers the same two things, see [`Work`]. There is one adapter for each:
-//! `OpenBao`, AWS KMS, Azure Key Vault and Google Cloud KMS.
+//! `OpenBao`, AWS KMS, Azure Key Vault, Google Cloud KMS and `OVHcloud` KMS.
 //!
 //! **Limit:** the certificates of both sides do not withstand quantum computers. No KMS
 //! offers that today. The exchange of keys does with `OpenBao`. With the providers on
@@ -19,6 +19,7 @@ mod bao;
 mod config;
 mod credential;
 mod google;
+mod ovh;
 mod service;
 mod web;
 

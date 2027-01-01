@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::{Kms, Provider};
 use crate::credential::Credential;
-use crate::{Work, aws, azure, bao, google};
+use crate::{Work, aws, azure, bao, google, ovh};
 
 /// One piece of work, with everything needed for it.
 #[derive(Debug, Serialize, Deserialize)]
@@ -54,6 +54,7 @@ pub fn answer(question: &Question) -> Result<Answer, Failure> {
         Provider::Aws => aws::run(kms, secret()?, work),
         Provider::Azure => azure::run(kms, secret()?, work),
         Provider::Google => google::run(kms, secret()?, work),
+        Provider::Ovh => ovh::run(kms, secret()?, work),
     };
     done.map(Answer)
 }

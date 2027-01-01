@@ -1,4 +1,4 @@
-"""Small imitations of AWS KMS, Azure Key Vault and Google Cloud KMS for tests.
+"""Small imitations of the KMS of AWS, Azure, Google Cloud and OVHcloud for tests.
 
 They check what the real ones check: signature, secret, statement, key and purpose.
 Whether the real ones accept the same requests, this cannot show.
@@ -22,9 +22,10 @@ import time
 import urllib.parse
 
 HOME = sys.argv[1]
-AWS, AZURE, GOOGLE = 8211, 8212, 8213
+AWS, AZURE, GOOGLE, OVH = 8211, 8212, 8213, 8214
 AWS_KEY, AWS_SECRET = "AKIATEST", "aws secret/+="
 AZURE_SECRET = "azure secret&=+"
+OVH_SECRET = "ovh secret&=+"
 GOOGLE_KEY = "projects/one/locations/here/keyRings/ring/cryptoKeys/server-1"
 MAIL = "server@one.iam.gserviceaccount.com"
 # What was wrapped: the text that was handed out, then key, data and purpose.
@@ -141,6 +142,30 @@ def google(path, headers, body):
     raise Refused(403, {"error": {"code": 403, "message": "Permission denied on the key"}})
 
 
+def ovh(path, headers, body):
+    if path == "/auth/oauth2/token":
+        fields = dict(urllib.parse.parse_qsl(body.decode(), strict_parsing=True))
+        right = fields["client_id"] == "EU.app-1" and fields["client_secret"] == OVH_SECRET
+        if not right or fields["scope"] != "all":
+            raise Refused(400, {"error": "invalid_client"})
+        return {"access_token": "ovh-token", "token_type": "Bearer", "expires_in": 3599}
+    if headers["authorization"] not in ("Bearer ovh-token", "Bearer token.of.a-user"):
+        raise Refused(401, {"error_code": 1, "errors": ["Unauthorized access"]})
+    start, _, name = path.rpartition("/")
+    if start != "/api/domain-1/v1/servicekey/key-1":
+        raise Refused(404, {"error_code": 2, "errors": ["Service key not found"]})
+    order = json.loads(body)
+    assert 0 < len(order["context"]) <= 64
+    if name == "encrypt":
+        assert set(order) == {"plaintext", "context"} and base64.b64decode(order["plaintext"])
+        return {"ciphertext": keep("ovh", order["plaintext"], order["context"])}
+    assert name == "decrypt" and set(order) == {"ciphertext", "context"}
+    _, data, before = wrapped.get(order["ciphertext"], (None, None, None))
+    if data is None or before != order["context"]:
+        raise Refused(400, {"error_code": 3, "errors": ["Decryption failed"]})
+    return {"plaintext": data}
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -170,7 +195,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
 
-for port, work in ((AWS, aws), (AZURE, azure), (GOOGLE, google)):
+for port, work in ((AWS, aws), (AZURE, azure), (GOOGLE, google), (OVH, ovh)):
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(f"{HOME}/kms.pem", f"{HOME}/kms.key")

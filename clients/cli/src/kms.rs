@@ -12,7 +12,9 @@ const EXAMPLES: &str = "For example:
   qf kms set --provider azure --address https://<name>.vault.azure.net --tenant <tenant> \\
       --account <application> --key server-1
   qf kms set --provider google --account-file access.json --key projects/<project>/\\
-      locations/<place>/keyRings/<ring>/cryptoKeys/<key>";
+      locations/<place>/keyRings/<ring>/cryptoKeys/<key>
+  qf kms set --provider ovh --address https://<region>.okms.ovh.net --domain <OKMS ID> \\
+      --account <client ID> --key <key ID>";
 
 /// A connection as it was written. The names of files still stand for what is in them.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -48,7 +50,7 @@ fn read_options(options: &[&str]) -> Option<Connect> {
             "--provider" => &mut connect.provider,
             "--address" => &mut connect.address,
             "--key" => &mut connect.key,
-            "--region" | "--tenant" | "--namespace" => &mut connect.realm,
+            "--region" | "--tenant" | "--namespace" | "--domain" => &mut connect.realm,
             "--account" | "--sign-in" => &mut connect.account,
             "--certificate" if connect.certificate.is_none() => {
                 connect.certificate = Some(value);
@@ -75,8 +77,13 @@ impl Connect {
     pub fn complete(self) -> Result<Order, Failure> {
         let secret = match (&self.file, self.provider.as_str()) {
             (Some(file), _) => read(file, "file of the account")?,
-            (None, "aws" | "azure") => {
-                terminal::secret("Secret of the account (empty: the one from before): ")?
+            (None, "aws" | "azure" | "ovh") => {
+                let what = if self.provider == "ovh" && self.account.is_empty() {
+                    "Token of the user"
+                } else {
+                    "Secret of the account"
+                };
+                terminal::secret(&format!("{what} (empty: the one from before): "))?
             }
             _ => String::new(),
         };
@@ -112,6 +119,8 @@ mod tests {
             "set --provider aws --region eu-central-1 --account A --key alias/one",
             "set --provider azure --address https://k --tenant t --account a --key one",
             "set --provider google --account-file a.json --key projects/a",
+            "set --provider ovh --address https://k --domain d --account a --key one",
+            "set --provider ovh --address https://k --domain d --key one",
         ] {
             assert!(understood(text), "{text}");
         }

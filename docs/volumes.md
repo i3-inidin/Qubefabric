@@ -46,11 +46,12 @@ themselves, see [backups](backup.md).
 | AWS KMS | With an access key that you create there | does not help |
 | Azure Key Vault | With the secret of an application that you create there | could open the keys, because they are wrapped with RSA |
 | Google Cloud KMS | With the file of a service account | does not help |
+| OVHcloud KMS | With the secret of a service account, or the token of a local user | does not help |
 
 Whoever runs the KMS can open all keys. With a provider on the internet, that is this
 provider. Nothing but the keys of your volumes is sent there, never any data.
 
-**The three providers on the internet have only been tested with imitations** that check
+**The four providers on the internet have only been tested with imitations** that check
 signature, secret, key and purpose the way their documentation describes it. Try them
 with something unimportant first.
 
@@ -120,6 +121,27 @@ step 3 again with the new one in time.
 
 To lock the server out later, delete the key of the service account.
 
+### OVHcloud KMS
+
+1. Order a KMS in the OVHcloud console. That makes an *OKMS domain* in one region. Choose another
+   provider or region than that of your server if you can.
+2. Create a key in it: symmetric (AES), 256 bits, for *encrypt* and *decrypt*. Note its ID.
+3. Create an access for the server. One of these is enough:
+   - a **service account**, under *Identity and Access Management*. Note the client ID and the
+     secret. This is meant for servers.
+   - a **local user** with a *personal access token*.
+4. Create an access policy for this identity and your OKMS domain with two actions only:
+   `okms:apikms:serviceKey/encrypt` and `okms:apikms:serviceKey/decrypt`.
+
+The page of the OKMS domain shows its ID and the address of its region.
+
+Service accounts sign in at `www.ovh.com`, and for a KMS in the USA at `us.ovhcloud.com`. If your
+customer account is in Canada, write `ca.ovh.com/` before the client ID.
+
+To lock the server out later, delete the service account or the token, or take the policy
+away. Deactivating the key locks out everybody who uses it. **Never delete the key**, or the
+data of all volumes is lost.
+
 ## 3. Connect the server
 
 ```sh
@@ -139,7 +161,12 @@ qf kms set --provider azure --address https://<name>.vault.azure.net \
 
 qf kms set --provider google --account-file access.json \
   --key projects/<project>/locations/<place>/keyRings/<ring>/cryptoKeys/<key>
+
+qf kms set --provider ovh --address https://eu-west-rbx.okms.ovh.net \
+  --domain <ID of the OKMS domain> --account <client ID> --key <ID of the key>
 ```
+
+With the token of a local user at OVHcloud, leave out `--account`.
 
 Secrets are asked for and never shown. `qf kms status` says how the connection is doing.
 
