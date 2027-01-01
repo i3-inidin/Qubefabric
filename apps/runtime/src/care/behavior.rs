@@ -8,6 +8,7 @@ use qf_runtime::{Cube, Sign, consumed, signs};
 use qf_types::{Failure, Id, now};
 use serde::{Deserialize, Serialize};
 
+use super::seen::{Seen, image};
 use super::settings::{Care, Reaction, load, place, save};
 use super::work::{react, record};
 
@@ -97,7 +98,13 @@ fn look(cube: &Cube) -> Result<(), Failure> {
         return Ok(());
     }
     let care = Care::of(cube.name())?;
-    if care.behavior == Reaction::Off {
+    let danger = danger(cube, &care);
+    let reaction = if danger.is_some() {
+        care.attack
+    } else {
+        care.behavior
+    };
+    if reaction == Reaction::Off {
         return Ok(());
     }
     let mut notices = Notices::of(cube.name())?;
@@ -106,12 +113,30 @@ fn look(cube: &Cube) -> Result<(), Failure> {
     };
     save(&Notices::file(cube.name()), &notices)?;
     record("notice", cube.name(), &Ok(sign.text.clone()));
-    react(
-        cube,
-        care.behavior,
-        "the watch over its behavior",
-        &sign.text,
-    )
+    let text = danger.map_or_else(
+        || sign.text.clone(),
+        |danger| format!("{}, {danger}", sign.text),
+    );
+    react(cube, reaction, "the watch over its behavior", &text)
+}
+
+/// Why something strange is probably an attack, if it is: others reach the Cube from the
+/// internet, and there is a known way in.
+fn danger(cube: &Cube, care: &Care) -> Option<String> {
+    let name = cube.name();
+    let state = qf_quorum::read().ok()?;
+    let is_open = state.doors().iter().any(|entry| entry.cube == *name)
+        || state.sites.iter().any(|site| site.cubes().contains(&name));
+    if !is_open {
+        return None;
+    }
+    let seen = Seen::of(&image(cube).ok()?).ok()??;
+    let mut found = seen.found.iter();
+    let weakness = found.find(|one| care.severity.includes(one.score))?;
+    Some(format!(
+        "it can be reached from the internet, and {} in {} is known",
+        weakness.id, weakness.component
+    ))
 }
 
 #[cfg(test)]

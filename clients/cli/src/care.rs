@@ -15,7 +15,7 @@ pub fn care(cube: &str, rest: &[&str]) -> Action {
         return Action::Ask(Command::Care { cube, data: false });
     }
     let refuse = || Action::Refuse(format!("For example:\n  {EXAMPLE}"));
-    let mut values: [Option<String>; 6] = Default::default();
+    let mut values: [Option<String>; 7] = Default::default();
     for pair in rest.chunks(2) {
         let [option, value] = pair else {
             return refuse();
@@ -25,19 +25,21 @@ pub fn care(cube: &str, rest: &[&str]) -> Action {
             "--severity" => 1,
             "--weakness" => 2,
             "--behavior" => 3,
-            "--account" => 4,
-            "--secret" => 5,
+            "--attack" => 4,
+            "--account" => 5,
+            "--secret" => 6,
             _ => return refuse(),
         };
         values[place] = Some((*value).to_owned());
     }
-    let [versions, severity, weakness, behavior, account, secret] = values;
+    let [versions, severity, weakness, behavior, attack, account, secret] = values;
     plain(Order::Care(CareOrder::SetCare {
         cube,
         versions,
         severity,
         weakness,
         behavior,
+        attack,
         account,
         secret,
     }))

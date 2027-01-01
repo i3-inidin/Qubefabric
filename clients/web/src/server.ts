@@ -364,6 +364,7 @@ export interface Cube {
       severity: string;
       weakness: string;
       behavior: string;
+      attack: string;
       account: string;
       secret: string;
     };

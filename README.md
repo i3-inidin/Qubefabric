@@ -174,7 +174,7 @@ This is the complete picture. The right column shows when a function arrives.
 |---|---|---|
 | Known weakness | Images in use are checked every day. A weakness is reported, and stops no service unless you have decided that | 🟡 Area 7 |
 | Strange behavior | Notices programs that do not come from the image, and attempts to reach what is not permitted | 🟡 Area 7 |
-| Attack on a vulnerable service | If it is reachable from the internet, it is isolated at once. This can be configured | Later |
+| Attack on a vulnerable service | If it is reachable from the internet, it is isolated at once. This can be configured | 🟡 Area 7 |
 | Graded reaction | From an alert to complete isolation, by a person or by the server. An isolated Cube is kept for investigation | 🟡 Area 7 |
 | Several voting servers | Four servers decide together. One of them may fail or lie without gaining control | Several servers |
 

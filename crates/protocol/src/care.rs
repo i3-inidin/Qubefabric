@@ -27,6 +27,9 @@ pub enum CareOrder {
         /// The same if it does something strange.
         #[serde(default)]
         behavior: Option<String>,
+        /// The same if it can be reached from the internet and has such a weakness.
+        #[serde(default)]
+        attack: Option<String>,
         /// Name at the registry, if that asks for one.
         #[serde(default)]
         account: Option<String>,

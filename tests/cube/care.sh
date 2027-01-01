@@ -71,13 +71,16 @@ qf role activate commands >/dev/null
 # this one gets in from outside. It needs no libraries.
 echo '#include <unistd.h>
 int main(void) { return sleep(500); }' | gcc -static -x c -o /dev/shm/hidden -
-python3 -c '
+hidden() { # hidden <name> <folder of its group>: runs it in this Cube
+    python3 -c '
 import os, sys
 program = os.open("/dev/shm/hidden", os.O_RDONLY)
 open(sys.argv[2] + "/cgroup.procs", "w").write(str(os.getpid()))
 os.chroot("/proc/" + sys.argv[1] + "/root")
 os.chdir("/")
-os.execve(program, ["hidden"], {})' "$(pid data)" "$groups/data-1" &
+os.execve(program, ["hidden"], {})' "$(pid "$1")" "$groups/$2"
+}
+hidden data data-1 &
 check "a program from nowhere isolates it" patiently says data "^Cut off   isolated since .* by the watch over its behavior: it runs a program"
 check "it is frozen" grep -q "^frozen 1" "$groups/data-1/cgroup.events"
 check "it is named" cares data "^NOTICED   .*does not come from its image: /dev/shm/hidden"
@@ -89,6 +92,17 @@ refuses "the same is no surprise again" 1 says data "^Cut off"
 qf cube run old --seconds 50 -- sh -c 'for i in $(seq 35); do nc -w 1 198.51.100.7 80 </dev/null; done' >/dev/null
 check "many refused connections are noticed" patiently cares old "^NOTICED   .*connections within a minute"
 refuses "it is not cut off for that" 1 says old "^Cut off"
+
+echo "An attack"
+check "every weakness of this Cube matters" qf cube care old --severity low
+check "it is said what happens then" grep -q "can be reached from the internet" "$work/check"
+qf role activate internet >/dev/null
+check "it can be reached from the internet" qf port open 7300 --to old:80
+hidden old old-3 &
+check "something strange isolates it at once" patiently says old "^Cut off   isolated since .* by the watch over its behavior: it runs a program"
+check "the reason is named" says old "it can be reached from the internet, and .* is known"
+qf port close 7300 >/dev/null
+qf cube release old >/dev/null
 qf cube stop old >/dev/null
 qf cube stop data >/dev/null
 rm /dev/shm/hidden

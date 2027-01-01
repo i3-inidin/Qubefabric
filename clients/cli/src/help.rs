@@ -37,6 +37,8 @@ Look, always possible:
       --severity low|medium|high|critical    which weaknesses matter
       --weakness off|tell|limit|separate|isolate    what happens then
       --behavior off|tell|limit|separate|isolate    if it does something strange
+      --attack off|tell|limit|separate|isolate    if it then has such a weakness
+                                  and can be reached from the internet
   qf cube newest <name>           install the newer version of its image
   qf cube known <name>            no more alerts about what was found, role incidents
   qf image check                  check the images of all Cubes now

@@ -68,6 +68,10 @@ pub struct Care {
     pub weakness: Reaction,
     /// What happens if the Cube does something strange.
     pub behavior: Reaction,
+    /// The same if that looks like an attack: it can be reached from the internet, and
+    /// its image has a weakness that matters.
+    #[serde(default = "isolate")]
+    pub attack: Reaction,
     /// Name at the registry, empty if it does not ask for one.
     pub account: String,
     /// The secret with its password.
@@ -82,6 +86,7 @@ struct Wish {
     severity: Option<Severity>,
     weakness: Option<Reaction>,
     behavior: Option<Reaction>,
+    attack: Option<Reaction>,
     account: Option<String>,
     secret: Option<String>,
 }
@@ -96,6 +101,10 @@ pub struct Plan {
     pub since: u64,
 }
 
+const fn isolate() -> Reaction {
+    Reaction::Isolate
+}
+
 impl Default for Care {
     fn default() -> Self {
         Self {
@@ -103,6 +112,7 @@ impl Default for Care {
             severity: Severity::Critical,
             weakness: Reaction::Tell,
             behavior: Reaction::Tell,
+            attack: isolate(),
             account: String::new(),
             secret: String::new(),
         }
@@ -176,7 +186,7 @@ impl Care {
         }
         let wish: Wish = serde_json::from_slice(changes).map_err(|_| {
             let text = "please choose versions: show, tell, install; severity: low, medium, high, \
-                        critical; weakness and behavior: off, tell, limit, separate, isolate";
+                        critical; weakness, behavior and attack: off, tell, limit, separate, isolate";
             Failure::new(ErrorCode::Invalid, text)
         })?;
         let present = Self::of(cube.name())?;
@@ -185,6 +195,7 @@ impl Care {
             severity: wish.severity.unwrap_or(present.severity),
             weakness: wish.weakness.unwrap_or(present.weakness),
             behavior: wish.behavior.unwrap_or(present.behavior),
+            attack: wish.attack.unwrap_or(present.attack),
             account: wish.account.unwrap_or(present.account),
             secret: wish.secret.unwrap_or(present.secret),
         };
@@ -220,10 +231,16 @@ impl std::fmt::Display for Care {
         writeln!(f, "Versions  newer ones of its image: {versions}")?;
         let (severity, weakness) = (self.severity.words(), self.weakness.words());
         writeln!(f, "Weakness  if {severity} becomes known: {weakness}")?;
-        write!(
+        writeln!(
             f,
             "Behavior  if it does something strange: {}",
             self.behavior.words()
+        )?;
+        write!(
+            f,
+            "Attack    if it then has such a weakness and can be reached from the internet:\n\
+             \u{20}         {}",
+            self.attack.words()
         )?;
         if !self.account.is_empty() {
             write!(

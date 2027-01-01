@@ -50,6 +50,7 @@ function settings(cube, overview, refresh) {
     const severity = choice("Weaknesses that matter", SEVERITIES, care?.severity ?? "critical");
     const weakness = choice("If there is a new one of these", REACTIONS, care?.weakness ?? "tell");
     const behavior = choice("If it does something strange", REACTIONS, care?.behavior ?? "tell");
+    const attack = choice("If it does that, has such a weakness and can be reached from the internet", REACTIONS, care?.attack ?? "isolate");
     const account = field("Account at the registry", { value: care?.account ?? "" }, "Only for images that are not public");
     const secrets = overview.server.secrets.map(({ name }) => [name, name]);
     const secret = choice("Secret with its password", [["", "none"], ...secrets], care?.secret ?? "");
@@ -61,13 +62,14 @@ function settings(cube, overview, refresh) {
             severity: severity.input.value,
             weakness: weakness.input.value,
             behavior: behavior.input.value,
+            attack: attack.input.value,
             account: account.input.value.trim(),
             secret: secret.input.value,
         };
         if (await give(order, `Care for ${cube.name}`))
             refresh();
     };
-    const parts = [versions, severity, weakness, behavior, account, secret].map((one) => one.whole);
+    const parts = [versions, severity, weakness, behavior, attack, account, secret].map((one) => one.whole);
     return extra("Decide what happens by itself", "Look at what will happen", parts, save);
 }
 function versions(cube, refresh) {

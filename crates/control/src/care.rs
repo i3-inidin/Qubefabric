@@ -19,6 +19,7 @@ impl<'a> Checked<'a> {
                 severity,
                 weakness,
                 behavior,
+                attack,
                 account,
                 secret,
             } => {
@@ -29,6 +30,7 @@ impl<'a> Checked<'a> {
                     "severity": severity,
                     "weakness": weakness,
                     "behavior": behavior,
+                    "attack": attack,
                     "account": account,
                     "secret": secret,
                 });

@@ -77,6 +77,11 @@ Every five seconds, the server looks for two signs:
 With `--behavior`, you decide what happens: `off`, `tell`, `limit`, `separate` or `isolate`.
 At first it is `tell`.
 
+It is probably an attack if the Cube can also be reached from the internet, through a port
+or a website, and its image has a known weakness that matters. Then `--attack` counts instead.
+At first it is `isolate`: the Cube is frozen at once and kept for an investigation, see
+[incidents](incidents.md).
+
 If it turns out to be harmless, use the button **I know about it** or `qf cube known web`. The
 same is not reported again for this Cube. Releasing a Cube that was cut off does the same.
 
