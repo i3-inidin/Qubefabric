@@ -9,7 +9,7 @@ use qf_runtime::{
 use qf_types::now;
 
 use super::rules::Rules;
-use crate::{backup, care, logs, sites, system, usage};
+use crate::{backup, care, forward, logs, sites, system, usage};
 
 /// A Cube that runs for so many seconds has started well.
 const STEADY: u64 = 30;
@@ -45,6 +45,9 @@ impl Watch {
             Err(failure) => {
                 all.insert("logs".to_owned(), format!("The logs: {failure}"));
             }
+        }
+        if let Some(text) = forward::concern() {
+            all.insert("forwarding".to_owned(), text);
         }
         let over = |used: u64, limit: u64| limit > 0 && used >= limit;
         if let Some((used, free)) = usage::disk()

@@ -42,6 +42,8 @@ pub struct Manifest {
     /// Most Mbit per second that it may receive, and the same again that it may
     /// send. Without a number there is no limit.
     pub network_mbit_per_second: Option<u32>,
+    /// How much of its latest output is kept, in MiB.
+    pub output_mib: Option<u32>,
     /// Folders the Cube may write to. Their content is lost when it ends.
     pub writable: Vec<Writable>,
     /// Folders whose content is kept, encrypted.
@@ -97,6 +99,8 @@ struct Document {
     disk_mib_per_second: Option<u32>,
     #[serde(default)]
     network_mbit_per_second: Option<u32>,
+    #[serde(default)]
+    output_mib: Option<u32>,
     #[serde(default)]
     writable: Vec<Writable>,
     #[serde(default)]
@@ -178,6 +182,7 @@ impl Manifest {
         ] {
             within(name, limit.unwrap_or(1).into(), 1, 1_000_000)?;
         }
+        within("outputMib", document.output_mib.unwrap_or(2).into(), 2, 10_240)?;
         let restart = document.starts_again()?;
         document
             .check_additions(restart)
@@ -213,6 +218,7 @@ impl Manifest {
             processes: document.processes,
             disk_mib_per_second: document.disk_mib_per_second,
             network_mbit_per_second: document.network_mbit_per_second,
+            output_mib: document.output_mib,
             writable: document.writable,
             volumes: document.volumes,
             stop_timeout_seconds: seconds,

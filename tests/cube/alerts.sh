@@ -52,6 +52,38 @@ check "another password is given" mail_to wrong
 refuses "it does not arrive" 1 qf alert test
 check "nothing of a message is left" sh -c "! ls -d /run/qubefabric-prototype/alert-*"
 check "the password is in no log" sh -c "! grep -rq swordfish '$audit'"
+echo "Logs on another server"
+elsewhere() { # elsewhere <option...>: sends them there with a token
+    printf 'token-7\nyes\n%s\n' "$passphrase" | person log forward https://127.0.0.1:9443/logs \
+        --certificate "$work/receiver.pem" --token "$@"
+}
+qf role activate logs >/dev/null
+refuses "nothing is sent at first" 1 qf log test
+check "the audit and the output are sent" elsewhere --form lines --what audit,output
+check "one entry is accepted" qf log test
+check "the audit is there" eventually told logs '"action":"start-cube".*"source":"audit"\|"source":"audit".*"start-cube"'
+check "with the token" told logs "^Bearer token-7"
+first=$(grep -c '"number":1,' "$inbox/logs")
+manifest box '["/bin/sh", "-c", "echo spoken by a Cube; while :; do sleep 1; done"]'
+qf cube start speaks --manifest "$work/box.json" --images "$images/box" >/dev/null
+check "so is what a Cube writes" patiently told logs "spoken by a Cube"
+check "nothing is sent twice" test "$first" = 1
+touch "$inbox/refuse"
+check "that it fails is shown" patiently sh -c "'$bin/qf-runtime' server | grep -q 'which fails'"
+qf cube stop speaks >/dev/null
+rm "$inbox/refuse"
+check "later it goes on" long told logs '"action":"stop-cube"'
+check "the audit has no gap there" sh -c "grep -o '\"number\":[0-9]*' '$inbox/logs' | cut -d: -f2 |
+    awk 'NR > 1 && \$1 != last + 1 { bad = 1 } { last = \$1 } END { exit bad }'"
+check "as OpenTelemetry" elsewhere
+check "everything comes again for that" patiently told logs '"resourceLogs"'
+check "the audit is kept for a year" qf log keep 365
+check "the server says so" sh -c "'$bin/qf-runtime' server | grep -q '^Kept      the audit for 365 days'"
+refuses "no time makes no sense" 1 qf log keep 0
+check "logs stay here again" qf log forward off
+check "the token is in no log" sh -c "! grep -rq token-7 '$audit'"
+qf cube remove speaks >/dev/null 2>&1
+
 echo "Several receivers, and own limits"
 mail_to swordfish >/dev/null
 check "a second one is chosen" qf alert set "$hook" --certificate "$work/receiver.pem" --name team --topics server

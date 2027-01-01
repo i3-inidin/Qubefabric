@@ -86,6 +86,7 @@ A Cube that does its work and ends, for example a clean-up every night:
 | `memoryMib`, `cpuPercent`, `processes` | Every Cube has them |
 | `diskMibPerSecond` | Optional. How much it may read, and how much it may write |
 | `networkMbitPerSecond` | Optional. How much it may send, and how much it may receive, over all its connections |
+| `outputMib` | Optional. How much of its latest [output](logs.md) is kept, 2 to 10240. Without it, 2 |
 
 Temporary folders are in memory, so the limit for the disk does not affect them.
 

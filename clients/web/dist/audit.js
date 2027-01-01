@@ -35,7 +35,7 @@ export function auditPage() {
         ]);
         const damage = reading.damage.length
             ? notice("bad", `The audit was damaged or changed: ${reading.damage.join(", ")}`)
-            : notice("good", `${reading.total} entries, complete.`);
+            : notice("good", `${reading.total} entries, complete.`, reading.removed ? ` ${reading.removed} older ones were removed, as you have decided.` : "");
         const more = last < 1000 && rows.length === last;
         list.replaceChildren(damage, table(["Time", "Who", "What", "Where", "Result", ""], rows, "There is no such entry."), more ? button("Show more", () => load(1000), "plain") : "");
     };

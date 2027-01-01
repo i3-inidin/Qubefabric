@@ -8,6 +8,8 @@ import { data, text } from "./server.js";
 interface Reading {
   total: number;
   damage: string[];
+  /** So many older ones were removed because they had become too old. */
+  removed: number;
   lines: {
     time: number;
     entry: { actor: string; action: string; target: string; step: string; detail: string };
@@ -51,7 +53,11 @@ export function auditPage(): Node[] {
     ]);
     const damage = reading.damage.length
       ? notice("bad", `The audit was damaged or changed: ${reading.damage.join(", ")}`)
-      : notice("good", `${reading.total} entries, complete.`);
+      : notice(
+          "good",
+          `${reading.total} entries, complete.`,
+          reading.removed ? ` ${reading.removed} older ones were removed, as you have decided.` : "",
+        );
     const more = last < 1000 && rows.length === last;
     list.replaceChildren(
       damage,

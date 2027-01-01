@@ -44,6 +44,32 @@ pub enum ServerOrder {
         /// Hours until they are told again.
         again: String,
     },
+    /// Decides how long entries of the audit are kept.
+    KeepLogs {
+        /// Number of days, or `forever`.
+        days: String,
+    },
+    /// Sends logs to another server from now on.
+    ForwardLogs {
+        /// Begins with `https://`.
+        address: String,
+        /// `otlp` or `lines`.
+        form: String,
+        /// Name there, empty if it asks for none or for a token.
+        account: String,
+        /// Its password, or the token. **Secret.**
+        password: String,
+        /// Certificate of the other side in PEM form, empty if the system knows it.
+        certificate: String,
+        /// Whether it gets the audit.
+        audit: bool,
+        /// Whether it gets the output of Cubes.
+        output: bool,
+    },
+    /// Does not send them any more.
+    EndForwarding {},
+    /// Sends one entry to see whether it is accepted.
+    TestForwarding {},
     /// Ends what is under way, as long as that is possible.
     CancelSoftware {},
 }

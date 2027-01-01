@@ -110,5 +110,7 @@ pub use update::{
     renew, set_window, window,
 };
 pub use version::outdated;
-pub use wanted::{manifest_of as manifest, manifests_in_use, output, recorded_commands};
+pub use wanted::{
+    manifest_of as manifest, manifests_in_use, output, output_files, recorded_commands,
+};
 pub use watch::{shut_down, watch};

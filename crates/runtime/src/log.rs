@@ -65,8 +65,14 @@ impl Log {
 }
 
 /// Copies the output of a run into the file until the writing side is closed.
-pub(crate) fn keep(reader: impl Read, path: &Path, instance: &str) -> io::Result<()> {
+pub(crate) fn keep(
+    reader: impl Read,
+    path: &Path,
+    instance: &str,
+    limit: Option<u64>,
+) -> io::Result<()> {
     let mut log = Log::resume(path)?;
+    log.limit = limit.unwrap_or(FILE_LIMIT);
     log.write(format!("--- {instance}, {} UTC ---\n", date(now())).as_bytes())?;
     copy(reader, log)
 }

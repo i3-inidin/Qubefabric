@@ -10,6 +10,7 @@ mod command;
 mod cube;
 mod help;
 mod image;
+mod log;
 mod machine;
 mod network;
 mod server;
@@ -22,7 +23,7 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use command::{Action, Draft};
-use qf_protocol::{CopyOrder, Order, exit};
+use qf_protocol::{CopyOrder, Order, ServerOrder, exit};
 use qf_types::{ErrorCode, Failure, OrFail};
 
 const USAGE: u8 = 2;
@@ -174,6 +175,22 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
                 None => String::new(),
             },
         },
+        Draft::ForwardLogs(to) => Order::Server(ServerOrder::ForwardLogs {
+            password: if to.account.is_empty() && !to.token {
+                String::new()
+            } else {
+                terminal::secret("Password or token of the other server: ")?
+            },
+            address: to.address,
+            form: to.form,
+            account: to.account,
+            certificate: match to.certificate {
+                Some(file) => read(&file, "certificate")?,
+                None => String::new(),
+            },
+            audit: to.audit,
+            output: to.output,
+        }),
         Draft::SetKms([address, authority, key]) => Order::SetKms {
             address,
             authority: read(&authority, "certificate of the KMS")?,

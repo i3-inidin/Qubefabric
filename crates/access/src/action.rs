@@ -127,7 +127,13 @@ pub enum Action {
     ReturnQubefabric,
     /// Install newer packages of the system.
     InstallPackages,
-    /// End that as long as possible.
+    /// Decide how long the audit is kept.
+    KeepLogs,
+    /// Send logs to another server, or end that.
+    ForwardLogs,
+    /// Send one entry there.
+    TestForwarding,
+    /// End work on the software as long as possible.
     CancelSoftware,
     /// Add a passkey to the own account.
     InvitePasskey,
@@ -226,6 +232,8 @@ impl Action {
             | Self::Restore => (Role::DataDeletion, true, false),
             // Solves the very problem that nothing can be recorded.
             Self::MoveLogs => (Role::Logs, true, true),
+            Self::KeepLogs | Self::ForwardLogs => (Role::Logs, true, false),
+            Self::TestForwarding => (Role::Logs, false, false),
             Self::InvitePasskey | Self::AddAccount | Self::SetRoles | Self::ReplaceKey => {
                 (Role::Accounts, true, false)
             }
@@ -288,6 +296,9 @@ impl Action {
             Self::DeleteVolume => "delete-volume",
             Self::SetStorage => "set-storage",
             Self::MoveLogs => "move-logs",
+            Self::KeepLogs => "keep-logs",
+            Self::ForwardLogs => "forward-logs",
+            Self::TestForwarding => "test-forwarding",
             Self::SetAlerts => "set-alerts",
             Self::TestAlerts => "test-alerts",
             Self::SetBackup => "set-backup",

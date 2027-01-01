@@ -7,6 +7,7 @@ use crate::backup::backup;
 use crate::cube::cube;
 use crate::help::HELP;
 use crate::image::image;
+use crate::log::{Forwarding, log};
 use crate::machine::machine;
 use crate::network::{address, connection, internet, port, site};
 use crate::upkeep::{plain, update, window};
@@ -128,6 +129,8 @@ pub enum Draft {
     SetAddress(String, Option<[String; 2]>),
     /// Decide who is told when something is wrong.
     SetAlerts(Receiver),
+    /// Send logs to another server. Its password and certificate are missing.
+    ForwardLogs(Forwarding),
     /// Connect the server to a KMS: address, file with its certificate, key.
     SetKms([String; 3]),
     /// Delete a volume.
@@ -213,9 +216,7 @@ pub fn decide(arguments: &[String]) -> Action {
                 Err(text) => Action::Refuse(text),
             }
         }
-        ["log", "move", "--to", to] => plain(Order::MoveLogs {
-            to: (*to).to_owned(),
-        }),
+        ["log", rest @ ..] => log(rest),
         ["storage", "set", folder] => plain(Order::SetStorage {
             folder: (*folder).to_owned(),
         }),

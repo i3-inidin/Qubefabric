@@ -55,7 +55,7 @@ pub fn supervise(
     };
     let file = cube.log_file();
     let name = instance.clone();
-    let writer = thread::spawn(move || log::keep(output, &file, &name));
+    let writer = thread::spawn(move || log::keep(output, &file, &name, limits.output));
     let check = manifest.and_then(|manifest| manifest.health);
     let process = pid.as_raw_nonzero().get();
     let verdict = check.map(|check| health::accompany(cube, &record, process, check));

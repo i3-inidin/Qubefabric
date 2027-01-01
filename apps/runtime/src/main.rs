@@ -16,6 +16,7 @@ mod connections;
 mod egress;
 mod envoy;
 mod fetch;
+mod forward;
 mod hidden;
 mod image;
 mod internet;
@@ -137,6 +138,9 @@ fn base(words: &[&str]) -> Result<String, Failure> {
         ] => server(),
         words if backup::knows(words) => backup::base(words),
         words if system::knows(words) => system::base(words),
+        ["log-keep" | "log-forward" | "log-forward-off" | "log-forward-test", ..] => {
+            forward::base()
+        }
         words => updates::base(words),
     }
 }
@@ -216,6 +220,8 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["passkey-remove", account, name] => accounts::preview_remove_passkey(account, name),
         words if backup::knows(words) => backup::check(words),
         words if system::knows(words) => system::check(words),
+        ["log-forward"] => forward::check(words, &input()?),
+        ["log-keep" | "log-forward-off" | "log-forward-test", ..] => forward::check(words, &[]),
         words => updates::check(words),
     }
 }
@@ -275,6 +281,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
             std::thread::spawn(alerts::keep);
             std::thread::spawn(care::keep);
             std::thread::spawn(system::keep);
+            std::thread::spawn(forward::keep);
             std::thread::spawn(care::watch_behavior);
             watch(Arc::new(logs::Disk)).map(|()| ExitCode::SUCCESS)
         }
@@ -372,6 +379,10 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         words if backup::knows(words) => say(&backup::run(words)?),
         ["system-work", ..] => system::work(words).map(|()| ExitCode::SUCCESS),
         words if system::knows(words) => say(&system::run(words)?),
+        ["log-forward"] => say(&forward::run(words, &input()?)?),
+        ["log-keep" | "log-forward-off" | "log-forward-test", ..] => {
+            say(&forward::run(words, &[])?)
+        }
         words => say(&updates::run(words)?),
     }
 }

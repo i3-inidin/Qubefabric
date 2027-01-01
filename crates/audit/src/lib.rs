@@ -7,14 +7,15 @@
 //! **Limit on a single server:** whoever is root there can replace the complete
 //! audit. Only a separate log server protects against that.
 //!
-//! **Not covered yet:** retention and a separate log server.
+//! Entries can be sent to one, see [`Audit::after`].
 
 mod entry;
+mod expire;
 mod place;
 mod remote;
 mod store;
 
 pub use entry::{Entry, Line, Step};
 pub use place::location;
-pub use remote::{Question, Reply, Writer, answer, move_to, probe};
+pub use remote::{Question, Reply, Writer, after, answer, expire, move_to, probe};
 pub use store::{Audit, Journal, Reading};

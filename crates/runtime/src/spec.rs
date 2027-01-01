@@ -212,6 +212,7 @@ mod tests {
             processes: 32,
             disk_mib_per_second: None,
             network_mbit_per_second: None,
+            output_mib: None,
             writable: vec![crate::manifest::Writable {
                 path: "/tmp".to_owned(),
                 size_mib: 8,

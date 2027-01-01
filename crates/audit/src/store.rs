@@ -11,6 +11,7 @@ use qf_types::{ErrorCode, Failure, OrFail, now};
 use serde::{Deserialize, Serialize};
 
 use crate::entry::{Entry, Line, Step};
+use crate::expire::beginning;
 use crate::place::{Copy, current, save_room, switch, use_room};
 
 /// Something that remembers events.
@@ -63,33 +64,48 @@ pub struct Reading {
     pub total: usize,
     /// Places where the chain is broken.
     pub damage: Vec<String>,
+    /// So many older ones were removed because they had become too old.
+    pub removed: u64,
 }
 
-/// The audit in a folder. Every start of the service begins a new file.
+const DAY: u64 = 24 * 60 * 60;
+
+/// The audit in a folder. Every start of the service and every day begin a new file.
 #[derive(Debug)]
 pub struct Audit {
     /// The original folder. It names the place if the audit was moved.
-    home: PathBuf,
+    pub(crate) home: PathBuf,
     end: Mutex<End>,
-    /// Held while the audit is being moved.
-    moving: Mutex<()>,
+    /// Held while files of the audit are moved or removed.
+    pub(crate) moving: Mutex<()>,
 }
 
 /// The place where the next entry goes.
 #[derive(Debug)]
-struct End {
-    folder: PathBuf,
-    path: PathBuf,
+pub(crate) struct End {
+    pub(crate) folder: PathBuf,
+    pub(crate) path: PathBuf,
     file: File,
     length: u64,
+    /// When the file was begun, in days since 1970.
+    day: u64,
     chain: Chain,
 }
 
 /// What the next line has to refer to.
-#[derive(Debug, Clone)]
-struct Chain {
-    number: u64,
-    previous: String,
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Chain {
+    pub(crate) number: u64,
+    pub(crate) previous: String,
+}
+
+impl Default for Chain {
+    fn default() -> Self {
+        Self {
+            number: 1,
+            previous: "none".to_owned(),
+        }
+    }
 }
 
 impl Audit {
@@ -112,23 +128,9 @@ impl Audit {
             let text = format!("the logs lie in {}, is its disk missing?", folder.display());
             return Err(Failure::new(ErrorCode::Unavailable, text));
         }
-        let files = files(folder)?;
-        let (_, chain) = scan(&files)?;
+        let (_, chain) = scan(&files(folder)?, beginning(home)?)?;
         save_room(folder);
-        let next = files
-            .last()
-            .and_then(|path| path.file_stem()?.to_str()?.parse::<u64>().ok())
-            .map_or(1, |last| last + 1);
-        let path = folder.join(format!("{next:08}.jsonl"));
-        let file = OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .mode(0o600)
-            .open(&path)
-            .or_fail(ErrorCode::Unavailable, what)?;
-        File::open(folder)
-            .and_then(|folder| folder.sync_all())
-            .or_fail(ErrorCode::Unavailable, what)?;
+        let (path, file) = begin(folder)?;
         Ok(Self {
             home: home.to_owned(),
             end: Mutex::new(End {
@@ -136,13 +138,14 @@ impl Audit {
                 path,
                 file,
                 length: 0,
+                day: now() / DAY,
                 chain,
             }),
             moving: Mutex::new(()),
         })
     }
 
-    fn end(&self) -> MutexGuard<'_, End> {
+    pub(crate) fn end(&self) -> MutexGuard<'_, End> {
         self.end.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -203,7 +206,7 @@ impl Audit {
 
     fn everything(&self) -> Result<Reading, Failure> {
         let end = self.end();
-        scan(&files(&end.folder)?).map(|(reading, _)| reading)
+        scan(&files(&end.folder)?, beginning(&self.home)?).map(|(reading, _)| reading)
     }
 }
 
@@ -211,6 +214,16 @@ impl Journal for Audit {
     fn record(&self, entry: Entry) -> Result<(), Failure> {
         let what = "cannot write the audit";
         let mut end = self.end();
+        let day = now() / DAY;
+        // Whole files become too old, not parts of them. If that fails, the present
+        // one goes on.
+        if end.day != day
+            && end.length > 0
+            && let Ok((path, file)) = begin(&end.folder)
+        {
+            (end.path, end.file) = (path, file);
+            (end.length, end.day) = (0, day);
+        }
         let line = Line {
             number: end.chain.number,
             time: now(),
@@ -272,6 +285,26 @@ impl Journal for Audit {
     }
 }
 
+/// Creates the next file.
+fn begin(folder: &Path) -> Result<(PathBuf, File), Failure> {
+    let what = "cannot begin a file of the audit";
+    let next = files(folder)?
+        .last()
+        .and_then(|path| path.file_stem()?.to_str()?.parse::<u64>().ok())
+        .map_or(1, |last| last + 1);
+    let path = folder.join(format!("{next:08}.jsonl"));
+    let file = OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .mode(0o600)
+        .open(&path)
+        .or_fail(ErrorCode::Unavailable, what)?;
+    File::open(folder)
+        .and_then(|folder| folder.sync_all())
+        .or_fail(ErrorCode::Unavailable, what)?;
+    Ok((path, file))
+}
+
 pub(crate) fn files(folder: &Path) -> Result<Vec<PathBuf>, Failure> {
     let what = "cannot read the audit";
     let mut files = Vec::new();
@@ -287,11 +320,11 @@ pub(crate) fn files(folder: &Path) -> Result<Vec<PathBuf>, Failure> {
 
 /// Follows the chain through all files. After damage it goes on from the next
 /// readable line, so that one fault does not hide everything after it.
-fn scan(files: &[PathBuf]) -> Result<(Reading, Chain), Failure> {
-    let mut reading = Reading::default();
-    let mut chain = Chain {
-        number: 1,
-        previous: "none".to_owned(),
+fn scan(files: &[PathBuf], mut chain: Chain) -> Result<(Reading, Chain), Failure> {
+    let first = chain.number;
+    let mut reading = Reading {
+        removed: first - 1,
+        ..Reading::default()
     };
     for path in files {
         let data = fs::read(path).or_fail(ErrorCode::Unavailable, "cannot read the audit")?;
@@ -306,6 +339,10 @@ fn scan(files: &[PathBuf]) -> Result<(Reading, Chain), Failure> {
                 reading.damage.push(format!("{place} is not readable"));
                 continue;
             };
+            // Removing it was interrupted.
+            if line.number < first {
+                continue;
+            }
             if line.number != chain.number || line.previous != chain.previous {
                 let text = format!("{place} does not follow the entry before it");
                 reading.damage.push(text);

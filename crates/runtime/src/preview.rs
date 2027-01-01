@@ -114,6 +114,9 @@ pub(crate) fn contents(
     if let Some(limit) = manifest.network_mbit_per_second {
         text = format!("{text},\n          {limit} Mbit per second in and out");
     }
+    if let Some(limit) = manifest.output_mib {
+        text = format!("{text},\n          the latest {limit} MiB of its output are kept");
+    }
     text = format!("{text}\nAgain     {again}");
     if let Some(schedule) = &manifest.schedule {
         text = format!("{text}\nTimes     now, and {}", schedule.describe());

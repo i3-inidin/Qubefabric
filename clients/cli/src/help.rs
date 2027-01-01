@@ -208,6 +208,13 @@ Change, after a preview and your confirmation:
                                   role data-deletion
   qf log move --to <name>         move the logs to a folder of this name in the one
                                   for backups and logs, role logs
+  qf log keep <days>              remove older entries of the audit every day, or:
+                                  forever, role logs
+  qf log forward <https://...> [--form otlp|lines] [--what audit,output] [--token]
+                 [--account <name>] [--certificate <file>]
+                                  send logs to another server, role logs
+  qf log test                     send one entry there, role logs
+  qf log forward off              send them no longer, role logs
   qf passkey add <name>           add a passkey for the web interface to your
                                   account, role accounts
   qf passkey remove <name>        no longer accept it, role accounts

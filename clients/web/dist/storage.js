@@ -2,6 +2,7 @@
 import { size } from "./format.js";
 import { give } from "./orders.js";
 import { area, button, element, extra, facts, field, section, table } from "./page.js";
+import { forwarding, keeping } from "./logs.js";
 import { rootFolder } from "./root.js";
 import { secretsSection } from "./secrets.js";
 import { text } from "./server.js";
@@ -55,5 +56,7 @@ export function storagePage(overview, refresh) {
         kms(overview, refresh),
         section("Folder for backups and logs", element("p", { class: "quiet" }, "Backups and logs get folders of their own in it. Best on another disk than the server."), rootFolder(refresh)),
         section("Logs", facts([["Folder", element("code", {}, logs.folder || "unknown")], ["Room", logs.detail]]), extra("Move them", "Look at what will happen", [place.whole], () => change({ order: "moveLogs", to: place.input.value.trim() }, "Move the logs")())),
+        keeping(overview, refresh),
+        forwarding(overview, refresh),
     ];
 }

@@ -2,8 +2,8 @@
 
 Usage: receiver.py <certificate> <key> <folder>
 
-Messages are added to the files `web` and `mail` in the folder. While the file
-`refuse` exists there, nothing is accepted.
+Messages are added to the files `web` and `mail` in the folder, logs to `logs`. While
+the file `refuse` exists there, nothing is accepted.
 """
 
 import base64
@@ -35,7 +35,12 @@ class Hook(http.server.BaseHTTPRequestHandler):
         self.send_response(503 if refuses() else 200)
         self.send_header("Content-Length", "0")
         self.end_headers()
-        if not refuses():
+        if refuses():
+            return
+        if self.path == "/logs":
+            add("logs", str(self.headers["Authorization"]))
+            add("logs", body.decode())
+        else:
             add("web", self.path + " " + json.loads(body)["text"])
 
     def log_message(self, *_):

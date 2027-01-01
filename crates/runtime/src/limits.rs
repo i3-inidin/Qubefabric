@@ -15,6 +15,8 @@ use crate::manifest::Manifest;
 pub(crate) struct Limits {
     disk: Option<u64>,
     pub(crate) network: Option<u64>,
+    /// For one of the two files with its output, in bytes.
+    pub(crate) output: Option<u64>,
 }
 
 impl Limits {
@@ -25,6 +27,9 @@ impl Limits {
         let disk = manifest.disk_mib_per_second;
         let network = manifest.network_mbit_per_second;
         Self {
+            output: manifest
+                .output_mib
+                .map(|limit| u64::from(limit) * 1024 * 1024 / 2),
             disk: disk.map(|limit| u64::from(limit) * 1024 * 1024),
             // Networks count bits, and a million of them.
             network: network.map(|limit| u64::from(limit) * 1_000_000 / 8),

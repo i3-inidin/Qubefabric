@@ -27,6 +27,7 @@ export interface Manifest {
   files?: Given[];
   diskMibPerSecond?: number | null;
   networkMbitPerSecond?: number | null;
+  outputMib?: number | null;
   health?: Check | null;
   schedule?: Schedule | null;
 }
@@ -146,6 +147,11 @@ export function settings(name: string, before: Omit<Manifest, "image"> | undefin
     field(label, { type: "number", value: value ?? "", min: 1 }, "In each direction. Empty: no limit");
   const disk = limit("Disk in MiB per second", before?.diskMibPerSecond);
   const network = limit("Network in Mbit per second", before?.networkMbitPerSecond);
+  const output = field(
+    "Output in MiB",
+    { type: "number", value: before?.outputMib ?? "", min: 2, max: 10240 },
+    "So much of its latest output is kept. Empty: 2",
+  );
   const given = files(before?.files);
   const check = health(before?.health);
   const time = times(before?.schedule, before?.restart ?? true);
@@ -217,6 +223,7 @@ export function settings(name: string, before: Omit<Manifest, "image"> | undefin
         files: given.values(),
         ...(disk.input.value ? { diskMibPerSecond: disk.input.valueAsNumber } : {}),
         ...(network.input.value ? { networkMbitPerSecond: network.input.valueAsNumber } : {}),
+        ...(output.input.value ? { outputMib: output.input.valueAsNumber } : {}),
         ...(checked ? { health: checked } : {}),
         ...time.value(),
       };

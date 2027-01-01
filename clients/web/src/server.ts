@@ -175,6 +175,13 @@ export interface Overview {
     /** Folder in which backups and logs get their places. */
     storage: string;
     logs: { folder: string; level: "fine" | "early" | "urgent" | "full"; detail: string };
+    forwarding: {
+      /** So long the audit is kept, or for ever. */
+      days: number | null;
+      target: { about: string; form: string; audit: boolean; output: boolean } | null;
+      sent: number | null;
+      failure: string | null;
+    };
   };
 }
 

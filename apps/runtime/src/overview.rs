@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 
 use crate::care;
 use crate::{
-    address, alerts, backup, certificates, egress, fetch, kms, library, logs, proof, root, secrets,
-    signer, sites, system, updates, usage,
+    address, alerts, backup, certificates, egress, fetch, forward, kms, library, logs, proof, root,
+    secrets, signer, sites, system, updates, usage,
 };
 
 /// Describes everything.
@@ -89,6 +89,7 @@ pub fn describe() -> Result<String, Failure> {
         "accounts": accounts(&confirmed),
         "kms": kms::connection()?,
         "logs": room(),
+        "forwarding": forward::data()?,
         "storage": root::revision()?,
         "backup": backup::overview()?,
         "alerts": alerts::data()?,

@@ -2,10 +2,12 @@
 
 use qf_access::Action;
 use qf_protocol::ServerOrder;
+use serde_json::json;
 
 use crate::orders::Checked;
 
 const SOFTWARE: &str = "software of the server";
+const LOGS: &str = "logs";
 
 impl<'a> Checked<'a> {
     /// Reads one.
@@ -43,6 +45,37 @@ impl<'a> Checked<'a> {
                 let words = ["alerts-rules"].into_iter();
                 let words = words.chain(limits.map(String::as_str)).collect();
                 Self::plain(Action::SetAlerts, "alerts", words)
+            }
+            ServerOrder::KeepLogs { days } => {
+                Self::plain(Action::KeepLogs, LOGS, vec!["log-keep", days])
+            }
+            ServerOrder::ForwardLogs {
+                address,
+                form,
+                account,
+                password,
+                certificate,
+                audit,
+                output,
+            } => {
+                let fields = json!({
+                    "address": address,
+                    "form": form,
+                    "account": account,
+                    "password": password,
+                    "certificate": certificate,
+                    "audit": audit,
+                    "output": output,
+                });
+                let mut order = Self::plain(Action::ForwardLogs, LOGS, vec!["log-forward"]);
+                order.input = fields.to_string().into_bytes().into();
+                order
+            }
+            ServerOrder::EndForwarding {} => {
+                Self::plain(Action::ForwardLogs, LOGS, vec!["log-forward-off"])
+            }
+            ServerOrder::TestForwarding {} => {
+                Self::plain(Action::TestForwarding, LOGS, vec!["log-forward-test"])
             }
             ServerOrder::CancelSoftware {} => {
                 let words = vec!["system-cancel"];

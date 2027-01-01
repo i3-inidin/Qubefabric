@@ -170,6 +170,14 @@ pub fn output(cube: &Cube, last: usize, find: &str) -> Result<String, Failure> {
     lines_of(&cube.log_file(), last, find)
 }
 
+/// The files with the output of a Cube: the previous one, which may be missing, and
+/// the present one.
+#[must_use]
+pub fn output_files(cube: &Cube) -> [PathBuf; 2] {
+    let log = cube.log_file();
+    [older(&log), log]
+}
+
 /// The latest lines about commands that people have run in the Cube.
 ///
 /// # Errors

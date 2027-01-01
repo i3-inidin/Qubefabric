@@ -49,6 +49,9 @@ pub fn audit(reading: &Reading) -> String {
     }
     if reading.damage.is_empty() {
         let _ = write!(text, "{} entries, complete", reading.total);
+        if reading.removed > 0 {
+            let _ = write!(text, ". {} older ones were removed", reading.removed);
+        }
     } else {
         let _ = write!(text, "WARNING: the audit was damaged or changed");
         for place in &reading.damage {

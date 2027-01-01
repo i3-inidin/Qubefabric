@@ -3,6 +3,7 @@
 import { size } from "./format.js";
 import { give } from "./orders.js";
 import { area, button, element, extra, facts, field, section, table } from "./page.js";
+import { forwarding, keeping } from "./logs.js";
 import { rootFolder } from "./root.js";
 import { secretsSection } from "./secrets.js";
 import { type Overview, text } from "./server.js";
@@ -108,5 +109,7 @@ export function storagePage(overview: Overview, refresh: () => void): Node[] {
         change({ order: "moveLogs", to: place.input.value.trim() }, "Move the logs")(),
       ),
     ),
+    keeping(overview, refresh),
+    forwarding(overview, refresh),
   ];
 }

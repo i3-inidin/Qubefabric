@@ -87,6 +87,7 @@ impl Journal for Memory {
             total: entries.len(),
             lines: lines.collect(),
             damage: Vec::new(),
+            removed: 0,
         })
     }
 }

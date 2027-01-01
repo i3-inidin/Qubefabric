@@ -19,20 +19,20 @@ const LIMIT: u64 = 1024 * 1024;
 
 /// Sends one message.
 pub(super) fn send(target: &Target, text: &str) -> Result<(), Failure> {
-    // A test and a real message may be sent at the same time.
-    let folder = Path::new(RUN).join(format!("alert-{}", qf_crypto::random_name()?));
-    let done = Folder::new(folder).and_then(|folder| folder.hand_over(target, text));
+    let done = Folder::create().and_then(|folder| folder.hand_over(target, text));
     done.map_err(|failure| {
         let text = format!("{} did not accept it: {failure}", target.about());
         Failure::new(failure.code(), text)
     })
 }
 
-/// Holds the message until it is sent.
-struct Folder(PathBuf);
+/// Holds a message until it is sent. Only the user for messages can read it.
+pub struct Folder(PathBuf);
 
 impl Folder {
-    fn new(path: PathBuf) -> Result<Self, Failure> {
+    pub fn create() -> Result<Self, Failure> {
+        // A test and a real message may be sent at the same time.
+        let path = Path::new(RUN).join(format!("alert-{}", qf_crypto::random_name()?));
         let created = DirBuilder::new().mode(0o700).create(&path);
         created.or_fail(ErrorCode::Unavailable, WHAT)?;
         let folder = Self(path);
@@ -41,7 +41,12 @@ impl Folder {
         Ok(folder)
     }
 
-    fn file(&self, name: &str, content: &str) -> Result<PathBuf, Failure> {
+    /// Where a file of this name lies.
+    pub fn place(&self, name: &str) -> PathBuf {
+        self.0.join(name)
+    }
+
+    pub fn file(&self, name: &str, content: &str) -> Result<PathBuf, Failure> {
         let path = self.0.join(name);
         fs::write(&path, content)
             .and_then(|()| chown(&path, Some(ALERTS), Some(ALERTS)))

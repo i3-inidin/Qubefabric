@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 use crate::entry::{Entry, Line};
 use crate::store::{Audit, Journal, Reading};
 
-/// What the service `qf-audit` can be asked. Changing or deleting entries is
-/// not among it, for anybody.
+/// What the service `qf-audit` can be asked. Changing entries is not among it, for
+/// anybody.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub enum Question {
@@ -27,6 +27,11 @@ pub enum Question {
     Probe,
     /// Moves everything to this folder. Only the helper with root rights may ask.
     Move(PathBuf),
+    /// The next entries after this number.
+    After(u64),
+    /// Removes entries from before this time that are not after this number. Only
+    /// the helper with root rights may ask.
+    Expire(u64, Option<u64>),
 }
 
 /// Its answers, in the same order.
@@ -45,6 +50,10 @@ pub enum Reply {
     Writable,
     /// Everything was moved. Names what was left at the earlier place.
     Moved(Option<String>),
+    /// Some entries, oldest first.
+    Lines(Vec<Line>),
+    /// So many entries are gone.
+    Expired(u64),
 }
 
 /// Answers a question from the files of the audit.
@@ -60,7 +69,11 @@ pub fn answer(audit: &Audit, caller: Service, question: Question) -> Result<Repl
         Question::Unfinished => audit.unfinished().map(Reply::Unfinished),
         Question::Probe => audit.probe().map(|()| Reply::Writable),
         Question::Move(to) if caller == Service::Host => audit.relocate(&to).map(Reply::Moved),
-        Question::Move(_) => Err(Failure::new(ErrorCode::Denied, "not for this service")),
+        Question::After(number) => audit.after(number).map(Reply::Lines),
+        Question::Expire(before, up_to) if caller == Service::Host => {
+            audit.expire(before, up_to).map(Reply::Expired)
+        }
+        Question::Move(_) | Question::Expire(..) => Err(Failure::new(ErrorCode::Denied, "not for this service")),
     }
 }
 
@@ -119,6 +132,31 @@ pub fn probe() -> Result<(), Failure> {
 pub fn move_to(folder: &Path) -> Result<Option<String>, Failure> {
     match call_and_wait(Service::Audit, &Question::Move(folder.to_owned()))? {
         Reply::Moved(left) => Ok(left),
+        _ => Err(unexpected()),
+    }
+}
+
+/// The next entries after this number, oldest first.
+///
+/// # Errors
+///
+/// Fails if they cannot be read.
+pub fn after(number: u64) -> Result<Vec<Line>, Failure> {
+    match call(Service::Audit, &Question::After(number))? {
+        Reply::Lines(lines) => Ok(lines),
+        _ => Err(unexpected()),
+    }
+}
+
+/// Removes entries from before this time. If a number is given, those after it
+/// stay. Returns how many are gone.
+///
+/// # Errors
+///
+/// Fails if they cannot be removed.
+pub fn expire(before: u64, up_to: Option<u64>) -> Result<u64, Failure> {
+    match call_and_wait(Service::Audit, &Question::Expire(before, up_to))? {
+        Reply::Expired(count) => Ok(count),
         _ => Err(unexpected()),
     }
 }
