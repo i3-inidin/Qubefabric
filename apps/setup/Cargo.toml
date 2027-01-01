@@ -22,6 +22,7 @@ qf-runtime.workspace = true
 qf-service.workspace = true
 qf-types.workspace = true
 rustix.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

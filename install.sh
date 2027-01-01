@@ -356,6 +356,7 @@ build() {
     [ "$jobs" -le "$cores" ] || jobs=$cores
     (cd "$source" && \
         RUSTUP_HOME=$base/tools/rustup CARGO_HOME=$base/tools/cargo \
+        QF_COMMIT=$(git rev-parse HEAD) \
         cargo build --workspace --release --locked --jobs "$jobs")
 }
 create_key() {
@@ -365,6 +366,8 @@ install_programs() {
     # shellcheck disable=SC2086
     printf 'yes\n' | as_root "$source/target/release/qf-setup" install "$account" "$base/$account.pub.pem" $chip
 }
+# From then on, the web interface can update Qubefabric as well.
+remember_source() { as_root "$source/target/release/qf-setup" origin "$base" "$branch"; }
 install_gvisor() {
     as_root curl -fsSL --proto '=https' --retry 3 -o /usr/share/keyrings/gvisor.asc https://gvisor.dev/archive.key &&
         echo "deb [arch=amd64 signed-by=/usr/share/keyrings/gvisor.asc] https://storage.googleapis.com/gvisor/releases release main" |
@@ -414,6 +417,7 @@ set_up() {
         chip=--without-chip
         must "Qubefabric, without the security chip" install_programs
     fi
+    try "updates in the web interface" remember_source
     [ "$gvisor" = no ] || try "gVisor for the label L2" install_gvisor ||
         say "        Everything else works without it. See docs/labels.md and $log"
     sign_in

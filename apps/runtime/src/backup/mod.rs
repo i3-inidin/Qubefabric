@@ -44,7 +44,14 @@ struct State {
 pub fn knows(words: &[&str]) -> bool {
     let first = words.first().copied().unwrap_or_default();
     first.starts_with("backup-")
-        || ["backups", "restore", "cube-export", "cube-import", "export-delete"].contains(&first)
+        || [
+            "backups",
+            "restore",
+            "cube-export",
+            "cube-import",
+            "export-delete",
+        ]
+        .contains(&first)
 }
 
 /// Changes with everything that an order depends on.
@@ -149,7 +156,10 @@ fn list() -> Result<String, Failure> {
     lines.extend(about(JOB.read(), JOB.is_running()));
     for (name, about) in export::list()? {
         let (cubes, when) = (about.cubes.join(", "), date(about.ended));
-        lines.push(format!("Export    {name}, cube {cubes} from {}, {when}", about.host));
+        lines.push(format!(
+            "Export    {name}, cube {cubes} from {}, {when}",
+            about.host
+        ));
     }
     let Some(plan) = plan else {
         return Ok(lines.join("\n"));
@@ -192,7 +202,7 @@ fn data() -> Result<Value, Failure> {
     Ok(match Place::new(&plan.folder).list() {
         Err(failure) => {
             json!({ "all": [], "problem": failure.to_string(), "exports": exports })
-        },
+        }
         Ok(all) => {
             let all = all.into_iter().map(|(name, about)| {
                 let mut data = json!(about);

@@ -3,7 +3,7 @@ import { give } from "./orders.js";
 import { area, badge, button, element, extra, facts, field, section, table } from "./page.js";
 import { text } from "./server.js";
 const MEANING = {
-    operation: "Start and stop Cubes",
+    operation: "Start and stop Cubes, and look after the server",
     "forced-end": "End Cubes by force",
     commands: "Run commands in running Cubes",
     incidents: "Cut Cubes off if something is wrong with them",

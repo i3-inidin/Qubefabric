@@ -86,7 +86,11 @@ pub(super) fn set(cube: &str, scope: &str) -> Result<String, Failure> {
     let (cube, scope) = (crate::cube(cube)?, Scope::parse(scope)?);
     expect(&cube)?;
     keep_file(&name(cube.name()), &scope)?;
-    Ok(format!("cube {} is backed up {}", cube.name(), scope.words()))
+    Ok(format!(
+        "cube {} is backed up {}",
+        cube.name(),
+        scope.words()
+    ))
 }
 
 fn expect(cube: &Cube) -> Result<(), Failure> {

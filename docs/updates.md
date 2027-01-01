@@ -108,7 +108,27 @@ from its manifest is up, but nobody waits for open connections.
 
 ## A new version of Qubefabric
 
-Build it, then call the **new** `qf-setup` from its folder:
+On a server that was set up with `install.sh`, the page **Updates** does it, or these
+commands:
+
+```sh
+qf role activate operation
+qf server look
+qf server
+qf server update 1a2b3c4d5e
+```
+
+`qf server look` asks the repository. `qf server` then names the newer version, and the
+preview of the update lists what is new. Then:
+
+1. The source code of exactly this version is fetched and built on your server. That takes
+   some minutes and about 1 GB of memory. The Cubes come first meanwhile.
+2. The programs are exchanged.
+
+You can go away meanwhile. Until the exchange begins, `qf server cancel` ends it. The
+update asks for a fresh proof.
+
+Without `install.sh`, build it yourself and call the **new** `qf-setup` from its folder:
 
 ```sh
 sudo target/release/qf-setup update
@@ -124,11 +144,48 @@ sudo target/release/qf-setup update
 The new version lies next to the old one. If a service does not work with it within 30
 seconds, everything returns to the old version by itself, and the reason is shown.
 
-Later, `sudo qf-setup back` returns to the version before. This is refused if that
+Later, `qf server back` or `sudo qf-setup back` returns to the version before. This is refused if that
 version could not read the stored data any more.
 
 Cubes that keep running are still surrounded by parts of the version that started them.
 `qf server` names them. They change with their next start.
+
+## Packages of the system
+
+`qf server look` also asks the package sources of Debian. `qf server` counts what is
+newer, and the page **Updates** lists it. Then:
+
+```sh
+qf server packages
+```
+
+| What | Meanwhile |
+|---|---|
+| Running Cubes | continue |
+| Services of the system | restart if they use something that was exchanged |
+| Settings that you have changed | stay as they are |
+| A new kernel | only works after a restart. `qf server` says when one is needed |
+
+There is no way back to the earlier packages.
+
+## Every day
+
+At the time of the [daily check](care.md), the server also looks for both. You decide
+what happens then:
+
+```sh
+qf server daily --qubefabric tell --packages install
+```
+
+| Choice | What happens with newer versions |
+|---|---|
+| `off` | Nobody asks for them |
+| `show` | They are shown. This is the choice at the beginning |
+| `tell` | There is also an [alert](alerts.md) |
+| `install` | They are installed. Only for packages of the system |
+
+Qubefabric itself is never updated without a person, and the server never restarts
+without one.
 
 ## Images that nobody needs any more
 
@@ -141,6 +198,4 @@ else is removed after a few minutes. Your own folders with images stay untouched
 |---|---|
 | New versions of Qubefabric are built by yourself. There are no signed packages yet | before the 30-day test |
 | If the power fails while a new version of Qubefabric is being tried, nobody returns by itself. `qf-setup back` does | several servers |
-| Updates are ordered by a person. Nothing is updated by itself | later |
 | A new version replaces the former one with a short pause. Several Cubes that take turns come with groups | several servers |
-| System packages of Debian are up to you | after the prototype |

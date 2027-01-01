@@ -103,6 +103,24 @@ export function field(
   return { whole: element("label", {}, element("span", {}, label), input, explanation), input };
 }
 
+/** A list to choose one of. */
+export function choice(label: string, options: [string, string][], value: string, hint = "") {
+  const input = element(
+    "select",
+    {},
+    ...options.map(([value, words]) => element("option", { value }, words)),
+  );
+  input.value = value;
+  const whole = element(
+    "label",
+    {},
+    element("span", {}, label),
+    input,
+    hint ? element("span", { class: "hint" }, hint) : null,
+  );
+  return { whole, input };
+}
+
 /** An input for many lines. */
 export function area(
   label: string,

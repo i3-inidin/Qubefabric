@@ -1,7 +1,7 @@
 // Weaknesses and newer versions of images, strange behavior, and what happens then.
 import { moment, short } from "./format.js";
 import { give } from "./orders.js";
-import { badge, button, element, extra, facts, field, notice, section, table, tell } from "./page.js";
+import { badge, button, choice, element, extra, facts, field, notice, section, table, tell } from "./page.js";
 import { text } from "./server.js";
 const VERSIONS = [
     ["show", "Show them here"],
@@ -21,12 +21,6 @@ const REACTIONS = [
     ["separate", "Alert, and no connections at all"],
     ["isolate", "Alert, and isolate the Cube"],
 ];
-function choice(label, options, value, hint = "") {
-    const input = element("select", {}, ...options.map(([value, words]) => element("option", { value }, words)));
-    input.value = value;
-    const whole = element("label", {}, element("span", {}, label), input, hint ? element("span", { class: "hint" }, hint) : null);
-    return { whole, input };
-}
 const rating = (score) => (score === null ? "not rated" : (score / 10).toFixed(1));
 /** All weaknesses. There can be hundreds, so they are only fetched on demand. */
 function list(cube) {

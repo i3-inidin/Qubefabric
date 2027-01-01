@@ -181,7 +181,9 @@ pub(super) fn preview(folder: &str, rest: [&str; 4]) -> Result<String, Failure> 
     let (without, settings) = scope::exceptions()?;
     if !settings.is_empty() {
         let names = settings.join(", ");
-        text.push_str(&format!("\nOnly      the settings of {names}, without volumes"));
+        text.push_str(&format!(
+            "\nOnly      the settings of {names}, without volumes"
+        ));
     }
     if !without.is_empty() {
         text.push_str(&format!("\nNot       {}", without.join(", ")));
@@ -208,7 +210,10 @@ pub(super) fn set(folder: &str, rest: [&str; 4]) -> Result<String, Failure> {
     root::create(&plan.folder)?;
     Place::new(&plan.folder).prepare()?;
     keep_file("plan.json", &plan)?;
-    Ok(format!("a backup is made every day at {}", plan.describe_times()))
+    Ok(format!(
+        "a backup is made every day at {}",
+        plan.describe_times()
+    ))
 }
 
 pub(super) fn preview_off() -> Result<String, Failure> {

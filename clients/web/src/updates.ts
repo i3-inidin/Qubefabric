@@ -3,20 +3,22 @@
 import { give, type Order } from "./orders.js";
 import { button, element, field, notice, section } from "./page.js";
 import type { Overview, Update } from "./server.js";
+import { news, softwareSections } from "./software.js";
 
 function name({ cube }: Update): string {
   return cube ? `Cube ${cube}` : "This server";
 }
 
 /** Updates that are under way, for the first page. */
-export function hints({ server }: Overview): Node[] {
-  return server.updates.map((update) => {
+export function hints(overview: Overview): Node[] {
+  const waiting = overview.server.updates.map((update) => {
     const words = update.urgent
       ? `${name(update)} has let nobody new in for a long time. `
       : `${name(update)}: ${update.detail}. `;
     const link = element("a", { href: "#updates" }, update.urgent ? "Decide what to do" : "Updates");
     return notice(update.urgent ? "bad" : "", words, link, ".");
   });
+  return [...waiting, ...news(overview)];
 }
 
 function one(update: Update, change: (order: Order, title: string) => () => unknown): HTMLElement {
@@ -90,6 +92,7 @@ export function updatesPage(overview: Overview, refresh: () => void): Node[] {
         : [element("p", { class: "quiet" }, "No update is under way.")]),
       element("p", { class: "quiet" }, "A new version of a Cube is ordered on its own page."),
     ),
+    ...softwareSections(overview, refresh),
     section(
       "This server",
       element(

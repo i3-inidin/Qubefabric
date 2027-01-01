@@ -169,12 +169,36 @@ export interface Overview {
       succeeded: number | null;
       failure: string | null;
     };
+    software: Software;
     updates: Update[];
     window: { times: string; ask: boolean } | null;
     /** Folder in which backups and logs get their places. */
     storage: string;
     logs: { folder: string; level: "fine" | "early" | "urgent" | "full"; detail: string };
   };
+}
+
+/** Newer versions of Qubefabric itself and of the packages of the system. */
+export interface Software {
+  commit: string | null;
+  branch: string | null;
+  /** The version before, if there is one. */
+  before: string | null;
+  plan: { qubefabric: string; packages: string };
+  looked: number | null;
+  failure: string | null;
+  newer: { commit: string; date: string; changes: string[] } | null;
+  packages: { name: string; from: string | null; to: string; security: boolean }[];
+  /** Whether the server has to be restarted to use what was installed. */
+  restart: boolean;
+  latest: {
+    about: string;
+    started: number;
+    ended: number | null;
+    detail: string;
+    failure: string | null;
+    running: boolean;
+  } | null;
 }
 
 /** The gateway between Cubes and the internet. */

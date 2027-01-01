@@ -1,0 +1,34 @@
+//! Orders about the server itself: its software.
+
+use serde::{Deserialize, Serialize};
+
+/// What happens with the software of the server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "order",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum ServerOrder {
+    /// Looks for newer versions of Qubefabric and of the packages of the system.
+    LookForSoftware {},
+    /// Decides what happens with them every day.
+    SetSoftwarePlan {
+        /// About Qubefabric itself: `off`, `show` or `tell`.
+        qubefabric: String,
+        /// About the packages of the system: the same, or `install`.
+        packages: String,
+    },
+    /// Builds and uses a newer version of Qubefabric.
+    UpdateQubefabric {
+        /// Name of the state of its source code that was found.
+        commit: String,
+    },
+    /// Returns to the version before.
+    ReturnQubefabric {},
+    /// Installs the newer packages.
+    InstallPackages {},
+    /// Ends what is under way, as long as that is possible.
+    CancelSoftware {},
+}

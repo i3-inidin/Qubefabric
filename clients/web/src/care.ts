@@ -2,7 +2,7 @@
 
 import { moment, short } from "./format.js";
 import { give } from "./orders.js";
-import { badge, button, element, extra, facts, field, notice, section, table, tell } from "./page.js";
+import { badge, button, choice, element, extra, facts, field, notice, section, table, tell } from "./page.js";
 import { type Cube, type Overview, type Weakness, text } from "./server.js";
 
 const VERSIONS: [string, string][] = [
@@ -23,23 +23,6 @@ const REACTIONS: [string, string][] = [
   ["separate", "Alert, and no connections at all"],
   ["isolate", "Alert, and isolate the Cube"],
 ];
-
-function choice(label: string, options: [string, string][], value: string, hint = "") {
-  const input = element(
-    "select",
-    {},
-    ...options.map(([value, words]) => element("option", { value }, words)),
-  );
-  input.value = value;
-  const whole = element(
-    "label",
-    {},
-    element("span", {}, label),
-    input,
-    hint ? element("span", { class: "hint" }, hint) : null,
-  );
-  return { whole, input };
-}
 
 const rating = (score: number | null) => (score === null ? "not rated" : (score / 10).toFixed(1));
 

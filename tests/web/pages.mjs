@@ -317,9 +317,25 @@ await step("a Cube is taken elsewhere, and comes from there", async () => {
   await page.sees("moved is here", 60_000);
   await page.picture(join(pictures, "exports.png"));
   await visit("cube/moved");
+  // The page before has such a button as well.
+  await page.sees("has never been started");
   await page.press("Delete");
   await page.press("Activate data-deletion for 60 minutes");
   await confirm("Confirm with passkey", "cube moved was deleted");
+  await visit("cube/page");
+});
+await step("newer versions of the software are looked for", async () => {
+  await visit("updates");
+  await page.sees("No newer ones are known.");
+  await page.press("Change what happens every day");
+  await page.fill("Newer packages of the system", "Show them, and send an alert");
+  await page.press("Look at the change");
+  await page.sees("there is an alert, a person installs them");
+  await confirm("Confirm", "are treated as decided");
+  await page.press("Look for newer versions");
+  await confirm("Confirm", "are being looked for");
+  await page.sees("Latest: the search for newer versions, done on", 120_000);
+  await page.picture(join(pictures, "software.png"));
   await visit("cube/page");
 });
 await step("somebody is told when something is wrong", async () => {

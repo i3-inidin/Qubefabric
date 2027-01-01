@@ -1,18 +1,20 @@
 // New versions of Cubes, the restart of the server, and when both may begin.
 import { give } from "./orders.js";
 import { button, element, field, notice, section } from "./page.js";
+import { news, softwareSections } from "./software.js";
 function name({ cube }) {
     return cube ? `Cube ${cube}` : "This server";
 }
 /** Updates that are under way, for the first page. */
-export function hints({ server }) {
-    return server.updates.map((update) => {
+export function hints(overview) {
+    const waiting = overview.server.updates.map((update) => {
         const words = update.urgent
             ? `${name(update)} has let nobody new in for a long time. `
             : `${name(update)}: ${update.detail}. `;
         const link = element("a", { href: "#updates" }, update.urgent ? "Decide what to do" : "Updates");
         return notice(update.urgent ? "bad" : "", words, link, ".");
     });
+    return [...waiting, ...news(overview)];
 }
 function one(update, change) {
     const { cube } = update;
@@ -46,6 +48,7 @@ export function updatesPage(overview, refresh) {
         section("Under way", button("Look again", refresh, "plain"), ...(updates.length
             ? updates.map((update) => one(update, change))
             : [element("p", { class: "quiet" }, "No update is under way.")]), element("p", { class: "quiet" }, "A new version of a Cube is ordered on its own page.")),
+        ...softwareSections(overview, refresh),
         section("This server", element("p", { class: "quiet" }, "Its Cubes stop one after the other, without cutting anybody off. Then it restarts."), button("Restart the server", change({ order: "restartServer" }, "Restart the server"), "danger")),
         period(overview, change),
     ];

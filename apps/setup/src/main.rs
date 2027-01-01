@@ -5,6 +5,7 @@
 //! no setting.
 
 mod install;
+mod origin;
 mod mounts;
 mod place;
 mod remove;
@@ -16,6 +17,7 @@ mod version;
 use std::io::{Write, stdin, stdout};
 use std::path::Path;
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use qf_types::{ErrorCode, Failure, OrFail};
 
@@ -32,10 +34,17 @@ Qubefabric prototype. Not released for operation, do not use real data.
         Call the new qf-setup for that, not the installed one. Cubes keep running
   qf-setup back
         return to the version before
+  qf-setup origin <folder> <branch>
+        remember where the source code lies, so that Qubefabric can be updated in
+        its web interface. The folder is the one that install.sh has made
   qf-setup remove
         end all Cubes and remove Qubefabric with all its data
 
-The person creates their key first, without root rights: qf account key <file>";
+The person creates their key first, without root rights: qf account key <file>
+With --yes at the end, update and back do not ask.";
+
+/// Whether the person has agreed already.
+static AGREED: AtomicBool = AtomicBool::new(false);
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args_os()
@@ -47,8 +56,9 @@ fn main() -> ExitCode {
         ["install", name, key] => install::install(name, Path::new(key), true),
         ["install", name, key, "--without-chip"] => install::install(name, Path::new(key), false),
         ["start-over", name, key] => start_over::start_over(name, Path::new(key)),
-        ["update"] => update::update(),
-        ["back"] => update::back(),
+        ["update", yes @ ..] if agreed(yes) => update::update(),
+        ["back", yes @ ..] if agreed(yes) => update::back(),
+        ["origin", folder, branch] => origin::remember(Path::new(folder), branch),
         ["remove"] => remove::remove(),
         _ => {
             let _ = writeln!(std::io::stderr(), "{HELP}");
@@ -64,8 +74,18 @@ fn main() -> ExitCode {
     }
 }
 
+/// Remembers a `--yes`. Anything else is a mistake.
+fn agreed(words: &[&str]) -> bool {
+    AGREED.store(words == ["--yes"], Ordering::Relaxed);
+    words.is_empty() || words == ["--yes"]
+}
+
 /// Shows a text and asks for a decision. Only the full word counts.
 fn confirm(text: &str) -> Result<(), Failure> {
+    if AGREED.load(Ordering::Relaxed) {
+        say(text);
+        return Ok(());
+    }
     let mut output = stdout();
     write!(output, "{text}\n\nCarry this out? Type yes: ")
         .and_then(|()| output.flush())

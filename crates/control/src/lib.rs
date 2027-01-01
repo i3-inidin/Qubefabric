@@ -21,6 +21,7 @@ mod lookup;
 mod orders;
 mod overview;
 mod previews;
+mod server;
 mod settings;
 mod views;
 

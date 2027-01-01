@@ -118,8 +118,10 @@ check "the kernel knows the one for the disk" grep -q "rbps=5242880 wbps=5242880
 manifest box "$(jq -n --arg script "$waits" '["/bin/sh", "-c", $script]')"
 begin start client box >/dev/null
 qf connection allow --from client --to slow --port 8000 >/dev/null
+# The server also sends what dd says about its work.
 check "three megabytes get through" qf cube run client -- sh -c \
-    'began=$(date +%s); nc -w 30 slow 8000 </dev/null | wc -c; echo "took $(($(date +%s) - began))"'
+    'began=$(date +%s); nc -w 30 slow 8000 </dev/null | head -c 3000000 | wc -c
+    echo "took $(($(date +%s) - began))"'
 took=$(sed -n 's/^took //p' "$work/check")
 # One megabyte per second. Without the limit it takes no second.
 check "all of them" grep -q "^3000000$" "$work/check"

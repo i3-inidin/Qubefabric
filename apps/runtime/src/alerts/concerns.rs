@@ -8,7 +8,7 @@ use qf_runtime::{
 };
 use qf_types::now;
 
-use crate::{backup, care, logs, sites, usage};
+use crate::{backup, care, logs, sites, system, usage};
 
 /// A Cube that runs for so many seconds has started well.
 const STEADY: u64 = 30;
@@ -60,6 +60,7 @@ impl Watch {
             all.insert(format!("website {name}"), format!("Website {name}: {text}"));
         }
         all.extend(care::concerns());
+        all.extend(system::concerns());
         self.gateway_was_there |= has_gateway();
         if let Some(problem) = gateway_problem() {
             all.insert("gateway".to_owned(), format!("Internet: {problem}"));

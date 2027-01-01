@@ -592,6 +592,7 @@ dependencies = [
  "qf-service",
  "qf-types",
  "rustix",
+ "serde_json",
 ]
 
 [[package]]

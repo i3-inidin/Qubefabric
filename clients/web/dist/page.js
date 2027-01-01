@@ -69,6 +69,13 @@ export function field(label, attributes, hint = "") {
     const explanation = hint ? element("span", { class: "hint" }, hint) : null;
     return { whole: element("label", {}, element("span", {}, label), input, explanation), input };
 }
+/** A list to choose one of. */
+export function choice(label, options, value, hint = "") {
+    const input = element("select", {}, ...options.map(([value, words]) => element("option", { value }, words)));
+    input.value = value;
+    const whole = element("label", {}, element("span", {}, label), input, hint ? element("span", { class: "hint" }, hint) : null);
+    return { whole, input };
+}
 /** An input for many lines. */
 export function area(label, rows, placeholder = "", hint = "") {
     const input = element("textarea", { rows, required: true, spellcheck: "false", placeholder });

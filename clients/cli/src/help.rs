@@ -98,6 +98,16 @@ Change, after a preview and your confirmation:
   qf storage set <folder>         choose the folder in which backups and logs get
                                   their places, best on another disk. What is
                                   missing is created, role operation
+  qf server look                  look for newer versions of Qubefabric and of the
+                                  packages of the system, role operation
+  qf server update <version>      build a newer version of Qubefabric that was found
+                                  and use it, role operation
+  qf server back                  return to the version before, role operation
+  qf server packages              install the newer packages, role operation
+  qf server cancel                end what is under way, role operation
+  qf server daily --qubefabric off|show|tell --packages off|show|tell|install
+                                  decide what happens with newer versions every
+                                  day, role operation
   qf backup set <name> [--at <time,time>] [--keep <number>]
            [--weeks <number>] [--months <number>]
                                   make a backup of all Cubes every day in a folder

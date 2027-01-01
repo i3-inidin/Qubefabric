@@ -187,7 +187,11 @@ pub(super) fn carry_out(
             },
         )?;
     }
-    let names: Vec<&str> = chosen.cubes.iter().map(|copy| chosen.name(copy).as_str()).collect();
+    let names: Vec<&str> = chosen
+        .cubes
+        .iter()
+        .map(|copy| chosen.name(copy).as_str())
+        .collect();
     let mut text = if names.is_empty() {
         "nothing was missing".to_owned()
     } else {

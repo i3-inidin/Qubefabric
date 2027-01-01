@@ -122,7 +122,10 @@ pub(super) fn carry_out(
     }
     result.map(|mib| {
         let place = folder.display();
-        format!("cube {} is in {place}, {mib} MiB from its volumes", cube.name())
+        format!(
+            "cube {} is in {place}, {mib} MiB from its volumes",
+            cube.name()
+        )
     })
 }
 
@@ -140,7 +143,12 @@ fn write(
         name: cube.name().clone(),
         manifest: manifest(cube)?,
         wanted: cube.is_wanted(),
-        volumes: volumes(cube.name(), &root::folder()?, &place.blocks(&name), progress)?,
+        volumes: volumes(
+            cube.name(),
+            &root::folder()?,
+            &place.blocks(&name),
+            progress,
+        )?,
     };
     let wanted = Manifest::parse(copy.manifest.as_bytes())?;
     progress.say("the image".to_owned())?;

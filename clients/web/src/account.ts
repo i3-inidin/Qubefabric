@@ -5,7 +5,7 @@ import { area, badge, button, element, extra, facts, field, section, table } fro
 import { type Overview, text } from "./server.js";
 
 const MEANING: Record<string, string> = {
-  operation: "Start and stop Cubes",
+  operation: "Start and stop Cubes, and look after the server",
   "forced-end": "End Cubes by force",
   commands: "Run commands in running Cubes",
   incidents: "Cut Cubes off if something is wrong with them",

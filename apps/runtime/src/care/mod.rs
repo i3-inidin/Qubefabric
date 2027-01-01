@@ -23,6 +23,7 @@ use settings::{Care, Plan, Versions};
 use work::{Last, expect_newer};
 
 pub use behavior::keep as watch_behavior;
+pub use settings::{load, save};
 pub use work::work;
 
 const JOB: Job = Job {
@@ -34,6 +35,11 @@ const INTERVAL: Duration = Duration::from_secs(20);
 const AGAIN: u64 = 60 * 60;
 /// Without a check for so long, somebody should know. In seconds.
 const OLD: u64 = 3 * 24 * 60 * 60;
+
+/// The time of day at which everything is checked, if it is.
+pub fn daily() -> Result<Option<String>, Failure> {
+    Ok(Plan::load()?.time)
+}
 
 /// Names the state an order depends on.
 pub fn base(words: &[&str]) -> Result<String, Failure> {

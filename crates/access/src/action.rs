@@ -117,6 +117,18 @@ pub enum Action {
     ImportCube,
     /// Delete such a folder.
     DeleteExport,
+    /// Look for newer versions of Qubefabric and the system.
+    LookForSoftware,
+    /// Decide what happens with them every day.
+    SetSoftwarePlan,
+    /// Build and use a newer version of Qubefabric.
+    UpdateQubefabric,
+    /// Return to the version before.
+    ReturnQubefabric,
+    /// Install newer packages of the system.
+    InstallPackages,
+    /// End that as long as possible.
+    CancelSoftware,
     /// Add a passkey to the own account.
     InvitePasskey,
     /// Remove one from it.
@@ -162,10 +174,17 @@ impl Action {
             | Self::CheckImages
             | Self::SetBackup
             | Self::TryBackup
+            | Self::LookForSoftware
+            | Self::SetSoftwarePlan
+            | Self::InstallPackages
             | Self::BackUp => (Role::Operation, false, false),
-            Self::StopCube | Self::CancelUpdate | Self::CancelFetch | Self::CancelBackup => {
-                (Role::Operation, false, true)
-            }
+            // What it brings decides about everything else.
+            Self::UpdateQubefabric | Self::ReturnQubefabric => (Role::Operation, true, false),
+            Self::StopCube
+            | Self::CancelUpdate
+            | Self::CancelFetch
+            | Self::CancelSoftware
+            | Self::CancelBackup => (Role::Operation, false, true),
             // Moving the logs may depend on it, so it must be possible without them.
             Self::SetStorage => (Role::Operation, false, true),
             Self::ForceEnd | Self::ForceUpdate | Self::RestartGateway => {
@@ -279,6 +298,12 @@ impl Action {
             Self::ExportCube => "export-cube",
             Self::ImportCube => "import-cube",
             Self::DeleteExport => "delete-export",
+            Self::LookForSoftware => "look-for-software",
+            Self::SetSoftwarePlan => "set-software-plan",
+            Self::UpdateQubefabric => "update-qubefabric",
+            Self::ReturnQubefabric => "return-qubefabric",
+            Self::InstallPackages => "install-packages",
+            Self::CancelSoftware => "cancel-software",
             Self::InvitePasskey => "invite-passkey",
             Self::RemovePasskey => "remove-passkey",
             Self::AddAccount => "add-account",

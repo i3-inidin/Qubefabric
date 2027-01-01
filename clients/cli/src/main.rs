@@ -10,6 +10,7 @@ mod command;
 mod cube;
 mod help;
 mod image;
+mod machine;
 mod network;
 mod server;
 mod session;

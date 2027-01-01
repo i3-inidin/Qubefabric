@@ -133,6 +133,10 @@ with_browser 2 "https://$name:7443" passkey
 check "it noticed the passkey" shown "the passkey laptop-[23] works"
 [ "$failed" = 0 ] || vm 'qf server; tail -n 60 /srv/qubefabric/install.log' | sed 's/^/        | /'
 
+if [ "$2" = admin ]; then
+    . "$here/renew.sh"
+fi
+
 echo "== Called again: remove"
 person 4
 check "the script has come to its end" test "$?" = 0

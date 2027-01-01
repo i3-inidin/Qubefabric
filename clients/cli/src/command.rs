@@ -7,6 +7,7 @@ use crate::backup::backup;
 use crate::cube::cube;
 use crate::help::HELP;
 use crate::image::image;
+use crate::machine::machine;
 use crate::network::{address, connection, internet, port, site};
 use crate::upkeep::{plain, update, window};
 
@@ -187,8 +188,7 @@ pub fn decide(arguments: &[String]) -> Action {
         ["role", "end", role] => Action::Ask(Command::EndRole {
             role: Some((*role).to_owned()),
         }),
-        ["server"] => Action::Ask(Command::Server),
-        ["server", "restart"] => plain(Order::RestartServer),
+        ["server", rest @ ..] => machine(rest),
         ["update", rest @ ..] => update(rest),
         ["window", rest @ ..] => window(rest),
         ["backup", rest @ ..] => backup(rest),
@@ -346,7 +346,6 @@ mod tests {
             "cube remove web",
             "secret set password",
             "secret remove password",
-            "server restart",
             "update force web",
             "update force --server",
             "update cancel web",

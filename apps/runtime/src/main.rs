@@ -34,6 +34,7 @@ mod server;
 mod signer;
 mod sites;
 mod suggest;
+mod system;
 mod tell;
 mod updates;
 mod usage;
@@ -135,6 +136,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
             ..,
         ] => server(),
         words if backup::knows(words) => backup::base(words),
+        words if system::knows(words) => system::base(words),
         words => updates::base(words),
     }
 }
@@ -213,6 +215,7 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["passkey-invite", account, name] => accounts::preview_invite(account, name),
         ["passkey-remove", account, name] => accounts::preview_remove_passkey(account, name),
         words if backup::knows(words) => backup::check(words),
+        words if system::knows(words) => system::check(words),
         words => updates::check(words),
     }
 }
@@ -271,6 +274,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
             std::thread::spawn(certificates::keep);
             std::thread::spawn(alerts::keep);
             std::thread::spawn(care::keep);
+            std::thread::spawn(system::keep);
             std::thread::spawn(care::watch_behavior);
             watch(Arc::new(logs::Disk)).map(|()| ExitCode::SUCCESS)
         }
@@ -364,6 +368,8 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
             backup::work(words).map(|()| ExitCode::SUCCESS)
         }
         words if backup::knows(words) => say(&backup::run(words)?),
+        ["system-work", ..] => system::work(words).map(|()| ExitCode::SUCCESS),
+        words if system::knows(words) => say(&system::run(words)?),
         words => say(&updates::run(words)?),
     }
 }

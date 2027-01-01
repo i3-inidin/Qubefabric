@@ -4,7 +4,7 @@ use qf_crypto::{digest, join};
 use qf_types::Digest;
 use serde::{Deserialize, Serialize};
 
-use crate::{CareOrder, CopyOrder};
+use crate::{CareOrder, CopyOrder, ServerOrder};
 
 /// Something that changes the server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -370,6 +370,9 @@ pub enum Order {
     /// Takes care of copies of Cubes.
     #[serde(untagged)]
     Copies(CopyOrder),
+    /// Changes the server itself.
+    #[serde(untagged)]
+    Server(ServerOrder),
 }
 
 /// What an order would do, in words for the person who decides.

@@ -13,6 +13,7 @@ impl<'a> Checked<'a> {
         match order {
             Order::Care(order) => Self::of_care(order),
             Order::Copies(order) => Self::of_copies(order),
+            Order::Server(order) => Ok(Self::of_software(order)),
             Order::RunCommand {
                 cube,
                 command,

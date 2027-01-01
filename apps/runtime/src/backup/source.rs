@@ -31,9 +31,9 @@ impl<'a> Wish<'a> {
     pub(super) fn of(words: &[&'a str]) -> Result<Self, Failure> {
         Ok(match words {
             ["restore", name] => Self::Missing(Name::parse(name)?),
-            ["restore", name, cube] => Self::One(Name::parse(name)?, *cube),
-            ["backup-try", name, cube, target] => Self::Trial(Name::parse(name)?, *cube, *target),
-            ["cube-import", export, target] => Self::Import(*export, *target),
+            ["restore", name, cube] => Self::One(Name::parse(name)?, cube),
+            ["backup-try", name, cube, target] => Self::Trial(Name::parse(name)?, cube, target),
+            ["cube-import", export, target] => Self::Import(export, target),
             _ => return Err(crate::unknown()),
         })
     }
@@ -56,7 +56,10 @@ impl<'a> Wish<'a> {
         let when = |name: &Name| date(name.begun());
         match self {
             Self::Missing(name) => {
-                format!("the return of everything that is missing, as of {}", when(name))
+                format!(
+                    "the return of everything that is missing, as of {}",
+                    when(name)
+                )
             }
             Self::One(name, cube) => format!("the return of cube {cube} as of {}", when(name)),
             Self::Trial(name, cube, target) => {

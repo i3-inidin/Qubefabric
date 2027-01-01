@@ -8,6 +8,7 @@ update() {
     must "build, the longest step" build
     say
     as_root "$source/target/release/qf-setup" update <&3 || stop "The update was not carried out."
+    try "updates in the web interface" remember_source
     # The source code may have brought newer ones.
     load_tools
     offer_address

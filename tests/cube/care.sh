@@ -53,8 +53,13 @@ check "somebody wants it" qf cube newest old
 check "it runs" slowly run_of old 2
 refuses "then there is no newer one" 1 qf cube newest old
 check "it is another image" sh -c "! grep -q '$(digest box)' '$data/old/state.json'"
-qf audit --last 60 >"$work/seen" 2>&1
-check "the audit names the version" grep -q "server  install-newest  cube old  done" "$work/seen"
+# The first seconds of the new version decide whether it stays.
+installed() {
+    qf audit --last 60 >"$work/seen" 2>&1
+    grep -q "server  install-newest  cube old  done" "$work/seen"
+}
+check "the audit names the version" slowly installed
+check "the work is done" slowly idle
 check "and the reaction" grep -q "server  confine-cube  cube data  done" "$work/seen"
 check "the way back stays" qf cube back old
 check "it is the former version" slowly run_of old 3
@@ -64,14 +69,15 @@ check "somebody decides about that" qf cube care data --behavior isolate
 qf role activate commands >/dev/null
 # A program from elsewhere. Everything a Cube can write to is closed for programs, so
 # this one gets in from outside. It needs no libraries.
-cp "/proc/$(pid old)/root/bin/busybox" /dev/shm/hidden
+echo '#include <unistd.h>
+int main(void) { return sleep(500); }' | gcc -static -x c -o /dev/shm/hidden -
 python3 -c '
 import os, sys
 program = os.open("/dev/shm/hidden", os.O_RDONLY)
 open(sys.argv[2] + "/cgroup.procs", "w").write(str(os.getpid()))
 os.chroot("/proc/" + sys.argv[1] + "/root")
 os.chdir("/")
-os.execve(program, ["sleep", "500"], {})' "$(pid data)" "$groups/data-1" &
+os.execve(program, ["hidden"], {})' "$(pid data)" "$groups/data-1" &
 check "a program from nowhere isolates it" patiently says data "^Cut off   isolated since .* by the watch over its behavior: it runs a program"
 check "it is frozen" grep -q "^frozen 1" "$groups/data-1/cgroup.events"
 check "it is named" cares data "^NOTICED   .*does not come from its image: /dev/shm/hidden"

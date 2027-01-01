@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use crate::care;
 use crate::{
     address, alerts, backup, certificates, egress, fetch, kms, library, logs, proof, root, secrets,
-    signer, sites, updates, usage,
+    signer, sites, system, updates, usage,
 };
 
 /// Describes everything.
@@ -93,6 +93,7 @@ pub fn describe() -> Result<String, Failure> {
         "backup": backup::overview()?,
         "alerts": alerts::data()?,
         "care": care::overview()?,
+        "software": system::overview()?,
         "updates": updates,
         "window": window,
     });

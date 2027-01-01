@@ -1,0 +1,41 @@
+//! Orders about the server itself.
+
+use qf_access::Action;
+use qf_protocol::ServerOrder;
+
+use crate::orders::Checked;
+
+const SOFTWARE: &str = "software of the server";
+
+impl<'a> Checked<'a> {
+    /// Reads one.
+    pub(crate) fn of_software(order: &'a ServerOrder) -> Self {
+        match order {
+            ServerOrder::LookForSoftware {} => {
+                Self::plain(Action::LookForSoftware, SOFTWARE, vec!["system-look"])
+            }
+            ServerOrder::SetSoftwarePlan {
+                qubefabric,
+                packages,
+            } => {
+                let words = vec!["system-plan", qubefabric, packages];
+                Self::plain(Action::SetSoftwarePlan, SOFTWARE, words)
+            }
+            ServerOrder::UpdateQubefabric { commit } => {
+                let words = vec!["system-renew", commit];
+                Self::plain(Action::UpdateQubefabric, SOFTWARE, words)
+            }
+            ServerOrder::ReturnQubefabric {} => {
+                Self::plain(Action::ReturnQubefabric, SOFTWARE, vec!["system-back"])
+            }
+            ServerOrder::InstallPackages {} => {
+                Self::plain(Action::InstallPackages, SOFTWARE, vec!["system-packages"])
+            }
+            ServerOrder::CancelSoftware {} => {
+                let words = vec!["system-cancel"];
+                // It must not wait for what it ends.
+                Self::plain(Action::CancelSoftware, "end of work on the software", words)
+            }
+        }
+    }
+}
