@@ -1,22 +1,30 @@
-/* Airy and calm. Colors come in pairs for light and dark surroundings. */
+/* Shared surfaces and controls for the console, sign-in and confirmation pages. */
 :root {
   color-scheme: light dark;
-  --ground: light-dark(#f7f8f6, #14181a);
-  --card: light-dark(#ffffff, #1c2224);
-  --ink: light-dark(#1d2526, #e6ebe9);
-  --quiet: light-dark(#5a6665, #9aa7a4);
-  --line: light-dark(#dde3e0, #313a3b);
-  --accent: light-dark(#24604f, #7cc4ac);
-  --on-accent: light-dark(#ffffff, #10201b);
-  --good: light-dark(#1f6b45, #83d0a2);
-  --good-ground: light-dark(#e4f3ea, #1c3527);
-  --warn: light-dark(#7a4d00, #edc37a);
-  --warn-ground: light-dark(#fdf1dc, #382b14);
-  --bad: light-dark(#a02a24, #f3a19a);
-  --bad-ground: light-dark(#fbe8e6, #3d201e);
-  --busy: light-dark(#2a558f, #9fc2ee);
+  --ground: light-dark(#f5f7fb, #101722);
+  --card: light-dark(#fff, #182230);
+  --ink: light-dark(#152640, #eaf1ff);
+  --quiet: light-dark(#596b82, #a6b8cf);
+  --line: light-dark(#e1e6ef, #2a384b);
+  --soft: light-dark(#f8fafd, #141f2d);
+  --selected: light-dark(#eef5ff, #192f4c);
+  --accent: light-dark(#115fc8, #86baff);
+  --action: #1466da;
+  --rail: light-dark(#0e2343, #09162b);
+  --good: light-dark(#097655, #59dbad);
+  --good-ground: light-dark(#e6f7f0, #14382f);
+  --warn: light-dark(#865000, #edc37a);
+  --warn-ground: light-dark(#fff3db, #382b14);
+  --bad: light-dark(#b63632, #ff9994);
+  --bad-ground: light-dark(#ffedeb, #482827);
+  --busy: light-dark(#275d9e, #9fc2ee);
   --busy-ground: light-dark(#e6eefa, #1d2c40);
-  font: 1rem/1.6 system-ui, sans-serif;
+  --track: light-dark(#e4eaf3, #334258);
+  --spark: light-dark(#2478ed, #72afff);
+  --memory: light-dark(#009f90, #39d3ba);
+  --radius: 12px;
+  --gutter: clamp(26px, 2.5vw, 44px);
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
 
 * {
@@ -31,81 +39,56 @@ body {
   margin: 0;
   background: var(--ground);
   color: var(--ink);
+  font-size: 0.9rem;
+  line-height: 1.5;
 }
 
-main {
-  max-width: 68rem;
+main,
+footer {
+  max-width: 84rem;
   margin: 0 auto;
-  padding: 2.5rem 1.5rem 4rem;
+  padding: clamp(23px, 2.25vw, 40px) var(--gutter) 0;
+  overflow-wrap: anywhere;
 }
 
 footer {
-  padding: 2rem 1.5rem;
-  text-align: center;
+  padding-block: 18px;
+  font-size: 0.75rem;
+  text-align: right;
 }
 
-header {
-  display: flex;
-  flex-wrap: wrap;
+.icon {
+  flex: none;
+  vertical-align: middle;
+}
+
+.back-link {
+  display: inline-flex;
   align-items: center;
-  gap: 0.75rem 2rem;
-  padding: 0.9rem 1.5rem;
-  background: var(--card);
-  border-bottom: 1px solid var(--line);
-}
-
-nav {
-  display: flex;
-  flex-wrap: wrap;
-  flex: 1;
-  gap: 0.25rem;
-}
-
-nav a,
-.me,
-.brand {
-  color: var(--ink);
+  gap: 5px;
+  margin-bottom: 14px;
+  font-size: 0.8125rem;
+  font-weight: 600;
   text-decoration: none;
 }
 
-nav a,
-.me {
-  padding: 0.35rem 0.8rem;
-  border-radius: 0.5rem;
-}
-
-nav a:hover,
-.me:hover {
-  background: var(--ground);
-}
-
-nav a[aria-current],
-.me[aria-current] {
-  background: var(--good-ground);
-  color: var(--good);
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-weight: 650;
-}
-
-.brand img {
-  width: 1.75rem;
-  height: 1.75rem;
+.back-link:hover {
+  text-decoration: underline;
 }
 
 h1 {
   margin: 0 0 1rem;
-  font-size: 1.9rem;
+  font-size: 1.6875rem;
+  font-weight: 660;
+  letter-spacing: -0.035em;
   line-height: 1.25;
 }
 
 h2 {
   margin: 0 0 1rem;
-  font-size: 1.2rem;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }
 
@@ -118,11 +101,17 @@ a {
 }
 
 section {
-  margin: 2rem 0;
-  padding: 1.75rem;
+  margin: 18px 0;
+  padding: clamp(16px, 2vw, 24px);
+  min-width: 0;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 0.9rem;
+  border-radius: var(--radius);
+  box-shadow: 0 2px 4px #1f3a5b04;
+}
+
+section > :last-child {
+  margin-bottom: 0;
 }
 
 section > a.button,
@@ -133,8 +122,8 @@ section > button {
 /* Templates to choose from. */
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 12px;
 }
 
 .card {
@@ -148,9 +137,15 @@ section > button {
   text-decoration: none;
 }
 
+.card .icon {
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+}
+
 .card:hover {
   border-color: var(--accent);
-  background: var(--ground);
+  background: var(--selected);
 }
 
 /* The way to something, one step after the other. */
@@ -183,7 +178,7 @@ section > details {
 }
 
 .hint {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .title {
@@ -218,7 +213,7 @@ dd {
 pre,
 code {
   font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
-  font-size: 0.9rem;
+  font-size: 0.8125rem;
 }
 
 pre {
@@ -265,18 +260,23 @@ pre {
 }
 
 .wide {
+  container: data-table / inline-size;
   overflow-x: auto;
+  max-width: 100%;
+  margin-bottom: 1rem;
 }
 
 table {
   width: 100%;
-  margin-bottom: 1rem;
   border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 
 th,
 td {
-  padding: 0.8rem 1rem 0.8rem 0;
+  padding: 0.75rem 0.875rem;
+  overflow-wrap: normal;
   border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: middle;
@@ -284,7 +284,78 @@ td {
 
 th {
   color: var(--quiet);
-  font-weight: 500;
+  font-weight: 550;
+  font-size: 0.8125rem;
+  background: var(--soft);
+}
+
+.wide td {
+  overflow-wrap: break-word;
+  max-width: 34rem;
+}
+
+.wide td code {
+  overflow-wrap: anywhere;
+}
+
+/* Preserve the name of each field when a record is too wide for a single row. */
+@container data-table (max-width: 550px) {
+  .wide :is(table, tbody, tr) {
+    display: block;
+  }
+
+  .wide thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .wide tr {
+    padding-block: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .wide td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    align-items: baseline;
+    padding: 3px 0;
+    border: 0;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+
+  .wide td:not([data-head=""]) {
+    grid-template-columns: 31% minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .wide td:not([data-head=""])::before {
+    content: attr(data-head);
+    color: var(--quiet);
+    font-size: 0.8125rem;
+  }
+
+  .wide td:empty {
+    display: none;
+  }
+
+  .wide td > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .wide td .buttons {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .wide td .badge {
+    white-space: normal;
+  }
 }
 
 td:last-child:has(button) {
@@ -297,12 +368,16 @@ td:last-child:has(button) {
 }
 
 .badge {
-  display: inline-block;
-  padding: 0.1rem 0.7rem;
-  border-radius: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 6px;
   background: var(--ground);
   color: var(--quiet);
-  font-size: 0.9rem;
+  font-size: 0.75rem;
+  font-weight: 550;
+  line-height: 17px;
   white-space: nowrap;
 }
 
@@ -342,7 +417,8 @@ td:last-child:has(button) {
   position: fixed;
   right: 1.5rem;
   bottom: 1.5rem;
-  max-width: 32rem;
+  max-width: min(32rem, 100vw - 3rem);
+  z-index: 5;
   margin: 0;
   box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 25%);
 }
@@ -353,27 +429,52 @@ td:last-child:has(button) {
 
 button,
 .button {
-  display: inline-block;
-  padding: 0.5rem 1.1rem;
-  border: 1px solid var(--accent);
-  border-radius: 0.55rem;
-  background: var(--accent);
-  color: var(--on-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--action);
+  color: white;
   font: inherit;
+  font-size: 0.8375rem;
+  line-height: 1.4;
+  font-weight: 600;
   text-decoration: none;
+  text-align: center;
   cursor: pointer;
+}
+
+button:enabled:hover,
+.button:hover {
+  background: #0c55bb;
 }
 
 .button.plain,
 button.plain,
 button.danger {
-  background: transparent;
+  background: var(--card);
   border-color: var(--line);
   color: var(--ink);
 }
 
+button.plain:enabled:hover,
+.button.plain:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--soft);
+}
+
 button.danger {
   color: var(--bad);
+}
+
+button.danger:enabled:hover {
+  background: var(--bad-ground);
+  border-color: var(--bad);
 }
 
 button.large {
@@ -387,7 +488,7 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 3px solid var(--busy);
+  outline: 2px solid var(--spark);
   outline-offset: 2px;
 }
 
@@ -438,9 +539,10 @@ select,
 textarea {
   width: 100%;
   padding: 0.55rem 0.75rem;
-  border: 1px solid var(--quiet);
-  border-radius: 0.5rem;
-  background: var(--ground);
+  min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--quiet) 45%, var(--line));
+  border-radius: 7px;
+  background: var(--soft);
   color: var(--ink);
   font: inherit;
 }
@@ -453,7 +555,7 @@ input[type="checkbox"] {
 
 .fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   gap: 1.25rem;
   align-items: start;
   margin-bottom: 1.25rem;
@@ -476,6 +578,7 @@ input[type="checkbox"] {
 }
 
 .row .fields {
+  min-width: 0;
   flex: 1;
   margin: 0;
 }
@@ -490,47 +593,15 @@ summary {
   cursor: pointer;
 }
 
+details:not([open]) > summary {
+  margin-bottom: 0;
+}
+
+main > details:not([open]) {
+  margin-bottom: 1rem;
+}
+
 label.check .hint {
-  display: block;
-}
-
-/* Active roles, in the head of every page. */
-.roles {
-  position: relative;
-  margin: 0;
-}
-
-.roles summary {
-  margin: 0;
-}
-
-.roles > div {
-  position: absolute;
-  right: 0;
-  z-index: 1;
-  width: 19rem;
-  margin-top: 0.6rem;
-  padding: 1.25rem;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 0.8rem;
-  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 15%);
-}
-
-.roles ul {
-  margin: 0 0 1rem;
-  padding: 0;
-  list-style: none;
-}
-
-.roles li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.75rem;
-}
-
-.roles .hint {
   display: block;
 }
 
@@ -548,36 +619,56 @@ dialog::backdrop {
 }
 
 .enter {
-  max-width: 34rem;
-  padding-top: 12vh;
+  width: min(100% - 32px, 30rem);
+  margin: clamp(32px, 12vh, 10rem) auto 32px;
+  padding: clamp(20px, 4vw, 40px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   text-align: center;
+}
+
+.enter > img {
+  margin-bottom: 10px;
 }
 
 .enter pre {
   padding: 1rem;
-  background: var(--card);
-  border-radius: 0.6rem;
+  background: var(--soft);
+  border-radius: 8px;
   text-align: left;
 }
 
-@media (max-width: 40rem) {
-  nav {
-    order: 1;
-    flex-basis: 100%;
-  }
+.enter > div > button {
+  margin-top: 12px;
+}
 
-  header {
-    justify-content: space-between;
-    padding: 0.9rem 0.5rem;
+@media (max-width: 938px) {
+  :root {
+    --gutter: 18px;
+  }
+}
+
+@media (max-width: 705px) {
+  :root {
+    --gutter: 14px;
   }
 
   main {
-    padding: 1.5rem 1rem 3rem;
+    padding-top: 18px;
+  }
+
+  h1 {
+    font-size: 1.45rem;
   }
 
   section,
   dialog {
-    padding: 1.25rem;
+    padding: 16px;
+  }
+
+  .buttons {
+    gap: 8px;
   }
 
   dl {
@@ -595,32 +686,28 @@ dialog::backdrop {
   }
 }
 
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: 1.5rem 2rem;
-  margin-bottom: 1.5rem;
+@media (max-width: 425px) {
+  :root {
+    --gutter: 10px;
+  }
 }
 
-.tile {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
+@media (pointer: coarse) {
+  button,
+  .button {
+    min-height: 44px;
+  }
 
-.tile strong {
-  font-size: 1.5rem;
-  line-height: 1.3;
-}
-
-meter {
-  width: 100%;
-  height: 0.6rem;
+  input:not([type="checkbox"]),
+  select,
+  textarea {
+    font-size: 1rem;
+  }
 }
 
 .charts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
   gap: 2rem;
 }
 
@@ -688,7 +775,7 @@ figure svg * {
 }
 
 button[aria-pressed="true"] {
-  background: var(--good-ground);
-  border-color: var(--good);
-  color: var(--good);
+  background: var(--selected);
+  border-color: var(--accent);
+  color: var(--accent);
 }

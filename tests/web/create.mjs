@@ -122,7 +122,9 @@ configs:
     await page.press("Start it");
     await confirm("Confirm", "cube greeter is running as greeter-1");
     await page.sees("good evening");
-    await page.sees("works");
+    await eventually("its health", () =>
+      page.run(() => [...document.querySelectorAll("dd")].some(({ innerText }) => /^healthy/.test(innerText))),
+    );
   });
   await step("a command runs in it", async () => {
     await page.fill("Command in the Cube", "cat /etc/greeting /etc/hostname");

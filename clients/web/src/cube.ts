@@ -138,7 +138,7 @@ export function output(cube: Cube, title = "Output"): HTMLElement {
 
 function healthy({ health }: Cube): string | null {
   if (!health) return null;
-  const word = { starting: "not ready yet", healthy: "works", unhealthy: "does not work" }[health.condition];
+  const word = { starting: "getting ready", healthy: "healthy", unhealthy: "unhealthy" }[health.condition];
   return health.detail ? `${word}: ${health.detail}` : word;
 }
 

@@ -69,7 +69,7 @@ address begins with it.
 
 Every device can have one of its own. `qf passkey remove <name>` ends sessions that
 were opened with it at once. Whoever is signed in can also do this on the page
-**Account**, which opens with a click on your name at the top.
+**Account**, which opens with a click on your name or avatar in the navigation.
 
 ## What a passkey can do
 
@@ -115,8 +115,8 @@ command line: `qf account roles kim operation,logs`.
 
 ## Your roles and your key
 
-Every page shows at the top which of your roles are active. There you end one before its
-time, or all of them.
+Open the role indicator beside your account to see which roles are active and how much
+time is left. You can end one role early, or all of them.
 
 Your personal key can be replaced, for example if somebody may have seen its file. Create
 a new one with `qf account key new.key` and hand over its public part, on the page
@@ -248,15 +248,22 @@ decided on its own page. More about it: [backups](backup.md).
 ## Alerts
 
 On the page **Alerts** you decide who gets a mail or a message when something is wrong.
+The number in the navigation counts Cubes marked red and receivers whose latest delivery
+failed. Select an affected Cube under **Current issues** to see its details and output.
 More about it: [alerts](alerts.md).
 
 ## What is going on
 
 | Page | What it shows |
 |---|---|
-| Cubes | The server and all Cubes with their type (Host, VM or Cube), their state and what they use |
+| Cubes | Host load above the list of Cubes and virtual machines, with Ingress and Egress below |
 | Page of a Cube | The same for this Cube, and its output. New lines appear by themselves |
 | Audit | Who did what, with a search over all entries |
+
+Select a row or its arrow to see the current state without leaving the list. **View output**
+shows the latest eight lines. The Cube name and **Details** both open the full page.
+On a narrow screen, open the menu next to the logo to switch pages, and the type stands
+below the name. A reading of the host above 80 percent is marked **high**.
 
 ## The server itself
 

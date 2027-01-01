@@ -112,7 +112,7 @@ export function output(cube, title = "Output") {
 function healthy({ health }) {
     if (!health)
         return null;
-    const word = { starting: "not ready yet", healthy: "works", unhealthy: "does not work" }[health.condition];
+    const word = { starting: "getting ready", healthy: "healthy", unhealthy: "unhealthy" }[health.condition];
     return health.detail ? `${word}: ${health.detail}` : word;
 }
 /** To whom it belongs, if it is an extension, and who belongs to it. */

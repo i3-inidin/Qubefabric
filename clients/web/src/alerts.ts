@@ -3,7 +3,8 @@
 import { form } from "./choice.js";
 import { moment } from "./format.js";
 import { give } from "./orders.js";
-import { area, button, element, extra, facts, field, notice, section } from "./page.js";
+import { explanation, hasIssue, state } from "./overview.js";
+import { area, button, element, extra, facts, field, notice, section, table } from "./page.js";
 import type { Alerts, Overview } from "./server.js";
 
 type Receiver = Alerts["receivers"][number];
@@ -195,8 +196,16 @@ function present(one: Receiver, refresh: () => void): HTMLElement {
 export function alertsPage({ server }: Overview, refresh: () => void): Node[] {
   const { receivers } = server.alerts;
   const first = receivers.length === 0;
+  const affected = server.cubes.filter(hasIssue).map((cube) => {
+    const [title, reason] = explanation(cube);
+    const href = cube.name === "ingress" ? "#ingress" : `#cube/${cube.name}`;
+    return [element("a", { href, class: "name" }, cube.name), state(cube), reason || title];
+  });
   return [
     element("h1", {}, "Alerts"),
+    ...(affected.length
+      ? [section("Current issues", table(["Name", "State", "Details"], affected, ""))]
+      : []),
     element(
       "p",
       { class: "quiet" },

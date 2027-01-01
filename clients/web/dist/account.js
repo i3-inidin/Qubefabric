@@ -1,6 +1,7 @@
 // The own account with its roles and passkeys, and those of others.
 import { boxes } from "./choice.js";
 import { externalSection } from "./external.js";
+import { icon } from "./icons.js";
 import { give } from "./orders.js";
 import { area, badge, button, element, extra, facts, field, section, table } from "./page.js";
 import { text } from "./server.js";
@@ -26,9 +27,12 @@ export function activeRoles({ me }, refresh) {
     const active = me.roles.filter(({ minutesLeft }) => minutesLeft !== null);
     if (active.length === 0)
         return null;
-    const count = active.length === 1 ? "1 role active" : `${active.length} roles active`;
+    const single = active.length === 1 ? active[0] : undefined;
+    const label = single?.name ?? `${active.length} roles active`;
+    const time = single ? ` · ${single.minutesLeft} min` : "";
+    const title = `Active roles: ${label}${time}`;
     const rows = active.map(({ name, minutesLeft }) => element("li", {}, element("span", {}, name, element("span", { class: "hint" }, `${minutesLeft} min left`)), button("End", () => endRole(name).then(refresh), "plain")));
-    return element("details", { class: "roles" }, element("summary", {}, badge(count, "warn")), element("div", {}, element("ul", {}, ...rows), button("End all", () => endRole(null).then(refresh))));
+    return element("details", { class: "roles" }, element("summary", { title, "aria-label": title, "data-count": active.length }, element("span", {}, label), time && element("small", {}, time), icon("up")), element("div", {}, element("ul", {}, ...rows), button("End all", () => endRole(null).then(refresh))));
 }
 function roles({ me }, refresh) {
     const minutes = field("Minutes", { type: "number", min: 1, max: 480, value: 60, required: true });

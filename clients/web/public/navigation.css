@@ -1,0 +1,476 @@
+/* Application layout. The sign-in, invitation and hand-back pages stand alone. */
+body.console {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  min-height: 100dvh;
+}
+
+body.console > main,
+body.console > footer {
+  grid-column: 2;
+  min-width: 0;
+  width: 100%;
+}
+
+.sidebar {
+  grid-area: 1 / 1 / 3 / 2;
+  align-self: start;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100dvh;
+  padding: 0 12px;
+  color: #d4e0f3;
+  background: var(--rail);
+}
+
+.sidebar a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.sidebar :is(a, summary, .menu-toggle):focus-visible {
+  outline: 2px solid #9edbff;
+  outline-offset: -2px;
+}
+
+.sidebar .brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0 4px;
+  height: 80px;
+}
+
+.sidebar .brand picture,
+.sidebar .brand img {
+  display: block;
+  width: 100%;
+  max-width: 153px;
+  height: auto;
+}
+
+.menu-toggle {
+  display: none;
+}
+
+.sidebar nav {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 21px;
+  padding-top: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #476181 transparent;
+}
+
+.nav-group {
+  display: grid;
+  gap: 2px;
+}
+
+.nav-heading {
+  padding: 0 12px 6px;
+  color: #99b1d1;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.sidebar nav a {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex: none;
+  min-height: 36px;
+  padding: 5px 12px;
+  border-radius: 7px;
+  font-size: 0.875rem;
+  font-weight: 450;
+  line-height: 1.4;
+}
+
+.sidebar nav .icon {
+  flex: none;
+  color: #afc5e1;
+}
+
+.sidebar nav > a {
+  margin-top: auto;
+}
+
+.sidebar nav > a .icon {
+  color: #91d6ff;
+}
+
+.sidebar nav a:hover,
+.sidebar .me:hover {
+  background: #ffffff12;
+  color: white;
+}
+
+.sidebar :is(nav a, .me)[aria-current] {
+  background: var(--action);
+  color: white;
+  font-weight: 600;
+}
+
+.sidebar nav a[aria-current] .icon {
+  color: inherit;
+}
+
+.sidebar nav a[data-failures]::after {
+  content: attr(data-failures);
+  min-width: 18px;
+  margin-left: auto;
+  padding: 0 4px;
+  border-radius: 6px;
+  color: #a52a27;
+  background: #ffdfdc;
+  text-align: center;
+  font-size: 0.6875rem;
+  font-weight: 650;
+  line-height: 18px;
+}
+
+/* The account and the role menu are separate controls in the same row. */
+.profile {
+  display: grid;
+  position: relative;
+  grid-template-columns: 32px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 12px 4px;
+  border-top: 1px solid #ffffff24;
+  color: white;
+}
+
+.sidebar .me {
+  grid-area: 1 / 1 / 3 / 3;
+  display: grid;
+  grid-template: subgrid / subgrid;
+  align-items: center;
+  min-width: 0;
+  border-radius: 7px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.sidebar .me::before {
+  content: attr(data-initial);
+  grid-area: 1 / 1 / 3 / 2;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: #144779;
+  background: #d7eaff;
+}
+
+.account-name,
+.sidebar .roles summary span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.account-name {
+  grid-area: 1 / 2 / 3 / 3;
+}
+
+.profile:has(.roles) .account-name {
+  grid-row: 1;
+}
+
+.sidebar .roles {
+  grid-area: 2 / 2 / 3 / 3;
+  z-index: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.sidebar .roles summary {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  color: #c0d0e7;
+  list-style: none;
+  font-size: 0.6875rem;
+  line-height: 1.45;
+}
+
+.sidebar .roles summary::-webkit-details-marker {
+  display: none;
+}
+
+.sidebar .roles summary:hover,
+.sidebar .me[aria-current] + .roles summary {
+  color: white;
+}
+
+.sidebar .roles summary span::first-letter {
+  text-transform: uppercase;
+}
+
+.sidebar .roles summary small {
+  white-space: pre;
+  font: inherit;
+}
+
+.sidebar .roles summary .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+}
+
+.sidebar .roles[open] summary .icon {
+  transform: rotate(180deg);
+}
+
+.sidebar .roles > div {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  width: min(19rem, 100vw - 24px);
+  max-height: calc(100dvh - 92px);
+  overflow: auto;
+  padding: 16px;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 32px #0002;
+}
+
+.sidebar .roles ul {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar .roles li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+
+.sidebar .roles .hint {
+  display: block;
+}
+
+@media (max-width: 938px) {
+  body.console {
+    grid-template-columns: 166px minmax(0, 1fr);
+  }
+
+  .sidebar {
+    padding: 0 10px;
+  }
+
+  .sidebar .roles summary .icon {
+    display: none;
+  }
+}
+
+/* Narrow side rail. Keep the label available on keyboard focus as well as hover. */
+@media (610px <= width <= 844px) {
+  body.console {
+    grid-template-columns: 62px minmax(0, 1fr);
+  }
+
+  .sidebar {
+    padding: 0 9px;
+  }
+
+  .sidebar .brand {
+    height: 75px;
+  }
+
+  .sidebar nav {
+    gap: 12px;
+  }
+
+  .nav-group + .nav-group {
+    padding-top: 12px;
+    border-top: 1px solid #ffffff24;
+  }
+
+  .nav-heading,
+  .sidebar nav a span {
+    display: none;
+  }
+
+  .sidebar nav a {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .sidebar nav a:is(:hover, :focus-visible) span {
+    display: block;
+    position: absolute;
+    left: calc(100% + 4px);
+    padding: 6px 10px;
+    border-radius: 6px;
+    color: white;
+    background: var(--rail);
+    font-size: 0.8125rem;
+  }
+
+  .sidebar nav a[data-failures]::after {
+    content: "";
+    position: absolute;
+    transform: translate(10px, -9px);
+    min-width: 8px;
+    height: 8px;
+    padding: 0;
+    background: #ff9489;
+  }
+}
+
+@media (max-width: 844px) {
+  .profile {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 6px;
+    padding: 8px 0;
+  }
+
+  .sidebar .me,
+  .sidebar .roles summary {
+    display: grid;
+    grid-template: none;
+    place-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .sidebar .me::before {
+    grid-area: auto;
+  }
+
+  .account-name,
+  .sidebar .roles summary > * {
+    display: none;
+  }
+
+  .sidebar .roles summary::before {
+    content: attr(data-count);
+    padding: 1px 7px;
+    border-radius: 6px;
+    color: #ffdf9a;
+    background: #ffffff18;
+    font-weight: 600;
+  }
+
+  .sidebar .roles > div {
+    max-height: calc(100dvh - 134px);
+  }
+}
+
+/* On a phone the same menu opens between the top bar and the page. */
+@media (max-width: 609px) {
+  body.console {
+    display: block;
+  }
+
+  .sidebar {
+    display: grid;
+    grid-template-columns: 1fr minmax(90px, 129px) 1fr;
+    grid-template-rows: auto minmax(0, auto);
+    align-items: center;
+    height: auto;
+    max-height: 100dvh;
+    padding: 6px 12px;
+  }
+
+  .sidebar .menu-toggle {
+    display: grid;
+    place-items: center;
+    justify-self: start;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: white;
+  }
+
+  .menu-toggle .icon {
+    width: 21px;
+    height: 21px;
+  }
+
+  .sidebar .brand {
+    height: auto;
+    padding: 0;
+  }
+
+  .sidebar .profile {
+    flex-direction: row-reverse;
+    justify-self: end;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .sidebar .roles > div {
+    inset: calc(100% + 10px) 0 auto auto;
+    max-height: calc(100dvh - 78px);
+  }
+
+  .sidebar .menu-toggle[aria-expanded="false"] ~ nav {
+    display: none;
+  }
+
+  .sidebar nav {
+    grid-area: 2 / 1 / 3 / -1;
+    align-self: stretch;
+    display: grid;
+    max-height: calc(100dvh - 56px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px;
+    padding: 14px 0;
+  }
+
+  .sidebar nav a {
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px 8px;
+  }
+
+  .sidebar nav > a {
+    margin-top: 0;
+  }
+
+  .sidebar nav a span {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (pointer: coarse) {
+  .sidebar nav a,
+  .sidebar .me,
+  .sidebar .roles summary {
+    min-height: 44px;
+  }
+}

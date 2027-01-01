@@ -1,11 +1,12 @@
 // The first page: how the server and all Cubes are doing.
 
-import { duration, size } from "./format.js";
+import { duration, short, size } from "./format.js";
 import { findings } from "./care.js";
-import { course } from "./chart.js";
+import { hostSummary } from "./host.js";
+import { icon } from "./icons.js";
 import { egressState } from "./egress.js";
-import { badge, element, notice, section, table, tell } from "./page.js";
-import { type Cube, type Overview, text } from "./server.js";
+import { badge, element, notice, tell } from "./page.js";
+import { type Cube, type Overview, SignedOut, text } from "./server.js";
 import { hints } from "./updates.js";
 
 const TONES: Record<Cube["state"], string> = {
@@ -19,16 +20,27 @@ const TONES: Record<Cube["state"], string> = {
   new: "",
 };
 
-/** The state of a Cube in one word. */
-export function state(cube: Cube): HTMLElement {
+/** Text and tone for the list, the quick view and the full page. */
+function statusOf(cube: Cube): [string, string] {
   if (cube.quarantine) {
-    return badge({ limit: "limited", separate: "separated", isolate: "isolated" }[cube.quarantine.measure], "bad");
+    const word = { limit: "limited", separate: "separated", isolate: "isolated" }[cube.quarantine.measure];
+    return [word, "bad"];
   }
-  if (cube.state === "running" && cube.health?.condition === "unhealthy") return badge("does not work", "bad");
-  if (cube.state === "running" && cube.health?.condition === "starting") return badge("getting ready", "busy");
-  if (cube.state === "planned" && cube.planned?.failed) return badge("failed", "bad");
-  return badge(cube.state === "new" ? "never started" : cube.state, TONES[cube.state]);
+  if (cube.state === "running" && cube.health?.condition === "unhealthy") return ["unhealthy", "bad"];
+  if (cube.state === "running" && cube.health?.condition === "starting") return ["getting ready", "busy"];
+  if (cube.state === "planned" && cube.planned?.failed) return ["failed", "bad"];
+  return [cube.state === "new" ? "never started" : cube.state, TONES[cube.state]];
 }
+
+export function state(cube: Cube): HTMLElement {
+  const [label, tone] = statusOf(cube);
+  const status = badge(label, tone);
+  if (tone === "bad") status.prepend(icon("alert"));
+  return status;
+}
+
+/** An issue in the current snapshot, not an alert delivery or a historical event. */
+export const hasIssue = (cube: Cube): boolean => statusOf(cube)[1] === "bad";
 
 /** What kind of thing it is, in one word. */
 export const kind = (cube: Cube): string => (cube.machine ? "VM" : "Cube");
@@ -101,99 +113,147 @@ export function warnings({ server }: Overview): Node[] {
   return all;
 }
 
-/** One number with its name, and a bar if it has a limit. */
-function tile(name: string, value: string, about: string, part?: number): HTMLElement {
-  const bar =
-    part === undefined
-      ? null
-      : element("meter", { min: 0, max: 1, high: 0.8, value: part, "aria-label": name });
+/** Only the running process has a current memory reading. */
+function memory(cube: Cube): HTMLTableCellElement {
+  const used = cube.usage?.memoryMib ?? cube.memoryMib;
+  const limit = cube.memoryLimitMib;
+  if (cube.state !== "running" || used == null) {
+    return element("td", { class: "memory" }, cube.state === "running" ? "…" : "—");
+  }
+  const title = limit ? `${size(used)} of ${size(limit)}` : size(used);
+  const bar = limit
+    ? element("meter", { min: 0, max: limit, value: used, "aria-label": title })
+    : null;
+  return element("td", { class: "memory", title }, element("div", {}, bar, size(used)));
+}
+
+/** Explain the state without guessing at a cause when the check has no details. */
+export function explanation(cube: Cube): [string, string] {
+  if (cube.quarantine) return ["Network restrictions", cube.quarantine.reason];
+  if (cube.state === "running") {
+    if (cube.health?.condition === "unhealthy") return ["Health check failed", cube.health.detail];
+    if (cube.health?.condition === "starting") return ["Getting ready", cube.health.detail];
+    if (cube.supervised === false) return ["Not supervised", "Stop this Cube and start it again."];
+    const label = cube.label || (cube.image && short(cube.image));
+    const machine = cube.machine;
+    if (machine) {
+      return ["Virtual machine", `${machine.processors} vCPUs · ${size(machine.memoryMib)} · ${machine.diskGib} GiB disk`];
+    }
+    return [cube.health ? "Health check passed" : "Running", cube.health?.detail || label || detail(cube)];
+  }
+  return [statusOf(cube)[0], detail(cube)];
+}
+
+/** Short, read-only extract. Read it only while visible, at the overview's usual refresh rate. */
+function quickView(cube: Cube, previous?: string): HTMLElement {
+  const [title, why] = explanation(cube);
+  const panel = element("div", { class: "quick-view" });
+  const more = element("a", { href: `#cube/${cube.name}`, class: "more" }, "Details", icon("arrow"));
+  const show = element("button", { type: "button", class: "plain show-output" });
+  const toggle = (open: boolean) => {
+    panel.querySelector(".quick-output")?.remove();
+    show.replaceChildren(icon("terminal"), open ? "Hide output" : "View output");
+    show.setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    const words = element("pre", {
+      class: "quick-output", tabindex: 0, "aria-label": `Latest output of ${cube.name}`,
+    }, previous || "Reading …");
+    previous = undefined;
+    panel.append(words);
+    requestAnimationFrame(async () => {
+      if (!words.isConnected) return;
+      try {
+        const content = await text({ ask: "output", cube: cube.name, last: 8, find: "" });
+        if (words.isConnected) words.textContent = content || "It has not written anything yet.";
+      } catch (error) {
+        if (!words.isConnected) return;
+        if (error instanceof SignedOut) return tell(error);
+        words.textContent = error instanceof Error ? error.message : String(error);
+      }
+    });
+  };
+  show.addEventListener("click", () => toggle(show.getAttribute("aria-expanded") !== "true"));
+  panel.append(
+    element("div", { class: "explanation" }, element("strong", {}, title), why ? element("p", {}, why) : null),
+    element("div", { class: "quick-actions" }, cube.state === "new" ? null : show, more),
+  );
+  toggle(previous !== undefined && cube.state !== "new");
+  return panel;
+}
+
+/** One expanded row at a time. Unlike a form, an open row can be refreshed safely. */
+function cubeList(cubes: Cube[]): HTMLElement {
+  if (!cubes.length) {
+    return element("div", { class: "empty-list" }, icon("Cubes"), "No Cube has been started here yet.");
+  }
+  const before = document.querySelector(".cube-list");
+  const open = before?.querySelector<HTMLElement>(".cube-row.expanded");
+  const selected = before ? open?.dataset.name : cubes.find(hasIssue)?.name;
+  const previous = open?.querySelector(".quick-output")?.textContent ?? undefined;
+  const labels = ["Name", "Type", "State", "CPU", "Memory", "Uptime", ""];
+  const table = element("table", { "aria-label": "Cubes and virtual machines" },
+    element("thead", {}, element("tr", {}, ...labels.map((label) => element("th", { scope: "col" }, label)))),
+  );
+  let close: (() => void) | undefined;
+  for (const [index, cube] of cubes.entries()) {
+    const { name, seconds } = cube;
+    const running = cube.state === "running";
+    const cpu = running ? (cube.usage ? `${cube.usage.cpuPercent}%` : "…") : "—";
+    const uptime = running && seconds != null ? duration(seconds).replace(/ (d|h|min|s)/g, "$1") : "—";
+    const link = element("a", { href: `#cube/${name}`, class: "name" }, icon(cube.machine ? "vm" : "cube"), name);
+    const id = `cube-detail-${index}`;
+    const toggle = element("button", {
+      type: "button", class: "cube-toggle", "aria-label": `Quick view of ${name}`,
+      "aria-controls": id, "aria-expanded": "false",
+    }, icon("right"));
+    const row = element("tr", { class: "cube-summary" },
+      element("td", { "data-type": kind(cube) }, link), element("td", {}, kind(cube)), element("td", {}, state(cube)),
+      element("td", {}, cpu), memory(cube), element("td", {}, uptime), element("td", {}, toggle),
+    );
+    const cell = element("td", { colspan: labels.length });
+    const details = element("tr", { id, class: "cube-detail", hidden: true }, cell);
+    const group = element("tbody", { class: "cube-row", "data-name": name }, row, details);
+    const collapse = () => {
+      group.classList.remove("expanded");
+      toggle.setAttribute("aria-expanded", "false");
+      details.hidden = true;
+      cell.replaceChildren();
+      close = undefined;
+    };
+    const expand = (output?: string) => {
+      close?.();
+      group.classList.add("expanded");
+      toggle.setAttribute("aria-expanded", "true");
+      details.hidden = false;
+      cell.append(quickView(cube, output));
+      close = collapse;
+    };
+    row.addEventListener("click", (event) => {
+      if (event.target instanceof Element && event.target.closest("a")) return;
+      if (details.hidden) expand();
+      else collapse();
+    });
+    group.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !details.hidden) {
+        collapse();
+        toggle.focus();
+      }
+    });
+    if (selected === name) expand(previous);
+    table.append(group);
+  }
+  return element("div", { class: "cube-list" }, table);
+}
+
+/** Shared gateways stay visible even when there are no user Cubes. */
+function gateways({ server }: Overview): HTMLElement {
+  const ingress = server.cubes.find((cube) => cube.name === "ingress" && cube.state !== "new");
+  const gateway = (name: string, status: HTMLElement) =>
+    element("a", { href: `#${name.toLowerCase()}` }, name, status);
   return element(
-    "div",
-    { class: "tile" },
-    element("span", { class: "quiet" }, name),
-    element("strong", {}, value),
-    bar,
-    element("span", { class: "hint" }, about),
-  );
-}
-
-function host({ server }: Overview): HTMLElement {
-  const { host, cubes } = server;
-  const running = cubes.filter((cube) => cube.state === "running").length;
-  const tiles = [
-    tile("Cubes", `${running} running`, `${cubes.length} in all`),
-    host.cpuPercent === null
-      ? tile("Processor", "…", `${host.cores} cores`)
-      : tile("Processor", `${host.cpuPercent} %`, `of ${host.cores} cores`, host.cpuPercent / 100),
-  ];
-  if (host.memoryMib !== null) {
-    const { memoryMib: used, memoryTotalMib: total } = host;
-    tiles.push(tile("Memory", size(used), `of ${size(total)}`, used / total));
-  }
-  if (host.diskFreeMib !== null && host.diskTotalMib) {
-    const { diskFreeMib: free, diskTotalMib: total } = host;
-    tiles.push(tile("Disk", `${size(free)} free`, `of ${size(total)}`, 1 - free / total));
-  }
-  const about = [
-    host.system,
-    host.version && `Qubefabric version ${host.version}`,
-    host.seconds !== null && `started ${duration(host.seconds)} ago`,
-  ];
-  return section(
-    host.name ?? "This server",
-    element("div", { class: "tiles" }, ...tiles),
-    element("p", { class: "quiet" }, about.filter(Boolean).join(", ")),
-    course(null, host.memoryTotalMib),
-    complete(),
-  );
-}
-
-/** Processor and memory of a Cube, in two cells of a table. */
-function used(cube: Cube): (string | null)[] {
-  const memory = cube.usage?.memoryMib ?? cube.memoryMib;
-  if (cube.state !== "running") return [null, null];
-  return [
-    cube.usage ? `${cube.usage.cpuPercent} %` : "…",
-    memory == null ? "…" : `${size(memory)} of ${size(cube.memoryLimitMib ?? 0)}`,
-  ];
-}
-
-/** The server on which all of them run, as a line of the same table. */
-function below({ server: { host } }: Overview): (Node | string | null)[] {
-  return [
-    element("strong", {}, host.name ?? "This server"),
-    "Host",
-    badge("running", "good"),
-    host.cpuPercent === null ? "…" : `${host.cpuPercent} %`,
-    host.memoryMib === null ? "…" : `${size(host.memoryMib)} of ${size(host.memoryTotalMib)}`,
-    host.seconds === null ? "" : `for ${duration(host.seconds)}`,
-  ];
-}
-
-/** Ingress and egress. Qubefabric itself needs them, so they have a table of their own. */
-function platform({ server }: Overview): HTMLElement {
-  const ingress = server.cubes.find(({ name }) => name === "ingress");
-  const { egress } = server;
-  const there = ingress && ingress.state !== "new" ? ingress : undefined;
-  const rows = [
-    [
-      element("a", { href: "#ingress", class: "name" }, "Ingress"),
-      there ? state(there) : badge("not set up", ""),
-      ...(there ? used(there) : [null, null]),
-      there ? detail(there) : element("a", { href: "#ingress" }, "Needed for websites. Set it up"),
-    ],
-    [
-      element("a", { href: "#egress", class: "name" }, "Egress"),
-      egressState(egress),
-      egress.usage ? `${egress.usage.cpuPercent} %` : null,
-      egress.usage ? `${size(egress.usage.memoryMib)} of ${size(egress.memoryLimitMib)}` : null,
-      egress.seconds === null ? "" : `for ${duration(egress.seconds)}`,
-    ],
-  ];
-  return section(
-    "Ways in and out",
-    element("p", { class: "quiet" }, "They belong to Qubefabric and serve all other Cubes."),
-    table(["Name", "State", "Processor", "Memory", ""], rows, ""),
+    "div", { class: "gateways", role: "group", "aria-label": "Ways in and out" },
+    gateway("Ingress", ingress ? state(ingress) : badge("not set up", "")),
+    gateway("Egress", egressState(server.egress)),
   );
 }
 
@@ -214,27 +274,20 @@ function complete(): HTMLElement {
 
 /** The page. */
 export function overviewPage(overview: Overview): Node[] {
-  const { cubes } = overview.server;
-  const own = cubes.filter(({ name }) => name !== "ingress");
-  const sorted = own.sort((one, other) => one.name.localeCompare(other.name));
-  const rows = sorted.map((cube) => [
-    element("a", { href: `#cube/${cube.name}`, class: "name" }, cube.name),
-    kind(cube),
-    state(cube),
-    ...used(cube),
-    detail(cube),
-  ]);
+  const cubes = overview.server.cubes
+    .filter(({ name }) => name !== "ingress")
+    .sort((one, other) => one.name.localeCompare(other.name));
   return [
+    element("div", { class: "title overview-title" },
+      element("h1", {}, "Cubes", element("span", { class: "cube-count" }, String(cubes.length))),
+      element("a", { href: "#create", class: "button" }, icon("plus"), "New Cube"),
+    ),
     ...warnings(overview),
     ...hints(overview),
     ...findings(overview),
-    section(
-      "Cubes",
-      element("a", { href: "#create", class: "button" }, "New Cube"),
-      table(["Name", "Type", "State", "Processor", "Memory", ""], [below(overview), ...rows], ""),
-      rows.length > 0 ? null : element("p", { class: "quiet" }, "No Cube has been started here yet."),
-    ),
-    platform(overview),
-    host(overview),
+    hostSummary(overview),
+    cubeList(cubes),
+    gateways(overview),
+    complete(),
   ];
 }

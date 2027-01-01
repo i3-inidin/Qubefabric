@@ -9,6 +9,7 @@ import { Page, eventually } from "./browser.mjs";
 import { create } from "./create.mjs";
 import { network } from "./network.mjs";
 import { outside } from "./outside.mjs";
+import { overview, smallScreen } from "./overview.mjs";
 
 const [invitation, images, pictures, proof, storage, service] = process.argv.slice(2);
 const BUSYBOX =
@@ -80,6 +81,7 @@ await step("the session survives a reload", async () => {
   await page.call("Page.reload");
   await page.sees("New Cube");
 });
+await smallScreen({ page, step });
 await step("an image is fetched", async () => {
   await visit("images");
   await page.sees("No image has been fetched yet.");
@@ -138,24 +140,7 @@ await step("its output can be searched", async () => {
   await page.fill("Search", "HELLO page");
   await page.sees("hello page, good morning, 32 letters");
 });
-await step("what it uses is measured", async () => {
-  await visit("");
-  await page.sees("Qubefabric version");
-  await page.sees("free");
-  // The first average is there after a minute.
-  await page.sees("of 512 MiB");
-  const types = () =>
-    page.run(() => {
-      const all = [...document.querySelectorAll("table")];
-      const table = all.find((one) => one.querySelector("th:nth-child(2)")?.innerText === "Type");
-      return [...table.tBodies[0].rows].map(({ cells }) => `${cells[1].innerText} ${cells[0].innerText}`).join(", ");
-    });
-  const named = await types();
-  if (!/^Host \S+, /.test(named) || !named.includes("Cube page")) throw new Error(`types: ${named}`);
-  await page.picture(join(pictures, "overview.png"));
-  await visit("cube/page");
-  await page.sees("Last 24 hours");
-});
+await overview({ page, step, visit, pictures });
 await step("its image is checked", async () => {
   await visit("images");
   await page.press("Check now");
@@ -404,7 +389,11 @@ await step("it is replaced by a new one", async () => {
   await eventually("another run", async () => ![before, undefined].includes(await run()));
   await page.picture(join(pictures, "egress.png"));
   await visit("");
-  await page.sees("Ways in and out");
+  await page.sees("New Cube");
+  const gateways = await page.run(() =>
+    ["ingress", "egress"].every((name) => document.querySelector(`.gateways a[href="#${name}"]`)?.checkVisibility()),
+  );
+  if (!gateways) throw new Error("the ways in and out are missing");
   await page.press("Everything about this server");
   await page.sees("prototype, not released for operation");
   await page.picture(join(pictures, "overview-all.png"));

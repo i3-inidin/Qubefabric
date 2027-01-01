@@ -42,7 +42,9 @@ function chart(
   [from, to]: [number, number],
   top: number,
   show: (value: number) => string,
+  compact: boolean,
 ): HTMLElement {
+  if (compact && !points.length) return element("div", { class: "no-history" }, "No history");
   const x = (time: number) => ((time - from) / (to - from)) * WIDTH;
   const y = (value: number) => HEIGHT - (Math.min(value, top) / top) * HEIGHT;
   const drawing = shape("svg", {
@@ -55,9 +57,19 @@ function chart(
   const most = Math.max(0, ...points.map(([, value]) => value));
   const words = latest ? `now ${show(latest[1])}, at most ${show(most)}` : "nothing measured yet";
   drawing.setAttribute("aria-label", `${title}: ${words}`);
-  for (const part of [0, 0.5, 1]) {
-    const height = part * HEIGHT;
-    drawing.append(shape("line", { class: "grid", x1: 0, x2: WIDTH, y1: height, y2: height }));
+  const fill = `host-${title.toLowerCase()}`;
+  if (compact) {
+    const gradient = shape("linearGradient", { id: fill, x1: 0, x2: 0, y1: 0, y2: 1 });
+    gradient.append(
+      shape("stop", { offset: 0, "stop-color": "currentColor", "stop-opacity": 0.25 }),
+      shape("stop", { offset: 1, "stop-color": "currentColor", "stop-opacity": 0.02 }),
+    );
+    drawing.append(gradient);
+  } else {
+    for (const part of [0, 0.5, 1]) {
+      const height = part * HEIGHT;
+      drawing.append(shape("line", { class: "grid", x1: 0, x2: WIDTH, y1: height, y2: height }));
+    }
   }
   const runs: [number, number][][] = [];
   for (const point of points) {
@@ -73,7 +85,10 @@ function chart(
     // A single value would be invisible.
     const line = run.length === 1 ? `M${path} h1` : `M${path}`;
     const ground = `M${x(first[0])},${HEIGHT} L${path} L${x(last[0])},${HEIGHT} Z`;
-    drawing.append(shape("path", { class: "ground", d: ground }), shape("path", { class: "course", d: line }));
+    const area: Record<string, string> = compact
+      ? { fill: `url(#${fill})`, d: ground }
+      : { class: "ground", d: ground };
+    drawing.append(shape("path", area), shape("path", { class: "course", d: line }));
   }
   const cross = shape("line", { class: "cross", y1: 0, y2: HEIGHT, visibility: "hidden" });
   drawing.append(cross);
@@ -88,6 +103,7 @@ function chart(
     cross.setAttribute("visibility", "visible");
     reading.replaceChildren(element("strong", {}, show(value)), ` ${moment(time)}`);
     reading.hidden = false;
+    if (compact) return;
     // It stays inside of the chart.
     reading.style.left = at < WIDTH / 2 ? `${(at / WIDTH) * 100}%` : "auto";
     reading.style.right = at < WIDTH / 2 ? "auto" : `${100 - (at / WIDTH) * 100}%`;
@@ -113,6 +129,7 @@ function chart(
     place = Math.min(Math.max(place + step, 0), points.length - 1);
     point();
   });
+  if (compact) return element("figure", {}, drawing, reading);
   const clock = (time: number) => moment(time).split(", ").at(-1)?.slice(0, 5) ?? "";
   return element(
     "figure",
@@ -144,54 +161,65 @@ function numbers(points: Point[]): HTMLElement {
     `${most(group, 1)} %`,
     size(most(group, 2)),
   ]);
-  return element(
-    "details",
-    {},
-    element("summary", {}, "As numbers"),
-    table(["From", "Processor at most", "Memory at most"], rows, "Nothing was measured."),
-  );
+  return table(["From", "Processor at most", "Memory at most"], rows, "Nothing was measured.");
 }
 
-/** What a Cube, or without a name the server, has used. */
-export function course(cube: string | null, memoryLimit: number | undefined): HTMLElement {
-  const whole = element("div", {});
+/** One history request supplies both charts and the table for the selected time range. */
+export function usageCharts(cube: string | null, memoryLimit: number | undefined, compact = false) {
+  const processor = element("div", {});
+  const memory = element("div", {});
+  const rows = element("div", {});
+  const history = element("details", {}, element("summary", {}, "As numbers"), rows);
   const before = known?.cube === cube ? known : undefined;
   let points = before?.points ?? [];
+  const buttons = HOURS.map((count) => {
+    const label = count === 1 ? "Last hour" : `Last ${count} hours`;
+    const made = element(
+      "button",
+      { type: "button", class: "plain", "aria-label": label },
+      compact ? `${count}h` : label,
+    );
+    made.addEventListener("click", () => {
+      hours = count;
+      draw();
+    });
+    return made;
+  });
+  const period = element(
+    "div",
+    { class: compact ? "host-period" : "buttons left", role: "group", "aria-label": "Usage history" },
+    ...buttons,
+  );
   const draw = () => {
+    buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(HOURS[index] === hours)));
     const to = Math.floor(Date.now() / 1000);
     const range: [number, number] = [to - hours * 3600, to];
     const shown = points.filter(([time]) => time >= range[0] && time <= to);
-    const processor = shown.map(([time, value]): [number, number] => [time, value]);
-    const memory = shown.map(([time, , value]): [number, number] => [time, value]);
-    const highest = Math.max(1, ...processor.map(([, value]) => value));
-    const choice = HOURS.map((count) => {
-      const label = count === 1 ? "Last hour" : `Last ${count} hours`;
-      const made = element("button", { type: "button", class: "plain", "aria-pressed": String(count === hours) }, label);
-      made.addEventListener("click", () => {
-        hours = count;
-        draw();
-      });
-      return made;
-    });
-    whole.replaceChildren(
-      element("div", { class: "buttons left" }, ...choice),
-      element(
-        "div",
-        { class: "charts" },
-        chart("Processor", processor, range, cube ? above(highest) : 100, (value) => `${value} %`),
-        chart("Memory", memory, range, memoryLimit || 1, size),
-      ),
-      numbers(shown),
+    const cpu = shown.map(([time, value]): [number, number] => [time, value]);
+    const ram = shown.map(([time, , value]): [number, number] => [time, value]);
+    const highest = Math.max(1, ...cpu.map(([, value]) => value));
+    processor.replaceChildren(
+      chart("Processor", cpu, range, cube ? above(highest) : 100, (value) => `${value} %`, compact),
     );
+    const limit = memoryLimit || above(Math.max(1, ...ram.map(([, value]) => value)));
+    memory.replaceChildren(chart("Memory", ram, range, limit, size, compact));
+    rows.replaceChildren(numbers(shown));
   };
   draw();
-  if (before && Date.now() - before.at < FRESH) return whole;
-  data<{ points: Point[] }>({ ask: "usage", cube })
-    .then((answer) => {
-      points = answer.points;
-      known = { cube, points, at: Date.now() };
-      draw();
-    })
-    .catch(tell);
-  return whole;
+  if (!before || Date.now() - before.at >= FRESH) {
+    data<{ points: Point[] }>({ ask: "usage", cube })
+      .then((answer) => {
+        points = answer.points;
+        known = { cube, points, at: Date.now() };
+        draw();
+      })
+      .catch(tell);
+  }
+  return { period, processor, memory, history };
+}
+
+/** Full charts on the detail page of a Cube or gateway. */
+export function course(cube: string | null, memoryLimit: number | undefined): HTMLElement {
+  const { period, processor, memory, history } = usageCharts(cube, memoryLimit);
+  return element("div", {}, period, element("div", { class: "charts" }, processor, memory), history);
 }

@@ -1,6 +1,6 @@
 // Decides which page is shown.
 
-import { accountPage, activeRoles } from "./account.js";
+import { accountPage } from "./account.js";
 import { alertsPage } from "./alerts.js";
 import { assistantPage } from "./assistant.js";
 import { auditPage } from "./audit.js";
@@ -14,6 +14,8 @@ import { firewallPage } from "./firewall.js";
 import { forget, invitationPage, restore, signInPage } from "./enter.js";
 import { imagesPage } from "./images.js";
 import { ingressPage } from "./ingress.js";
+import { icon } from "./icons.js";
+import { navigation } from "./navigation.js";
 import { overviewPage } from "./overview.js";
 import { button, element, informWith, notice, tell } from "./page.js";
 import { confirmWith, data, type Overview, SignedOut, text } from "./server.js";
@@ -23,20 +25,6 @@ import { template, templatesPage } from "./templates.js";
 import { updatesPage } from "./updates.js";
 import { BACK, handBack } from "./voucher.js";
 
-const PAGES: [string, string][] = [
-  ["", "Cubes"],
-  ["connections", "Connections"],
-  ["ingress", "Ingress"],
-  ["egress", "Egress"],
-  ["images", "Images"],
-  ["storage", "Storage"],
-  ["backups", "Backups"],
-  ["alerts", "Alerts"],
-  ["updates", "Updates"],
-  ["firewall", "Firewall"],
-  ["assistant", "Assistant"],
-  ["audit", "Audit"],
-];
 /** Pages look again by themselves after so many milliseconds. */
 const INTERVAL = 5000;
 /** Except for this one, and while somebody describes a Cube. */
@@ -55,6 +43,7 @@ function place(): string[] {
 
 function enter(reason = ""): void {
   shown += 1;
+  document.body.classList.remove("console");
   document.body.replaceChildren(signInPage(() => void show(), reason));
 }
 
@@ -65,34 +54,14 @@ async function leave(): Promise<void> {
 }
 
 function frame(page: string, overview: Overview | null, content: Node[]): void {
-  const here = ["cube", "create", "change", "template", "docker", "adapt", "screen"].includes(page) ? "" : page;
-  const links = PAGES.map(([target, label]) =>
-    element(
-      "a",
-      { href: `#${target}`, ...(target === here ? { "aria-current": "page" } : {}) },
-      label,
-    ),
-  );
   touched = false;
+  document.body.classList.add("console");
+  const back = page
+    ? element("a", { class: "back-link", href: "#" }, icon("back"), "Cubes")
+    : null;
   const parts = [
-    element(
-      "header",
-      {},
-      element("a", { href: "#", class: "brand" }, element("img", { src: "/icon.svg", alt: "" }), "Qubefabric"),
-      element("nav", { "aria-label": "Pages" }, ...links),
-      overview ? activeRoles(overview, () => void show()) : null,
-      element(
-        "a",
-        {
-          href: "#account",
-          class: "me",
-          title: "Your account",
-          ...(page === "account" ? { "aria-current": "page" } : {}),
-        },
-        overview?.me.account,
-      ),
-    ),
-    element("main", {}, ...content),
+    navigation(page, overview, () => void show()),
+    element("main", { "data-page": page || "overview" }, back, ...content),
     element("footer", { class: "quiet" }, "Prototype, not released for operation."),
   ];
   // Somebody may have begun the next order before the page has caught up.
@@ -206,7 +175,9 @@ async function show(asked = true): Promise<void> {
 
 /** Whether somebody is doing something that a new page would undo. */
 function busy(): boolean {
-  if (touched || document.hidden || document.querySelector("dialog, details[open], figure:hover")) return true;
+  if (touched || document.hidden || document.querySelector(
+    'dialog, details[open], figure:hover, .menu-toggle[aria-expanded="true"]',
+  )) return true;
   const here = document.activeElement;
   if (here?.matches("input, textarea, select, pre, svg") || !getSelection()?.isCollapsed) return true;
   const texts = [...document.querySelectorAll<HTMLInputElement>("input, textarea")];
@@ -267,6 +238,7 @@ async function start(): Promise<void> {
     // The code does not stay in the address or in the history.
     history.replaceState(null, "", "/");
     shown += 1;
+    document.body.classList.remove("console");
     document.body.replaceChildren(await invitationPage(code, () => enter()));
   } else if (await restore()) {
     await show();

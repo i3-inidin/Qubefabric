@@ -11,9 +11,13 @@ const { fromCompose } = await import(`${dist}/compose.js`);
 const { cron, fromKubernetes } = await import(`${dist}/kubernetes.js`);
 
 // The web service only serves what it knows.
-const served = readFileSync(new URL("../../apps/web/src/files.rs", import.meta.url), "utf8");
-for (const name of readdirSync(new URL(dist, import.meta.url))) {
-  ok(served.includes(`"dist/${name}"`), `${name} is not in files.rs`);
+const served = readFileSync(new URL("../../apps/web/src/files.rs", import.meta.url), "utf8").split("\n");
+for (const folder of ["dist", "public"]) {
+  for (const name of readdirSync(new URL(`../../clients/web/${folder}`, import.meta.url))) {
+    const path = name === "index.html" ? "/" : `/${name}`;
+    const mapped = (line) => line.includes(`"${path}",`) && line.includes(`"${folder}/${name}"`);
+    ok(served.some(mapped), `${folder}/${name} is not served at ${path} in files.rs`);
+  }
 }
 
 const notes = (line) => line.notes.join("\n");

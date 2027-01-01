@@ -1,0 +1,475 @@
+/* Overview of the user's Cubes. The host and the two gateways are independent. */
+.overview-title {
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.overview-title h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cube-count {
+  min-width: 25px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--quiet);
+  background: var(--track);
+  text-align: center;
+  letter-spacing: 0;
+}
+
+.overview-title .button {
+  padding: 9px 15px;
+  box-shadow: 0 2px 3px #1054b421;
+}
+
+.empty-list,
+.cube-list {
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+  overflow: clip;
+  box-shadow: 0 2px 4px #1f3a5b04;
+}
+
+.empty-list {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 120px;
+  color: var(--quiet);
+  padding: 20px;
+}
+
+.cube-list {
+  container: cubes / inline-size;
+}
+
+.cube-list table {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+}
+
+.cube-list th,
+.cube-list td {
+  padding: 6px 5px;
+  border: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.cube-list th {
+  height: 39px;
+  font-size: 0.78rem;
+}
+
+.cube-list :is(th, .cube-summary td):first-child {
+  padding-left: clamp(11px, 2.45cqi, 24px);
+}
+
+.cube-list th:nth-child(2) { width: 11%; }
+.cube-list th:nth-child(3) { width: max(16%, 114px); }
+.cube-list th:nth-child(4) { width: 11%; }
+.cube-list th:nth-child(5) { width: 23%; }
+.cube-list th:nth-child(6) { width: 11%; }
+.cube-list th:last-child { width: 45px; }
+
+.cube-summary {
+  cursor: pointer;
+}
+
+.cube-summary td {
+  height: 53px;
+  border-top: 1px solid var(--line);
+}
+
+.cube-summary :is(td:nth-child(2), td:nth-child(6)) {
+  color: var(--quiet);
+}
+
+.cube-summary .name {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  color: var(--ink);
+  text-decoration: none;
+  vertical-align: middle;
+}
+
+.cube-summary .name:hover,
+.quick-actions .more:hover {
+  text-decoration: underline;
+}
+
+.cube-summary .name .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.cube-summary:hover {
+  background: var(--soft);
+}
+
+.cube-row.expanded {
+  background: var(--selected);
+}
+
+.cube-row.expanded .cube-summary {
+  background: inherit;
+}
+
+.expanded .cube-summary td:first-child,
+.expanded .cube-detail td {
+  box-shadow: inset 3px 0 var(--action);
+}
+
+.cube-summary .badge {
+  max-width: 100%;
+  text-transform: capitalize;
+  white-space: normal;
+}
+
+.cube-summary .badge .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.cube-summary .badge.good::before,
+.gateways .badge::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.memory > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.memory meter {
+  appearance: none;
+  width: clamp(30px, 7cqi, 74px);
+  height: 5px;
+  border-radius: 5px;
+  background: var(--track);
+  border: none;
+}
+
+.memory meter::-webkit-meter-bar {
+  background: var(--track);
+  border: none;
+  height: 5px;
+}
+
+.memory meter::-webkit-meter-optimum-value {
+  background: var(--spark);
+  border-radius: 5px;
+}
+
+.memory meter::-moz-meter-bar {
+  background: var(--spark);
+  border-radius: 5px;
+}
+
+.cube-list td:last-child:has(button) {
+  padding-right: 0;
+  text-align: left;
+}
+
+.cube-list .cube-toggle {
+  width: 100%;
+  height: 36px;
+  padding: 0;
+  color: var(--quiet);
+  background: transparent;
+}
+
+.cube-list .cube-toggle:enabled:hover {
+  background: var(--track);
+}
+
+.cube-toggle .icon {
+  height: 15px;
+  width: 15px;
+}
+
+.expanded .cube-toggle .icon {
+  transform: rotate(90deg);
+}
+
+.expanded .cube-summary .name,
+.expanded .cube-toggle {
+  color: var(--accent);
+}
+
+.cube-list .cube-detail td {
+  padding: 0;
+}
+
+.quick-view,
+.quick-actions,
+.quick-actions .more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.quick-view {
+  padding: 2px 19px 16px calc(clamp(11px, 2.45cqi, 24px) + 27px);
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.explanation {
+  flex: 1 1 230px;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+
+.explanation strong {
+  display: block;
+  font-weight: 600;
+}
+
+.explanation strong::first-letter {
+  text-transform: uppercase;
+}
+
+.explanation p {
+  margin: 3px 0 0;
+  font-size: 0.8125rem;
+  color: var(--quiet);
+  white-space: pre-line;
+}
+
+.quick-actions {
+  gap: 14px;
+}
+
+.quick-actions .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.quick-actions .more {
+  gap: 4px;
+  text-decoration: none;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.show-output {
+  padding: 6px 11px;
+  font-size: 0.78rem;
+  font-weight: 550;
+}
+
+.quick-output {
+  flex-basis: 100%;
+  min-width: 0;
+  max-height: 15rem;
+  overflow: auto;
+  background: light-dark(#13253e, #091422);
+  color: #e4eeff;
+  padding: 13px 16px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  line-height: 1.65;
+}
+
+.gateways,
+.gateways a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8125rem;
+}
+
+.gateways {
+  margin-top: 14px;
+  gap: 12px;
+}
+
+.gateways a {
+  padding-block: 4px;
+  text-decoration: none;
+  color: var(--quiet);
+  font-weight: 500;
+}
+
+.gateways a:hover {
+  color: var(--accent);
+}
+
+.gateways a + a {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+
+.gateways .badge {
+  padding: 0;
+  order: -1;
+  background: none;
+  white-space: normal;
+}
+
+.gateways .badge.good {
+  gap: 0;
+  font-size: 0;
+}
+
+.gateways + details {
+  margin-top: 10px;
+  font-size: 0.8125rem;
+}
+
+@container cubes (max-width: 700px) {
+  .cube-list table {
+    font-size: 0.8125rem;
+  }
+
+  .cube-list th:nth-child(2) { width: 10%; }
+  .cube-list th:nth-child(3) { width: 108px; }
+  .cube-list th:nth-child(5) { width: 22%; }
+  .cube-list th:nth-child(6) { width: 12%; }
+  .cube-list th:last-child { width: 38px; }
+
+  .cube-summary .badge {
+    padding-inline: 6px;
+  }
+
+  .memory > div {
+    gap: 6px;
+  }
+}
+
+@container cubes (max-width: 585px) {
+  /* The detail cell spans seven columns. Lay out the visible cells separately so
+     that a hidden column can't take a share of the remaining width. */
+  .cube-list :is(table, thead, tbody, .cube-detail, .cube-detail td) {
+    display: block;
+  }
+
+  .cube-list tr:not(.cube-detail) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 108px 13% 20% 14% 38px;
+  }
+
+  .cube-list tr:not(.cube-detail) > :is(th, td) {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    width: auto;
+    height: auto;
+  }
+
+  .cube-list th {
+    min-height: 39px;
+  }
+
+  .cube-summary td {
+    min-height: 53px;
+  }
+
+  .cube-list tr:not(.cube-detail) > :nth-child(2) {
+    display: none;
+  }
+
+  .cube-summary .name {
+    gap: 6px;
+  }
+
+  /* There is no room for the column, so the type stands below the name. */
+  .cube-list tr.cube-summary > td:first-child {
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  .cube-summary td:first-child::after {
+    content: attr(data-type);
+    padding-left: 24px;
+    color: var(--quiet);
+    font-size: 0.71875rem;
+    line-height: 1.3;
+  }
+
+  .quick-view {
+    padding-inline: 14px;
+  }
+
+  .quick-actions {
+    gap: 10px;
+  }
+
+  .memory meter {
+    display: none;
+  }
+}
+
+@container cubes (max-width: 495px) {
+  .cube-list tr:not(.cube-detail) {
+    grid-template-columns: minmax(0, 1fr) 99px 15% 21% 34px;
+  }
+
+  .cube-list tr:not(.cube-detail) > :nth-child(6) {
+    display: none;
+  }
+
+  .cube-list th,
+  .cube-list td {
+    padding-inline: 3px;
+  }
+
+  .cube-summary .badge {
+    font-size: 0.71875rem;
+    gap: 4px;
+  }
+
+  .quick-view {
+    gap: 8px;
+    padding-bottom: 12px;
+  }
+}
+
+@container cubes (max-width: 390px) {
+  .cube-list tr:not(.cube-detail) {
+    grid-template-columns: minmax(0, 1fr) 99px 18% 34px;
+  }
+
+  .cube-list tr:not(.cube-detail) > :nth-child(5) {
+    display: none;
+  }
+}
+
+@media (max-width: 609px) {
+  .overview-title {
+    margin-bottom: 14px;
+  }
+}
+
+@media (pointer: coarse) {
+  .cube-summary td {
+    padding-block: 3px;
+  }
+
+  .quick-actions .more,
+  .gateways a {
+    min-height: 44px;
+  }
+}

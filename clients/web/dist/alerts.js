@@ -2,7 +2,8 @@
 import { form } from "./choice.js";
 import { moment } from "./format.js";
 import { give } from "./orders.js";
-import { area, button, element, extra, facts, field, notice, section } from "./page.js";
+import { explanation, hasIssue, state } from "./overview.js";
+import { area, button, element, extra, facts, field, notice, section, table } from "./page.js";
 const TOPICS = [
     ["cubes", "Cubes that do not run or do not work"],
     ["care", "Weaknesses, newer versions and strange behavior"],
@@ -120,8 +121,16 @@ function present(one, refresh) {
 export function alertsPage({ server }, refresh) {
     const { receivers } = server.alerts;
     const first = receivers.length === 0;
+    const affected = server.cubes.filter(hasIssue).map((cube) => {
+        const [title, reason] = explanation(cube);
+        const href = cube.name === "ingress" ? "#ingress" : `#cube/${cube.name}`;
+        return [element("a", { href, class: "name" }, cube.name), state(cube), reason || title];
+    });
     return [
         element("h1", {}, "Alerts"),
+        ...(affected.length
+            ? [section("Current issues", table(["Name", "State", "Details"], affected, ""))]
+            : []),
         element("p", { class: "quiet" }, "Tells somebody when a Cube does not run although it is supposed to, a disk fills up, or a " +
             "backup or certificate is missing. And when that is over."),
         ...receivers.map((one) => present(one, refresh)),

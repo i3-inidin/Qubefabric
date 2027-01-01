@@ -2,7 +2,7 @@
 
 import { size } from "./format.js";
 import { give } from "./orders.js";
-import { button, element, extra, facts, field, section, table } from "./page.js";
+import { badge, button, element, extra, facts, field, section, table } from "./page.js";
 import { kmsSection } from "./kms.js";
 import { forwarding, keeping } from "./logs.js";
 import { rootFolder } from "./root.js";
@@ -15,11 +15,11 @@ export function storagePage(overview: Overview, refresh: () => void): Node[] {
   const change = (order: { order: string; [field: string]: unknown }, title: string) => () =>
     give(order, title).then(refresh);
   const data = volumes.map(({ cube, name, sizeMib, filledMib, inUse, key }) => [
-    cube,
+    element("a", { href: cube === "ingress" ? "#ingress" : `#cube/${cube}`, class: "name" }, cube),
     name,
     filledMib === null ? size(sizeMib) : `${size(filledMib)} of ${size(sizeMib)}`,
-    inUse ? "in use" : "closed",
-    key,
+    inUse ? badge("in use", "good") : badge("closed", ""),
+    element("code", {}, key),
     inUse
       ? null
       : button(
@@ -37,7 +37,7 @@ export function storagePage(overview: Overview, refresh: () => void): Node[] {
     element("h1", {}, "Storage"),
     section(
       "Volumes",
-      table(["Cube", "Name", "Size", "", "Key", ""], data, "There are no volumes."),
+      table(["Cube", "Name", "Size", "State", "Key", ""], data, "There are no volumes."),
       volumes.length
         ? element(
             "p",

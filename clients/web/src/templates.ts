@@ -3,6 +3,7 @@
 
 import { SCANNER } from "./extension.js";
 import { short } from "./format.js";
+import { type Icon, icon } from "./icons.js";
 import { latest } from "./images.js";
 import { MACHINE } from "./machine.js";
 import type { Manifest } from "./manifest.js";
@@ -226,18 +227,20 @@ export function templatesPage(
   docker: HTMLElement,
   programs: HTMLElement | null,
 ): Node[] {
+  const symbols: Record<string, Icon> = {
+    website: "world", database: "Storage", tool: "terminal", scanner: "Firewall", machine: "vm", ingress: "Ingress",
+  };
   const card = ({ key, title, about }: Pick<Template, "key" | "title" | "about">, href = `#template/${key}`) =>
     element(
       "a",
       { href, class: "card" },
+      icon(symbols[key] ?? "cube"),
       element("strong", {}, title),
       element("span", { class: "quiet" }, about),
     );
   const ingress = overview.server.cubes.some(({ name }) => name === INGRESS.name);
   return [
     element("h1", {}, "New Cube"),
-    docker,
-    ...(programs ? [programs] : []),
     section(
       "Begin with a template",
       element(
@@ -252,6 +255,8 @@ export function templatesPage(
         ingress ? null : card(INGRESS, "#ingress"),
       ),
     ),
+    docker,
+    ...(programs ? [programs] : []),
     section(
       "Begin with an image of your own",
       element(

@@ -16,7 +16,11 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/", "text/html; charset=utf-8", "public/index.html";
     "/external", "text/html; charset=utf-8", "public/index.html";
     "/style.css", "text/css; charset=utf-8", "public/style.css";
+    "/navigation.css", "text/css; charset=utf-8", "public/navigation.css";
+    "/host.css", "text/css; charset=utf-8", "public/host.css";
+    "/overview.css", "text/css; charset=utf-8", "public/overview.css";
     "/icon.svg", "image/svg+xml", "public/icon.svg";
+    "/brand.svg", "image/svg+xml", "public/brand.svg";
     "/account.js", SCRIPT, "dist/account.js";
     "/additions.js", SCRIPT, "dist/additions.js";
     "/address.js", SCRIPT, "dist/address.js";
@@ -45,6 +49,8 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/logs.js", SCRIPT, "dist/logs.js";
     "/manner.js", SCRIPT, "dist/manner.js";
     "/firewall.js", SCRIPT, "dist/firewall.js";
+    "/host.js", SCRIPT, "dist/host.js";
+    "/icons.js", SCRIPT, "dist/icons.js";
     "/images.js", SCRIPT, "dist/images.js";
     "/incident.js", SCRIPT, "dist/incident.js";
     "/ingress.js", SCRIPT, "dist/ingress.js";
@@ -54,6 +60,7 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/machine.js", SCRIPT, "dist/machine.js";
     "/main.js", SCRIPT, "dist/main.js";
     "/manifest.js", SCRIPT, "dist/manifest.js";
+    "/navigation.js", SCRIPT, "dist/navigation.js";
     "/orders.js", SCRIPT, "dist/orders.js";
     "/overview.js", SCRIPT, "dist/overview.js";
     "/page.js", SCRIPT, "dist/page.js";

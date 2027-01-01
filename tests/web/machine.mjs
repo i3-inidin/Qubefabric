@@ -29,7 +29,13 @@ await step("somebody signs in", async () => {
   await page.sees("New Cube");
 });
 await step("the screen of the machine is there", async () => {
-  await visit("cube/vm");
+  const opened = await page.run(() => {
+    const link = document.querySelector('.cube-list a.name[href="#cube/vm"]');
+    if (link?.closest("tr")?.cells[1].innerText.trim() !== "VM") return false;
+    link.click();
+    return true;
+  });
+  if (!opened) throw new Error("the overview does not identify vm as a virtual machine");
   await page.sees("VM, processors: 1, memory: 256 MiB, disk: 1 GiB");
   await page.press("Screen and keyboard");
   await page.sees("You can look at it.", 30_000);

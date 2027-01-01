@@ -2,6 +2,7 @@
 
 import { boxes } from "./choice.js";
 import { externalSection } from "./external.js";
+import { icon } from "./icons.js";
 import { give } from "./orders.js";
 import { area, badge, button, element, extra, facts, field, section, table } from "./page.js";
 import { type Overview, text } from "./server.js";
@@ -29,7 +30,10 @@ function endRole(role: string | null): Promise<string> {
 export function activeRoles({ me }: Overview, refresh: () => void): HTMLElement | null {
   const active = me.roles.filter(({ minutesLeft }) => minutesLeft !== null);
   if (active.length === 0) return null;
-  const count = active.length === 1 ? "1 role active" : `${active.length} roles active`;
+  const single = active.length === 1 ? active[0] : undefined;
+  const label = single?.name ?? `${active.length} roles active`;
+  const time = single ? ` · ${single.minutesLeft} min` : "";
+  const title = `Active roles: ${label}${time}`;
   const rows = active.map(({ name, minutesLeft }) =>
     element(
       "li",
@@ -41,7 +45,13 @@ export function activeRoles({ me }: Overview, refresh: () => void): HTMLElement 
   return element(
     "details",
     { class: "roles" },
-    element("summary", {}, badge(count, "warn")),
+    element(
+      "summary",
+      { title, "aria-label": title, "data-count": active.length },
+      element("span", {}, label),
+      time && element("small", {}, time),
+      icon("up"),
+    ),
     element(
       "div",
       {},
