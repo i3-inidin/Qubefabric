@@ -1,6 +1,5 @@
 //! What is confirmed, and how it may change.
 
-
 use qf_capability::{Connection, Entry, Exit, Port, Site};
 use qf_crypto::{Fingerprint, PublicKey};
 use qf_login::{ADMINISTERING, AccountRecord, Passkey};

@@ -5,8 +5,8 @@ use std::net::{SocketAddr, TcpStream};
 
 use qf_capability::Connection;
 use qf_desk::Desk;
-use qf_flow::{Talk, carry, carry_talk};
 use qf_flow::gate::{Outcome, Wish, wish};
+use qf_flow::{Talk, carry, carry_talk};
 use qf_types::{ErrorCode, Failure};
 
 use crate::outgoing::{Reached, reach, rights};

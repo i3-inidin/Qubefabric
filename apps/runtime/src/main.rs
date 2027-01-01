@@ -51,7 +51,7 @@ use std::sync::Arc;
 
 use admission::{Desk, admit_gateway};
 use keys::trust;
-use kms::Vault;
+use kms::{Vault, Wanted};
 use proof::Proof;
 use qf_audit::{Entry, Journal, Step, Writer};
 use qf_capability::{Connection, Entry as Door, Exit, Port, Site};
@@ -184,7 +184,7 @@ fn check(words: &[&str]) -> Result<String, Failure> {
             "care-set" | "care-plan" | "care-now" | "care-install" | "care-known",
             ..,
         ] => care::check(words),
-        ["kms-set"] => kms::preview(&kms::parse(&input()?)?),
+        ["kms-set"] => kms::preview(&Wanted::parse(&input()?)?),
         ["storage-set", to] => root::preview(to),
         ["log-move", to] => logs::preview(to),
         ["gateway-limit", memory, processor] => egress::preview_limits(memory, processor),
@@ -367,7 +367,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         }
         ["sites-anew"] => sites::prepare(&Id::ingress()).map(|()| ExitCode::SUCCESS),
         ["internet"] => say(&internet::list()?),
-        ["kms-set"] => say(&kms::set(&kms::parse(&input()?)?)?),
+        ["kms-set"] => say(&kms::set(&Wanted::parse(&input()?)?)?),
         ["storage"] => say(&root::data()?.to_string()),
         ["storage-set", to] => say(&root::set(to)?),
         ["log-move", to] => say(&logs::relocate(to)?),

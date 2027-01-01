@@ -110,7 +110,9 @@ pub fn speak(desk: &Desk, talk: Talk) {
     match reach(desk, &connection) {
         Ok(reached) => {
             let (run, to) = (reached.run, &connection.to);
-            desk.note(format!("opened   {connection}, encrypted to run {run} of {to}"));
+            desk.note(format!(
+                "opened   {connection}, encrypted to run {run} of {to}"
+            ));
             let (amount, result) = carry_talk(&talk, reached.channel, &reached.stop);
             drop(reached.ticket);
             desk.note_end(&connection.to_string(), amount, result);

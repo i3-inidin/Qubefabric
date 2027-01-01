@@ -10,6 +10,7 @@ mod command;
 mod cube;
 mod help;
 mod image;
+mod kms;
 mod log;
 mod machine;
 mod network;
@@ -200,11 +201,7 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
             audit: to.audit,
             output: to.output,
         }),
-        Draft::SetKms([address, authority, key]) => Order::SetKms {
-            address,
-            authority: read(&authority, "certificate of the KMS")?,
-            key,
-        },
+        Draft::SetKms(connect) => connect.complete()?,
         Draft::DeleteVolume { cube, volume } => Order::DeleteVolume { cube, volume },
         Draft::InvitePasskey(name) => Order::InvitePasskey { name },
         Draft::RemovePasskey(name) => Order::RemovePasskey { name },

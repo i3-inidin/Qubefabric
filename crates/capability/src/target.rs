@@ -7,8 +7,8 @@ use std::num::NonZeroU16;
 use qf_types::{ErrorCode, Failure, OrFail};
 use serde::{Deserialize, Serialize};
 
-use crate::{Net, Port};
 use crate::place::{is_private, is_public, lies_closed, lies_private};
+use crate::{Net, Port};
 
 /// Where a Cube may go: a name, all names below one, an address, a range of
 /// addresses or `*` for everything, each with a port or for all ports. It is about

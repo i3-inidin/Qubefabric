@@ -208,11 +208,33 @@ impl<'a> Checked<'a> {
                 return Self::site(Action::RemoveSite, name, vec!["site-remove", name], None);
             }
             Order::SetKms {
+                provider,
                 address,
                 authority,
                 key,
+                realm,
+                account,
+                secret,
             } => {
-                let fields = json!({ "address": address, "authority": authority, "key": key });
+                let known = ["openbao", "aws", "azure", "google"];
+                let provider = known.into_iter().find(|name| {
+                    name == provider || provider.is_empty() && *name == known[0]
+                });
+                let provider = provider.ok_or_else(|| {
+                    let text = format!("the KMS can be one of: {}", known.join(", "));
+                    Failure::new(ErrorCode::Invalid, text)
+                })?;
+                let fields = json!({
+                    "kms": {
+                        "provider": provider,
+                        "address": address,
+                        "authority": authority,
+                        "key": key,
+                        "realm": realm,
+                        "account": account,
+                    },
+                    "secret": secret
+                });
                 return Ok(Self {
                     action: Action::SetKms,
                     target: "connection to the KMS".to_owned(),

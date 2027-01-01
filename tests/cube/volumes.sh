@@ -127,6 +127,54 @@ check "that is said" grep -q "1 switched over" "$work/check"
 kill -KILL "$(pid db)"
 check "its volume can be opened" patiently remembers
 
+echo "Other providers"
+echo "        They are imitated here. Nobody has tried the real ones."
+openssl genrsa -out "$kms/google.key" 2048 2>/dev/null
+openssl rsa -in "$kms/google.key" -pubout -out "$kms/google.pub" 2>/dev/null
+jq -n --rawfile key "$kms/google.key" '{ type: "service_account", private_key: $key,
+    client_email: "server@one.iam.gserviceaccount.com",
+    token_uri: "https://127.0.0.1:8213/token" }' >"$kms/account.json"
+chmod a+r "$kms/account.json"
+python3 "$here/../kms/clouds.py" "$kms" >"$work/clouds" 2>&1 &
+clouds=$!
+eventually grep -q ready "$work/clouds"
+cloud() { # cloud <secret> <options...>: answers the question for the secret, and the others
+    secret=$1
+    shift
+    printf '%s\nyes\n%s\n' "$secret" "$passphrase" | person kms set --certificate "$kms/ca.pem" "$@"
+}
+aws() { cloud "$1" --provider aws --address https://127.0.0.1:8211 --region eu-test-1 --account AKIATEST --key "$2"; }
+azure() { cloud "$1" --provider azure --address https://127.0.0.1:8212 --tenant https://127.0.0.1:8212/tenant-1 --account app-1 --key "$2"; }
+google() { qf kms set --certificate "$kms/ca.pem" --provider google --address https://127.0.0.1:8213 --account-file "$1" --key "$2"; }
+google_key=projects/one/locations/here/keyRings/ring/cryptoKeys/server-1
+works() { qf kms status 2>&1 | grep -q "^State     works"; }
+again() { # the volume is opened with the key from this KMS
+    kill -KILL "$(pid db)"
+    patiently remembers
+}
+refuses "AWS: a wrong secret is refused" 1 aws wrong alias/server-1
+check "the reason is named" grep -q "InvalidSignatureException" "$work/answer"
+refuses "so is a key that does not exist" 1 aws "aws secret/+=" alias/other
+check "it is connected" aws "aws secret/+=" alias/server-1
+check "the running database is switched over" grep -q "1 switched over" "$work/check"
+check "it works" works
+check "its volume can be opened" again
+check "the secret is nowhere in the audit" sh -c "! qf audit --last 300 2>&1 | grep -q 'aws secret'"
+refuses "Azure: a wrong secret is refused" 1 azure wrong server-1
+check "the reason is named" grep -q "AADSTS7000215" "$work/answer"
+check "it is connected" azure "azure secret&=+" server-1
+check "the preview names the limit of RSA" grep -q "keys are wrapped with RSA" "$work/check"
+check "the running database is switched over" grep -q "1 switched over" "$work/check"
+check "its volume can be opened" again
+refuses "Google: a key without permission is refused" 1 google "$kms/account.json" "$google_key-other"
+check "it is connected" google "$kms/account.json" "$google_key"
+check "the running database is switched over" grep -q "1 switched over" "$work/check"
+check "its volume can be opened" again
+check "back to the first one" connect "$address" "$kms/ca.pem" two
+check "the running database is switched over" grep -q "1 switched over" "$work/check"
+check "its volume can be opened" again
+kill "$clouds"
+
 echo "Stopping while it is being started"
 docker pause kms >/dev/null
 kill -KILL "$(pid db)"

@@ -7,17 +7,18 @@ use qf_service::{Service, call};
 use qf_types::{ErrorCode, Failure, OrFail};
 use serde::{Deserialize, Serialize};
 
-use crate::config::Kms;
+use crate::config::{Kms, Provider};
 use crate::credential::Credential;
-use crate::{Work, bao};
+use crate::{Work, aws, azure, bao, google};
 
 /// One piece of work, with everything needed for it.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Question {
     kms: Kms,
+    /// A [`Credential`] or a secret, depending on the provider.
     #[serde(with = "qf_crypto::bytes")]
-    credential: Vec<u8>,
+    proof: Vec<u8>,
     work: Work,
 }
 
@@ -44,28 +45,39 @@ pub struct Wrapped {
 pub fn answer(question: &Question) -> Result<Answer, Failure> {
     let Question {
         kms,
-        credential,
+        proof,
         work,
     } = question;
     kms.check()?;
-    bao::run(kms, &Credential::from_pem(credential)?, work).map(Answer)
+    let secret = || {
+        let text = std::str::from_utf8(proof).or_fail(ErrorCode::Invalid, "access to the KMS")?;
+        Ok::<_, Failure>(text.trim())
+    };
+    let done = match kms.provider {
+        Provider::OpenBao => bao::run(kms, &Credential::from_pem(proof)?, work),
+        Provider::Aws => aws::run(kms, secret()?, work),
+        Provider::Azure => azure::run(kms, secret()?, work),
+        Provider::Google => google::run(kms, secret()?, work),
+    };
+    done.map(Answer)
 }
 
-fn ask(kms: &Kms, credential: &Credential, work: Work) -> Result<Vec<u8>, Failure> {
+fn ask(kms: &Kms, proof: &[u8], work: Work) -> Result<Vec<u8>, Failure> {
     let question = Question {
         kms: kms.clone(),
-        credential: credential.to_pem()?,
+        proof: proof.to_vec(),
         work,
     };
     call(Service::Keys, &question).map(|Answer(data)| data)
 }
 
-/// Lets the KMS wrap a key.
+/// Lets the KMS wrap a key. `by` is the access of this server: the stored form of its
+/// [`Credential`], or the secret that it got from the provider.
 ///
 /// # Errors
 ///
 /// Fails if it cannot be reached or refuses.
-pub fn wrap(kms: &Kms, by: &Credential, key: &[u8], purpose: &str) -> Result<Wrapped, Failure> {
+pub fn wrap(kms: &Kms, by: &[u8], key: &[u8], purpose: &str) -> Result<Wrapped, Failure> {
     let work = Work::Wrap {
         key: key.to_vec(),
         purpose: purpose.to_owned(),
@@ -84,7 +96,7 @@ pub fn wrap(kms: &Kms, by: &Credential, key: &[u8], purpose: &str) -> Result<Wra
 ///
 /// Fails if it cannot be reached or refuses, or if the key was wrapped for
 /// something else.
-pub fn open(wrapped: &Wrapped, by: &Credential, purpose: &str) -> Result<Vec<u8>, Failure> {
+pub fn open(wrapped: &Wrapped, by: &[u8], purpose: &str) -> Result<Vec<u8>, Failure> {
     let work = Work::Open {
         wrapped: wrapped.text.clone(),
         purpose: purpose.to_owned(),
@@ -97,7 +109,7 @@ pub fn open(wrapped: &Wrapped, by: &Credential, purpose: &str) -> Result<Vec<u8>
 /// # Errors
 ///
 /// Says what is missing.
-pub fn check(kms: &Kms, by: &Credential) -> Result<(), Failure> {
+pub fn check(kms: &Kms, by: &[u8]) -> Result<(), Failure> {
     kms.check()?;
     let (key, purpose) = (qf_crypto::random_name()?, "qubefabric check");
     let wrapped = wrap(kms, by, key.as_bytes(), purpose)?;

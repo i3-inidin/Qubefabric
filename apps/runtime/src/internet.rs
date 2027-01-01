@@ -28,10 +28,16 @@ pub fn preview_allow(exit: &Exit) -> Result<String, Failure> {
         } else {
             "this server itself, and connections from there"
         };
-        ("which lies in a private network", format!("{own} to {from}"))
+        (
+            "which lies in a private network",
+            format!("{own} to {from}"),
+        )
     } else {
         let text = "private networks, this server itself, and connections from the internet";
-        ("on the internet", format!("{text}\n\u{20}         to {from}"))
+        (
+            "on the internet",
+            format!("{text}\n\u{20}         to {from}"),
+        )
     };
     Ok(format!(
         "Allow     {from} to open connections to {to} {place} ({kind})\n\

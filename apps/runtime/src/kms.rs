@@ -5,10 +5,11 @@ use std::io::ErrorKind;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 
-use qf_kms::{Credential, Kms, Wrapped, check};
+use qf_kms::{Credential, Kms, Provider, Wrapped, check};
 use qf_service::{DATA, store};
 use qf_types::{ErrorCode, Failure, OrFail};
 use qf_volume::{Keys, Volume, hold_keys, rewrap};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::hidden::Hidden;
@@ -20,12 +21,14 @@ pub struct Vault;
 
 impl Keys for Vault {
     fn wrap(&self, key: &[u8], purpose: &str) -> Result<Wrapped, Failure> {
-        qf_kms::wrap(&needed()?, &credential()?, key, purpose)
+        let kms = needed()?;
+        qf_kms::wrap(&kms, &access(&kms)?, key, purpose)
     }
 
     fn open(&self, wrapped: &Wrapped, purpose: &str) -> Result<Vec<u8>, Failure> {
-        let credential = credential()?;
-        let failure = match qf_kms::open(wrapped, &credential, purpose) {
+        let opened =
+            access(&wrapped.kms).and_then(|access| qf_kms::open(wrapped, &access, purpose));
+        let failure = match opened {
             Err(failure) => failure,
             opened => return opened,
         };
@@ -33,8 +36,8 @@ impl Keys for Vault {
         let Some(kms) = current()?.filter(|kms| *kms != wrapped.kms) else {
             return Err(failure);
         };
-        let text = wrapped.text.clone();
-        qf_kms::open(&Wrapped { kms, text }, &credential, purpose).map_err(|_| failure)
+        let (access, text) = (access(&kms)?, wrapped.text.clone());
+        qf_kms::open(&Wrapped { kms, text }, &access, purpose).map_err(|_| failure)
     }
 }
 
@@ -97,6 +100,36 @@ fn create() -> Result<Credential, Failure> {
     Ok(credential)
 }
 
+/// Where the secret for this KMS is stored. One for a KMS used before stays, because
+/// old backups may need it.
+fn secret_name(kms: &Kms) -> Result<String, Failure> {
+    let place = (kms.provider, &kms.address, &kms.realm, &kms.account);
+    let place = serde_json::to_vec(&place).or_fail(ErrorCode::Invalid, "KMS")?;
+    let digest = qf_crypto::digest_bytes(&place);
+    let name: String = digest[..8]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    Ok(format!("secret-{name}.json"))
+}
+
+/// How this server proves itself to this KMS.
+fn access(kms: &Kms) -> Result<Vec<u8>, Failure> {
+    if !kms.provider.needs_secret() {
+        return credential()?.to_pem();
+    }
+    let data = read(&secret_name(kms)?, ACCESS)?.ok_or_else(|| {
+        let text = format!(
+            "this server has no access to {} at {}, connect it again",
+            kms.provider.title(),
+            kms.address
+        );
+        Failure::new(ErrorCode::MissingProof, text)
+    })?;
+    let hidden: Hidden = serde_json::from_slice(&data).or_fail(ErrorCode::UnknownOutcome, ACCESS)?;
+    hidden.open()
+}
+
 /// Replaces an access that nobody can open any more, because the security chip it
 /// was bound to is gone. One that works stays as it is.
 pub fn repair() -> Result<String, Failure> {
@@ -128,18 +161,48 @@ pub fn revision() -> Result<String, Failure> {
     Ok(qf_crypto::digest(&data).to_string())
 }
 
-/// Reads the wanted connection.
-pub fn parse(data: &[u8]) -> Result<Kms, Failure> {
-    let kms: Kms = serde_json::from_slice(data).or_fail(ErrorCode::Invalid, "KMS")?;
-    kms.check()?;
-    Ok(kms)
+/// The wanted connection.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wanted {
+    kms: Kms,
+    /// Empty if the server proves itself with its certificate, or to keep the one
+    /// that is there.
+    secret: String,
+}
+
+impl Wanted {
+    /// Reads it.
+    pub fn parse(data: &[u8]) -> Result<Self, Failure> {
+        let mut wanted: Self = serde_json::from_slice(data).or_fail(ErrorCode::Invalid, "KMS")?;
+        wanted.kms = wanted.kms.complete();
+        wanted.kms.check()?;
+        wanted.secret = wanted.secret.trim().to_owned();
+        if !wanted.kms.provider.needs_secret() && !wanted.secret.is_empty() {
+            let text = "this KMS accepts the certificate of the server, it needs no secret";
+            return Err(Failure::new(ErrorCode::Invalid, text));
+        }
+        Ok(wanted)
+    }
+
+    fn access(&self) -> Result<Vec<u8>, Failure> {
+        if self.secret.is_empty() {
+            access(&self.kms)
+        } else {
+            Ok(self.secret.clone().into_bytes())
+        }
+    }
 }
 
 /// Tries the connection and says what it means.
-pub fn preview(kms: &Kms) -> Result<String, Failure> {
-    let credential = credential()?;
-    check(kms, &credential).map_err(|failure| {
-        let hint = "The KMS must accept the certificate of this server, see: qf kms certificate";
+pub fn preview(wanted: &Wanted) -> Result<String, Failure> {
+    let kms = &wanted.kms;
+    check(kms, &wanted.access()?).map_err(|failure| {
+        let hint = if kms.provider.needs_secret() {
+            "The provider must let this account wrap and open with this key"
+        } else {
+            "The KMS must accept the certificate of this server, see: qf kms certificate"
+        };
         Failure::new(failure.code(), format!("{failure}\n{hint}"))
     })?;
     let volumes = Volume::all()?;
@@ -148,26 +211,51 @@ pub fn preview(kms: &Kms) -> Result<String, Failure> {
         |kms| format!("key {} in {}", kms.key, kms.address),
     );
     Ok(format!(
-        "Connect   this server to the KMS {}\n\
+        "Connect   this server to the KMS {} ({})\n\
          Key       {} wraps the keys of all volumes\n\
          Before    {before}\n\
          Tested    this server may use it right now\n\
          Volumes   {} are switched over, their data stays as it is. The KMS used\n\
          \u{20}         before must be reachable for that\n\
          Access    {}\n\
-         Limit     whoever records the connection cannot open it later with a quantum\n\
-         \u{20}         computer. The certificates of both sides do not withstand one\n\
+         Limit     {}\n\
          Yours     operation and backup of the KMS. Without it no volume can be opened.\n\
          \u{20}         If its key is lost, the data of all volumes is lost",
         kms.address,
+        kms.provider.title(),
         kms.key,
         volumes.len(),
-        protection()?
+        protection(kms)?,
+        limit(kms.provider)
     ))
 }
 
-fn protection() -> Result<&'static str, Failure> {
-    Ok(if stored()?.is_some_and(|hidden| hidden.is_sealed()) {
+/// What the connection does not protect from.
+const fn limit(provider: Provider) -> &'static str {
+    match provider {
+        Provider::OpenBao => {
+            "whoever records the connection cannot open it later with a quantum\n\
+             \u{20}         computer. The certificates of both sides do not withstand one"
+        }
+        Provider::Aws | Provider::Google => {
+            "the provider decides whether the connection withstands quantum\n\
+             \u{20}         computers. Its certificate does not. It could open all keys"
+        }
+        Provider::Azure => {
+            "keys are wrapped with RSA. A quantum computer could open them from a\n\
+             \u{20}         stolen disk, without the provider. It could open all keys itself"
+        }
+    }
+}
+
+fn protection(kms: &Kms) -> Result<&'static str, Failure> {
+    let sealed = if kms.provider.needs_secret() {
+        // It will be hidden like everything else on this server.
+        qf_quorum::read()?.protected
+    } else {
+        stored()?.is_some_and(|hidden| hidden.is_sealed())
+    };
+    Ok(if sealed {
         "bound to the security chip of this server"
     } else {
         "lies on the disk, because no security chip is used. Whoever copies it\n\
@@ -176,10 +264,16 @@ fn protection() -> Result<&'static str, Failure> {
 }
 
 /// Uses this KMS from now on, for existing volumes as well.
-pub fn set(kms: &Kms) -> Result<String, Failure> {
+pub fn set(wanted: &Wanted) -> Result<String, Failure> {
+    let kms = &wanted.kms;
     let data = serde_json::to_vec_pretty(kms).or_fail(ErrorCode::Invalid, "KMS")?;
     // Until the end, no volume is created that would still use the earlier one.
     let _alone = hold_keys()?;
+    if !wanted.secret.is_empty() {
+        let hidden = Hidden::new(wanted.secret.as_bytes())?;
+        let hidden = serde_json::to_vec(&hidden).or_fail(ErrorCode::Invalid, ACCESS)?;
+        keep(&secret_name(kms)?, &hidden)?;
+    }
     keep("current.json", &data)?;
     let (mut done, mut left) = (0, Vec::new());
     for volume in Volume::all()? {
@@ -207,7 +301,16 @@ pub fn set(kms: &Kms) -> Result<String, Failure> {
 /// The connection as data, without trying it.
 pub fn connection() -> Result<Option<Value>, Failure> {
     let kms = current()?;
-    Ok(kms.map(|kms| json!({ "address": kms.address, "key": kms.key })))
+    Ok(kms.map(|kms| {
+        json!({
+            "provider": kms.provider,
+            "title": kms.provider.title(),
+            "address": kms.address,
+            "key": kms.key,
+            "realm": kms.realm,
+            "account": kms.account
+        })
+    }))
 }
 
 /// Says how the connection is doing at this moment.
@@ -215,14 +318,15 @@ pub fn status() -> Result<String, Failure> {
     let Some(kms) = current()? else {
         return Ok("not connected to a KMS. Cubes without volumes do not need one".to_owned());
     };
-    let state = match check(&kms, &credential()?) {
+    let state = match access(&kms).and_then(|access| check(&kms, &access)) {
         Ok(()) => "works".to_owned(),
         Err(failure) => failure.to_string(),
     };
     Ok(format!(
-        "KMS       {}\nKey       {}\nState     {state}\nAccess    {}",
+        "KMS       {} ({})\nKey       {}\nState     {state}\nAccess    {}",
         kms.address,
+        kms.provider.title(),
         kms.key,
-        protection()?
+        protection(&kms)?
     ))
 }

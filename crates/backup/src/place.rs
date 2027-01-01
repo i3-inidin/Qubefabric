@@ -322,6 +322,7 @@ mod tests {
                 address: "https://kms.example.org".to_owned(),
                 authority: String::new(),
                 key: "one".to_owned(),
+                ..Kms::default()
             },
             // Good enough for a test.
             text: qf_crypto::bytes::web_text(key),

@@ -135,6 +135,18 @@ export class Page {
     return eventually(`a button "${name}"`, () => this.run(push, name), patience);
   }
 
+  /** Presses the button with this name in the line of a table with this text. */
+  pressBeside(text, name) {
+    const push = (text, wanted) => {
+      const line = [...document.querySelectorAll("tr")].find((one) => one.innerText.includes(text));
+      const all = [...(line?.querySelectorAll("button") ?? [])];
+      const found = all.find((one) => one.innerText.trim() === wanted && !one.disabled);
+      found?.click();
+      return Boolean(found);
+    };
+    return eventually(`a button "${name}" beside "${text}"`, () => this.run(push, text, name));
+  }
+
   /** Fills in the field with this name. */
   fill(name, value) {
     const write = (wanted, text) => {

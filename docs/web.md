@@ -142,6 +142,14 @@ Images in use are checked every day for new weaknesses and newer versions. The t
 changed here. On the page of a Cube, **Versions and weaknesses** shows what was found, installs
 a newer version and decides what happens by itself, see [care](care.md).
 
+## Websites and ports
+
+On the page **Ingress**, each website has **Settings**: which Cubes show which paths, who
+gets in, how large an upload may be and how long an answer may take. Ports for other
+programs are opened there as well, for TCP or UDP. **Egress** decides what Cubes may reach,
+on the internet and in your own network. All of it is explained in
+[to and from the internet](internet.md).
+
 ## From Docker
 
 Under **New Cube** you give the name of an image, such as `redis:8`, or a complete

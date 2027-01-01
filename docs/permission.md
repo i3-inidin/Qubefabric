@@ -35,7 +35,7 @@ An account *holds* roles. Holding one changes nothing until it is activated, for
 | `incidents` | [Cut a Cube off](incidents.md) if something is wrong with it, and take that back | yes, for taking it back |
 | `image-trust` | Decide whose signatures count for images, accept and replace them, import Cubes, decide about the [care](care.md) for Cubes | yes, for a new key |
 | `connections` | Decide which Cubes may reach each other | yes, for a new permission |
-| `internet` | Decide what Cubes may reach on the internet, and what can be reached from there | yes, for anything new |
+| `internet` | Decide what Cubes may reach on the internet and in your own network, what can be reached from there, and [who sees a website](internet.md) | yes, for anything new |
 | `keys` | Connect the server to a key management service, and export Cubes with their keys | yes |
 | `data-deletion` | Delete Cubes, volumes, secrets and exports for good, and replace data from a backup | yes |
 | `logs` | Move the [logs](logs.md), decide how long they are kept, send them to another server | yes |
@@ -102,7 +102,5 @@ Old sessions of a replaced key end at once.
 
 | Missing | Planned with |
 |---|---|
-| How long entries are kept | after the prototype |
-| Replacing a single personal key without starting over | not assigned to an area yet |
 | External identity services | not assigned to an area yet |
 | A separate log server | several servers |

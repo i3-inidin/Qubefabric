@@ -31,7 +31,9 @@ fn is_shared(state: &State, name: &str) -> bool {
 pub fn preview_set(name: &str, proof: &Proof) -> Result<String, Failure> {
     let state = read()?;
     if state.address.is_none() {
-        ports::is_free(Port::tcp(NonZeroU16::new(OPEN_PORT).unwrap_or(NonZeroU16::MIN)))?;
+        ports::is_free(Port::tcp(
+            NonZeroU16::new(OPEN_PORT).unwrap_or(NonZeroU16::MIN),
+        ))?;
     }
     let certificate = if proof.automatic && is_shared(&state, name) {
         "is the one of the website with this name".to_owned()

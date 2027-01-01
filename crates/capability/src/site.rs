@@ -118,7 +118,7 @@ impl Site {
     #[must_use]
     pub fn entries() -> [Entry; 2] {
         [(80, PLAIN), (443, SECURE)].map(|(port, at)| Entry {
-            port: number(port),
+            port: Port::tcp(number(port)),
             cube: Id::ingress(),
             at: number(at),
             proxy_protocol: true,
@@ -153,6 +153,6 @@ mod tests {
         ] {
             assert!(Site::parse(name, cube, port).is_err(), "{name} {cube}");
         }
-        assert_eq!(Site::entries().map(|entry| entry.port.get()), [80, 443]);
+        assert_eq!(Site::entries().map(|entry| entry.port.number().get()), [80, 443]);
     }
 }

@@ -5,6 +5,7 @@ import { request } from "node:https";
 import { join } from "node:path";
 import { Page, eventually } from "./browser.mjs";
 import { create } from "./create.mjs";
+import { network } from "./network.mjs";
 
 const [invitation, images, pictures, proof, storage] = process.argv.slice(2);
 const BUSYBOX =
@@ -176,48 +177,7 @@ await step("it is withdrawn", async () => {
   await confirm("Confirm", "no longer allowed");
   await page.sees("No connection is allowed.");
 });
-await step("a way to the internet is allowed", async () => {
-  await visit("egress");
-  await page.sees("Every Cube is cut off from the internet.");
-  await page.fill("Cube", "page");
-  await page.fill("Target", "example.org:443");
-  await page.press("Allow");
-  await page.press("Activate internet for 60 minutes");
-  await confirm("Confirm with passkey", "example.org:443");
-  await page.sees("Withdraw");
-});
-await step("a port is opened", async () => {
-  await visit("ingress");
-  await page.fill("Port of this server", "8081");
-  await page.fill("Leads to the Cube", "page");
-  await page.fill("Port of the Cube", "8080");
-  await page.press("Open");
-  await confirm("Confirm with passkey", "8081");
-  await page.sees("→ page:8080");
-});
-await step("a website is published", async () => {
-  await page.fill("Name", "www.example.org");
-  await page.fill("Cube with the pages", "page");
-  await page.fill("Its port", "8080");
-  await page.tick("I have a certificate of my own");
-  await page.attach("Certificate", `${proof}.pem`);
-  await page.attach("Its private key", `${proof}.key`);
-  await page.press("Publish");
-  await confirm("Confirm with passkey", "www.example.org");
-  await page.sees("certificate valid for");
-  await page.sees("The Cube ingress is not running.");
-  await page.picture(join(pictures, "internet.png"));
-});
-await step("all of it is taken back", async () => {
-  await page.press("Remove");
-  await confirm("Confirm", "no longer published");
-  await page.press("Close");
-  await confirm("Confirm", "is closed");
-  await visit("egress");
-  await page.press("Withdraw");
-  await confirm("Confirm", "no longer");
-  await page.sees("Every Cube is cut off from the internet.");
-});
+await network({ page, step, visit, confirm, pictures, proof });
 await step("a new version is ordered", async () => {
   await visit("cube/page");
   await page.press("Change");
@@ -393,6 +353,14 @@ await step("then its secret is not needed any more", async () => {
   await page.press("Delete");
   await confirm("Confirm with passkey", "the secret password was deleted");
   await page.sees("There are no secrets.");
+});
+await step("the form for the KMS follows the provider", async () => {
+  await page.press("Connect");
+  await page.fill("Who runs the KMS", "Azure Key Vault");
+  await page.fill("Tenant", "tenant-1");
+  await page.fill("Who runs the KMS", "AWS KMS");
+  await page.fill("Region", "eu-central-1");
+  await page.picture(join(pictures, "kms.png"));
 });
 await step("ingress is set up in three steps", async () => {
   await visit("ingress");

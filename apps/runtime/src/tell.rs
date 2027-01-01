@@ -1,6 +1,5 @@
 //! Puts changed permissions in force everywhere at once.
 
-
 use qf_capability::Port;
 use qf_runtime::{Refreshed, refresh};
 use qf_types::{ErrorCode, Failure, Id};

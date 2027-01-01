@@ -7,9 +7,7 @@ use std::os::unix::net::UnixStream;
 use qf_capability::{Port, is_private};
 use qf_desk::Desk;
 use qf_flow::gate::{Outcome, Wish, hear, reply};
-use qf_flow::{
-    Outside, Rights, Stop, Ticket, carry, carry_parcels, dial_out, dns, speak_out,
-};
+use qf_flow::{Outside, Rights, Stop, Ticket, carry, carry_parcels, dial_out, dns, speak_out};
 use qf_service::uptime;
 use qf_types::{ErrorCode, Failure, Id};
 
@@ -86,13 +84,7 @@ pub fn receive(desk: &Desk, memory: &Memory, socket: UnixStream) {
 
 /// The names for which this Cube got the address. A program that asked an earlier
 /// gateway does not ask again, so its permitted names are looked up once more.
-fn known_names(
-    desk: &Desk,
-    memory: &Memory,
-    from: &Id,
-    to: SocketAddr,
-    udp: bool,
-) -> Vec<String> {
+fn known_names(desk: &Desk, memory: &Memory, from: &Id, to: SocketAddr, udp: bool) -> Vec<String> {
     let names = memory.names(from, to.ip());
     let Some(rights) = uptime().and_then(|now| desk.book.rights(now)).ok() else {
         return names;

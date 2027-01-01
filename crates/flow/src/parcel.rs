@@ -238,11 +238,7 @@ impl Hall {
 
 /// Carries the parcels of a conversation until both sides have been silent for a
 /// while, or the other endpoint ends it.
-pub fn carry_talk(
-    talk: &Talk,
-    channel: Channel,
-    stop: &Stop,
-) -> (Amount, Result<(), Failure>) {
+pub fn carry_talk(talk: &Talk, channel: Channel, stop: &Stop) -> (Amount, Result<(), Failure>) {
     carry(&talk.socket, Some(&talk.early), channel, stop)
 }
 

@@ -158,7 +158,8 @@ impl Rights {
                 self.may_go(&connection.from, *place, connection.port.is_udp(), names)
             }
             Outside::Through(port) => self.entries.iter().any(|entry| {
-                (entry.port, &entry.cube, entry.inside()) == (*port, &connection.to, connection.port)
+                (entry.port, &entry.cube, entry.inside())
+                    == (*port, &connection.to, connection.port)
             }),
         }
     }

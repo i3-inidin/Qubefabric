@@ -170,7 +170,14 @@ export interface Overview {
     } | null;
     keys: string[];
     accounts: { name: string; roles: string[] }[];
-    kms: { address: string; key: string } | null;
+    kms: {
+      provider: string;
+      title: string;
+      address: string;
+      key: string;
+      realm: string;
+      account: string;
+    } | null;
     backup: Backup;
     alerts: Alerts;
     /** The checks of images in use. */

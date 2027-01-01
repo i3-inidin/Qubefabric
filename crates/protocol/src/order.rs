@@ -250,12 +250,24 @@ pub enum Order {
     ClearAddress,
     /// Connects the server to a key management service.
     SetKms {
-        /// Its address.
+        /// `openbao` if empty, `aws`, `azure` or `google`.
+        #[serde(default)]
+        provider: String,
+        /// Its address, empty if the provider has only one.
         address: String,
         /// Certificates that vouch for it, in PEM form.
         authority: String,
         /// Name of the key there.
         key: String,
+        /// Its namespace, region or tenant.
+        #[serde(default)]
+        realm: String,
+        /// Who the server is there.
+        #[serde(default)]
+        account: String,
+        /// The proof for that, empty to keep the one from before. **Secret.**
+        #[serde(default)]
+        secret: String,
     },
     /// Deletes a volume with its data.
     DeleteVolume {

@@ -51,7 +51,9 @@ pub fn converse(desk: &Desk, port: Port, talk: Talk) {
             desk.note_end(&text, amount, result);
         }
         Err(failure) => {
-            desk.refused(format!("refused  a visitor from {from} at port {port}: {failure}"));
+            desk.refused(format!(
+                "refused  a visitor from {from} at port {port}: {failure}"
+            ));
             talk.rest();
         }
     }

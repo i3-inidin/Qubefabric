@@ -279,7 +279,9 @@ mod tests {
         assert!(rules.contains("ip daddr { 127.0.0.0/8, 198.19.0.1 } accept\ntcp dport"));
         assert!(rules.contains("tcp dport 1-65535 redirect to :15001"));
         assert!(rules.contains("udp dport 53 redirect to :15053"));
-        assert!(rules.contains("ip daddr { 127.0.0.0/8, 198.18.0.0/15 } accept\nmeta l4proto udp jump leave\nreject"));
+        assert!(rules.contains(
+            "ip daddr { 127.0.0.0/8, 198.18.0.0/15 } accept\nmeta l4proto udp jump leave\nreject"
+        ));
         let long = long_rules();
         assert!(long.contains("ip6 daddr { ::1, fd51:7562:6500::1 } accept\ntcp dport"));
         assert!(long.contains("accept\nmeta l4proto udp jump leave\nreject"));

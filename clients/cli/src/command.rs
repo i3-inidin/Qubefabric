@@ -7,6 +7,7 @@ use crate::backup::backup;
 use crate::cube::cube;
 use crate::help::HELP;
 use crate::image::image;
+use crate::kms::{Connect, kms};
 use crate::log::{Forwarding, log};
 use crate::machine::machine;
 use crate::network::{address, connection, internet, port, site};
@@ -14,8 +15,6 @@ use crate::upkeep::{plain, update, window};
 
 const ACCOUNT_EXAMPLE: &str = "qf account add kim --key kim.pub.pem --roles operation,logs";
 
-const KMS_EXAMPLE: &str =
-    "qf kms set --address https://kms.example.org:8200 --certificate kms.pem --key server-1";
 
 /// What `qf` does for a command.
 #[derive(Debug, PartialEq, Eq)]
@@ -133,8 +132,8 @@ pub enum Draft {
     SetVisitor(String, String),
     /// Send logs to another server. Its password and certificate are missing.
     ForwardLogs(Forwarding),
-    /// Connect the server to a KMS: address, file with its certificate, key.
-    SetKms([String; 3]),
+    /// Connect the server to a KMS. Files and the secret are missing.
+    SetKms(Box<Connect>),
     /// Delete a volume.
     DeleteVolume {
         /// The Cube it belongs to.
@@ -210,14 +209,7 @@ pub fn decide(arguments: &[String]) -> Action {
         ["port", rest @ ..] => port(rest),
         ["site", rest @ ..] => site(rest),
         ["address", rest @ ..] => address(rest),
-        ["kms", "status"] => Action::Ask(Command::Kms),
-        ["kms", "certificate"] => Action::Ask(Command::KmsCertificate),
-        ["kms", "set", rest @ ..] => {
-            match options(rest, ["--address", "--certificate", "--key"], KMS_EXAMPLE) {
-                Ok(values) => Action::Change(Draft::SetKms(values)),
-                Err(text) => Action::Refuse(text),
-            }
-        }
+        ["kms", rest @ ..] => kms(rest),
         ["log", rest @ ..] => log(rest),
         ["storage", "set", folder] => plain(Order::SetStorage {
             folder: (*folder).to_owned(),

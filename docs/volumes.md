@@ -32,17 +32,36 @@ the wrapping is replaced.
 |---|---|
 | The KMS cannot be reached | Running Cubes continue. A Cube with volumes that has to start waits, says why, and starts by itself as soon as the KMS answers. Cubes without volumes do not notice anything. |
 | The KMS and all backups of its key are lost | **The data of all volumes is lost for good.** Nobody can bring it back. |
-| The security chip of the server is replaced or cleared | Start over as described in [installation](installation.md). The server then creates a new access, and the KMS must accept it as in step 2. The volumes keep their data. |
+| The security chip of the server is replaced or cleared | Start over as described in [installation](installation.md). The server then creates a new access, and the KMS must accept it as in step 2. An access key or the file of a service account has to be given again. The volumes keep their data. |
 | The server is stolen | Withdraw its certificate in the KMS. From then on it cannot open any volume. |
 
 Operation and backup of the KMS are not a task of Qubefabric. For the volumes
 themselves, see [backups](backup.md).
 
-## 1. Prepare the KMS
+## 1. Choose a KMS
 
-These commands are for [OpenBao](https://openbao.org), the only kind of KMS that is
-supported so far. Run them there as its administrator. It must already run on another
-computer and be reachable over HTTPS.
+| KMS | How the server proves itself | A quantum computer and a stolen disk |
+|---|---|---|
+| [OpenBao](https://openbao.org), or a Vault that speaks the same language, run by yourself | With a certificate that it creates itself | does not help |
+| AWS KMS | With an access key that you create there | does not help |
+| Azure Key Vault | With the secret of an application that you create there | could open the keys, because they are wrapped with RSA |
+| Google Cloud KMS | With the file of a service account | does not help |
+
+Whoever runs the KMS can open all keys. With a provider on the internet, that is this
+provider. Nothing but the keys of your volumes is sent there, never any data.
+
+**The three providers on the internet have only been tested with imitations** that check
+signature, secret, key and purpose the way their documentation describes it. Try them
+with something unimportant first.
+
+All of it can also be done in the web interface, on the page **Storage**.
+
+## 2. Prepare it
+
+### OpenBao
+
+Run these commands there as its administrator. It must already run on another computer and
+be reachable over HTTPS.
 
 ```sh
 bao secrets enable transit
@@ -56,8 +75,6 @@ END
 ```
 
 You decide whether every server gets a key of its own or several share one.
-
-## 2. Let the KMS accept the server
 
 The server creates its own access. Its secret part never leaves it. Show the public
 part and take it to the KMS:
@@ -76,16 +93,61 @@ To lock the server out later, delete this entry:
 bao delete auth/cert/certs/server-1
 ```
 
-## 3. Connect the server
+### AWS KMS
 
-`kms.pem` is the certificate of the authority that issued the certificate of the KMS.
-Only that one counts, not the ones known to the system.
+1. Create a symmetric key for encryption, and an alias like `alias/server-1`.
+2. Create a user who may only do `kms:Encrypt` and `kms:Decrypt` with this key.
+3. Create an access key for this user.
+
+To lock the server out later, delete the access key.
+
+### Azure Key Vault
+
+1. Create an RSA key in the vault, with at least 2048 bits.
+2. Register an application and create a client secret for it.
+3. Let it wrap and unwrap with this key, for example with the role *Key Vault Crypto
+   Service Encryption User*.
+
+To lock the server out later, delete the secret. Azure secrets expire: give the order from
+step 3 again with the new one in time.
+
+### Google Cloud KMS
+
+1. Create a key for symmetric encryption.
+2. Create a service account with the role *Cloud KMS CryptoKey Encrypter/Decrypter* for
+   this key.
+3. Create a key file (JSON) for the service account.
+
+To lock the server out later, delete the key of the service account.
+
+## 3. Connect the server
 
 ```sh
 qf role activate keys
-qf kms set --address https://kms.example.org:8200 --certificate kms.pem --key server-1
-qf kms status
 ```
+
+One of these:
+
+```sh
+qf kms set --address https://kms.example.org:8200 --certificate kms.pem --key server-1
+
+qf kms set --provider aws --region eu-central-1 --account <access key ID> \
+  --key alias/server-1
+
+qf kms set --provider azure --address https://<name>.vault.azure.net \
+  --tenant <ID> --account <ID of the application> --key server-1
+
+qf kms set --provider google --account-file access.json \
+  --key projects/<project>/locations/<place>/keyRings/<ring>/cryptoKeys/<key>
+```
+
+Secrets are asked for and never shown. `qf kms status` says how the connection is doing.
+
+`kms.pem` is the certificate of the authority that issued the certificate of your KMS.
+Only that one counts, not the ones known to the system. For a provider on the internet it
+is not needed. If your OpenBao uses namespaces or other paths, add `--namespace`,
+`--sign-in <path>`, and write the path of the engine before the key:
+`--key engine/server-1`.
 
 The connection is tried before you confirm. If you name another KMS or key later, all
 existing volumes are switched over. The earlier KMS must still be reachable for that.
@@ -93,6 +155,9 @@ If one volume fails, it stays with the earlier one and is named.
 
 If the same KMS gets another address, or a certificate from another authority, give the
 order again with the new values. The volumes can be opened with either of them.
+
+The access to an earlier provider stays on the server, because old backups may need it.
+Once you do not need those any more, end it at the provider.
 
 ## 4. Give a Cube a volume
 
@@ -134,9 +199,9 @@ qf volume delete db data
 - **How the server proves itself to the KMS** depends on the security chip. If the
   installation uses it, the access only works on this very server. Otherwise it lies on
   the disk: whoever copies the disk has it until you lock the server out.
-- **The connection to the KMS** is encrypted with X25519MLKEM768. Nobody can record it
-  today and open it later with a quantum computer. The certificates of both sides do
-  not withstand one yet.
+- **The connection to OpenBao** is encrypted with X25519MLKEM768. Nobody can record it
+  today and open it later with a quantum computer. The providers on the internet decide
+  themselves whether they use that. No certificate withstands such a computer yet.
 - **An older copy** of the whole disk is not noticed. The encryption keeps data secret,
   it does not prove that it is the latest.
 - Whoever is root on the running server can read open volumes.
@@ -146,4 +211,3 @@ qf volume delete db data
 | Missing | Planned with |
 |---|---|
 | Copies on several servers | several servers |
-| Other kinds of KMS | after the prototype |

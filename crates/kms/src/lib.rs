@@ -6,21 +6,23 @@
 //! stolen server is locked out there.
 //!
 //! The server always makes the connection, the KMS never does. Every provider
-//! offers the same three things, see [`Work`]. So far there is one adapter, for
-//! OpenBao and servers that speak the same language.
+//! offers the same two things, see [`Work`]. There is one adapter for each:
+//! `OpenBao`, AWS KMS, Azure Key Vault and Google Cloud KMS.
 //!
-//! **Limit:** the exchange of keys with the KMS withstands quantum computers, the
-//! certificates of both sides do not. No KMS offers that today.
-//!
-//! **Not covered yet:** other providers.
+//! **Limit:** the certificates of both sides do not withstand quantum computers. No KMS
+//! offers that today. The exchange of keys does with `OpenBao`. With the providers on
+//! the internet it does if they know the method.
 
+mod aws;
+mod azure;
 mod bao;
 mod config;
 mod credential;
+mod google;
 mod service;
 mod web;
 
-pub use config::Kms;
+pub use config::{Kms, Provider};
 pub use credential::Credential;
 pub use service::{Question, Wrapped, answer, check, open, wrap};
 

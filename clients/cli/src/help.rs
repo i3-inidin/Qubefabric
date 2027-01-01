@@ -223,8 +223,16 @@ Change, after a preview and your confirmation:
                                   the same with a certificate of your own
   qf address clear                only reach it through a tunnel, role internet
   qf kms set --address <https://...> --certificate <file> --key <name>
+      [--namespace <name>] [--sign-in <path>]
                                   connect the server to a KMS on another
                                   computer, role keys
+  qf kms set --provider aws --region <region> --account <access key> --key <key>
+                                  the same with AWS KMS
+  qf kms set --provider azure --address <https://...> --tenant <tenant>
+      --account <application> --key <name>
+                                  the same with Azure Key Vault
+  qf kms set --provider google --account-file <file> --key <key>
+                                  the same with Google Cloud KMS
   qf volume delete <cube> <name>  delete a volume with its data for good,
                                   role data-deletion
   qf log move --to <name>         move the logs to a folder of this name in the one

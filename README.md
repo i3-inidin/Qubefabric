@@ -145,7 +145,7 @@ This is the complete picture. The right column shows when a function arrives.
 
 | Function | What it means | When |
 |---|---|---|
-| Encrypted volumes | The keys are kept in a key management service of your choice, never on the same server. A stolen server is locked out there | 🟡 Area 3 |
+| Encrypted volumes | The keys are kept in a key management service of your choice, never on the same server: OpenBao, AWS, Azure or Google. A stolen server is locked out there | 🟡 Area 3 |
 | Automatic start | Everything that is supposed to run starts again after a crash or a restart of the server | 🟡 Area 3 |
 | Copies on several servers | A volume survives the loss of a server | Several servers |
 | Databases with failover | The database decides which member writes. Qubefabric follows and directs the connections | Several servers |
