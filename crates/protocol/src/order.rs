@@ -15,9 +15,6 @@ use crate::CareOrder;
     deny_unknown_fields
 )]
 pub enum Order {
-    /// Cares for Cubes that run.
-    #[serde(untagged)]
-    Care(CareOrder),
     /// Starts a Cube.
     StartCube {
         /// Name of the Cube.
@@ -363,6 +360,9 @@ pub enum Order {
         /// Name of the account.
         account: String,
     },
+    /// Cares for Cubes that run.
+    #[serde(untagged)]
+    Care(CareOrder),
 }
 
 /// What an order would do, in words for the person who decides.
