@@ -177,7 +177,8 @@ Change, after a preview and your confirmation:
                                   let a Cube reach the internet. A target is
                                   example.org, *.example.org, an address or a
                                   range of them, or * for everything, each with
-                                  :port if needed. Role internet
+                                  :port if needed. A private network is only
+                                  reached with its addresses. Role internet
   qf internet withdraw <cube> [--to <target>]
                                   no longer allow it and cut off what is open,
                                   role internet

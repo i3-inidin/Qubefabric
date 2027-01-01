@@ -21,6 +21,11 @@ pub struct Net {
 }
 
 impl Net {
+    /// `first` must be the first address of the range.
+    pub(crate) const fn new(first: IpAddr, length: u8) -> Self {
+        Self { first, length }
+    }
+
     /// Reads one.
     ///
     /// # Errors
@@ -66,6 +71,18 @@ impl Net {
     #[must_use]
     pub const fn length(&self) -> u8 {
         self.length
+    }
+
+    /// Whether it is a single address.
+    #[must_use]
+    pub const fn is_single(&self) -> bool {
+        self.length == if self.first.is_ipv4() { 32 } else { 128 }
+    }
+
+    /// Whether all addresses of another range belong to it.
+    #[must_use]
+    pub fn covers(&self, other: &Self) -> bool {
+        self.length <= other.length && self.contains(other.first)
     }
 
     /// Whether an address belongs to it.

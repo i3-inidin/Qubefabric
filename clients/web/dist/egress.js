@@ -18,7 +18,8 @@ function permissions({ server }, names, change) {
         button("Withdraw", withdraw(from, to), "danger"),
     ]);
     const cube = chooser("Cube", names);
-    const target = field("Target", { placeholder: "everything" }, "example.org, *.example.org, 192.0.2.0/24, each with :443 for one port only");
+    const target = field("Target", { placeholder: "everything" }, "example.org, *.example.org, 192.0.2.0/24, each with :443 for one port only. " +
+        "A service in your own network needs its address: 10.0.0.5:5432");
     const allow = () => {
         const to = target.input.value.trim() || "*";
         return change({ order: "allowInternet", cube: cube.input.value, to }, "Allow a way out");

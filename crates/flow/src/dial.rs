@@ -1,6 +1,6 @@
 //! Opens connections, to the own application and to other endpoints.
 
-use std::net::{SocketAddrV4, TcpStream};
+use std::net::{SocketAddr, SocketAddrV4, TcpStream};
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
@@ -48,7 +48,7 @@ pub fn dial(from: SocketAddrV4, to: SocketAddrV4, stop: &Stop) -> Result<TcpStre
     let socket = socket_with(AddressFamily::INET, SocketType::STREAM, FLAGS, None)
         .or_fail(ErrorCode::Unavailable, what)?;
     bind(&socket, &from).or_fail(ErrorCode::Unavailable, what)?;
-    finish(socket, to, stop, what)
+    finish(socket, to.into(), stop, what)
 }
 
 /// Connects to an address on the internet.
@@ -56,9 +56,14 @@ pub fn dial(from: SocketAddrV4, to: SocketAddrV4, stop: &Stop) -> Result<TcpStre
 /// # Errors
 ///
 /// Fails if nobody answers there.
-pub fn dial_out(to: SocketAddrV4, stop: &Stop) -> Result<TcpStream, Failure> {
+pub fn dial_out(to: SocketAddr, stop: &Stop) -> Result<TcpStream, Failure> {
     let what = "no connection to this address";
-    let socket = socket_with(AddressFamily::INET, SocketType::STREAM, FLAGS, None)
+    let family = if to.is_ipv4() {
+        AddressFamily::INET
+    } else {
+        AddressFamily::INET6
+    };
+    let socket = socket_with(family, SocketType::STREAM, FLAGS, None)
         .or_fail(ErrorCode::Unavailable, what)?;
     let stream = finish(socket, to, stop, what)?;
     keep_alive(&stream)?;
@@ -81,7 +86,7 @@ pub fn keep_alive(stream: &TcpStream) -> Result<(), Failure> {
 
 fn finish(
     socket: OwnedFd,
-    to: SocketAddrV4,
+    to: SocketAddr,
     stop: &Stop,
     what: &str,
 ) -> Result<TcpStream, Failure> {

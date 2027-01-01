@@ -1,6 +1,6 @@
 """A small imitation of the internet for tests: name server, pages, a line that stays open.
 
-Usage: outside.py <address> <second address>
+Usage: outside.py <address> <second address> <private address> <IPv6 address>
 """
 
 import http.server
@@ -9,11 +9,12 @@ import struct
 import sys
 import threading
 
-FIRST, SECOND = sys.argv[1:3]
+FIRST, SECOND, INSIDE, LONG = sys.argv[1:5]
 NAMES = {
     "shop.example.org": FIRST,
     "other.example.org": SECOND,
-    "inside.example.org": "10.0.0.1",
+    # A network of one's own.
+    "inside.example.org": INSIDE,
     # This server, and another one.
     "auto.example.org": "203.0.113.1",
     "panel.example.org": "203.0.113.1",
@@ -34,9 +35,11 @@ def answer(message, whole):
     records = []
     if name in NAMES and kind == 1:
         records = [socket.inet_aton(NAMES[name])]
+    elif name in ("six.example.org", "shop.example.org") and kind == 28:
+        records = [socket.inet_pton(socket.AF_INET6, LONG)]
     elif name == "long.example.org" and kind == 16:
         records = [b"\xc8" + b"x" * 200] * 10
-    known = name in NAMES or name == "long.example.org"
+    known = name in NAMES or name in ("long.example.org", "six.example.org")
     cut = len(records) > 1 and not whole
     flags = 0x8180 | (0x0200 if cut else 0) | (0 if known else 3)
     head = message[:2] + struct.pack("!5H", flags, 1, 0 if cut else len(records), 0, 0)
@@ -87,8 +90,13 @@ class Page(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class LongServer(http.server.ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+
+
 def pages(address, port):
-    http.server.ThreadingHTTPServer((address, port), Page).serve_forever()
+    kind = LongServer if ":" in address else http.server.ThreadingHTTPServer
+    kind((address, port), Page).serve_forever()
 
 
 for work in [
@@ -98,6 +106,9 @@ for work in [
     (pages, FIRST, 80),
     (pages, FIRST, 81),
     (pages, SECOND, 80),
+    (pages, INSIDE, 80),
+    (pages, INSIDE, 81),
+    (pages, LONG, 80),
 ]:
     threading.Thread(target=work[0], args=work[1:], daemon=True).start()
 print("ready", flush=True)

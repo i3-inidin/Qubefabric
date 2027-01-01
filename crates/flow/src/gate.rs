@@ -1,7 +1,7 @@
 //! What a Cube says to the gateway to the internet, once both have
 //! [greeted](crate::greeting) each other.
 
-use std::net::SocketAddrV4;
+use std::net::SocketAddr;
 use std::time::Duration;
 
 use qf_crypto::{Channel, bytes};
@@ -19,7 +19,7 @@ const PATIENCE: Duration = Duration::from_secs(20);
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub enum Wish {
     /// A connection to this address.
-    Connect(SocketAddrV4),
+    Connect(SocketAddr),
     /// The answer to a question for a name, see [`dns`](crate::dns).
     Ask(#[serde(with = "bytes")] Vec<u8>),
 }

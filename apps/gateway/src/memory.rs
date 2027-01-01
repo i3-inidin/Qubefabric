@@ -4,7 +4,7 @@
 //! Only what the gateway itself has answered connects the two.
 
 use std::collections::{BTreeMap, HashMap};
-use std::net::Ipv4Addr;
+use std::net::IpAddr;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -18,7 +18,7 @@ const NAMES: usize = 64;
 /// How often a Cube may cause a search for forgotten names.
 const PAUSE: Duration = Duration::from_secs(10);
 
-type Known = BTreeMap<Ipv4Addr, BTreeMap<String, Instant>>;
+type Known = BTreeMap<IpAddr, BTreeMap<String, Instant>>;
 
 /// The names behind addresses, separately for each Cube.
 #[derive(Default)]
@@ -30,7 +30,7 @@ pub struct Memory {
 
 impl Memory {
     /// The names for which this Cube got the address.
-    pub fn names(&self, cube: &Id, address: Ipv4Addr) -> Vec<String> {
+    pub fn names(&self, cube: &Id, address: IpAddr) -> Vec<String> {
         let all = self.all();
         let names = all.get(cube).and_then(|known| known.get(&address));
         names
@@ -41,7 +41,7 @@ impl Memory {
     }
 
     /// Notes that this Cube got or used the address for these names.
-    pub fn remember(&self, cube: &Id, address: Ipv4Addr, names: &[String]) {
+    pub fn remember(&self, cube: &Id, address: IpAddr, names: &[String]) {
         let mut all = self.all();
         let known = all.entry(cube.clone()).or_default();
         if known.len() >= MOST && !known.contains_key(&address) {
@@ -93,7 +93,7 @@ mod tests {
     fn a_name_counts_for_the_cube_that_asked() {
         let memory = Memory::default();
         let (app, other) = (Id::parse("app").unwrap(), Id::parse("other").unwrap());
-        let address = Ipv4Addr::new(192, 0, 2, 1);
+        let address = IpAddr::from([192, 0, 2, 1]);
         let names = ["example.org".to_owned(), "example.net".to_owned()];
         for name in &names {
             memory.remember(&app, address, std::slice::from_ref(name));
@@ -106,7 +106,7 @@ mod tests {
     fn many_names_can_share_an_address() {
         let memory = Memory::default();
         let app = Id::parse("app").unwrap();
-        let address = Ipv4Addr::new(192, 0, 2, 1);
+        let address = IpAddr::from([192, 0, 2, 1]);
         for number in 0..200 {
             memory.remember(&app, address, &[format!("{number}.example.org")]);
         }
@@ -121,7 +121,7 @@ mod tests {
         let memory = Memory::default();
         let app = Id::parse("app").unwrap();
         let name = ["example.org".to_owned()];
-        let address = |number| Ipv4Addr::from(0x0100_0000_u32 + number);
+        let address = |number| IpAddr::from((0x0100_0000_u32 + number).to_be_bytes());
         for number in 0..10_000 {
             memory.remember(&app, address(number), &name);
         }

@@ -6,18 +6,24 @@ here_is=203.0.113.1
 shop=203.0.113.2
 other_shop=203.0.113.3
 six=fd00:113::1
+near=10.77.0.2
+long=2001:db8:113::2
 ip netns add outside
 ip link add qf-test type veth peer name eth0 netns outside
 ip address add "$here_is/24" dev qf-test
 ip address add "$six/64" dev qf-test nodad
+ip address add 10.77.0.1/24 dev qf-test
+ip address add 2001:db8:113::1/64 dev qf-test nodad
 ip link set qf-test up
 outside() { ip netns exec outside "$@"; }
 outside ip address add "$shop/24" dev eth0
 outside ip address add "$other_shop/24" dev eth0
 outside ip address add fd00:113::2/64 dev eth0 nodad
+outside ip address add "$near/24" dev eth0
+outside ip address add "$long/64" dev eth0 nodad
 outside ip link set eth0 up
 outside ip link set lo up
-outside python3 "$here/outside.py" "$shop" "$other_shop" >"$work/outside" 2>&1 &
+outside python3 "$here/outside.py" "$shop" "$other_shop" "$near" "$long" >"$work/outside" 2>&1 &
 eventually grep -q ready "$work/outside"
 echo "nameserver $shop" >"$work/resolv.conf"
 mount --bind "$work/resolv.conf" "$(readlink -f /etc/resolv.conf)"
@@ -105,9 +111,13 @@ eventually curl -s -o /dev/null "http://$here_is:8099/"
 refuses "but not this server itself" 1 fetch other "http://$here_is:8099/"
 check "that was noted" noted "this is the server itself"
 refuses "nor a private network" 1 fetch other http://inside.example.org/
-check "that was noted" noted "a private network as a target: not available yet"
+check "that was noted" noted "an address of a private network has to be allowed itself"
 refuses "nor the place where clouds hand out secrets" 1 fetch other http://169.254.169.254/
-refuses "a private network cannot be allowed" 3 qf internet allow other --to 10.0.0.0/8
+refuses "nor can that place be allowed" 1 qf internet allow other --to 169.254.169.254
+check "the way with IPv6 is there" gets other http://six.example.org/ "page of $long"
+check "also to an address" gets other "http://[$long]/" "page of $long"
+check "with a choice, programs take IPv4" gets other http://shop.example.org/ "page of $shop"
+refuses "a private address of IPv6 is closed" 1 fetch other "http://[$six]:80/"
 long() { # asks for an answer that does not fit into one packet, like a resolver does
     nsenter -t "$(pid other)" -n python3 -c '
 import socket, struct
@@ -125,6 +135,28 @@ with socket.create_connection(("198.19.0.53", 53), 5) as line:
     assert reply[:2] == question[:2] and len(reply) > 2000, reply'
 }
 check "a long answer about a name arrives completely" long
+
+echo "A network of one's own"
+refuses "a Cube does not get there" 1 fetch app "http://$near/"
+check "one address and port is allowed" qf internet allow app --to "$near:80"
+check "the preview calls it private" grep -q "lies in a private network" "$work/check"
+check "the page is there" gets app "http://$near/" "page of $near"
+refuses "another port is closed" 1 fetch app "http://$near:81/"
+refuses "its name is not known without permission" 1 fetch app http://inside.example.org/
+check "the name is allowed as well" qf internet allow app --to inside.example.org
+check "then it can be used" gets app http://inside.example.org/ "page of $near"
+check "both are withdrawn" qf internet withdraw app --to inside.example.org
+check "both are withdrawn" qf internet withdraw app --to "$near:80"
+python3 -m http.server --bind 10.77.0.1 8098 >/dev/null 2>&1 &
+private=$!
+eventually curl -s -o /dev/null http://10.77.0.1:8098/
+check "a whole network is allowed" qf internet allow app --to 10.77.0.0/24
+refuses "this server itself does not belong to it" 1 fetch app http://10.77.0.1:8098/
+check "unless a rule names it exactly" qf internet allow app --to 10.77.0.1:8098
+check "then a Cube gets there" fetch app http://10.77.0.1:8098/
+kill "$private"
+check "that ends" qf internet withdraw app --to 10.77.0.1:8098
+check "and the network as well" qf internet withdraw app --to 10.77.0.0/24
 
 echo "Withdrawal"
 hold() { # hold <name> <file>: opens a line that stays, and says how it ended

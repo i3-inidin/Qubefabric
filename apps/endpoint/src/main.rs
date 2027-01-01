@@ -13,7 +13,7 @@ mod names;
 mod outgoing;
 
 use std::io::Write;
-use std::net::{Ipv4Addr, TcpListener, UdpSocket};
+use std::net::{Ipv4Addr, Ipv6Addr, TcpListener, UdpSocket};
 use std::os::unix::net::UnixListener;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -59,6 +59,10 @@ fn run() -> Result<(), Failure> {
     let others = Crowd::new(MOST, WITH_INTERNET);
     let names = Names::new(&desk);
     work(&desk, &names, &own, applications);
+    // Without IPv6 in the kernel, no program gets this far with such an address.
+    if let Ok(applications) = TcpListener::bind((Ipv6Addr::LOCALHOST, TAKEOVER_PORT)) {
+        work(&desk, &names, &own, applications);
+    }
     receive(&desk, &others, guests);
     watch(&desk);
     std::thread::spawn(move || names.answer(questions));

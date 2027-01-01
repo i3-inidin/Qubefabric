@@ -20,6 +20,12 @@ const NFT: [&str; 2] = ["/usr/sbin/nft", "/usr/bin/nft"];
 /// The first port that everybody may use. Every network has a setting of its own,
 /// and the kernel shows that of whoever asks.
 const LOW_PORTS: &str = "/proc/sys/net/ipv4/ip_unprivileged_port_start";
+/// Says `0` if the kernel knows IPv6 and nobody has turned it off.
+const LONG_OFF: &str = "/proc/sys/net/ipv6/conf/lo/disable_ipv6";
+/// The address of a Cube for connections to others with IPv6. It is the same in each
+/// of them and never leaves it. Programs prefer IPv4 as long as there is a choice,
+/// because this one belongs to no network.
+const LONG_ADDRESS: &str = "fd51:7562:6500::1";
 
 /// Whether the needed programs are installed.
 pub(crate) fn check() -> Result<(), Failure> {
@@ -56,12 +62,29 @@ pub(crate) fn prepare() -> Result<(), Failure> {
         ip.args(words);
         run(ip, "")?;
     }
+    let long = fs::read_to_string(LONG_OFF).is_ok_and(|off| off.trim() == "0");
+    if long {
+        let own = format!("{LONG_ADDRESS}/128");
+        for words in [
+            &["address", "add", &own, "dev", "lo"][..],
+            // The kernel refuses any other kind of route over this device.
+            &["route", "add", "local", "::/0", "dev", "lo", "src", LONG_ADDRESS],
+        ] {
+            let mut ip = Command::new(find(IP, "iproute2")?);
+            ip.arg("-6").args(words);
+            run(ip, "")?;
+        }
+    }
     // Nobody else uses this network, so its low ports need no special right. Without
     // this, a program could only have them with rights that no Cube gets.
     fs::write(LOW_PORTS, "0").or_fail(ErrorCode::Unavailable, "cannot open the low ports")?;
     let mut nft = Command::new(find(NFT, "nftables")?);
     nft.args(["-f", "-"]);
-    run(nft, &rules())
+    let mut rules = rules();
+    if long {
+        rules.push_str(&long_rules());
+    }
+    run(nft, &rules)
 }
 
 /// Connections to others go to the endpoint, and so do all questions for names.
@@ -80,6 +103,24 @@ fn rules() -> String {
          type filter hook output priority 0; policy accept;\n\
          ip daddr {{ 127.0.0.0/8, {SERVICES}/15 }} accept\n\
          reject with icmp type admin-prohibited\n\
+         }}\n\
+         }}\n"
+    )
+}
+
+/// The same for IPv6. It only leads to the internet.
+fn long_rules() -> String {
+    format!(
+        "table ip6 qubefabric {{\n\
+         chain out {{\n\
+         type nat hook output priority -100; policy accept;\n\
+         ip6 daddr {{ ::1, {LONG_ADDRESS} }} accept\n\
+         tcp dport 1-65535 redirect to :{TAKEOVER_PORT}\n\
+         }}\n\
+         chain rest {{\n\
+         type filter hook output priority 0; policy accept;\n\
+         ip6 daddr {{ ::1, {LONG_ADDRESS} }} accept\n\
+         reject with icmpv6 type admin-prohibited\n\
          }}\n\
          }}\n"
     )
@@ -165,6 +206,9 @@ mod tests {
         assert!(rules.contains("tcp dport 1-65535 redirect to :15001"));
         assert!(rules.contains("udp dport 53 redirect to :15053"));
         assert!(rules.contains("ip daddr { 127.0.0.0/8, 198.18.0.0/15 } accept\nreject"));
+        let long = long_rules();
+        assert!(long.contains("ip6 daddr { ::1, fd51:7562:6500::1 } accept\ntcp dport"));
+        assert!(long.contains("ip6 daddr { ::1, fd51:7562:6500::1 } accept\nreject"));
     }
 
     #[test]

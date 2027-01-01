@@ -21,11 +21,22 @@ pub fn preview_allow(exit: &Exit) -> Result<String, Failure> {
     } else {
         ""
     };
+    let (place, not) = if to.is_private() {
+        let own = if to.is_exact() {
+            "connections from there"
+        } else {
+            "this server itself, and connections from there"
+        };
+        let note = "which lies in a private network (TCP)";
+        (note, format!("{own} to {from}"))
+    } else {
+        let text = "private networks, this server itself, and connections from the internet";
+        ("on the internet (TCP)", format!("{text}\n\u{20}         to {from}"))
+    };
     Ok(format!(
-        "Allow     {from} to open connections to {to} on the internet (TCP)\n\
+        "Allow     {from} to open connections to {to} {place}\n\
          Effect    every run of {from} may do that, and may ask for the addresses of names\n\
-         Not       private networks, this server itself, and connections from the internet\n\
-         \u{20}         to {from}\n\
+         Not       {not}\n\
          Yours     what the program sends there, and whether it encrypts it{shared}{}",
         unknown_cube(from)?
     ))

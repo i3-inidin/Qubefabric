@@ -4,7 +4,7 @@
 //! the answer is "does not exist", without saying whether they do. Names on the
 //! internet are a matter of the [gateway](crate::gate).
 
-use std::net::Ipv4Addr;
+use std::net::{IpAddr, Ipv4Addr};
 
 /// Longest question. A name has at most 255 bytes.
 pub const LIMIT: usize = 1232;
@@ -71,9 +71,9 @@ pub fn read(message: &[u8]) -> Option<Result<Question<'_>, Vec<u8>>> {
     }))
 }
 
-/// Asks for the IPv4 address of a name.
+/// Asks for the address of a name, a `long` one or one of IPv4.
 #[must_use]
-pub fn question(name: &str) -> Vec<u8> {
+pub fn question(name: &str, long: bool) -> Vec<u8> {
     let mut message = vec![0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
     for part in name.split('.') {
         // Checked names have shorter parts. Anything else is no question then.
@@ -81,7 +81,8 @@ pub fn question(name: &str) -> Vec<u8> {
         message.extend(part.as_bytes());
     }
     message.push(0);
-    message.extend(ADDRESS.to_be_bytes());
+    let kind = if long { LONG_ADDRESS } else { ADDRESS };
+    message.extend(kind.to_be_bytes());
     message.extend(INTERNET.to_be_bytes());
     message
 }
@@ -112,11 +113,17 @@ impl Question<'_> {
         self.reply(FAILED, None)
     }
 
-    /// Whether the answer would be an address that a Cube cannot use: only IPv4
-    /// leads out of it.
+    /// Whether the answer would contain addresses besides other things. Programs also
+    /// ask for the addresses alone.
     #[must_use]
     pub const fn is_useless(&self) -> bool {
-        matches!(self.kind, LONG_ADDRESS | SERVICE | WEBSITE)
+        matches!(self.kind, SERVICE | WEBSITE)
+    }
+
+    /// Whether this asks for an address of IPv6.
+    #[must_use]
+    pub const fn is_long(&self) -> bool {
+        self.kind == LONG_ADDRESS
     }
 
     /// The question for a server on the internet, with nothing but what is needed.
@@ -202,11 +209,11 @@ fn parse(question: &[u8]) -> Option<(String, u16, u16, usize)> {
 
 /// The addresses an answer contains. Its other parts are not looked at.
 #[must_use]
-pub fn addresses(answer: &[u8]) -> Vec<Ipv4Addr> {
+pub fn addresses(answer: &[u8]) -> Vec<IpAddr> {
     collect(answer).unwrap_or_default()
 }
 
-fn collect(answer: &[u8]) -> Option<Vec<Ipv4Addr>> {
+fn collect(answer: &[u8]) -> Option<Vec<IpAddr>> {
     let mut place = parse(answer)?.3;
     let count = u16::from_be_bytes([*answer.get(6)?, *answer.get(7)?]);
     let mut found = Vec::new();
@@ -217,9 +224,12 @@ fn collect(answer: &[u8]) -> Option<Vec<Ipv4Addr>> {
         let length = usize::from(u16::from_be_bytes([e, f]));
         let content = answer.get(data..data + length)?;
         let kind = (u16::from_be_bytes([a, b]), u16::from_be_bytes([c, d]));
-        if let (true, Ok(address)) = (kind == (ADDRESS, INTERNET), <[u8; 4]>::try_from(content)) {
-            found.push(Ipv4Addr::from(address));
-        }
+        let address = match kind {
+            (ADDRESS, INTERNET) => <[u8; 4]>::try_from(content).ok().map(IpAddr::from),
+            (LONG_ADDRESS, INTERNET) => <[u8; 16]>::try_from(content).ok().map(IpAddr::from),
+            _ => None,
+        };
+        found.extend(address);
         place = data + length;
     }
     Some(found)
@@ -244,7 +254,7 @@ mod tests {
     const DB: Ipv4Addr = Ipv4Addr::new(198, 18, 0, 1);
 
     fn question(name: &str, kind: u16) -> Vec<u8> {
-        let mut data = super::question(name);
+        let mut data = super::question(name, false);
         data[..2].copy_from_slice(&[0xAB, 0xCD]);
         let end = data.len() - 4;
         data[end..end + 2].copy_from_slice(&kind.to_be_bytes());
@@ -329,10 +339,19 @@ mod tests {
         for last in [1, 2] {
             answer.extend([0xC0, 16, 0, 1, 0, 1, 0, 0, 0, 9, 0, 4, 192, 0, 2, last]);
         }
-        let expected = [Ipv4Addr::new(192, 0, 2, 1), Ipv4Addr::new(192, 0, 2, 2)];
+        let expected: [IpAddr; 2] = [[192, 0, 2, 1].into(), [192, 0, 2, 2].into()];
         assert_eq!(addresses(&answer), expected);
         for length in 0..answer.len() {
             assert!(addresses(&answer[..length]).is_empty(), "{length}");
         }
+        let mut answer = super::question("example.org", true);
+        (answer[2], answer[7]) = (0x81, 1);
+        answer.extend([0xC0, 12, 0, 28, 0, 1, 0, 0, 0, 9, 0, 16]);
+        let long: IpAddr = "2001:db8::1".parse().unwrap();
+        answer.extend(match long {
+            IpAddr::V6(long) => long.octets(),
+            IpAddr::V4(_) => [0; 16],
+        });
+        assert_eq!(addresses(&answer), [long]);
     }
 }

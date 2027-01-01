@@ -1,6 +1,6 @@
 //! Connections that the program in the Cube opens.
 
-use std::net::{SocketAddrV4, TcpStream};
+use std::net::{SocketAddr, SocketAddrV4, TcpStream};
 use std::num::NonZeroU16;
 use std::sync::Arc;
 
@@ -10,7 +10,7 @@ use qf_desk::Desk;
 use qf_flow::{Direction, RESOLVER, Rights, SERVICES, Stop, Ticket, carry, greeting, knock};
 use qf_service::{meeting_place, uptime};
 use qf_types::{ErrorCode, Failure};
-use rustix::net::sockopt::ip_original_dst;
+use rustix::net::sockopt::{ip_original_dst, ipv6_original_dst};
 
 use crate::internet;
 use crate::names::Names;
@@ -28,7 +28,16 @@ pub struct Reached {
 /// not possible, the program gets an error.
 pub fn open(desk: &Desk, names: &Names, app: TcpStream) {
     // The kernel remembers the address the program really used.
-    let Ok(wanted) = ip_original_dst(&app) else {
+    let wanted = match app.local_addr() {
+        Ok(SocketAddr::V4(_)) => ip_original_dst(&app).ok(),
+        // Only the internet has such addresses. Cubes do not.
+        Ok(SocketAddr::V6(_)) => match ipv6_original_dst(&app) {
+            Ok(wanted) => return internet::open(desk, app, wanted.into()),
+            Err(_) => None,
+        },
+        Err(_) => None,
+    };
+    let Some(wanted) = wanted else {
         return desk.refused("refused  a connection to an unknown address".to_owned());
     };
     if wanted == SocketAddrV4::new(RESOLVER, 53) {
@@ -37,7 +46,7 @@ pub fn open(desk: &Desk, names: &Names, app: TcpStream) {
     } else if wanted.ip().octets()[..2] == SERVICES.octets()[..2] {
         to_cube(desk, app, wanted);
     } else {
-        internet::open(desk, app, wanted);
+        internet::open(desk, app, wanted.into());
     }
 }
 

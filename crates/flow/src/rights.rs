@@ -1,7 +1,7 @@
 //! What an endpoint may do at the moment, in checked form.
 
 use std::collections::BTreeSet;
-use std::net::SocketAddrV4;
+use std::net::SocketAddr;
 use std::num::NonZeroU16;
 
 use qf_capability::{Connection, Entry, Exit, Grant, Pass, Passport};
@@ -122,10 +122,20 @@ impl Rights {
 
     /// Whether a Cube may go to this address, which it got for these names.
     #[must_use]
-    pub fn may_go(&self, from: &Id, place: SocketAddrV4, names: &[String]) -> bool {
+    pub fn may_go(&self, from: &Id, place: SocketAddr, names: &[String]) -> bool {
         let port = NonZeroU16::new(place.port());
         self.exits.iter().any(|exit| {
-            exit.from == *from && port.is_some_and(|port| exit.to.covers(*place.ip(), port, names))
+            exit.from == *from && port.is_some_and(|port| exit.to.covers(place.ip(), port, names))
+        })
+    }
+
+    /// Whether a rule names exactly this port of this address.
+    #[must_use]
+    pub fn names_exactly(&self, from: &Id, place: SocketAddr) -> bool {
+        let port = NonZeroU16::new(place.port());
+        self.exits.iter().any(|exit| {
+            let covers = |port| exit.to.covers(place.ip(), port, &[]);
+            exit.from == *from && exit.to.is_exact() && port.is_some_and(covers)
         })
     }
 

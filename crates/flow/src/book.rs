@@ -1,7 +1,7 @@
 //! What is permitted now, and what is open because of it.
 
 use std::collections::BTreeMap;
-use std::net::SocketAddrV4;
+use std::net::SocketAddr;
 use std::num::NonZeroU16;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -36,7 +36,7 @@ pub enum Direction {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outside {
     /// A Cube goes to this address. It was told the address for these names.
-    To(SocketAddrV4, Vec<String>),
+    To(SocketAddr, Vec<String>),
     /// A visitor has come through this port of the server.
     Through(NonZeroU16),
 }

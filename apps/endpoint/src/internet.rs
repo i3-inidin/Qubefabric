@@ -1,7 +1,7 @@
 //! The way to the internet. It leads through the gateway, which decides where a
 //! Cube may go.
 
-use std::net::{SocketAddrV4, TcpStream};
+use std::net::{SocketAddr, TcpStream};
 
 use qf_capability::Connection;
 use qf_desk::Desk;
@@ -17,7 +17,7 @@ pub fn is_open(desk: &Desk) -> bool {
 }
 
 /// Takes the data of the program to an address on the internet.
-pub fn open(desk: &Desk, app: TcpStream, to: SocketAddrV4) {
+pub fn open(desk: &Desk, app: TcpStream, to: SocketAddr) {
     match send(desk, &Wish::Connect(to)) {
         Ok((reached, Outcome::Open(place))) => {
             let text = format!("the internet, {place}");

@@ -28,8 +28,9 @@ narrower, name one or more targets:
 | `*` | everything, the same as no target |
 | `example.org` | this name |
 | `*.example.org` | all names below it, not the name itself |
-| `192.0.2.1`, `192.0.2.0/24` | one address, or a range of them |
-| any of these with `:443` | the same, but only this port |
+| `192.0.2.1`, `192.0.2.0/24`, `2001:db8::/32` | one address, or a range of them |
+| `10.0.0.5:5432`, `192.168.1.0/24` | a service in your own network, see below |
+| any of these with `:443` | the same, but only this port. With IPv6: `[2001:db8::1]:443` |
 
 What a program sends to the internet, and whether it encrypts it, is up to the
 program. The gateway carries the data without looking into it.
@@ -43,8 +44,26 @@ A program may use an address for as long as it runs. If the gateway is replaced 
 meantime, it looks the permitted names up again. That does not help for `*.example.org`:
 there, the program has to ask for the name again.
 
-**Never reached**, whatever is allowed: private networks, the server itself except for
-its open ports, and the addresses at which clouds hand out secrets.
+**IPv6.** A Cube has no address of its own on the internet, it goes out with the one of
+the server. If the server has IPv6, so have the Cubes. Programs that find both kinds of
+addresses for a name take IPv4.
+
+**Services in your own network**, such as a database on another server, need a rule that
+names their address or range. `*`, `0.0.0.0/0` or a name never open the way to a private
+address. Otherwise whoever decides what a name means could lead a Cube into your network.
+If the program uses a name, allow both:
+
+```
+qf internet allow app --to 10.0.0.5:5432
+qf internet allow app --to db.example.org
+```
+
+**This server itself** is only reached through its open ports, and through a rule that
+names exactly one address and one port of it, for example `10.0.0.1:5432` for a database
+that runs on it without Qubefabric. Such a service must listen at this address.
+
+**Never reached**, whatever is allowed: the addresses at which clouds hand out secrets, and
+everything that only has a meaning within one computer or one line.
 
 ## Publishing a website
 
@@ -240,8 +259,6 @@ program waits in vain.
 ## Limits
 
 - TCP only, so no HTTP/3 and no other protocol over UDP. Questions for names work.
-- Cubes reach IPv4 addresses only. Visitors can come with IPv4 and IPv6.
-- Services in your own network cannot be reached yet.
 - Certificates for whole groups of names (`*.example.org`) are not fetched. Give your own.
 - At most 2048 connections in each direction, 768 of them for one Cube, and 512 visitors
   from one address. The Cube `ingress` receives up to 450 visitors at once.
