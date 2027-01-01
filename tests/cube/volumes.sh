@@ -163,8 +163,9 @@ check "the secret is nowhere in the audit" sh -c "! qf audit --last 300 2>&1 | g
 refuses "Azure: a wrong secret is refused" 1 azure wrong server-1
 check "the reason is named" grep -q "AADSTS7000215" "$work/answer"
 check "it is connected" azure "azure secret&=+" server-1
-check "the preview names the limit of RSA" grep -q "keys are wrapped with RSA" "$work/check"
-check "the running database is switched over" grep -q "1 switched over" "$work/check"
+cp "$work/check" "$work/shown"
+check "the preview names the limit of RSA" grep -q "keys are wrapped with RSA" "$work/shown"
+check "the running database is switched over" grep -q "1 switched over" "$work/shown"
 check "its volume can be opened" again
 refuses "Google: a key without permission is refused" 1 google "$kms/account.json" "$google_key-other"
 check "it is connected" google "$kms/account.json" "$google_key"

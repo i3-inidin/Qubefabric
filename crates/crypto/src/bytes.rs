@@ -30,7 +30,9 @@ pub fn read_web_text(text: &str) -> Option<Vec<u8>> {
 /// Fields as a web form sends them.
 #[must_use]
 pub fn form(fields: &[(&str, &str)]) -> String {
-    let fields = fields.iter().map(|(name, value)| format!("{name}={}", form_text(value)));
+    let fields = fields
+        .iter()
+        .map(|(name, value)| format!("{name}={}", form_text(value)));
     fields.collect::<Vec<_>>().join("&")
 }
 

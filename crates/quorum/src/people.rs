@@ -215,7 +215,11 @@ mod tests {
         let account = Account::from_record(&state.accounts[1], state.service.as_ref()).unwrap();
         assert_eq!(account.roles, ["operation"]);
         // Nothing about them can be changed here.
-        assert!(state.after(Change::SetRoles("kim".to_owned(), vec![])).is_err());
+        assert!(
+            state
+                .after(Change::SetRoles("kim".to_owned(), vec![]))
+                .is_err()
+        );
         assert!(state.after(Change::Unlink("kim".to_owned())).is_err());
         let moved = state.after(kim(&["watchers"])).unwrap();
         let account = Account::from_record(&moved.accounts[1], moved.service.as_ref()).unwrap();
@@ -231,15 +235,33 @@ mod tests {
     #[test]
     fn a_person_is_let_in_once() {
         let state = start();
-        let state = state.after(Change::LetIn(person("admin", "1", None))).unwrap();
+        let state = state
+            .after(Change::LetIn(person("admin", "1", None)))
+            .unwrap();
         assert!(state.accounts[0].external.is_some());
-        assert!(state.after(Change::LetIn(person("kim", "1", None))).is_err());
-        assert!(state.after(Change::LetIn(person("admin", "2", None))).is_err());
-        let state = state.after(Change::LetIn(person("kim", "2", None))).unwrap();
+        assert!(
+            state
+                .after(Change::LetIn(person("kim", "1", None)))
+                .is_err()
+        );
+        assert!(
+            state
+                .after(Change::LetIn(person("admin", "2", None)))
+                .is_err()
+        );
+        let state = state
+            .after(Change::LetIn(person("kim", "2", None)))
+            .unwrap();
         // The last one with a personal key has to stay.
         let roles = vec![ADMINISTERING.to_owned()];
-        let state = state.after(Change::SetRoles("kim".to_owned(), roles)).unwrap();
-        assert!(state.after(Change::RemoveAccount("admin".to_owned())).is_err());
+        let state = state
+            .after(Change::SetRoles("kim".to_owned(), roles))
+            .unwrap();
+        assert!(
+            state
+                .after(Change::RemoveAccount("admin".to_owned()))
+                .is_err()
+        );
         let unlinked = state.after(Change::Unlink("admin".to_owned())).unwrap();
         assert!(unlinked.after(Change::Unlink("admin".to_owned())).is_err());
     }
@@ -249,10 +271,19 @@ mod tests {
         let state = start().after(group("operators", &["operation"])).unwrap();
         let member = Change::SeeMember(person("kim", "1", Some(&["operators"])));
         let state = state.after(member).unwrap();
-        let state = state.after(Change::LetIn(person("admin", "2", None))).unwrap();
+        let state = state
+            .after(Change::LetIn(person("admin", "2", None)))
+            .unwrap();
         let same = state.after(service(ISSUER)).unwrap();
-        assert!(same.accounts.iter().all(|one| one.external.is_some() || one.has_key()));
-        for next in [service("https://other.example.org"), Change::SetService(None)] {
+        assert!(
+            same.accounts
+                .iter()
+                .all(|one| one.external.is_some() || one.has_key())
+        );
+        for next in [
+            service("https://other.example.org"),
+            Change::SetService(None),
+        ] {
             let next = state.after(next).unwrap();
             assert_eq!(names(&next), ["admin"]);
             assert_eq!(next.accounts[0].external, None);

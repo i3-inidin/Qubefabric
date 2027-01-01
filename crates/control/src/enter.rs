@@ -125,7 +125,9 @@ impl<E: Executor, J: Journal> Control<E, J> {
             let factor = factor.ok_or_else(|| Failure::new(ErrorCode::Denied, "wrong key"))?;
             let minutes = LONGEST_MINUTES;
             let mut state = self.state();
-            let session = state.sessions.open(&account, factor.clone(), key?, minutes)?;
+            let session = state
+                .sessions
+                .open(&account, factor.clone(), key?, minutes)?;
             Ok((account, factor, session))
         });
         let Ok((account, factor, session)) = opened else {

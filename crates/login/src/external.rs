@@ -5,7 +5,7 @@
 
 use qf_crypto::Purpose;
 use qf_crypto::bytes::{read_web_text, web_text};
-use qf_types::{ErrorCode, Failure, OrFail};
+use qf_types::{ErrorCode, Failure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -192,10 +192,13 @@ impl Group {
     pub fn check(&self) -> Result<(), Failure> {
         let name = &self.name;
         let length = (1..=255).contains(&name.len());
-        (length && !name.chars().any(char::is_control))
-            .then_some(())
-            .or_fail(ErrorCode::Invalid, "name of the group")?;
-        let Some(role) = LOCAL_ROLES.iter().find(|role| self.roles.iter().any(|one| one == *role))
+        if !length || name.chars().any(char::is_control) {
+            let text = "please give the name of the group";
+            return Err(Failure::new(ErrorCode::Invalid, text));
+        }
+        let Some(role) = LOCAL_ROLES
+            .iter()
+            .find(|role| self.roles.iter().any(|one| one == *role))
         else {
             return Ok(());
         };
@@ -255,7 +258,10 @@ mod tests {
     fn an_answer_counts_only_for_what_it_was_made_for() {
         let read = |changes: Value| service().read(&answer(&changes), "n", NOW, true);
         let person = read(json!({})).unwrap();
-        assert_eq!((person.subject.as_str(), person.name.as_str()), ("one", "kim@example.org"));
+        assert_eq!(
+            (person.subject.as_str(), person.name.as_str()),
+            ("one", "kim@example.org")
+        );
         assert_eq!(person.groups, ["operators"]);
         assert!(read(json!({ "aud": ["server"] })).is_ok());
         assert!(read(json!({ "aud": ["server", "b"], "azp": "server" })).is_ok());

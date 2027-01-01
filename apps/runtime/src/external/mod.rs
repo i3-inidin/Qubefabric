@@ -138,7 +138,9 @@ fn wanted(state: &State) -> Result<(Service, String), Failure> {
     }
     let minutes = wanted.minutes.unwrap_or(USUAL_MINUTES);
     if !(5..=LONGEST_MINUTES).contains(&minutes) {
-        return invalid(format!("a session can last from 5 to {LONGEST_MINUTES} minutes"));
+        return invalid(format!(
+            "a session can last from 5 to {LONGEST_MINUTES} minutes"
+        ));
     }
     let scopes = or(&wanted.scopes, "openid profile email");
     if !scopes.split(' ').any(|scope| scope == "openid") {
@@ -195,7 +197,10 @@ fn group(state: &State) -> Result<Group, Failure> {
         return invalid(format!("there is no role {role:?}"));
     }
     if service(state)?.groups.contains(&group) {
-        return invalid(format!("the group {} has exactly these roles already", group.name));
+        return invalid(format!(
+            "the group {} has exactly these roles already",
+            group.name
+        ));
     }
     Ok(group)
 }
@@ -204,9 +209,9 @@ fn own<'a>(state: &'a State, name: &str) -> Result<&'a AccountRecord, Failure> {
     let mut accounts = state.accounts.iter();
     match accounts.find(|one| one.name() == name) {
         None => invalid(format!("there is no account {name}")),
-        Some(one) if one.groups().is_some() => {
-            invalid(format!("{name} gets in through a group, so this is decided there"))
-        }
+        Some(one) if one.groups().is_some() => invalid(format!(
+            "{name} gets in through a group, so this is decided there"
+        )),
         Some(one) => Ok(one),
     }
 }
@@ -287,7 +292,9 @@ pub fn run(words: &[&str]) -> Result<String, Failure> {
         }
         ["external-unlink", account] => {
             change(Change::Unlink((*account).to_owned()))?;
-            Ok(format!("no identity service opens the account {account} any more"))
+            Ok(format!(
+                "no identity service opens the account {account} any more"
+            ))
         }
         _ => Err(unknown()),
     }
@@ -300,7 +307,13 @@ fn ask(state: &State, attempt: &Attempt, confirmation: bool) -> Result<Person, F
         return Err(Failure::new(ErrorCode::Denied, text));
     }
     let secret = Secret::load(&service.issuer, &service.client)?;
-    exchange(service, &secret, &attempt.voucher, &attempt.nonce, confirmation)
+    exchange(
+        service,
+        &secret,
+        &attempt.voucher,
+        &attempt.nonce,
+        confirmation,
+    )
 }
 
 /// Everything about it for people.

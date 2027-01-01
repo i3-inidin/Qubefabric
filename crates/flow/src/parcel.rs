@@ -115,6 +115,11 @@ pub fn speak(from: SocketAddr, to: SocketAddr) -> io::Result<UdpSocket> {
     let socket = prepare(from)?;
     // Many conversations can lead to the same port.
     sockopt::set_socket_reuseaddr(&socket, true)?;
+    if from.is_ipv6() {
+        // The program has written to this address, but for IPv6 the kernel only takes those
+        // of a device as one's own.
+        sockopt::set_ipv6_freebind(&socket, true)?;
+    }
     bind(&socket, &from)?;
     socket.connect(to)?;
     Ok(socket)

@@ -9,6 +9,7 @@ ip address add 203.0.113.9/24 dev qf-guard
 ip link set qf-guard up
 ip netns exec beyond ip address add 203.0.113.10/24 dev eth0
 ip netns exec beyond ip link set eth0 up
+servers=
 for port in 8091 8092; do
     python3 -m http.server -b 203.0.113.9 -d "$images" "$port" >/dev/null 2>&1 &
     servers="$servers $!"

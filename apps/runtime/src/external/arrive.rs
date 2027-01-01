@@ -84,7 +84,10 @@ fn note(account: &str, person: &Person, done: bool) -> Result<(), Failure> {
 fn free_name(state: &State, name: &str) -> Id {
     let name = name.split('@').next().unwrap_or_default();
     let name = name.to_ascii_lowercase();
-    let name = name.replace(|c: char| !c.is_ascii_lowercase() && !c.is_ascii_digit(), "-");
+    let name = name.replace(
+        |c: char| !c.is_ascii_lowercase() && !c.is_ascii_digit(),
+        "-",
+    );
     let name: String = name.trim_matches('-').chars().take(40).collect();
     let name = match name.trim_end_matches('-') {
         "" => "person",

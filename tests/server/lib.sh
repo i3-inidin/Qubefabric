@@ -57,7 +57,11 @@ ask() { # asks the database, inside of its Cube
         --all --setuid 70 --setgid 70 env PGPASSWORD=test psql -h 127.0.0.1 -U postgres -tAc "$1"
 }
 remembers() { [ "$(ask "select text from notes" 2>/dev/null)" = kept ]; }
-says() { qf cube status "$1" 2>&1 | grep -q -- "$2"; }
+says() { # what it says is shown if the check fails
+    qf cube status "$1" >/tmp/status 2>&1
+    cat /tmp/status
+    grep -q -- "$2" /tmp/status
+}
 server() { qf server | grep -q -- "$1"; }
 key() { printf '%s\n%s\n' "$passphrase" "$passphrase" | runuser -u admin -- ./qf account key "$home/anna.key"; }
 chip() { python3 chip.py "$@"; }

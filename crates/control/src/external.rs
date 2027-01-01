@@ -84,10 +84,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
         };
         let key = SessionKey::Browser(BrowserKey::from_der(key)?);
         let minutes = service.minutes;
-        let session = self
-            .state()
-            .sessions
-            .open(&account, factor, key, minutes)?;
+        let session = self.state().sessions.open(&account, factor, key, minutes)?;
         let detail = format!("vouched for by {}", service.issuer);
         self.welcome(&account, session, &detail, minutes)
     }
@@ -108,9 +105,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
             "subject": external.subject,
         });
         let input = input.to_string();
-        let Outcome { code, text } = self
-            .executor
-            .run(&["external-confirm"], input.as_bytes())?;
+        let Outcome { code, text } = self.executor.run(&["external-confirm"], input.as_bytes())?;
         if code == 0 {
             return Ok(true);
         }

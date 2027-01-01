@@ -161,7 +161,7 @@ check "that was noted" noted "opened   other -> .*$shop:7001.* (UDP)"
 refuses "another port stays closed" 1 speak other "$shop" 7002
 check "that was noted" noted "refused  other -> .*$shop:7002.* (UDP): not allowed"
 check "IPv6 is allowed" qf internet allow other --to "[$long]:7001/udp"
-check "it works the same way" speak other "$long" 7001
+check "it works the same way" eventually speak other "$long" 7001
 check "the first is withdrawn" qf internet withdraw other --to "$shop:7001/udp"
 refuses "then nothing comes back any more" 1 speak other "$shop" 7001
 check "the second as well" qf internet withdraw other --to "[$long]:7001/udp"

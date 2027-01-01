@@ -221,7 +221,14 @@ database)
     ;;
 continued)
     check "once the KMS is ready, the database starts by itself" patiently remembers
-    check "it is a new run" says db "Instance  db-2"
+    once_more() {
+        says db "Instance  db-2" >/dev/null && return
+        # Why there was another run before.
+        head -n 4 /tmp/status
+        qf audit --last 10
+        return 1
+    }
+    check "it is a new run" once_more
     qf cube log db --last 1000 >/tmp/output 2>&1
     check "it had finished its work before the restart" names "database system is shut down"
     check "a role is activated" qf role activate operation

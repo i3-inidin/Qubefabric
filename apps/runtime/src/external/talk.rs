@@ -51,8 +51,7 @@ pub fn discover(issuer: &str, authority: &str) -> Result<About, Failure> {
         let all = answer[name].as_array();
         all.is_none_or(|all| all.iter().any(|one| one == wanted))
     };
-    if !can("response_types_supported", "code")
-        || !can("code_challenge_methods_supported", "S256")
+    if !can("response_types_supported", "code") || !can("code_challenge_methods_supported", "S256")
     {
         let text = "this service cannot give a code that only the browser that asked can use \
                     (PKCE with S256)";
@@ -105,7 +104,11 @@ pub fn exchange(
     let text = |name: &str| answer[name].as_str().unwrap_or_default();
     if status != 200 {
         let reason = [text("error"), text("error_description")].join(" ");
-        let reason: String = reason.chars().filter(|c| !c.is_control()).take(300).collect();
+        let reason: String = reason
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(300)
+            .collect();
         let text = format!(
             "the identity service refuses this, status {status}: {}",
             reason.trim()

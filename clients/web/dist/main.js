@@ -129,10 +129,13 @@ async function content(page, detail, overview) {
             return [notice("warn", "There is no such page.")];
     }
 }
+/** The parts that somebody has opened, by their names. */
+const unfolded = () => [...document.querySelectorAll("details[open] > summary")].map((one) => one.innerText);
 /** Renews the page. By itself, it does so only if nobody would lose anything. */
 async function show(asked = true) {
     shown += 1;
     const mine = shown;
+    const before = unfolded();
     const [page = "", ...rest] = place();
     // The name of an image contains slashes.
     const detail = rest.join("/");
@@ -150,7 +153,13 @@ async function show(asked = true) {
             setTimeout(() => void again(mine), INTERVAL);
             return;
         }
+        // What somebody has opened since then stays open.
+        const since = unfolded().filter((name) => !before.includes(name));
         frame(page, overview, parts);
+        for (const one of document.querySelectorAll("details > summary")) {
+            if (since.includes(one.innerText))
+                one.parentElement?.setAttribute("open", "");
+        }
         if (earlier !== location.hash)
             scrollTo(0, 0);
         earlier = location.hash;

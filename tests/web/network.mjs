@@ -52,7 +52,7 @@ export async function network({ page, step, visit, confirm, pictures, proof }) {
     await page.fill("Largest upload in MiB", "5");
     await page.picture(join(pictures, "website.png"));
     await page.press("Look at the change");
-    await confirm("Confirm with passkey", "203.0.113.0/24");
+    await confirm("Confirm with passkey", "https://www.example.org is as decided");
   });
   await step("all of it is taken back", async () => {
     await page.press("Remove");

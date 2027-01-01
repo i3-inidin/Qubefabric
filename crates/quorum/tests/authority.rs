@@ -72,7 +72,7 @@ fn start_over(name: &str) -> Change {
         key: Some(key),
         roles: vec![ADMINISTERING.to_owned()],
         passkeys: Vec::new(),
-            external: None,
+        external: None,
     }))
 }
 
