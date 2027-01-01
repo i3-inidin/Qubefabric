@@ -168,7 +168,10 @@ fn preview(state: &State, name: &str, wanted: &Wanted) -> Result<String, Failure
     }
     for cube in after.cubes() {
         if !before.cubes().contains(&cube) {
-            lines.push(format!("Permitted ingress -> {cube}{}", unknown_cube(cube)?));
+            lines.push(format!(
+                "Permitted ingress -> {cube}{}",
+                unknown_cube(cube)?
+            ));
         }
     }
     Ok(lines.join("\n"))
@@ -274,7 +277,9 @@ pub fn run(words: &[&str], input: &[u8]) -> Result<String, Failure> {
             change_visitors(name, |all| {
                 all.remove(*account);
             })?;
-            Ok(format!("{account} does not get into https://{name} any more"))
+            Ok(format!(
+                "{account} does not get into https://{name} any more"
+            ))
         }
         _ => Err(unknown()),
     }

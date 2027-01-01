@@ -22,16 +22,13 @@ const OPTIONS: [&str; 9] = [
 pub fn website(words: &[&str]) -> Action {
     match words {
         ["change", name, options @ ..] if !options.is_empty() => change(name, options),
-        ["visitor", name, account, "--remove"] => {
-            plain(Order::Site(SiteOrder::RemoveVisitor {
-                name: (*name).to_owned(),
-                account: (*account).to_owned(),
-            }))
+        ["visitor", name, account, "--remove"] => plain(Order::Site(SiteOrder::RemoveVisitor {
+            name: (*name).to_owned(),
+            account: (*account).to_owned(),
+        })),
+        ["visitor", name, account] => {
+            Action::Change(Draft::SetVisitor((*name).to_owned(), (*account).to_owned()))
         }
-        ["visitor", name, account] => Action::Change(Draft::SetVisitor(
-            (*name).to_owned(),
-            (*account).to_owned(),
-        )),
         _ => unknown(),
     }
 }
@@ -39,7 +36,9 @@ pub fn website(words: &[&str]) -> Action {
 fn change(name: &str, options: &[&str]) -> Action {
     let mut values: [Option<String>; 9] = Default::default();
     for pair in options.chunks(2) {
-        let place = OPTIONS.iter().position(|option| Some(option) == pair.first());
+        let place = OPTIONS
+            .iter()
+            .position(|option| Some(option) == pair.first());
         match (place, pair) {
             (Some(place), [_, value]) if values[place].is_none() => {
                 values[place] = Some((*value).to_owned());
@@ -47,7 +46,17 @@ fn change(name: &str, options: &[&str]) -> Action {
             _ => return Action::Refuse(format!("please give, for example:\n  {EXAMPLE}")),
         }
     }
-    let [to, paths, from, login, upload, answer, silence, onward, strict] = values;
+    let [
+        to,
+        paths,
+        from,
+        login,
+        upload,
+        answer,
+        silence,
+        onward,
+        strict,
+    ] = values;
     plain(Order::Site(SiteOrder::ShapeSite {
         name: name.to_owned(),
         to,

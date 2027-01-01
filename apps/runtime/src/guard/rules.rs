@@ -65,9 +65,9 @@ impl Opening {
     }
 
     fn rule(&self) -> String {
-        let from = self.from.map_or_else(String::new, |net| {
-            format!("{} saddr {net} ", family(&net))
-        });
+        let from = self
+            .from
+            .map_or_else(String::new, |net| format!("{} saddr {net} ", family(&net)));
         let kind = if self.udp { "udp" } else { "tcp" };
         format!("{from}{kind} dport {}-{} accept", self.first, self.last)
     }

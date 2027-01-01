@@ -83,7 +83,9 @@ pub fn preview_add(site: &Site, proof: &Proof) -> Result<String, Failure> {
         effect = "\nEffect    the ports 80 and 443 of this server are opened. The first one only\n\
                   \u{20}         sends visitors on to the second one";
     }
-    let Site { name, cube, port } = site;
+    let Site {
+        name, cube, port, ..
+    } = site;
     let missing = if qf_runtime::revision(&ingress())? == "never started" {
         "\nNeeded    a Cube with the name ingress, which receives the visitors. It has\n\
          \u{20}         never been started here, see: docs/internet.md"

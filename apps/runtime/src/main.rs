@@ -134,7 +134,10 @@ fn base(words: &[&str]) -> Result<String, Failure> {
         ["site-shape" | "site-visitor" | "site-visitor-remove", ..] => manner::base(words),
         ["address-set", _] | ["address-clear"] => server(),
         ["site-authority", _] => certificates::revision(),
-        ["alerts-set" | "alerts-off" | "alerts-test" | "alerts-rules", ..] => alerts::revision(),
+        [
+            "alerts-set" | "alerts-off" | "alerts-test" | "alerts-rules",
+            ..,
+        ] => alerts::revision(),
         [
             "account-add" | "account-roles" | "account-key" | "account-remove" | "passkey-invite"
             | "passkey-remove",

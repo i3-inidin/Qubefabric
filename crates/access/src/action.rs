@@ -242,9 +242,7 @@ impl Action {
             | Self::ClosePort
             | Self::RemoveSite
             | Self::RemoveVisitor
-            | Self::ClearAddress => {
-                (Role::Internet, false, true)
-            }
+            | Self::ClearAddress => (Role::Internet, false, true),
             // From then on, the KMS does not protect the exported data any more.
             Self::SetKms | Self::ExportCube => (Role::Keys, true, false),
             Self::DeleteVolume

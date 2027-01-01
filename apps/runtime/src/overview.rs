@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 
 use crate::care;
 use crate::{
-    address, alerts, backup, certificates, egress, fetch, forward, guard, kms, library, logs, manner, proof, root,
-    secrets, signer, sites, system, updates, usage,
+    address, alerts, backup, certificates, egress, fetch, forward, guard, kms, library, logs,
+    manner, proof, root, secrets, signer, sites, system, updates, usage,
 };
 
 /// Describes everything.
