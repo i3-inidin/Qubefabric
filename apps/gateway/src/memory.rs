@@ -121,7 +121,7 @@ mod tests {
         let memory = Memory::default();
         let app = Id::parse("app").unwrap();
         let name = ["example.org".to_owned()];
-        let address = |number| IpAddr::from((0x0100_0000_u32 + number).to_be_bytes());
+        let address = |number: u32| IpAddr::from((0x0100_0000_u32 + number).to_be_bytes());
         for number in 0..10_000 {
             memory.remember(&app, address(number), &name);
         }

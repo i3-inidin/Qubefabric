@@ -84,12 +84,7 @@ pub fn keep_alive(stream: &TcpStream) -> Result<(), Failure> {
         .or_fail(ErrorCode::Unavailable, "connection")
 }
 
-fn finish(
-    socket: OwnedFd,
-    to: SocketAddr,
-    stop: &Stop,
-    what: &str,
-) -> Result<TcpStream, Failure> {
+fn finish(socket: OwnedFd, to: SocketAddr, stop: &Stop, what: &str) -> Result<TcpStream, Failure> {
     match connect(&socket, &to) {
         Ok(()) => {}
         Err(Errno::INPROGRESS) => {

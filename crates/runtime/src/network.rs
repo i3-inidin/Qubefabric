@@ -72,7 +72,16 @@ pub(crate) fn prepare() -> Result<(), Failure> {
         for words in [
             &["address", "add", &own, "dev", "lo"][..],
             // The kernel refuses any other kind of route over this device.
-            &["route", "add", "local", "::/0", "dev", "lo", "src", LONG_ADDRESS],
+            &[
+                "route",
+                "add",
+                "local",
+                "::/0",
+                "dev",
+                "lo",
+                "src",
+                LONG_ADDRESS,
+            ],
         ] {
             let mut ip = Command::new(find(IP, "iproute2")?);
             ip.arg("-6").args(words);

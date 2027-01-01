@@ -97,7 +97,9 @@ echo "How a website treats its visitors"
 answers() { # answers <code> <curl arguments...>: what a visitor of the first website gets
     want=$1
     shift
-    [ "$(site www.example.org -o /dev/null -w '%{http_code}' "$@")" = "$want" ]
+    got=$(site www.example.org -o /dev/null -w '%{http_code}' "$@")
+    echo "the answer was $got"
+    [ "$got" = "$want" ]
 }
 change() { qf site change www.example.org "$@"; }
 first=https://www.example.org
@@ -125,7 +127,7 @@ check "everybody gets in again, with small uploads" change --from "" --login off
 check "they do" patiently answers 200 "$first/"
 head -c 2000000 /dev/zero >"$work/upload"
 check "a large upload is refused" answers 413 --data-binary "@$work/upload" "$first/"
-check "one without a size as well" answers 411 -H "Transfer-Encoding: chunked" --data-binary "@$here/run.sh" "$first/"
+check "one without a size as well" answers 411 --http1.1 -H "Transfer-Encoding: chunked" --data-binary "@$here/run.sh" "$first/"
 check "a small one is not" answers 405 --data-binary "@$here/run.sh" "$first/"
 check "browsers are told to stay encrypted" change --upload any --strict on
 strict() { site www.example.org -D - -o /dev/null "$first/" | grep -qi "^strict-transport-security: max-age=31536000"; }
