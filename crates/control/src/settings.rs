@@ -1,4 +1,4 @@
-//! Orders that are not about a single Cube: accounts, logs and backups.
+//! Further orders: commands in Cubes, accounts, logs and backups.
 
 use qf_access::{Action, Role};
 use qf_protocol::Order;
@@ -11,6 +11,23 @@ impl<'a> Checked<'a> {
     /// Reads the order of the account `me`.
     pub(crate) fn of_server(order: &'a Order, me: &'a str) -> Result<Self, Failure> {
         match order {
+            Order::RunCommand {
+                cube,
+                command,
+                seconds,
+            } => {
+                let words = vec!["command-run", name(cube)?, me, seconds];
+                // Another target than the Cube itself: it must stay possible to stop it.
+                let target = format!("command in cube {cube}");
+                let mut order = Self::plain(Action::RunCommand, &target, words);
+                order.input = json!(command).to_string().into_bytes().into();
+                Ok(order)
+            }
+            Order::CancelCommand { cube } => {
+                let words = vec!["command-cancel", name(cube)?];
+                let target = format!("end of the command in cube {cube}");
+                Ok(Self::plain(Action::CancelCommand, &target, words))
+            }
             Order::InvitePasskey { name: passkey } => {
                 let words = vec!["passkey-invite", me, name(passkey)?];
                 Ok(Self::account(Action::InvitePasskey, me, words, Vec::new()))

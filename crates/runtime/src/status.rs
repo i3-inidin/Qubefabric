@@ -5,9 +5,11 @@ use qf_types::{ErrorCode, Failure};
 
 use crate::cube::{Cube, Lock};
 use crate::group::{is_occupied, memory, processor};
+use crate::health::{Health, health};
 use crate::label::Label;
 use crate::process::Process;
 use crate::record::{End, Phase, Record, now};
+use crate::schedule::{Planned, planned};
 use crate::wanted;
 
 /// The real state of a Cube.
@@ -51,6 +53,10 @@ pub struct Report {
     pub state: State,
     /// Why it is not running although it is supposed to.
     pub waiting: Option<String>,
+    /// Whether it does its job, if its manifest says how to find out.
+    pub health: Option<Health>,
+    /// When it runs, if not always.
+    pub planned: Option<Planned>,
 }
 
 /// Looks at a Cube.
@@ -82,7 +88,10 @@ pub fn status(cube: &Cube) -> Result<Report, Failure> {
         Observed::Gone => State::Ended(End::Unobserved),
         Observed::Recorded(end) => State::Ended(end),
     };
+    let health = matches!(state, State::Running { .. }).then(|| health(cube, &instance));
     Ok(Report {
+        health: health.flatten(),
+        planned: planned(cube),
         instance,
         label: record.label,
         image: record.image,
@@ -210,6 +219,14 @@ impl std::fmt::Display for Report {
         writeln!(f, "State     {state}")?;
         if let Some(reason) = &self.waiting {
             writeln!(f, "Waiting   {}", reason.replace('\n', "\n          "))?;
+        }
+        if let Some(health) = &self.health {
+            writeln!(f, "Health    {health}")?;
+        }
+        if let Some(planned) = &self.planned {
+            writeln!(f, "Times     {}", planned.times)?;
+            let next = planned.next.as_deref().unwrap_or("unknown");
+            writeln!(f, "Next      {next}")?;
         }
         writeln!(f, "Instance  {}", self.instance)?;
         writeln!(f, "Label     {}, {}", self.label, self.label.boundary())?;

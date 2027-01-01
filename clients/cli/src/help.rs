@@ -22,6 +22,11 @@ Look, always possible:
   qf cube log <name> [--last <number>] [--find <text>]
                                   show what the Cube has written, 100 lines
                                   without a number, or only lines with this text
+  qf cube run <name> [--seconds <number>] -- <command>
+                                  run a command in the running Cube, 60 s at most
+                                  without a number, role commands
+  qf cube run <name> --cancel     end it
+  qf cube commands <name>         show who has run what in it, and what it said
   qf image list                   list the images this server has fetched, and how
                                   far it is with the next one
   qf image suggest <digest>       show a manifest made from what a fetched image says

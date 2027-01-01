@@ -19,6 +19,12 @@ pub fn text(bytes: &[u8]) -> String {
     encode_block(bytes)
 }
 
+/// The bytes of a text in the usual form, or nothing if it is none.
+#[must_use]
+pub fn read(text: &str) -> Option<Vec<u8>> {
+    decode_block(text).ok()
+}
+
 /// Writes bytes as text.
 ///
 /// # Errors

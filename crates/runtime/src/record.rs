@@ -70,6 +70,8 @@ pub enum End {
     Exit(i32),
     /// A signal ended the program.
     Signal(i32),
+    /// It did not do its job any more, so the server has ended it.
+    Unhealthy(String),
     /// The start did not succeed.
     StartFailed(String),
     /// The program has ended, but nobody was there to see how.
@@ -84,6 +86,7 @@ impl std::fmt::Display for End {
             Self::Exit(code) => write!(f, "exit code {code}"),
             Self::Signal(9) => f.write_str("killed (signal 9)"),
             Self::Signal(signal) => write!(f, "ended by signal {signal}"),
+            Self::Unhealthy(reason) => write!(f, "because it did not work: {reason}"),
             Self::StartFailed(reason) => write!(f, "start failed: {reason}"),
             Self::ServerRestarted => f.write_str("the server was restarted"),
             Self::Unobserved => f.write_str("the reason was not observed"),

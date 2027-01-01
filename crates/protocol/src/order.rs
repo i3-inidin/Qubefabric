@@ -72,6 +72,20 @@ pub enum Order {
         /// Name of the Cube.
         cube: String,
     },
+    /// Runs a command in a running Cube and keeps what it says.
+    RunCommand {
+        /// Name of the Cube.
+        cube: String,
+        /// Program and arguments.
+        command: Vec<String>,
+        /// How many seconds it may take.
+        seconds: String,
+    },
+    /// Ends the command that is running there.
+    CancelCommand {
+        /// Name of the Cube.
+        cube: String,
+    },
     /// Replaces a running Cube by a new version, once nobody is connected to it.
     UpdateCube {
         /// Name of the Cube.

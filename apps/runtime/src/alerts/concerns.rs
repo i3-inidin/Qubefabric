@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 
 use qf_quorum::read;
-use qf_runtime::{Cube, Level, Room, State, gateway_problem, halted, has_gateway, status};
+use qf_runtime::{
+    Condition, Cube, Level, Room, State, gateway_problem, halted, has_gateway, status,
+};
 use qf_types::now;
 
 use crate::{backup, logs, sites, usage};
@@ -78,6 +80,22 @@ fn cube_down(cube: &Cube) -> Option<String> {
         Ok(report) => report,
         Err(failure) => return Some(format!("Cube {name}: {failure}")),
     };
+    if let Some(planned) = &report.planned {
+        let text = match (&report.waiting, &report.state) {
+            (Some(reason), _) => format!("Cube {name} cannot start: {reason}"),
+            (None, State::Ended(end)) if planned.failed => {
+                format!("The latest run of cube {name} has failed: {end}")
+            }
+            _ => return None,
+        };
+        return Some(text);
+    }
+    if let Some(health) = &report.health
+        && health.condition == Condition::Unhealthy
+    {
+        let detail = &health.detail;
+        return Some(format!("Cube {name} runs, but does not work: {detail}"));
+    }
     let reason = match report.state {
         State::Running { seconds, .. } if seconds >= STEADY => return None,
         // One that ends again and again is always just starting.

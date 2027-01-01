@@ -17,8 +17,10 @@ use rustix::process::{Signal, set_parent_process_death_signal};
 
 use crate::cube::{Cube, Lock};
 use crate::guard::Guard;
+use crate::health::{Condition, health};
 use crate::record::{End, Record};
 use crate::room::{Logs, halted};
+use crate::schedule::{Step, local_minute, step};
 use crate::status::{Observed, observe, unclear};
 use crate::stop::{Stopped, halt};
 use crate::update::{Upkeep, held};
@@ -31,6 +33,8 @@ const INTERVAL: Duration = Duration::from_secs(1);
 /// Longest pause between two attempts, and how long a Cube has to run until
 /// earlier failures are forgotten. In seconds.
 const LONGEST: u64 = 60;
+/// How often to ask for the time of day. In seconds.
+const CLOCK: u64 = 5;
 /// How often to look for images that nobody needs any more, and for a gateway of
 /// an earlier version. In seconds.
 const TIDY: u64 = 60;
@@ -63,6 +67,7 @@ pub fn watch(logs: Arc<dyn Logs>) -> Result<(), Failure> {
     guard.look();
     let guard = guard.run();
     let mut all: HashMap<Id, Attempts> = HashMap::new();
+    let mut clock = Clock::default();
     let mut tidied = uptime()?;
     loop {
         if guard.is_finished() {
@@ -72,7 +77,7 @@ pub fn watch(logs: Arc<dyn Logs>) -> Result<(), Failure> {
         // A failure here says nothing about any Cube. It is tried again.
         if let (Ok(cubes), Ok(now), false) = (Cube::all(), uptime(), is_closing()) {
             for cube in cubes {
-                look(&cube, now, &mut all);
+                look(&cube, now, &mut all, &mut clock);
             }
             upkeep.look();
             if now.saturating_sub(tidied) >= TIDY {
@@ -85,7 +90,25 @@ pub fn watch(logs: Arc<dyn Logs>) -> Result<(), Failure> {
     }
 }
 
-fn look(cube: &Cube, now: u64, all: &mut HashMap<Id, Attempts>) {
+/// The minute at the place of this server. Asking for it takes a program, so that
+/// happens every few seconds at most, and only if somebody wants to know.
+#[derive(Default)]
+struct Clock(Option<(u64, u64)>);
+
+impl Clock {
+    fn minute(&mut self, now: u64) -> Result<u64, Failure> {
+        match self.0 {
+            Some((at, minute)) if now.saturating_sub(at) < CLOCK => Ok(minute),
+            _ => {
+                let minute = local_minute()?;
+                self.0 = Some((now, minute));
+                Ok(minute)
+            }
+        }
+    }
+}
+
+fn look(cube: &Cube, now: u64, all: &mut HashMap<Id, Attempts>, clock: &mut Clock) {
     if !cube.is_wanted() {
         all.remove(cube.name());
         return;
@@ -121,6 +144,15 @@ fn look(cube: &Cube, now: u64, all: &mut HashMap<Id, Attempts>) {
             }
         }
         Ok(Some(why)) => {
+            match rests(cube, now, clock) {
+                Ok(false) => {}
+                Ok(true) => {
+                    *attempts = Attempts::default();
+                    note(cube, None);
+                    return;
+                }
+                Err(failure) => return note(cube, Some(&failure.to_string())),
+            }
             if attempts.running_since.take().is_some() || attempts.count == 0 {
                 // It has just ended, or it is seen for the first time.
                 note(cube, Some(&why));
@@ -128,7 +160,7 @@ fn look(cube: &Cube, now: u64, all: &mut HashMap<Id, Attempts>) {
             if halted().is_some() {
                 note(cube, Some("the logs cannot be written, see: qf server"));
             } else if let Some(needed) = still_needed(cube) {
-                let text = format!("it needs cube {needed}, which is not running yet");
+                let text = format!("it needs cube {needed}, which is not ready yet");
                 note(cube, Some(&text));
             } else if now >= attempts.next {
                 let cube = cube.clone();
@@ -137,6 +169,14 @@ fn look(cube: &Cube, now: u64, all: &mut HashMap<Id, Attempts>) {
         }
         Err(failure) => note(cube, Some(&failure.to_string())),
     }
+}
+
+/// Whether a Cube that does not run has a schedule and its next time has not come.
+fn rests(cube: &Cube, now: u64, clock: &mut Clock) -> Result<bool, Failure> {
+    let Some(schedule) = wanted::manifest(cube)?.schedule else {
+        return Ok(false);
+    };
+    Ok(step(cube, &schedule, clock.minute(now)?)? == Step::Rest)
 }
 
 /// Says why a Cube is not running, or `None` if it is.
@@ -179,13 +219,19 @@ fn still_needed(cube: &Cube) -> Option<Id> {
         false
     };
     let runs = |other: &Cube| {
-        let record = Record::load(other).ok().flatten();
-        let observed = record.and_then(|record| observe(other, &record).ok());
-        matches!(observed, Some(Observed::Alive { .. }))
+        let Some(record) = Record::load(other).ok().flatten() else {
+            return false;
+        };
+        let alive = matches!(observe(other, &record), Ok(Observed::Alive { .. }));
+        // Without a check, nobody can know more.
+        let health = health(other, &other.instance(record.generation));
+        alive && health.is_none_or(|health| health.condition == Condition::Healthy)
     };
+    // One that only runs at times may be over already.
+    let always = |other: &Cube| wanted::manifest(other).is_ok_and(|one| one.schedule.is_none());
     let mut needs = needs(cube).into_iter().map(Cube::new);
-    // One that nobody wants to run would never come.
-    let missing = needs.find(|other| other.is_wanted() && !runs(other) && !mutual(other));
+    // One that nobody wants to run has no such manifest and would never come.
+    let missing = needs.find(|other| always(other) && !runs(other) && !mutual(other));
     missing.map(|other| other.name().clone())
 }
 

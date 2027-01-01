@@ -311,6 +311,7 @@ mod tests {
             "cube manifest web",
             "cube log web",
             "cube log web --last 5",
+            "cube commands web",
             "image trusted",
             "image list",
             "image suggest sha256:abc",

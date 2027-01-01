@@ -10,6 +10,7 @@ use rustix::event::PollFlags;
 
 use crate::Stop;
 use crate::dial::{doubt, trust};
+use crate::pace::book;
 
 const PART: usize = 32 * 1024;
 
@@ -112,8 +113,12 @@ fn exchange(
         };
         let sent = outward(&mut out, app, channel, &mut wanted)?;
         let received = inward(&mut back, app, channel, &mut wanted)?;
-        amount.sent += sent.unwrap_or(0) as u64;
-        amount.received += received.unwrap_or(0) as u64;
+        let moved = (sent.unwrap_or(0) as u64, received.unwrap_or(0) as u64);
+        amount.sent += moved.0;
+        amount.received += moved.1;
+        if let Some(until) = book(moved.0, moved.1) {
+            stop.pause(until);
+        }
         if sent.is_none() && received.is_none() {
             let mut files: Vec<(&dyn AsFd, PollFlags)> = Vec::new();
             // A socket nobody wants anything from must not wake us up.

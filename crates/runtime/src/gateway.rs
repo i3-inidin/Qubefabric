@@ -68,6 +68,7 @@ pub fn keep_gateway(admit: impl Fn() -> Result<Box<dyn Papers>, Failure>) -> Res
         instance: Id::internet().to_string(),
         log: internet_log(),
         kind: Kind::Gateway,
+        pace: None,
     };
     // If it fails, `qf-host` begins anew with a fresh process.
     let _keeper = Keeper::start(post, papers)

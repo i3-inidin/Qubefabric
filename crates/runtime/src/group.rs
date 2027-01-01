@@ -53,6 +53,25 @@ pub(crate) fn is_occupied(instance: &str) -> Result<bool, Failure> {
     occupied(&path(instance))
 }
 
+/// Limits how fast a run may use a disk. `line` is in the notation of the kernel.
+pub(crate) fn limit_disk(instance: &str, line: &str) -> io::Result<()> {
+    for folder in [PathBuf::from(ROOT), path("")] {
+        // If that does not work, the next step says so.
+        let _ = fs::write(folder.join("cgroup.subtree_control"), "+io");
+    }
+    fs::write(path(instance).join("io.max"), line)
+}
+
+/// Whether this process belongs to the run.
+pub(crate) fn contains(instance: &str, process: i32) -> bool {
+    let groups = fs::read_to_string(format!("/proc/{process}/cgroup")).unwrap_or_default();
+    let own = cgroup(instance);
+    groups.lines().any(|line| {
+        let rest = line.strip_prefix("0::").and_then(|line| line.strip_prefix(&own));
+        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    })
+}
+
 /// Memory in use in MiB.
 pub(crate) fn memory(instance: &str) -> Option<u64> {
     let text = fs::read_to_string(path(instance).join("memory.current")).ok()?;

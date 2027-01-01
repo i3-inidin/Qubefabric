@@ -118,23 +118,8 @@ impl Target {
         Ok(())
     }
 
-    /// Finds a folder inside the root and creates missing parts.
     fn folder(&self, relative: &Path) -> io::Result<PathBuf> {
-        let mut current = self.root.clone();
-        for part in relative.components() {
-            let next = current.join(part);
-            if next.symlink_metadata().is_err() {
-                fs::create_dir(&next)?;
-                lchown(&next, Some(self.first_user), Some(self.first_user))?;
-                fs::set_permissions(&next, Permissions::from_mode(0o755))?;
-            }
-            // Follows links, then insists on still being inside.
-            current = next.canonicalize()?;
-            if !current.starts_with(&self.root) || !current.is_dir() {
-                return Err(io::Error::other("image path leaves the Cube folder"));
-            }
-        }
-        Ok(current)
+        folder(&self.root, relative, self.first_user)
     }
 
     /// Finds an existing regular file inside the root, for a hard link.
@@ -175,8 +160,27 @@ impl Target {
     }
 }
 
+/// Finds a folder inside the root and creates missing parts.
+pub(crate) fn folder(root: &Path, relative: &Path, first_user: u32) -> io::Result<PathBuf> {
+    let mut current = root.to_owned();
+    for part in relative.components() {
+        let next = current.join(part);
+        if next.symlink_metadata().is_err() {
+            fs::create_dir(&next)?;
+            lchown(&next, Some(first_user), Some(first_user))?;
+            fs::set_permissions(&next, Permissions::from_mode(0o755))?;
+        }
+        // Follows links, then insists on still being inside.
+        current = next.canonicalize()?;
+        if !current.starts_with(root) || !current.is_dir() {
+            return Err(io::Error::other("image path leaves the Cube folder"));
+        }
+    }
+    Ok(current)
+}
+
 /// Reduces a path to its plain names. `..` is refused, not resolved.
-fn clean(path: &Path) -> io::Result<PathBuf> {
+pub(crate) fn clean(path: &Path) -> io::Result<PathBuf> {
     let mut result = PathBuf::new();
     for part in path.components() {
         match part {

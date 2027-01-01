@@ -30,15 +30,20 @@ mod admission;
 mod allowance;
 mod bundle;
 mod cleanup;
+mod command;
 mod cube;
 mod door;
 mod endpoint;
+mod files;
 mod gateway;
 mod given;
 mod group;
 mod guard;
+mod health;
+mod inside;
 mod keeper;
 mod label;
+mod limits;
 mod log;
 mod manifest;
 mod network;
@@ -50,6 +55,7 @@ mod refresh;
 mod remove;
 mod room;
 mod runc;
+mod schedule;
 mod seccomp;
 mod settings;
 mod spec;
@@ -67,17 +73,24 @@ mod watch;
 
 pub use admission::{Admission, Papers, Run};
 pub use allowance::{Allowance, gateway_age, gateway_use, restart_gateway};
+pub use command::{
+    Wish, attend_command, cancel_command, has_command, order_command, preview_cancel_command,
+    preview_command,
+};
 pub use cube::{Cube, STOCK};
 pub use gateway::{
     end_gateway, gateway_problem, has_gateway, internet_log, keep_gateway, next_gateway,
 };
+pub use files::Given;
 pub use given::{Safe, Use};
+pub use health::{Check, Condition, Health};
 pub use label::Label;
 pub use manifest::Manifest;
 pub use preview::{preview_start, preview_stop, revision};
 pub use refresh::{Refreshed, refresh};
 pub use remove::{removable, remove};
 pub use room::{ENOUGH, Level, Logs, Room, halted, space};
+pub use schedule::{Planned, Schedule, planned};
 pub use settings::write_settings;
 pub use start::{adopt, resume, start};
 pub use status::{Consumed, Report, State, consumed, status};
@@ -91,5 +104,5 @@ pub use update::{
     renew, set_window, window,
 };
 pub use version::outdated;
-pub use wanted::{manifest_of as manifest, manifests_in_use, output};
+pub use wanted::{manifest_of as manifest, manifests_in_use, output, recorded_commands};
 pub use watch::{shut_down, watch};

@@ -4,7 +4,7 @@
 //! reached is therefore a question of its own.
 
 use qf_quorum::{State as Confirmed, read};
-use qf_runtime::{Cube, Report, Room, STOCK, State, halted, status};
+use qf_runtime::{Cube, Report, Room, STOCK, State, halted, has_command, status};
 use qf_types::{ErrorCode, Failure, now};
 use qf_volume::Volume;
 use serde_json::{Value, json};
@@ -111,6 +111,7 @@ fn cube(cube: &Cube) -> Value {
     data["name"] = cube.name().as_str().into();
     data["wanted"] = cube.is_wanted().into();
     data["former"] = cube.has_former().into();
+    data["command"] = has_command(cube).into();
     data
 }
 
@@ -123,13 +124,19 @@ fn running(report: &Report) -> Value {
         "identity": report.identity,
         "memoryLimitMib": report.memory_limit_mib,
         "waiting": report.waiting,
+        "health": report.health,
+        "planned": report.planned,
     });
     match &report.state {
         State::Starting => data["state"] = "starting".into(),
         State::Ending => data["state"] = "ending".into(),
         State::Ended(end) => {
-            let waits = report.waiting.is_some();
-            data["state"] = if waits { "waiting" } else { "ended" }.into();
+            let state = match (&report.waiting, &report.planned) {
+                (Some(_), _) => "waiting",
+                (None, Some(_)) => "planned",
+                (None, None) => "ended",
+            };
+            data["state"] = state.into();
             data["detail"] = end.to_string().into();
         }
         State::Running {

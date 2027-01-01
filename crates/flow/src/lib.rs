@@ -26,6 +26,7 @@ pub mod greeting;
 mod line;
 pub mod link;
 mod names;
+mod pace;
 mod rights;
 mod stop;
 
@@ -34,6 +35,7 @@ pub use carry::{Amount, carry, carry_after};
 pub use dial::{dial, dial_out, doubt, keep_alive, knock};
 pub use door::{Caller, Door, Opening};
 pub use names::{Names, OWN_ADDRESS, RESOLVER, SERVICES};
+pub use pace::limit_pace;
 pub use rights::Rights;
 pub use stop::Stop;
 

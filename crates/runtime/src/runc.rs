@@ -5,7 +5,7 @@
 use std::fs;
 use std::io::PipeWriter;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 
 use qf_types::{ErrorCode, Failure, OrFail};
 
@@ -53,7 +53,7 @@ pub(crate) fn create(cube: &Cube, instance: &str, output: PipeWriter) -> Result<
     let errors = output
         .try_clone()
         .or_fail(ErrorCode::Unavailable, "cannot connect output")?;
-    let mut command = command(cube)?;
+    let mut command = command(cube, &cube.runc_log())?;
     command.arg("create").arg("--bundle").arg(cube.bundle());
     command.arg("--pid-file").arg(&pid_file).arg(instance);
     command.stdout(output).stderr(errors);
@@ -67,15 +67,34 @@ pub(crate) fn create(cube: &Cube, instance: &str, output: PipeWriter) -> Result<
 
 /// Lets the prepared process run the program of the image.
 pub(crate) fn start(cube: &Cube, instance: &str) -> Result<(), Failure> {
-    let mut command = command(cube)?;
+    let mut command = command(cube, &cube.runc_log())?;
     command.arg("start").arg(instance);
     run(cube, command)
+}
+
+/// Runs a further program inside the boundary of a run, as `process` describes it.
+/// Its number on the server is written to `number`, and its output goes to
+/// `output`.
+pub(crate) fn execute(
+    cube: &Cube,
+    instance: &str,
+    process: &Path,
+    number: &Path,
+    output: PipeWriter,
+) -> Result<Child, Failure> {
+    let what = "cannot run a program in the Cube";
+    let errors = output.try_clone().or_fail(ErrorCode::Unavailable, what)?;
+    let mut command = command(cube, &cube.exec_log())?;
+    command.arg("exec").arg("--process").arg(process);
+    command.arg("--pid-file").arg(number).arg(instance);
+    command.stdout(output).stderr(errors);
+    command.spawn().or_fail(ErrorCode::Unavailable, what)
 }
 
 /// Ends whatever is left of a run and removes its resources. Succeeds if there
 /// is nothing left.
 pub(crate) fn delete(cube: &Cube, instance: &str) -> Result<(), Failure> {
-    let mut command = command(cube)?;
+    let mut command = command(cube, &cube.runc_log())?;
     command.arg("delete").arg("--force").arg(instance);
     run(cube, command)
 }
@@ -95,7 +114,7 @@ fn program(tool: &Tool) -> Result<&'static str, Failure> {
 }
 
 /// The runtime of the latest run, with everything that every order needs.
-fn command(cube: &Cube) -> Result<Command, Failure> {
+fn command(cube: &Cube, log: &Path) -> Result<Command, Failure> {
     let label = Record::load(cube)?.map_or_else(Label::default, |record| record.label);
     let tool = tool(label);
     let mut command = Command::new(program(&tool)?);
@@ -105,7 +124,7 @@ fn command(cube: &Cube) -> Result<Command, Failure> {
     command.stdin(Stdio::null());
     command.stdout(Stdio::null()).stderr(Stdio::null());
     command.args(["--root", tool.root, "--log-format", "json", "--log"]);
-    command.arg(cube.runc_log()).args(tool.options);
+    command.arg(log).args(tool.options);
     Ok(command)
 }
 

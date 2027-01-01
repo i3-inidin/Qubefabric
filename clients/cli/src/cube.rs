@@ -9,6 +9,8 @@ use crate::upkeep::plain;
 const START_EXAMPLE: &str = "qf cube start web --manifest web.json --images images/web";
 const UPDATE_EXAMPLE: &str = "qf cube update web --manifest web.json --images images/web-2";
 
+const RUN_EXAMPLE: &str = "qf cube run web --seconds 60 -- ls -l /etc";
+
 /// Starts, stops and looks.
 pub fn cube(words: &[&str]) -> Action {
     let (name, action) = match words {
@@ -57,6 +59,19 @@ pub fn cube(words: &[&str]) -> Action {
             (name, Action::Ask(Command::Manifest { cube }))
         }
         ["log", name, rest @ ..] => (name, log(name, rest)),
+        ["run", name, "--cancel"] => {
+            let cube = (*name).to_owned();
+            (name, plain(Order::CancelCommand { cube }))
+        }
+        ["run", name, "--seconds", seconds, "--", command @ ..] => {
+            (name, run(name, seconds, command))
+        }
+        ["run", name, "--", command @ ..] => (name, run(name, "60", command)),
+        ["run", ..] => return Action::Refuse(format!("For example:\n  {RUN_EXAMPLE}")),
+        ["commands", name] => {
+            let cube = (*name).to_owned();
+            (name, Action::Ask(Command::Commands { cube, last: 200 }))
+        }
         ["stop", name] => {
             let cube = (*name).to_owned();
             (name, Action::Change(Draft::Stop { cube }))
@@ -71,6 +86,17 @@ pub fn cube(words: &[&str]) -> Action {
         Ok(_) => action,
         Err(reason) => Action::Refuse(format!("invalid Cube name: {reason}")),
     }
+}
+
+fn run(cube: &str, seconds: &str, command: &[&str]) -> Action {
+    if command.is_empty() {
+        return Action::Refuse(format!("For example:\n  {RUN_EXAMPLE}"));
+    }
+    plain(Order::RunCommand {
+        cube: cube.to_owned(),
+        command: command.iter().map(|&word| word.to_owned()).collect(),
+        seconds: seconds.to_owned(),
+    })
 }
 
 fn log(cube: &str, rest: &[&str]) -> Action {

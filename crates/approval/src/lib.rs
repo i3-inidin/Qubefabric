@@ -25,7 +25,11 @@ impl Activations {
     /// Fails for a role the person does not hold and for a useless duration.
     pub fn activate(&mut self, role: Role, held: &[Role], minutes: u32) -> Result<(), Failure> {
         if !held.contains(&role) {
-            let text = format!("this account does not hold the role {}", role.name());
+            let text = format!(
+                "this account does not hold the role {}. Whoever holds the role accounts can \
+                 give it",
+                role.name()
+            );
             return Err(Failure::new(ErrorCode::Denied, text));
         }
         if !(1..=LONGEST).contains(&minutes) {

@@ -160,6 +160,10 @@ impl<E: Executor, J: Journal> Control<E, J> {
                 let last = last.min(MOST_LINES).to_string();
                 self.look(&["output", name(&cube)?, &last, &find])
             }
+            Command::Commands { cube, last } => {
+                let last = last.min(MOST_LINES).to_string();
+                self.look(&["commands", name(&cube)?, &last])
+            }
             Command::TrustedKeys => self.look(&["trusted"]),
             Command::Connections => self.look(&["connections"]),
             Command::Sites => self.look(&["sites"]),

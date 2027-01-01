@@ -20,13 +20,15 @@ pub struct Cube {
 /// Copies of all images that were ever started here.
 pub const STOCK: &str = "/var/lib/qubefabric-prototype/images";
 
-/// The two jobs that exclude each other or prove that somebody is at work.
+/// The jobs that exclude each other or prove that somebody is at work.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Lock {
     /// Held while a start is being prepared.
     Start,
     /// Held by the supervisor for as long as it watches the Cube.
     Supervisor,
+    /// Held while a person runs a command in the Cube.
+    Command,
 }
 
 impl Cube {
@@ -91,6 +93,11 @@ impl Cube {
         self.folder.join("output.log")
     }
 
+    /// Which commands people have run in it, and what those have said.
+    pub(crate) fn commands_file(&self) -> PathBuf {
+        self.folder.join("commands.log")
+    }
+
     /// The part of the output before that.
     pub(crate) fn older_log_file(&self) -> PathBuf {
         older(&self.log_file())
@@ -111,6 +118,16 @@ impl Cube {
     /// Messages of the container runtime.
     pub(crate) fn runc_log(&self) -> PathBuf {
         self.folder.join("runc.log")
+    }
+
+    /// Its messages about programs that were run in addition.
+    pub(crate) fn exec_log(&self) -> PathBuf {
+        self.folder.join("exec.log")
+    }
+
+    /// Which times of its schedule have been dealt with.
+    pub(crate) fn turn_file(&self) -> PathBuf {
+        self.folder.join("schedule.json")
     }
 
     /// Whether anything is known about it here.
@@ -211,6 +228,7 @@ impl Cube {
         self.folder.join(match lock {
             Lock::Start => "start.lock",
             Lock::Supervisor => "supervisor.lock",
+            Lock::Command => "command.lock",
         })
     }
 }

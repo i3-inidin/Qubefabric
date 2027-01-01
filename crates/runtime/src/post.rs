@@ -20,6 +20,8 @@ pub(crate) struct Post {
     /// Where its notes go.
     pub(crate) log: PathBuf,
     pub(crate) kind: Kind,
+    /// Most bytes per second in each direction, if there is a limit.
+    pub(crate) pace: Option<u64>,
 }
 
 /// Where it works.
@@ -33,12 +35,20 @@ pub(crate) enum Kind {
 }
 
 impl Post {
-    pub(crate) fn of(cube: &Cube, instance: &str, process: i32, first_user: u32) -> Self {
+    /// The endpoint of a Cube that carries so many bytes per second at most.
+    pub(crate) fn of(
+        cube: &Cube,
+        instance: &str,
+        process: i32,
+        first_user: u32,
+        pace: Option<u64>,
+    ) -> Self {
         Self {
             service: cube.name().clone(),
             instance: instance.to_owned(),
             log: cube.connections_file(),
             kind: Kind::Cube(process, first_user),
+            pace,
         }
     }
 
@@ -55,6 +65,7 @@ impl Post {
                 let mut command = Command::new(own.with_file_name("qf-endpoint"));
                 // Also takes away all further groups.
                 command.uid(endpoint_user(first_user)).gid(ENDPOINTS);
+                command.args(self.pace.map(|pace| pace.to_string()));
                 command
             }
             Kind::Gateway => {

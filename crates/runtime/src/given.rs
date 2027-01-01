@@ -121,12 +121,17 @@ pub(crate) fn lay_out(
 /// Writes the configuration of one run. It contains the secrets that are
 /// variables, so it lies in memory as well. Returns where.
 pub(crate) fn configure(cube: &Cube, config: &[u8]) -> io::Result<PathBuf> {
+    keep_config(cube.name().as_str(), config)
+}
+
+/// The same under a name of its own.
+pub(crate) fn keep_config(name: &str, config: &[u8]) -> io::Result<PathBuf> {
     let folder = Path::new(RUN).join("config");
     DirBuilder::new()
         .recursive(true)
         .mode(0o700)
         .create(&folder)?;
-    let file = folder.join(format!("{}.json", cube.name()));
+    let file = folder.join(format!("{name}.json"));
     store(&file, config)?;
     Ok(file)
 }

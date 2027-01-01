@@ -6,8 +6,11 @@ use qf_types::{Digest, ErrorCode, Failure, Id, OrFail};
 use qf_volume::Spec;
 use serde::Deserialize;
 
+use crate::files::{self, Given};
 use crate::given::{self, Use};
+use crate::health::Check;
 use crate::label::Label;
+use crate::schedule::Schedule;
 
 /// A checked Cube manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,6 +25,8 @@ pub struct Manifest {
     pub environment: BTreeMap<String, String>,
     /// Secrets for the program. Only their names are written here.
     pub secrets: Vec<Use>,
+    /// Files that the Cube gets in addition to those of the image.
+    pub files: Vec<Given>,
     /// User of the program, if not the one named by the image. A name or number
     /// from the image, optionally with `:group`.
     pub user: Option<String>,
@@ -31,6 +36,12 @@ pub struct Manifest {
     pub cpu_percent: u64,
     /// Highest number of processes and threads.
     pub processes: u32,
+    /// Most MiB per second that it may read from the disk, and the same again that
+    /// it may write. Without a number there is no limit.
+    pub disk_mib_per_second: Option<u32>,
+    /// Most Mbit per second that it may receive, and the same again that it may
+    /// send. Without a number there is no limit.
+    pub network_mbit_per_second: Option<u32>,
     /// Folders the Cube may write to. Their content is lost when it ends.
     pub writable: Vec<Writable>,
     /// Folders whose content is kept, encrypted.
@@ -40,6 +51,10 @@ pub struct Manifest {
     /// Whether the Cube is started again by itself after its program has ended
     /// and after a restart of the server.
     pub restart: bool,
+    /// How to find out whether it does its job.
+    pub health: Option<Check>,
+    /// When it runs, if not always.
+    pub schedule: Option<Schedule>,
     /// Cubes this one cannot work without. They are started before it and
     /// stopped after it.
     pub needs: Vec<Id>,
@@ -72,10 +87,16 @@ struct Document {
     #[serde(default)]
     secrets: Vec<Use>,
     #[serde(default)]
+    files: Vec<Given>,
+    #[serde(default)]
     user: Option<String>,
     memory_mib: u64,
     cpu_percent: u64,
     processes: u32,
+    #[serde(default)]
+    disk_mib_per_second: Option<u32>,
+    #[serde(default)]
+    network_mbit_per_second: Option<u32>,
     #[serde(default)]
     writable: Vec<Writable>,
     #[serde(default)]
@@ -83,14 +104,37 @@ struct Document {
     #[serde(default)]
     volumes: Vec<Spec>,
     stop_timeout_seconds: u32,
-    #[serde(default = "yes")]
-    restart: bool,
+    #[serde(default)]
+    restart: Option<bool>,
+    #[serde(default)]
+    health: Option<Check>,
+    #[serde(default)]
+    schedule: Option<Schedule>,
     #[serde(default)]
     needs: Vec<String>,
 }
 
-const fn yes() -> bool {
-    true
+impl Document {
+    /// Whether it starts again by itself. With a schedule, its times decide.
+    fn starts_again(&self) -> Result<bool, Failure> {
+        if self.schedule.is_some() && self.restart == Some(true) {
+            let text = "a Cube with a schedule ends after each run, so restart must be false";
+            return Err(invalid(text));
+        }
+        Ok(self.restart.unwrap_or(self.schedule.is_none()))
+    }
+
+    /// What is new in comparison with the image: files, health and schedule.
+    fn check_additions(&self, restart: bool) -> Result<(), String> {
+        files::check(&self.files)?;
+        if let Some(health) = &self.health {
+            health.check(restart)?;
+        }
+        if let Some(schedule) = &self.schedule {
+            schedule.check()?;
+        }
+        Ok(())
+    }
 }
 
 impl Manifest {
@@ -128,6 +172,16 @@ impl Manifest {
         within("processes", document.processes.into(), 1, 32_768)?;
         let seconds = document.stop_timeout_seconds;
         within("stopTimeoutSeconds", seconds.into(), 1, 3_600)?;
+        for (name, limit) in [
+            ("diskMibPerSecond", document.disk_mib_per_second),
+            ("networkMbitPerSecond", document.network_mbit_per_second),
+        ] {
+            within(name, limit.unwrap_or(1).into(), 1, 1_000_000)?;
+        }
+        let restart = document.starts_again()?;
+        document
+            .check_additions(restart)
+            .map_err(|text| invalid(&text))?;
         check_paths(&document)?;
         for folder in &document.writable {
             // The content lives in memory and counts towards the Cube's limit.
@@ -152,14 +206,19 @@ impl Manifest {
             command: document.command,
             environment: document.environment,
             secrets: document.secrets,
+            files: document.files,
             user: document.user,
             memory_mib: document.memory_mib,
             cpu_percent: document.cpu_percent,
             processes: document.processes,
+            disk_mib_per_second: document.disk_mib_per_second,
+            network_mbit_per_second: document.network_mbit_per_second,
             writable: document.writable,
             volumes: document.volumes,
             stop_timeout_seconds: seconds,
-            restart: document.restart,
+            restart,
+            health: document.health,
+            schedule: document.schedule,
             needs: needs.or_fail(ErrorCode::Invalid, "name of a needed Cube")?,
             source: data.to_vec(),
         })
@@ -169,31 +228,29 @@ impl Manifest {
 fn check_paths(document: &Document) -> Result<(), Failure> {
     let writable = document.writable.iter().map(|folder| folder.path.as_str());
     let volumes = document.volumes.iter().map(|volume| volume.path.as_str());
-    let paths: Vec<&str> = writable.chain(volumes).collect();
+    let files = document.files.iter().map(|file| file.path.as_str());
+    let paths: Vec<&str> = writable.chain(volumes).chain(files).collect();
     for (index, path) in paths.iter().enumerate() {
         let clean = path.len() > 1
             && path
                 .strip_prefix('/')
                 .is_some_and(|rest| rest.split('/').all(|part| !matches!(part, "" | "." | "..")));
         if !clean {
-            return Err(invalid("paths of folders must be absolute and without .."));
+            return Err(invalid("paths must be absolute and without .."));
         }
         let first = path.split('/').nth(1).unwrap_or_default();
         if matches!(first, "proc" | "sys" | "dev") {
-            return Err(invalid("folders must not cover /proc, /sys or /dev"));
+            return Err(invalid("nothing can be put into /proc, /sys or /dev"));
         }
         // One of them would hide the other one.
         let covers = |one: &str, other: &str| {
             let rest = other.strip_prefix(one);
             rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
         };
-        if paths[..index]
-            .iter()
-            .any(|other| covers(path, other) || covers(other, path))
-        {
-            return Err(invalid(
-                "a folder lies inside another one or is listed twice",
-            ));
+        let mut before = paths[..index].iter();
+        if let Some(other) = before.find(|other| covers(path, other) || covers(other, path)) {
+            let text = format!("{path} and {other} cannot be used together, one hides the other");
+            return Err(invalid(&text));
         }
     }
     Ok(())
@@ -278,6 +335,25 @@ mod tests {
     }
 
     #[test]
+    fn a_schedule_decides_about_the_next_start() {
+        let schedule = ("schedule", serde_json::json!({ "everyMinutes": 5 }));
+        let manifest = Manifest::parse(&document(std::slice::from_ref(&schedule))).unwrap();
+        assert!(!manifest.restart);
+        assert!(Manifest::parse(&document(&[schedule, ("restart", true.into())])).is_err());
+    }
+
+    #[test]
+    fn files_never_lie_in_a_folder_that_hides_them() {
+        let file = |path: &str| serde_json::json!([{ "path": path, "content": "x" }]);
+        let volume = volumes("data", "/srv", 64);
+        let both = |path| document(&[("volumes", volume.clone()), ("files", file(path))]);
+        assert!(Manifest::parse(&both("/etc/app.conf")).is_ok());
+        for path in ["/srv/app.conf", "/srv", "/proc/x", "etc/app.conf"] {
+            assert!(Manifest::parse(&both(path)).is_err(), "{path}");
+        }
+    }
+
+    #[test]
     fn wrong_and_unknown_values_are_refused() {
         let writable = |path: &str| serde_json::json!([{ "path": path, "sizeMib": 8 }]);
         for (name, value) in [
@@ -297,6 +373,9 @@ mod tests {
             ("volumes", volumes("data", "/sys/data", 64)),
             ("volumes", serde_json::json!(["data"])),
             ("command", serde_json::json!([])),
+            ("health", serde_json::json!({ "path": "/" })),
+            ("schedule", serde_json::json!({})),
+            ("diskMibPerSecond", serde_json::json!(0)),
             ("environment", serde_json::json!({ "PORT": 80 })),
             ("environment", serde_json::json!({ "A=B": "c" })),
             ("secrets", serde_json::json!(["password"])),

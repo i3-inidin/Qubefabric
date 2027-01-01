@@ -108,7 +108,12 @@ impl<E: Executor, J: Journal> Control<E, J> {
                     Ok(Outcome { code, text }) => (Step::Failed, code, text),
                     Err(failure) => (Step::Unclear, 1, failure.to_string()),
                 };
-                let detail = if hidden { "" } else { text.as_str() };
+                let detail = match order {
+                    _ if hidden => "",
+                    // What it has said is in the record of the Cube.
+                    Order::RunCommand { .. } => text.lines().last().unwrap_or_default(),
+                    _ => text.as_str(),
+                };
                 let result = self.journal.record(entry(step, detail));
                 if recorded.is_err() || result.is_err() {
                     text.push_str(UNRECORDED);

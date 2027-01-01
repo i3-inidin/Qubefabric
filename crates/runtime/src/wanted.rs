@@ -10,8 +10,9 @@ use std::path::{Path, PathBuf};
 use qf_service::{RUN, store};
 use qf_types::{ErrorCode, Failure, OrFail};
 
-use crate::cube::Cube;
+use crate::cube::{Cube, older};
 use crate::manifest::Manifest;
+use crate::schedule;
 
 /// Most of a log file that is read for display. A search covers all of it.
 const SHOWN: u64 = 256 * 1024;
@@ -29,7 +30,9 @@ impl Before {
 /// Remembers that the Cube is supposed to run like this.
 pub(crate) fn remember(cube: &Cube, manifest: &Manifest) -> Result<Before, Failure> {
     let before = Before(fs::read(cube.wanted_file()).ok());
-    if manifest.restart {
+    // Times that were missed with the former settings do not matter any more.
+    schedule::forget(cube)?;
+    if manifest.restart || manifest.schedule.is_some() {
         keep(cube, &manifest.source)?;
     } else {
         forget(cube)?;
@@ -164,8 +167,21 @@ fn note_file(cube: &Cube) -> PathBuf {
 ///
 /// Fails if the files cannot be read.
 pub fn output(cube: &Cube, last: usize, find: &str) -> Result<String, Failure> {
+    lines_of(&cube.log_file(), last, find)
+}
+
+/// The latest lines about commands that people have run in the Cube.
+///
+/// # Errors
+///
+/// Fails if the files cannot be read.
+pub fn recorded_commands(cube: &Cube, last: usize) -> Result<String, Failure> {
+    lines_of(&cube.commands_file(), last, "")
+}
+
+fn lines_of(log: &Path, last: usize, find: &str) -> Result<String, Failure> {
     let mut data = Vec::new();
-    for path in [cube.older_log_file(), cube.log_file()] {
+    for path in [older(log), log.to_owned()] {
         let part = end_of(&path, if find.is_empty() { SHOWN } else { u64::MAX });
         data.extend(part.or_fail(ErrorCode::Unavailable, "cannot read the output")?);
     }

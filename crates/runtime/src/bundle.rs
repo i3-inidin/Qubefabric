@@ -13,7 +13,7 @@ use crate::given::{self, Secret};
 use crate::manifest::Manifest;
 use crate::settings::settings;
 use crate::spec::{self, Plan};
-use crate::{network, unpack, user};
+use crate::{files, network, unpack, user};
 
 /// Builds the folder from the verified image. An older one is replaced.
 /// Returns the user number the program will have on the server.
@@ -44,6 +44,9 @@ pub(crate) fn build(
         ErrorCode::Unavailable,
         "cannot write the names of other Cubes",
     )?;
+
+    files::write(&manifest.files, &root, first_user)
+        .or_fail(ErrorCode::Invalid, "cannot write the files of the manifest")?;
 
     let user = user::resolve(
         manifest.user.as_ref().unwrap_or(&image.defaults().user),

@@ -97,21 +97,36 @@ pub(crate) fn contents(
         manifest.cpu_percent,
         manifest.processes,
     );
-    let again = if manifest.restart {
-        "after its program has ended, and after a restart of the server"
-    } else {
-        "never by itself"
+    let again = match &manifest.schedule {
+        Some(_) => "when it is time",
+        None if manifest.restart => "after its program has ended, and after a restart of the server",
+        None => "never by itself",
     };
     let more = manifest.label.own_memory();
     if more > 0 {
         text = format!("{text},\n          and {more} MiB for its kernel");
     }
+    if let Some(limit) = manifest.disk_mib_per_second {
+        text = format!("{text},\n          {limit} MiB per second from and to the disk");
+    }
+    if let Some(limit) = manifest.network_mbit_per_second {
+        text = format!("{text},\n          {limit} Mbit per second in and out");
+    }
     text = format!("{text}\nAgain     {again}");
+    if let Some(schedule) = &manifest.schedule {
+        text = format!("{text}\nTimes     now, and {}", schedule.describe());
+    }
+    if let Some(health) = &manifest.health {
+        text = format!("{text}\nHealth    {}", health.describe());
+    }
     if let Some(user) = &manifest.user {
         text = format!("{text}\nUser      {user:?}");
     }
     for (name, value) in &manifest.environment {
         text = format!("{text}\nVariable  {name} = {value:?}");
+    }
+    for file in &manifest.files {
+        text = format!("{text}\nFile      {}", file.describe());
     }
     for secret in &manifest.secrets {
         let name = &secret.name;

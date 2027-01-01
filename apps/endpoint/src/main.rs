@@ -21,7 +21,7 @@ use std::sync::Arc;
 use names::Names;
 use qf_desk::{Crowd, Desk, Place, finish, obey, open, serve, watch};
 use qf_flow::link::Event;
-use qf_flow::{MOST, NAMES_PORT, PER_SERVICE, TAKEOVER_PORT, WITH_INTERNET, doubt};
+use qf_flow::{MOST, NAMES_PORT, PER_SERVICE, TAKEOVER_PORT, WITH_INTERNET, doubt, limit_pace};
 use qf_types::{ErrorCode, Failure, OrFail};
 use rustix::net::sockopt::socket_peercred;
 
@@ -36,6 +36,9 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), Failure> {
+    if let Some(pace) = std::env::args().nth(1) {
+        limit_pace(pace.parse().or_fail(ErrorCode::Invalid, "bytes per second")?);
+    }
     let Place {
         desk,
         guests,

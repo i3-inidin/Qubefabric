@@ -17,7 +17,8 @@ use crate::keeper::Keeper;
 use crate::post::Post;
 use crate::process::start_ticks;
 use crate::record::{End, Phase, Record, now};
-use crate::{log, runc};
+use crate::limits::Limits;
+use crate::{health, log, runc, wanted};
 
 /// Answer to the waiting start command once the program is running.
 pub(crate) const STARTED: &str = "started";
@@ -40,7 +41,10 @@ pub fn supervise(
         .ok_or_else(|| Failure::new(ErrorCode::Conflict, "no start is prepared"))?;
     let instance = cube.instance(record.generation);
 
-    let (pid, output, keeper) = match begin(cube, admission, &mut record, &instance) {
+    // What the start command has just noted.
+    let manifest = wanted::latest(cube);
+    let limits = Limits::of(manifest.as_ref());
+    let (pid, output, keeper) = match begin(cube, admission, &mut record, &instance, limits) {
         Ok(running) => running,
         Err(failure) => {
             // The start command cleans up and records the reason.
@@ -52,12 +56,17 @@ pub fn supervise(
     let file = cube.log_file();
     let name = instance.clone();
     let writer = thread::spawn(move || log::keep(output, &file, &name));
+    let check = manifest.and_then(|manifest| manifest.health);
+    let process = pid.as_raw_nonzero().get();
+    let verdict = check.map(|check| health::accompany(cube, &record, process, check));
     // The start command may have been interrupted. The Cube runs regardless.
     let _ = writeln!(answer, "{STARTED}");
     let _ = answer.flush();
     drop(answer);
 
     let end = wait(pid)?;
+    let end = verdict.and_then(|one| one.take()).map_or(end, End::Unhealthy);
+    health::forget(cube);
     keeper.end();
     // First clean up, then record. "Ended" thus also means "nothing is left".
     clean_up(cube, &instance)?;
@@ -70,6 +79,7 @@ fn begin(
     admission: &impl Admission,
     record: &mut Record,
     instance: &str,
+    limits: Limits,
 ) -> Result<(Pid, PipeReader, Keeper), Failure> {
     // Independent of the terminal, and parent of the program that runc leaves
     // behind. Only a parent learns how a process ended.
@@ -93,6 +103,7 @@ fn begin(
     fchown(&writer, record.user, None)
         .or_fail(ErrorCode::Unavailable, "cannot hand over output")?;
     let number = runc::create(cube, instance, writer)?;
+    limits.slow_disk(instance)?;
     let gone = || Failure::new(ErrorCode::Invalid, "the prepared process has ended");
     let pid = Pid::from_raw(number).ok_or_else(gone)?;
     record.phase = Phase::Running {
@@ -103,7 +114,7 @@ fn begin(
     // Recorded before the program runs: it can never run unknown to anyone.
     record.save(cube)?;
     // There is never a moment in which the program runs without its endpoint.
-    let post = Post::of(cube, instance, number, record.first_user);
+    let post = Post::of(cube, instance, number, record.first_user, limits.network);
     let keeper = Keeper::start(post, papers)?;
     if let Err(failure) = runc::start(cube, instance) {
         keeper.end();

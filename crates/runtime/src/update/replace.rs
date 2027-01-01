@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use qf_flow::{Door, Opening};
 use qf_supply::Trust;
-use qf_types::{ErrorCode, Failure};
+use qf_types::{ErrorCode, Failure, Id};
 
 use super::job::{Job, Phase, Target, change, expect};
 use super::report::note;
@@ -14,6 +14,7 @@ use super::steps::{Next, close, end, go};
 use crate::cube::{Cube, Lock, STOCK};
 use crate::door::{describe, open_door};
 use crate::given::Safe;
+use crate::health::{Condition, Health, health};
 use crate::manifest::Manifest;
 use crate::record::{End, Record};
 use crate::status::{Observed, observe};
@@ -39,6 +40,9 @@ pub(super) fn step(job: &Job, cube: &Cube) -> Result<Next, Failure> {
             if !left.is_empty() {
                 return Ok(Next::Wait(format!("waits for {}", describe(&left))));
             }
+            if !job.forced && is_at_work(cube)? {
+                return Ok(Next::Wait("waits for the end of its present run".to_owned()));
+            }
             // Noted first: from here on nobody starts it again by mistake.
             let next = change(job, |job| job.phase = Phase::Stopping(since))?;
             note(job, "nobody is connected, its program was asked to stop");
@@ -61,6 +65,18 @@ pub(super) fn step(job: &Job, cube: &Cube) -> Result<Next, Failure> {
         }
         Phase::Finishing => finish(job, cube),
     }
+}
+
+/// Whether this is a Cube with a schedule that just does its work.
+fn is_at_work(cube: &Cube) -> Result<bool, Failure> {
+    let latest = wanted::latest(cube);
+    if latest.is_none_or(|manifest| manifest.schedule.is_none()) {
+        return Ok(false);
+    }
+    let Some(record) = Record::load(cube)? else {
+        return Ok(false);
+    };
+    Ok(matches!(observe(cube, &record)?, Observed::Alive { .. }))
 }
 
 /// Starts the new version. There is no way back from here by itself, except if
@@ -113,11 +129,16 @@ fn refused(job: &Job, cube: &Cube, reason: &str) -> Result<Next, Failure> {
     Ok(Next::Done(Err(failure)))
 }
 
-/// Watches the new version for its first seconds and says how it does.
+/// Watches the new version for its first seconds, or until it is certain whether it
+/// works, and says how it does.
 fn probation(cube: &Cube) -> Result<Result<String, Failure>, Failure> {
     let name = cube.name();
     let mut first = None;
     let began = Instant::now();
+    let latest = wanted::latest(cube);
+    // For one with a schedule, an end is no bad sign.
+    let ends = latest.as_ref().is_some_and(|one| one.schedule.is_some());
+    let patience = latest.and_then(|one| one.health).map(|one| one.patience());
     loop {
         let Some(record) = Record::load(cube)? else {
             let what = "the run of the new version is not noted anywhere";
@@ -135,7 +156,7 @@ fn probation(cube: &Cube) -> Result<Result<String, Failure>, Failure> {
             Some("and it was started again".to_owned())
         };
         match end {
-            Some(end) if cube.is_wanted() => {
+            Some(end) if cube.is_wanted() && !ends => {
                 let text = format!(
                     "the new version ran as {instance}, but its program has ended soon after its \
                      start, {end}\nTo return to the former version: qf cube back {name}"
@@ -146,6 +167,17 @@ fn probation(cube: &Cube) -> Result<Result<String, Failure>, Failure> {
                 let text = format!("the new version of cube {name} ran as {instance}, {end}");
                 return Ok(Ok(text));
             }
+            None if patience.is_some_and(|patience| began.elapsed() < patience) => {
+                let health = health(cube, &instance);
+                match health.as_ref().map(|health| health.condition) {
+                    Some(Condition::Healthy) => {
+                        let text = format!("cube {name} works as {instance} with the new version");
+                        return Ok(Ok(text));
+                    }
+                    Some(Condition::Unhealthy) => return Ok(Err(useless(name, health))),
+                    _ => sleep(Duration::from_millis(500)),
+                }
+            }
             None if began.elapsed() >= PROBATION => {
                 let text = format!("cube {name} is running as {instance} with the new version");
                 return Ok(Ok(text));
@@ -153,6 +185,15 @@ fn probation(cube: &Cube) -> Result<Result<String, Failure>, Failure> {
             None => sleep(Duration::from_millis(200)),
         }
     }
+}
+
+fn useless(name: &Id, health: Option<Health>) -> Failure {
+    let health = health.map_or_else(String::new, |health| health.to_string());
+    let text = format!(
+        "the new version of cube {name} runs, but {health}\n\
+         To return to the former version: qf cube back {name}"
+    );
+    Failure::new(ErrorCode::Unavailable, text)
 }
 
 /// Random name of the latest run.

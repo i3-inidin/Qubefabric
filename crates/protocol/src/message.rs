@@ -140,6 +140,13 @@ pub enum Command {
         /// Only lines with this text. Empty: all of them.
         find: String,
     },
+    /// Shows which commands people have run in a Cube, and what those have said.
+    Commands {
+        /// Name of the Cube.
+        cube: String,
+        /// How many lines.
+        last: u32,
+    },
     /// Lists the keys whose images are accepted.
     TrustedKeys,
     /// Lists who may reach whom.

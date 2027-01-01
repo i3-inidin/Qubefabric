@@ -10,6 +10,7 @@ mod admission;
 mod alerts;
 mod backup;
 mod certificates;
+mod commands;
 mod connections;
 mod egress;
 mod envoy;
@@ -61,7 +62,7 @@ const NOT_AVAILABLE: u8 = 3;
 const STILL_RUNNING: u8 = 4;
 
 /// Largest manifest or key.
-const INPUT_LIMIT: u64 = 1024 * 1024;
+const INPUT_LIMIT: u64 = 3 * 1024 * 1024;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args_os()
@@ -104,6 +105,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
         ["image-accept" | "image-remove", image] => {
             Ok(format!("{} {}", server()?, library::revision(image)?))
         }
+        ["command-run" | "command-cancel", ..] => commands::base(words),
         ["kms-set"] => kms::revision(),
         ["storage-set", _] => root::revision(),
         ["log-move", _] => logs::revision(),
@@ -154,6 +156,7 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["image-cancel"] => fetch::preview_cancel(),
         ["image-accept", image] => library::preview_accept(image),
         ["image-remove", image] => library::preview_remove(image),
+        ["command-run" | "command-cancel", ..] => commands::check(words),
         ["kms-set"] => kms::preview(&kms::parse(&input()?)?),
         ["storage-set", to] => root::preview(to),
         ["log-move", to] => logs::preview(to),
@@ -239,6 +242,10 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
                 .parse()
                 .or_fail(ErrorCode::Invalid, "number of lines")?;
             say(&output(&cube(name)?, last, find)?)
+        }
+        ["command-run" | "command-cancel" | "commands", ..] => say(&commands::run(words)?),
+        ["attend", name, by, seconds] => {
+            commands::attend(name, by, seconds).map(|()| ExitCode::SUCCESS)
         }
         ["gateway"] => keep_gateway(admit_gateway).map(|()| ExitCode::SUCCESS),
         ["watch"] => {

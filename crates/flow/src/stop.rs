@@ -42,6 +42,12 @@ impl Stop {
         self.given.load(Ordering::SeqCst)
     }
 
+    /// Waits until this moment, or until the signal is given.
+    pub(crate) fn pause(&self, until: Instant) {
+        // The only failure that matters is that the time is over.
+        let _ = self.wait(&[], Some(until));
+    }
+
     /// Waits until one of the files is ready, the signal is given or the time is
     /// over. The caller looks for itself what has happened.
     ///
