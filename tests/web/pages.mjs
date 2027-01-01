@@ -270,7 +270,9 @@ await step("a Cube is taken elsewhere, and comes from there", async () => {
   await page.press("Activate keys for 60 minutes");
   await confirm("Confirm with passkey", "cube page is being exported");
   await page.sees("cube page is in", 60_000);
+  // The page before has the same form, and it would be replaced while it is filled in.
   await visit("");
+  await page.sees("New Cube");
   await visit("backups");
   await page.press("Import a Cube");
   await page.fill("Name of the Cube here", "moved");
