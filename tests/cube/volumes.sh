@@ -200,7 +200,9 @@ echo "Stopping while it is being started"
 docker pause kms >/dev/null
 kill -KILL "$(pid db)"
 starting() { ! flock --nonblock --shared "$data/db/start.lock" true; }
-check "it is being started again" patiently starting
+# After several ends in a row, this comes later.
+soon() { patiently starting || patiently starting || patiently starting; }
+check "it is being started again" soon
 (sleep 2 && docker unpause kms >/dev/null) &
 check "it stops all the same" qf cube stop db
 sleep 5

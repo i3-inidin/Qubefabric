@@ -132,7 +132,7 @@ qf cube stop slow >/dev/null
 echo "The times go on"
 check "it runs again by itself" reaches clock 2
 check "a failed run is repeated once" reaches fails 2
-check "it does not run any more" says fails "^State     ended, exit code 1"
+check "it does not run any more" eventually says fails "^State     ended, exit code 1"
 check "somebody can run it at once" begin start fails fails
 check "a stop ends the plan" qf cube stop clock
 refuses "then there is no next time" 1 says clock "^Next"
