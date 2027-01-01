@@ -25,7 +25,7 @@ export async function assistant({ page, step, visit, confirm, pictures, service 
   };
 
   await step("a language model is connected", async () => {
-    await visit("assistant");
+    await visit("assistant/model");
     await page.sees("Optional. A language model explains");
     await page.press("Connect one");
     await connect("wrong");
@@ -35,14 +35,17 @@ export async function assistant({ page, step, visit, confirm, pictures, service 
     await confirm("Confirm with passkey", "can be asked now");
   });
   await step("why it does not answer is shown", async () => {
+    await visit("assistant");
     await page.sees("It cannot change anything.");
     await ask("Is there something", "this key is wrong");
+    await visit("assistant/model");
     await page.press("Change it");
     await connect("open-sesame");
     await submit();
     await confirm("Confirm with passkey", "can be asked now");
   });
   await step("its answer stays text", async () => {
+    await visit("assistant");
     await ask("And now", "<b>Nothing</b> to say.");
   });
   await step("what it must not suggest is left out", async () => {

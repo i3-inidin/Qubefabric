@@ -17,6 +17,7 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/external", "text/html; charset=utf-8", "public/index.html";
     "/style.css", "text/css; charset=utf-8", "public/style.css";
     "/navigation.css", "text/css; charset=utf-8", "public/navigation.css";
+    "/menus.css", "text/css; charset=utf-8", "public/menus.css";
     "/host.css", "text/css; charset=utf-8", "public/host.css";
     "/overview.css", "text/css; charset=utf-8", "public/overview.css";
     "/icon.svg", "image/svg+xml", "public/icon.svg";
@@ -60,6 +61,7 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/machine.js", SCRIPT, "dist/machine.js";
     "/main.js", SCRIPT, "dist/main.js";
     "/manifest.js", SCRIPT, "dist/manifest.js";
+    "/menus.js", SCRIPT, "dist/menus.js";
     "/navigation.js", SCRIPT, "dist/navigation.js";
     "/orders.js", SCRIPT, "dist/orders.js";
     "/overview.js", SCRIPT, "dist/overview.js";
@@ -70,6 +72,7 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/screen.js", SCRIPT, "dist/screen.js";
     "/secrets.js", SCRIPT, "dist/secrets.js";
     "/server.js", SCRIPT, "dist/server.js";
+    "/sheets.js", SCRIPT, "dist/sheets.js";
     "/sites.js", SCRIPT, "dist/sites.js";
     "/storage.js", SCRIPT, "dist/storage.js";
     "/templates.js", SCRIPT, "dist/templates.js";

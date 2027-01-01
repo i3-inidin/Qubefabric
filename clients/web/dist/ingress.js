@@ -2,7 +2,7 @@
 // this server.
 import { addressSection } from "./address.js";
 import { chooser, form, number, portField } from "./choice.js";
-import { actions, output, vitals } from "./cube.js";
+import { actions, condition, output, usage } from "./cube.js";
 import { give } from "./orders.js";
 import { state } from "./overview.js";
 import { button, element, notice, section, table } from "./page.js";
@@ -47,26 +47,33 @@ function setUp(overview, refresh) {
     return section("Set up ingress", element("p", { class: "quiet" }, "Websites need one Cube that receives their visitors. Its program is Envoy. Names, " +
         "certificates and the way to the pages are set by Qubefabric."), steps(INGRESS, overview, refresh, last));
 }
-/** The page. */
-export function ingressPage(overview, refresh) {
+/** One of its pages. */
+export function ingressPage(sub, overview, refresh) {
     const { cubes, egress } = overview.server;
     const names = cubes.map((cube) => cube.name).sort();
     const change = (order, title) => give(order, title).then(refresh);
     const cube = cubes.find(({ name }) => name === INGRESS.name);
     const there = cube && cube.state !== "new" ? cube : undefined;
+    const parts = {
+        websites: () => websites(overview, names, change),
+        ports: () => ports(overview, names, change),
+        address: () => addressSection(overview, change),
+    };
+    const own = {
+        usage,
+        visits: (cube) => output(cube, "Visits and messages"),
+    };
+    const first = there
+        ? [actions(there, overview.server.stock, refresh), condition(there)]
+        : [setUp(overview, refresh)];
+    const part = parts[sub]?.() ?? (there && own[sub]?.(there));
     return [
         element("div", { class: "title" }, element("h1", {}, "Ingress"), there ? state(there) : null),
-        element("p", { class: "quiet" }, "The way in. Nobody on the internet reaches a Cube unless it is listed here."),
+        sub ? "" : element("p", { class: "quiet" }, "The way in. Nobody on the internet reaches a Cube unless it is listed here."),
         egress.running
             ? ""
-            : notice("bad", "The gateway is not running. Nobody gets in at the moment.", " ", element("a", { href: "#egress" }, "Look at it")),
+            : notice("bad", "The gateway is not running. Nobody gets in at the moment.", " ", element("a", { href: "#egress/gateway" }, "Look at it")),
         there?.waiting ? notice("warn", element("pre", {}, there.waiting)) : "",
-        ...(there
-            ? [actions(there, overview.server.stock, refresh), ...vitals(there)]
-            : [setUp(overview, refresh)]),
-        websites(overview, names, change),
-        ports(overview, names, change),
-        addressSection(overview, change),
-        there ? output(there, "Visits and messages") : "",
+        ...(part ? [part] : first),
     ].filter((part) => part !== "");
 }

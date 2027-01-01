@@ -16,15 +16,15 @@ export async function create({ page, step, visit, confirm, fetched, visitor, pic
     await visit("template/website");
     await fetched();
     await page.sees("publish a website on the page Ingress");
-    await page.press("Manifest file");
+    await page.press("Manifest");
     await page.press("Show these settings as a manifest");
     await page.sees('"processes": 128');
     await page.press("Look at what will happen");
     await confirm("Confirm", "cube web is running as web-1");
   });
   await step("its pages are published", async () => {
-    await visit("ingress");
-    await page.sees("The way in.");
+    await visit("ingress/websites");
+    await page.sees("The name has to lead to this server");
     await page.fill("Name", "www.example.org");
     await page.fill("Cube with the pages", "web");
     await page.fill("Its port", "8080");
@@ -34,6 +34,7 @@ export async function create({ page, step, visit, confirm, fetched, visitor, pic
     await page.press("Publish");
     await confirm("Confirm with passkey", "www.example.org");
     await eventually("the pages of nginx", async () => (await visitor("www.example.org")).includes("nginx"), 60_000);
+    await page.press("Visits");
     await page.sees("200 GET www.example.org /");
     await page.picture(join(pictures, "ingress.png"));
   });
@@ -41,6 +42,7 @@ export async function create({ page, step, visit, confirm, fetched, visitor, pic
     await visit("template/database");
     await fetched();
     await page.sees("ITS DATA IS LOST AT EVERY STOP");
+    await page.press("Variables and files");
     await page.press("Store a new secret");
     await page.fill("Name of the secret", "db-password");
     await page.press("Make up a random one");
@@ -48,6 +50,7 @@ export async function create({ page, step, visit, confirm, fetched, visitor, pic
     await confirm("Confirm", "the secret db-password is stored");
     await page.press("Look at what will happen");
     await confirm("Confirm", "cube db is running as db-1");
+    await page.press("Output");
     await page.sees("database system is ready to accept connections", 60_000);
   });
   await step("a tool box comes from a template", async () => {
@@ -56,10 +59,11 @@ export async function create({ page, step, visit, confirm, fetched, visitor, pic
     await page.sees("New Cube: Tool box");
     await page.press("Look at what will happen");
     await confirm("Confirm", "cube tool is running as tool-1");
+    await page.press("Output");
     await page.sees("ready");
   });
   await step("a docker run line becomes a Cube", async () => {
-    await visit("create");
+    await visit("create/docker");
     await page.fill(
       "Image or docker run line",
       `docker run -d --name cache -p 6379:6379 -e MODE=test ${REDIS} --maxmemory 32mb`,
@@ -75,10 +79,11 @@ export async function create({ page, step, visit, confirm, fetched, visitor, pic
     await page.picture(join(pictures, "docker.png"));
     await page.press("Start it");
     await confirm("Confirm", "cube cache is running as cache-1");
+    await page.press("Output");
     await page.sees("Ready to accept connections");
   });
   await step("a database needs nothing but its password", async () => {
-    await visit("create");
+    await visit("create/docker");
     await page.fill("Image or docker run line", `docker run -e POSTGRES_PASSWORD=never-shown ${POSTGRES}`);
     await page.press("Fetch and set up");
     await confirm("Confirm", "is being fetched");
@@ -89,11 +94,12 @@ export async function create({ page, step, visit, confirm, fetched, visitor, pic
     await page.press("Start it");
     await confirm("Confirm", "the secret postgres-password is stored");
     await confirm("Confirm", "cube postgres is running as postgres-1");
+    await page.press("Output");
     await page.sees("database system is ready to accept connections", 60_000);
   });
   await step("a Compose file becomes Cubes", async () => {
     await visit("create");
-    await page.press("Compose or Kubernetes file");
+    await page.press("Compose or Kubernetes");
     await page.fill(
       "Content of the file",
       `services:
@@ -121,12 +127,15 @@ configs:
     await page.sees("Opening ports (8080:80) is a step of its own");
     await page.press("Start it");
     await confirm("Confirm", "cube greeter is running as greeter-1");
+    await page.press("Output");
     await page.sees("good evening");
+    await page.press("State");
     await eventually("its health", () =>
       page.run(() => [...document.querySelectorAll("dd")].some(({ innerText }) => /^healthy/.test(innerText))),
     );
   });
   await step("a command runs in it", async () => {
+    await page.press("Commands");
     await page.fill("Command in the Cube", "cat /etc/greeting /etc/hostname");
     await page.press("Run it");
     await page.press("Activate commands for 60 minutes");
@@ -139,6 +148,7 @@ configs:
   });
   await step("all its settings can be changed", async () => {
     await page.press("Change");
+    await page.press("Variables and files");
     await page.sees("File in the Cube");
     await page.fill("Command", '["/bin/cat", "/etc/greeting"]');
     await page.fill("Content", "good night");
@@ -151,7 +161,9 @@ configs:
     await page.sees("now, and every 720 minutes");
     await page.sees("100 Mbit per second in and out");
     await confirm("Confirm", "greeter");
+    await page.press("Output");
     await page.sees("good night", 30_000);
+    await page.press("State");
     await page.sees("planned");
     await page.sees("starts by itself at its times");
   });

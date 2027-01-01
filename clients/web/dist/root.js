@@ -35,6 +35,10 @@ function show(storage, refresh) {
         extra("Choose another folder", "Use this folder", [element("div", { class: "all" }, table(["Disk", "Room", "", ""], rows, "")), place.whole], send),
     ];
 }
+/** Where somebody chooses this folder. */
+export function rootNote() {
+    return element("p", { class: "quiet" }, "The folder that contains both backups and logs is chosen on the page ", element("a", { href: "#storage/folder" }, "Storage"), ".");
+}
 /** Everything about the folder. The disks may be slow, so it comes a bit later. */
 export function rootFolder(refresh) {
     const whole = element("div", {}, element("p", { class: "quiet" }, "Looking at the disks …"));

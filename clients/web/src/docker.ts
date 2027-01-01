@@ -12,7 +12,7 @@ import { give } from "./orders.js";
 import { area, button, element, facts, field, notice, section, table } from "./page.js";
 import { random } from "./secrets.js";
 import { data, type FetchedImage, type Overview } from "./server.js";
-import { matching, steps, type Template, whole } from "./templates.js";
+import { matching, ownSection, steps, type Template, templatesSection, whole } from "./templates.js";
 import { documents } from "./yaml.js";
 
 /** What the server makes of an image. */
@@ -240,7 +240,7 @@ function sorted(lines: Line[]): Line[] {
 }
 
 /** The programs of the file, one after another. */
-export function programs(overview: Overview): HTMLElement | null {
+function programs(overview: Overview): HTMLElement | null {
   if (!several.length) return null;
   const rows = several.map((one) => {
     const there = overview.server.cubes.some(({ name, state }) => name === one.name && state !== "new");
@@ -282,7 +282,6 @@ function fromFile(overview: Overview): HTMLElement {
     { type: "file", multiple: true },
     "Together with .env and further files that it names, if there are any",
   );
-  const whole = element("details", {}, element("summary", {}, "Compose or Kubernetes file"));
   const form = element("form", { class: "fields" }, words.whole, own.whole);
   form.addEventListener("submit", (event) => event.preventDefault());
   const take = async () => {
@@ -304,16 +303,24 @@ function fromFile(overview: Overview): HTMLElement {
     several = sorted(found);
     document.querySelector("#programs")?.remove();
     const list = programs(overview);
-    if (list) whole.closest("section")?.after(list);
+    if (list) whole.after(list);
     list?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
   form.append(element("div", { class: "all" }, button("Read it", take)));
-  whole.append(form);
+  const whole = section(
+    "Compose or Kubernetes file",
+    element(
+      "p",
+      { class: "quiet" },
+      "Each program in it becomes a Cube of its own. Nothing starts before you have looked at it.",
+    ),
+    form,
+  );
   return whole;
 }
 
-/** The field in which everything begins. */
-export function dockerSection(overview: Overview): HTMLElement {
+/** The field for one image. */
+function fromLine(overview: Overview): HTMLElement {
   const input = field(
     "Image or docker run line",
     { placeholder: "redis:8, or docker run -e POSTGRES_PASSWORD=… postgres:18", required: true },
@@ -336,8 +343,17 @@ export function dockerSection(overview: Overview): HTMLElement {
         "and password. Then one button starts it.",
     ),
     form,
-    fromFile(overview),
   );
+}
+
+/** One of the pages on which a new Cube begins. */
+export function beginPage(sub: string, overview: Overview): Node[] {
+  const title = element("h1", {}, "New Cube");
+  if (sub === "docker") return [title, fromLine(overview)];
+  if (sub === "image") return [title, ownSection()];
+  if (sub !== "file") return [title, templatesSection(overview)];
+  const list = programs(overview);
+  return [title, fromFile(overview), ...(list ? [list] : [])];
 }
 
 /** The page for one image. */
@@ -371,7 +387,7 @@ export async function adaptPage(
   if (!image) return [notice("warn", `The image ${short(digest)} is not accepted here.`)];
   const { name, manifest, notes, password } = await suggest(image, overview);
   const missing = password?.missing
-    ? [`Store its password first, below under Secrets, with the name ${password.secret}.`]
+    ? [`Store its password first, on the sheet Variables and files, with the name ${password.secret}.`]
     : [];
   const chosen: Template = {
     ...way(image.name),

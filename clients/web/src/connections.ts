@@ -5,10 +5,11 @@ import { give } from "./orders.js";
 import { button, element, section, table } from "./page.js";
 import type { Overview } from "./server.js";
 
-/** The page. */
-export function connectionsPage(overview: Overview, refresh: () => void): Node[] {
+/** One of its pages. */
+export function connectionsPage(sub: string, overview: Overview, refresh: () => void): Node[] {
   const { cubes, connections } = overview.server;
   const names = cubes.map((cube) => cube.name).sort();
+  if (sub === "events") return [element("h1", {}, "Connections"), events(names)];
   const change = (order: string, rule: { from: string; to: string; port: string }) => {
     const title = order === "allow" ? "Allow a connection" : "Withdraw a connection";
     const { from, to, port } = rule;
@@ -41,6 +42,5 @@ export function connectionsPage(overview: Overview, refresh: () => void): Node[]
     ),
     section("Allowed", table(["From", "To", "Port", ""], rows, "No connection is allowed.")),
     section("Allow another one", form),
-    events(names),
   ];
 }

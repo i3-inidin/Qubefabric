@@ -3,6 +3,7 @@
 import { area, choice, element, field, notice, section } from "./page.js";
 import type { Manifest } from "./manifest.js";
 import { data, type Overview } from "./server.js";
+import type { Sheet } from "./sheets.js";
 import type { Template } from "./templates.js";
 
 /** What a manifest says about the machine. */
@@ -249,22 +250,32 @@ export function machineSettings(
   };
   const fields = (...all: HTMLElement[]) => element("div", { class: "fields" }, ...all);
   return {
-    parts: [
-      isNew
-        ? section(
-            "Operating system",
-            fields(system.whole, from.whole, media.whole, user.whole, password.whole, key.whole, way),
-          )
-        : section(
-            "Operating system",
-            element("p", { class: "quiet" }, "It is on its disk already, and not changed from here."),
-            fields(media.whole),
-          ),
-      section(
+    sheets: [
+      [
+        "Operating system",
+        [
+          isNew
+            ? section(
+                "Operating system",
+                fields(system.whole, from.whole, media.whole, user.whole, password.whole, key.whole, way),
+              )
+            : section(
+                "Operating system",
+                element("p", { class: "quiet" }, "It is on its disk already, and not changed from here."),
+                fields(media.whole),
+              ),
+        ],
+      ],
+      [
         "Machine",
-        fields(processors.whole, memory.whole, disk.whole, ports.whole, patience.whole, uefi.whole, common.whole),
-      ),
-    ],
+        [
+          section(
+            "Machine",
+            fields(processors.whole, memory.whole, disk.whole, ports.whole, patience.whole, uefi.whole, common.whole),
+          ),
+        ],
+      ],
+    ] satisfies Sheet[],
     values,
   };
 }

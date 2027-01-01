@@ -14,11 +14,11 @@ export function latest({ server }, refresh) {
     const cancel = () => give({ order: "cancelFetch" }, `End the fetch of ${fetch.name}`).then(refresh);
     return notice("", element("strong", {}, `Fetching ${fetch.name}`), element("pre", {}, fetch.detail || "beginning"), button("End it", cancel, "plain"));
 }
-function fetching(overview, refresh) {
+function fetching(overview) {
     const name = field("Name of the image", { placeholder: "docker.io/library/nginx:1.29", required: true }, "With its version. Without a registry, docker.io is meant");
     const account = field("Account at the registry", {}, "Only for images that are not public");
     const secret = element("select", {}, ...overview.server.secrets.map((one) => element("option", {}, one.name)));
-    const password = element("label", {}, element("span", {}, "Secret with its password"), secret, element("span", { class: "hint" }, "Store it under Storage first"));
+    const password = element("label", {}, element("span", {}, "Secret with its password"), secret, element("span", { class: "hint" }, "Store it under Storage, Secrets first"));
     const ask = element("input", { type: "checkbox", checked: true });
     const send = async () => {
         if (!name.input.reportValidity())
@@ -33,7 +33,8 @@ function fetching(overview, refresh) {
         };
         if (await give(order, "Fetch an image")) {
             name.input.value = "";
-            refresh();
+            // There it is as soon as it has arrived.
+            location.hash = "images";
         }
     };
     return section("Fetch an image", element("p", { class: "quiet" }, "To run something from Docker Hub, begin with ", element("a", { href: "#create" }, "New Cube"), ": it fetches the image and finds the right settings. Helm charts are packages for Kubernetes and do not run here."), element("div", { class: "fields" }, name.whole), element("details", {}, element("summary", {}, "More"), element("div", { class: "fields" }, account.whole, password), element("label", { class: "check" }, ask, "Ask osv.dev for known weaknesses. It gets names and versions of packages")), element("div", { class: "buttons left" }, button("Fetch", send)));
@@ -55,7 +56,7 @@ function all(overview, refresh) {
             ? element("a", { href: `#adapt/${image.image}`, class: "button" }, "Use it")
             : button("Look and accept", change("acceptImage", image, "Accept an image")), button("Remove", change("removeImage", image, "Remove an image"), "danger")),
     ]);
-    return section("Images on this server", element("p", { class: "quiet" }, "Nothing runs before somebody has looked at it and accepted it."), table(["Name", "Fetched", "Content", "", ""], rows, "No image has been fetched yet."));
+    return section("Images on this server", element("p", { class: "quiet" }, "Nothing runs before somebody has looked at it and accepted it."), table(["Name", "Fetched", "Content", "", ""], rows, "No image has been fetched yet."), element("div", { class: "buttons left" }, element("a", { href: "#images/fetch", class: "button plain" }, "Fetch another image")));
 }
 function trusted(overview, refresh) {
     const { keys, ownKey } = overview.server;
@@ -67,15 +68,18 @@ function trusted(overview, refresh) {
     const key = area("Public key", 5, "-----BEGIN …");
     return section("Trusted image keys", table(["Key", "Belongs to", ""], rows, "No key is trusted yet. The one of this server follows with the first image."), extra("Trust another key", "Look at what will happen", [key.whole], () => give({ order: "trustKey", key: key.input.value }, "Trust a key").then(refresh)));
 }
-/** The page. */
-export function imagesPage(overview, refresh) {
-    const now = latest(overview, refresh);
+/** One of its pages. */
+export function imagesPage(sub, overview, refresh) {
+    const parts = {
+        fetch: () => fetching(overview),
+        checks: () => checks(overview, refresh),
+        keys: () => trusted(overview, refresh),
+    };
+    const part = parts[sub];
+    const now = sub === "" || sub === "fetch" ? latest(overview, refresh) : null;
     return [
         element("h1", {}, "Images"),
         ...(now ? [now] : []),
-        fetching(overview, refresh),
-        all(overview, refresh),
-        checks(overview, refresh),
-        trusted(overview, refresh),
+        part ? part() : all(overview, refresh),
     ];
 }

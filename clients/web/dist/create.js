@@ -5,8 +5,9 @@ import { short } from "./format.js";
 import { closed } from "./machine.js";
 import { settings } from "./manifest.js";
 import { give } from "./orders.js";
-import { button, element, extra, facts, field, notice, section, tell } from "./page.js";
+import { button, element, facts, field, notice, section, tell } from "./page.js";
 import { data, text } from "./server.js";
+import { sheets } from "./sheets.js";
 import { matching, steps } from "./templates.js";
 const PRESENT = "the image it has now";
 const ELSEWHERE = "another folder on the server";
@@ -56,17 +57,18 @@ function source(present, { server }, preset) {
 }
 /** Fills the form in from a file, or shows what it says as one. */
 function asFile(read, now) {
-    const file = field("Manifest file", { type: "file", required: true, accept: ".json" }, "Its settings replace those below. The image is chosen below");
+    const file = field("Manifest file", { type: "file", required: true, accept: ".json", form: "none" }, "Its settings replace those on the other sheets. Name and image stay");
     const words = element("pre", { class: "output", tabindex: 0, hidden: true });
     const show = () => {
         words.textContent = JSON.stringify(now(), null, 2);
         words.hidden = false;
     };
-    const whole = extra("Manifest file", "Fill in from this file", [file.whole], async () => {
+    const fill = async () => {
+        if (!file.input.reportValidity())
+            return;
         read(JSON.parse((await file.input.files?.[0]?.text()) ?? ""));
-    });
-    whole.append(button("Show these settings as a manifest", show, "plain"), words);
-    return whole;
+    };
+    return section("Manifest file", element("div", { class: "fields" }, file.whole), element("div", { class: "buttons left" }, button("Fill in from this file", fill), button("Show these settings as a manifest", show, "plain")), words);
 }
 /** The page for a new Cube, or for other settings of an existing one. */
 export async function formPage({ cube: preset = "", image, template }, overview, done, refresh) {
@@ -90,15 +92,19 @@ export async function formPage({ cube: preset = "", image, template }, overview,
     const name = field("Name", { value: preset || (template?.name ?? ""), required: true, ...(cube ? { readonly: true } : {}) }, cube ? "" : "Lowercase letters, digits and -");
     const origin = source(before?.image, overview, wanted);
     let current = settings(preset, before ?? template?.manifest(overview), overview);
-    const parts = element("div", {}, ...current.parts);
+    const basis = section("Image", element("div", { class: "fields" }, name.whole, origin.choice.whole, origin.folder.whole), element("div", { class: "buttons left" }, button("Look at the image", origin.look, "plain"), element("a", { href: "#images/fetch", class: "button plain" }, "Fetch another image")), origin.about);
+    const all = sheets("Settings of the Cube");
     const fill = (manifest) => {
         current = settings(preset, manifest, overview);
-        parts.replaceChildren(...current.parts);
+        lay();
     };
+    const file = asFile(fill, () => current.values());
+    const lay = () => all.set([["Name and image", [basis]], ...current.sheets, ["Manifest", [file]]]);
+    lay();
     // While somebody describes a Cube, the page does not renew itself.
     const form = element("form", { class: "calm" });
     const send = async () => {
-        if (!form.reportValidity())
+        if (!all.check(form))
             return;
         const target = name.input.value.trim();
         const { image: digest, images } = await origin.look();
@@ -116,13 +122,12 @@ export async function formPage({ cube: preset = "", image, template }, overview,
             done(target);
     };
     form.addEventListener("submit", (event) => event.preventDefault());
-    form.append(section("Image", element("div", { class: "fields" }, name.whole, origin.choice.whole, origin.folder.whole), element("div", { class: "buttons left" }, button("Look at the image", origin.look, "plain"), element("a", { href: "#images", class: "button plain" }, "Fetch another image")), origin.about), parts, over
+    form.append(all.names, all.panels, over
         ? notice("", "Connections to other Cubes are allowed separately, after the start or before.")
         : notice("", "It restarts with the new settings once nobody is connected to it any more."), element("div", { class: "buttons" }, button("Look at what will happen", send, "large")));
     return [
         element("h1", {}, cube ? `Change ${preset}` : template ? `New Cube: ${template.title}` : "New Cube"),
         ...(template?.notes(overview) ?? []).map((words) => notice("", words)),
-        asFile(fill, () => current.values()),
         form,
     ];
 }

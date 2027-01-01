@@ -22,7 +22,7 @@ export function latest({ server }: Overview, refresh: () => void): HTMLElement |
   );
 }
 
-function fetching(overview: Overview, refresh: () => void): HTMLElement {
+function fetching(overview: Overview): HTMLElement {
   const name = field(
     "Name of the image",
     { placeholder: "docker.io/library/nginx:1.29", required: true },
@@ -39,7 +39,7 @@ function fetching(overview: Overview, refresh: () => void): HTMLElement {
     {},
     element("span", {}, "Secret with its password"),
     secret,
-    element("span", { class: "hint" }, "Store it under Storage first"),
+    element("span", { class: "hint" }, "Store it under Storage, Secrets first"),
   );
   const ask = element("input", { type: "checkbox", checked: true });
   const send = async () => {
@@ -54,7 +54,8 @@ function fetching(overview: Overview, refresh: () => void): HTMLElement {
     };
     if (await give(order, "Fetch an image")) {
       name.input.value = "";
-      refresh();
+      // There it is as soon as it has arrived.
+      location.hash = "images";
     }
   };
   return section(
@@ -114,6 +115,7 @@ function all(overview: Overview, refresh: () => void): HTMLElement {
       "Nothing runs before somebody has looked at it and accepted it.",
     ),
     table(["Name", "Fetched", "Content", "", ""], rows, "No image has been fetched yet."),
+    element("div", { class: "buttons left" }, element("a", { href: "#images/fetch", class: "button plain" }, "Fetch another image")),
   );
 }
 
@@ -138,15 +140,18 @@ function trusted(overview: Overview, refresh: () => void): HTMLElement {
   );
 }
 
-/** The page. */
-export function imagesPage(overview: Overview, refresh: () => void): Node[] {
-  const now = latest(overview, refresh);
+/** One of its pages. */
+export function imagesPage(sub: string, overview: Overview, refresh: () => void): Node[] {
+  const parts: Record<string, () => HTMLElement> = {
+    fetch: () => fetching(overview),
+    checks: () => checks(overview, refresh),
+    keys: () => trusted(overview, refresh),
+  };
+  const part = parts[sub];
+  const now = sub === "" || sub === "fetch" ? latest(overview, refresh) : null;
   return [
     element("h1", {}, "Images"),
     ...(now ? [now] : []),
-    fetching(overview, refresh),
-    all(overview, refresh),
-    checks(overview, refresh),
-    trusted(overview, refresh),
+    part ? part() : all(overview, refresh),
   ];
 }

@@ -192,44 +192,48 @@ function present(one: Receiver, refresh: () => void): HTMLElement {
   );
 }
 
-/** The page. */
-export function alertsPage({ server }: Overview, refresh: () => void): Node[] {
-  const { receivers } = server.alerts;
-  const first = receivers.length === 0;
+/** Who is told, and how somebody else is added. */
+function told({ receivers }: Alerts, refresh: () => void): HTMLElement[] {
+  const empty = section(
+    "Who is told",
+    element("p", { class: "quiet" }, "Nobody yet. Problems only show here."),
+    receiver(true, refresh),
+  );
+  if (!receivers.length) return [empty];
+  return [
+    ...receivers.map((one) => present(one, refresh)),
+    element(
+      "details",
+      {},
+      element("summary", {}, "Tell somebody else as well, or change one of them"),
+      receiver(false, refresh),
+    ),
+    element(
+      "p",
+      { class: "quiet" },
+      "A server that is off tells nobody. Let something outside of it notice that.",
+    ),
+  ];
+}
+
+/** One of its pages. */
+export function alertsPage(sub: string, { server }: Overview, refresh: () => void): Node[] {
+  const title = element("h1", {}, "Alerts");
+  if (sub === "receivers") return [title, ...told(server.alerts, refresh)];
+  if (sub === "limits") return [title, rules(server.alerts, refresh)];
   const affected = server.cubes.filter(hasIssue).map((cube) => {
     const [title, reason] = explanation(cube);
     const href = cube.name === "ingress" ? "#ingress" : `#cube/${cube.name}`;
     return [element("a", { href, class: "name" }, cube.name), state(cube), reason || title];
   });
   return [
-    element("h1", {}, "Alerts"),
-    ...(affected.length
-      ? [section("Current issues", table(["Name", "State", "Details"], affected, ""))]
-      : []),
+    title,
     element(
       "p",
       { class: "quiet" },
       "Tells somebody when a Cube does not run although it is supposed to, a disk fills up, or a " +
         "backup or certificate is missing. And when that is over.",
     ),
-    ...receivers.map((one) => present(one, refresh)),
-    first
-      ? section(
-          "Who is told",
-          element("p", { class: "quiet" }, "Nobody yet. Problems only show here."),
-          receiver(true, refresh),
-        )
-      : element(
-          "details",
-          {},
-          element("summary", {}, "Tell somebody else as well, or change one of them"),
-          receiver(false, refresh),
-        ),
-    rules(server.alerts, refresh),
-    element(
-      "p",
-      { class: "quiet" },
-      "A server that is off tells nobody. Let something outside of it notice that.",
-    ),
+    section("Current issues", table(["Name", "State", "Details"], affected, "No Cube has a problem.")),
   ];
 }

@@ -17,16 +17,51 @@ export async function smallScreen({ page, step }) {
         return true;
       });
       if (!opened) throw new Error("Storage is missing from the small screen menu");
-      await page.sees("Key management service");
+      await page.sees("There are no volumes.");
       const closed = await page.run(() =>
         document.querySelector("header.sidebar .menu-toggle")?.ariaExpanded === "false" &&
         !document.querySelector('header.sidebar nav a[href="#storage"]').checkVisibility(),
       );
       if (!closed) throw new Error("the menu is still open");
+      const below = await page.run(() => {
+        const link = document.querySelector('.tabs a[href="#storage/kms"]');
+        const seen = link?.checkVisibility();
+        link?.click();
+        return seen;
+      });
+      if (!below) throw new Error("the pages below Storage are missing on the small screen");
+      await page.sees("Key management service");
     } finally {
       await page.call("Emulation.clearDeviceMetricsOverride");
     }
   });
+}
+
+/** Opens all pages that the navigation names, and all pages below them. */
+export async function everywhere({ page, visit }) {
+  const links = (where) =>
+    page.run((where) => [...document.querySelectorAll(where)].map((one) => one.getAttribute("href").slice(1)), where);
+  const open = async (place) => {
+    await visit(place);
+    await eventually(`the page ${place}`, () =>
+      page.run((place) => {
+        const [name, ...rest] = place.split("/");
+        return document.querySelector("header").dataset.place === `${name}/${rest.join("/")}`;
+      }, place),
+    );
+    const seen = await page.run(() => document.querySelector("main").innerText);
+    if (/Try again|There is no such page/.test(seen)) throw new Error(`${place} does not open: ${seen}`);
+  };
+  const pages = [...(await links("#pages > a, #pages .nav-group > a")), "create", "account"];
+  for (const place of pages.filter(Boolean)) {
+    await open(place);
+    const below = await links(".tabs a");
+    if (below.length < 2) throw new Error(`${place} has no submenu`);
+    for (const one of below.slice(1)) await open(one);
+  }
+  for (const one of ["usage", "output", "commands", "connections", "storage", "versions", "incident"]) {
+    await open(`cube/web/${one}`);
+  }
 }
 
 /** The Cube named page is running and has written a greeting. */
@@ -85,7 +120,9 @@ export async function overview({ page, step, visit, pictures }) {
     const hidden = await page.run(() => !document.querySelector(".quick-output")?.checkVisibility());
     if (!hidden) throw new Error("the output is still open");
     await page.press("Details");
+    await page.press("Usage");
     await page.sees("Last 24 hours");
+    await page.press("Output");
     await page.sees("hello page, good morning, 32 letters");
   });
 }

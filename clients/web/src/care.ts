@@ -168,7 +168,7 @@ export function findings({ server }: Overview): Node[] {
   const all: Node[] = [];
   for (const { name, care } of server.cubes) {
     if (!care) continue;
-    const link = element("a", { href: `#cube/${name}` }, "Look at it");
+    const link = element("a", { href: `#cube/${name}/versions` }, "Look at it");
     const [strange] = care.notices;
     if (strange) all.push(notice("bad", `${name}: ${strange.text}. `, link, "."));
     else if (care.open && care.care.weakness !== "off") {

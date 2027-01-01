@@ -120,18 +120,22 @@ function others(overview, refresh) {
     const hint = "They create their key with: qf account key <file>";
     return section("Accounts", table(["Name", "Roles", "Signs in", ""], rows, "None."), element("details", {}, element("summary", {}, "Let another person sign in"), element("p", { class: "quiet" }, hint), form));
 }
-/** The page. */
-export function accountPage(overview, refresh, leave) {
+/** One of its pages. */
+export function accountPage(sub, overview, refresh, leave) {
     const { me } = overview;
-    const mine = overview.server.accounts.find(({ name }) => name === me.account);
+    const parts = {
+        "sign-in": () => [passkeys(overview, refresh), personalKey(overview, refresh)],
+        people: () => [others(overview, refresh)],
+        service: () => [externalSection(overview, refresh, MEANING)],
+    };
+    const title = element("h1", {}, "Account");
+    const part = parts[sub];
+    if (part)
+        return [title, ...part()];
     return [
-        element("h1", {}, "Account"),
+        title,
         facts([["Name", me.account], ["Session", `ends in ${me.minutesLeft} min at the latest`]]),
         element("div", { class: "buttons left" }, button("Sign out", leave, "plain")),
         roles(overview, refresh),
-        // Whoever gets in through a group only does so as long as they belong to it.
-        ...(mine?.groups ? [] : [passkeys(overview, refresh), personalKey(overview, refresh)]),
-        others(overview, refresh),
-        externalSection(overview, refresh, MEANING),
     ];
 }

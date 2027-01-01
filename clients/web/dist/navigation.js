@@ -1,13 +1,15 @@
 // The same links form a sidebar, a narrow rail or a menu above the page.
 import { activeRoles } from "./account.js";
 import { icon } from "./icons.js";
+import { links, menuOf } from "./menus.js";
 import { hasIssue } from "./overview.js";
 import { element } from "./page.js";
 const GROUPS = [
     ["Resources", "Cubes", "Images", "Storage", "Backups"],
     ["Network", "Connections", "Ingress", "Egress", "Firewall"],
-    ["System", "Alerts", "Updates", "Audit"],
+    ["System", "Alerts", "Updates", "Logs"],
 ];
+/** Pages that belong to Cubes. */
 const CUBE_PAGES = ["cube", "create", "change", "template", "docker", "adapt", "screen"];
 function profile(overview, current, refresh) {
     const name = overview?.me.account ?? "Account";
@@ -22,7 +24,8 @@ function profile(overview, current, refresh) {
     const roles = overview && activeRoles(overview, refresh);
     return element("div", { class: "profile" }, account, roles);
 }
-export function navigation(page, overview, refresh) {
+/** `sub` is the sub page that is open. */
+export function navigation(page, sub, overview, refresh) {
     const here = CUBE_PAGES.includes(page) ? "" : page;
     const issues = overview?.server.cubes.filter(hasIssue).length ?? 0;
     const deliveries = overview?.server.alerts.receivers.filter(({ failure }) => failure).length ?? 0;
@@ -33,15 +36,20 @@ export function navigation(page, overview, refresh) {
         const hint = failed
             ? `Alerts: ${issues} affected ${issues === 1 ? "Cube" : "Cubes"}, ${deliveries} failed deliveries`
             : label;
-        return element("a", {
+        const entries = target === page && page ? menuOf(page, overview) : [];
+        const main = element("a", {
             href: `#${target}`,
             "aria-label": hint,
-            ...(target === here ? { "aria-current": "page" } : {}),
+            ...(target === here ? { "aria-current": entries.length ? "true" : "page" } : {}),
             ...(failed ? { "data-failures": failures, title: hint } : {}),
         }, icon(label), element("span", {}, label));
+        if (!entries.length)
+            return [main];
+        const below = { class: "submenu", role: "group", "aria-label": `Sub pages of ${label}` };
+        return [main, element("div", below, ...links(page, sub, entries))];
     };
-    const groups = GROUPS.map(([title, ...names]) => element("div", { class: "nav-group", role: "group", "aria-label": title }, element("div", { class: "nav-heading", "aria-hidden": "true" }, title), ...names.map(link)));
-    const pages = element("nav", { id: "pages", "aria-label": "Pages" }, ...groups, link("Assistant"));
+    const groups = GROUPS.map(([title, ...names]) => element("div", { class: "nav-group", role: "group", "aria-label": title }, element("div", { class: "nav-heading", "aria-hidden": "true" }, title), ...names.flatMap(link)));
+    const pages = element("nav", { id: "pages", "aria-label": "Pages" }, ...groups, ...link("Assistant"));
     const menu = element("button", {
         type: "button",
         class: "menu-toggle",
@@ -51,7 +59,8 @@ export function navigation(page, overview, refresh) {
     }, icon("menu"));
     const brand = element("a", { href: "#", class: "brand", "aria-label": "Qubefabric" }, element("picture", {}, element("source", { media: "(610px <= width <= 844px)", srcset: "/icon.svg" }), element("img", { src: "/brand.svg", alt: "Qubefabric" })));
     const user = profile(overview, page === "account", refresh);
-    const header = element("header", { class: "sidebar" }, menu, brand, pages, user);
+    const place = `${page}/${sub}`;
+    const header = element("header", { class: "sidebar", "data-place": place }, menu, brand, pages, user);
     const roles = user.querySelector("details");
     const expanded = () => menu.getAttribute("aria-expanded") === "true";
     const setMenu = (open) => {
@@ -78,8 +87,15 @@ export function navigation(page, overview, refresh) {
         }
     });
     // An automatic refresh should not send those on short screens back to the first link.
-    const before = document.querySelector("header.sidebar nav")?.scrollTop;
-    if (before)
-        requestAnimationFrame(() => { pages.scrollTop = before; });
+    const before = document.querySelector("header.sidebar");
+    const top = before?.querySelector("nav")?.scrollTop ?? 0;
+    requestAnimationFrame(() => {
+        pages.scrollTop = top;
+        if (before?.dataset.place === place)
+            return;
+        // Somewhere else, the whole submenu should be seen.
+        const last = pages.querySelector(".submenu")?.getBoundingClientRect().bottom ?? 0;
+        pages.scrollTop += Math.max(0, last - pages.getBoundingClientRect().bottom + 8);
+    });
     return header;
 }

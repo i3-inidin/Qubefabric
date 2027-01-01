@@ -3,7 +3,7 @@
 import { give, type Order } from "./orders.js";
 import { button, element, field, notice, section } from "./page.js";
 import type { Overview, Update } from "./server.js";
-import { news, softwareSections } from "./software.js";
+import { news, software } from "./software.js";
 
 function name({ cube }: Update): string {
   return cube ? `Cube ${cube}` : "This server";
@@ -78,12 +78,29 @@ function period({ server }: Overview, change: (order: Order, title: string) => (
   );
 }
 
-/** The page about everything that is under way. */
-export function updatesPage(overview: Overview, refresh: () => void): Node[] {
+/** One of its pages. */
+export function updatesPage(sub: string, overview: Overview, refresh: () => void): Node[] {
   const change = (order: Order, title: string) => () => give(order, title).then(refresh);
   const { updates } = overview.server;
+  const title = element("h1", {}, "Updates");
+  if (sub === "maintenance") {
+    return [
+      title,
+      section(
+        "This server",
+        element(
+          "p",
+          { class: "quiet" },
+          "Its Cubes stop one after the other, without cutting anybody off. Then it restarts.",
+        ),
+        button("Restart the server", change({ order: "restartServer" }, "Restart the server"), "danger"),
+      ),
+      period(overview, change),
+    ];
+  }
+  if (sub) return [title, ...software(sub, overview, refresh)];
   return [
-    element("h1", {}, "Updates"),
+    title,
     section(
       "Under way",
       button("Look again", refresh, "plain"),
@@ -92,16 +109,5 @@ export function updatesPage(overview: Overview, refresh: () => void): Node[] {
         : [element("p", { class: "quiet" }, "No update is under way.")]),
       element("p", { class: "quiet" }, "A new version of a Cube is ordered on its own page."),
     ),
-    ...softwareSections(overview, refresh),
-    section(
-      "This server",
-      element(
-        "p",
-        { class: "quiet" },
-        "Its Cubes stop one after the other, without cutting anybody off. Then it restarts.",
-      ),
-      button("Restart the server", change({ order: "restartServer" }, "Restart the server"), "danger"),
-    ),
-    period(overview, change),
   ];
 }

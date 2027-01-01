@@ -10,7 +10,7 @@ import { give } from "./orders.js";
 import { area, button, element, facts, field, notice, section, table } from "./page.js";
 import { random } from "./secrets.js";
 import { data } from "./server.js";
-import { matching, steps, whole } from "./templates.js";
+import { matching, ownSection, steps, templatesSection, whole } from "./templates.js";
 import { documents } from "./yaml.js";
 /** Until the page is loaded anew. Such a line can contain passwords. */
 let line;
@@ -198,7 +198,7 @@ function sorted(lines) {
     return all;
 }
 /** The programs of the file, one after another. */
-export function programs(overview) {
+function programs(overview) {
     if (!several.length)
         return null;
     const rows = several.map((one) => {
@@ -227,7 +227,6 @@ function fromFile(overview) {
     const words = area("Content of the file", 10, "services:\n  web:\n    image: nginx");
     words.input.required = false;
     const own = field("Or choose files", { type: "file", multiple: true }, "Together with .env and further files that it names, if there are any");
-    const whole = element("details", {}, element("summary", {}, "Compose or Kubernetes file"));
     const form = element("form", { class: "fields" }, words.whole, own.whole);
     form.addEventListener("submit", (event) => event.preventDefault());
     const take = async () => {
@@ -253,15 +252,15 @@ function fromFile(overview) {
         document.querySelector("#programs")?.remove();
         const list = programs(overview);
         if (list)
-            whole.closest("section")?.after(list);
+            whole.after(list);
         list?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     };
     form.append(element("div", { class: "all" }, button("Read it", take)));
-    whole.append(form);
+    const whole = section("Compose or Kubernetes file", element("p", { class: "quiet" }, "Each program in it becomes a Cube of its own. Nothing starts before you have looked at it."), form);
     return whole;
 }
-/** The field in which everything begins. */
-export function dockerSection(overview) {
+/** The field for one image. */
+function fromLine(overview) {
     const input = field("Image or docker run line", { placeholder: "redis:8, or docker run -e POSTGRES_PASSWORD=… postgres:18", required: true }, "As on Docker Hub. Without a version, the latest one is meant");
     input.whole.classList.add("all");
     const begin = async () => {
@@ -273,7 +272,19 @@ export function dockerSection(overview) {
     form.addEventListener("submit", (event) => event.preventDefault());
     form.append(element("div", { class: "all" }, button("Fetch and set up", begin)));
     return section("From Docker", element("p", { class: "quiet" }, "Qubefabric fetches the image, reads what it needs, and fills in user, folders, limits " +
-        "and password. Then one button starts it."), form, fromFile(overview));
+        "and password. Then one button starts it."), form);
+}
+/** One of the pages on which a new Cube begins. */
+export function beginPage(sub, overview) {
+    const title = element("h1", {}, "New Cube");
+    if (sub === "docker")
+        return [title, fromLine(overview)];
+    if (sub === "image")
+        return [title, ownSection()];
+    if (sub !== "file")
+        return [title, templatesSection(overview)];
+    const list = programs(overview);
+    return [title, fromFile(overview), ...(list ? [list] : [])];
 }
 /** The page for one image. */
 export async function dockerPage(image, overview, done, refresh) {
@@ -296,7 +307,7 @@ export async function adaptPage(digest, overview, done, refresh) {
         return [notice("warn", `The image ${short(digest)} is not accepted here.`)];
     const { name, manifest, notes, password } = await suggest(image, overview);
     const missing = password?.missing
-        ? [`Store its password first, below under Secrets, with the name ${password.secret}.`]
+        ? [`Store its password first, on the sheet Variables and files, with the name ${password.secret}.`]
         : [];
     const chosen = {
         ...way(image.name),

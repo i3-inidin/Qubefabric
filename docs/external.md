@@ -22,10 +22,10 @@ Connecting a service lets nobody in by itself.
 ## Connecting it
 
 1. Create an application for websites at the service, sometimes called a client.
-2. Allow this way back there. The page **Account** shows it for your server:
+2. Allow this way back there. The page **Account**, **Identity service** shows it for your server:
    `https://<your server>/external`
 3. Note the name of the application (client ID) and its secret.
-4. Open **Account** in the web interface, then **Identity service**, and fill both in.
+4. Open **Account** in the web interface, then **Identity service** and **Connect**, and fill both in.
 
 | Service | Address (issuer) | Groups |
 |---|---|---|
@@ -49,7 +49,7 @@ qf external status
 ## Letting people in
 
 **One person.** They try to sign in once and are refused. After that, they appear on the
-page **Account**, and you let them in with the roles you choose. If they have an account
+page **Account**, **Identity service**, and you let them in with the roles you choose. If they have an account
 already, name that. It keeps its roles, and the service opens it as well.
 
 **A group.** Name it exactly as the service does, and choose roles for it. Every member

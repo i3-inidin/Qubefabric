@@ -4,7 +4,7 @@ import { moment, size } from "./format.js";
 import { give } from "./orders.js";
 import { button, element, extra, facts, field, notice, section, table, tell } from "./page.js";
 import { type Export, exportsSection } from "./exports.js";
-import { rootFolder } from "./root.js";
+import { rootNote } from "./root.js";
 import { data, type Overview } from "./server.js";
 
 /** One backup in the folder. */
@@ -174,12 +174,10 @@ function row(entry: Entry, refresh: () => void): Node[] {
   ];
 }
 
-/** The page. */
-export function backupsPage(overview: Overview, refresh: () => void): Node[] {
-  const now = latest(overview, refresh);
+/** What the folder of the backups contains. The other disk may be slow, so it comes later. */
+function inside(sub: string, overview: Overview, refresh: () => void): HTMLElement {
   const list = element("div", {}, element("p", { class: "quiet" }, "Looking into the folder …"));
   const elsewhere = element("div", {}, element("p", { class: "quiet" }, "Looking into the folder …"));
-  // The other disk may be slow, and the rest of the page does not need it.
   if (overview.server.storage) {
     data<{ all: Entry[]; problem: string | null; exports: Export[] }>({ ask: "backupList" })
       .then(({ all, problem, exports }) => {
@@ -194,26 +192,32 @@ export function backupsPage(overview: Overview, refresh: () => void): Node[] {
       })
       .catch(tell);
   }
+  if (sub === "transfer") return elsewhere;
+  return section(
+    "Bring something back",
+    element(
+      "p",
+      { class: "quiet" },
+      "A Cube comes back with its settings, image, volumes, secrets and permissions. " +
+        "Stop it first if it still runs. Try out starts it next to the present one, " +
+        "under a name of its own and without connections.",
+    ),
+    list,
+  );
+}
+
+/** One of its pages. */
+export function backupsPage(sub: string, overview: Overview, refresh: () => void): Node[] {
+  const { backup, storage } = overview.server;
+  const ready = sub === "transfer" ? storage : backup.plan;
+  const missing = section(
+    sub === "transfer" ? "Take a Cube to another server" : "Bring something back",
+    element("p", { class: "quiet" }, "There is no folder for backups yet. Set up the daily backup first."),
+    element("div", { class: "buttons left" }, element("a", { href: "#backups", class: "button" }, "Set it up")),
+  );
   return [
     element("h1", {}, "Backups"),
-    ...(now ? [now] : []),
-    plan(overview, refresh),
-    section("Where backups and logs go", rootFolder(refresh)),
-    ...(overview.server.backup.plan
-      ? [
-          section(
-            "Bring something back",
-            element(
-              "p",
-              { class: "quiet" },
-              "A Cube comes back with its settings, image, volumes, secrets and permissions. " +
-                "Stop it first if it still runs. Try out starts it next to the present one, " +
-                "under a name of its own and without connections.",
-            ),
-            list,
-          ),
-        ]
-      : []),
-    ...(overview.server.storage ? [elsewhere] : []),
-  ];
+    latest(overview, refresh),
+    ...(!sub ? [plan(overview, refresh), rootNote()] : [ready ? inside(sub, overview, refresh) : missing]),
+  ].filter((part): part is HTMLElement => part !== null);
 }

@@ -8,8 +8,8 @@ that is missing.
 
 **1. Choose a folder for backups and logs.** Both get folders of their own in it. Without
 a decision it is `/srv/qubefabric-data`. Better is one on another disk, or on another
-computer that the server has mounted. The page **Backups** shows the disks of the server
-with their free room, so that you can take one.
+computer that the server has mounted. The page **Storage**, **Backup folder** shows the disks
+of the server with their free room, so that you can take one.
 
 **2. Decide when.** A name for the folder, one or more times of day, and how many backups
 are kept: the latest ones, and if you like also the last one of each week and each month.
@@ -66,7 +66,7 @@ fast disk. Reading is not affected. Choose a time at which a short pause does no
 
 ## Bring something back
 
-On the page **Backups**, choose a backup and what you need from it. On the command line:
+On the page **Backups**, **Restore**, choose a backup and what you need from it. On the command line:
 
 ```sh
 qf role activate data-deletion
@@ -102,7 +102,7 @@ Its image must be accepted here, and its secrets must be stored here.
 An export is a folder with one Cube: its settings, image, volumes and secrets. A
 passphrase protects it, so the other server may have another KMS.
 
-On the page **Backups**, choose **Export a Cube**. Then copy the folder from `exports` in
+On the page **Backups**, **Export and import**, choose **Export a Cube**. Then copy the folder from `exports` in
 the folder for backups and logs to the same place on the other server, and choose **Import
 a Cube** there. On the command line:
 

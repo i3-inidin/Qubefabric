@@ -3,7 +3,26 @@
 import { moment } from "./format.js";
 import { give } from "./orders.js";
 import { area, button, choice, element, extra, facts, field, notice, section } from "./page.js";
+import { rootNote } from "./root.js";
 import type { Overview } from "./server.js";
+
+/** The part about their folder. */
+export function place({ server }: Overview, refresh: () => void): HTMLElement {
+  const { folder, detail } = server.logs;
+  const name = field(
+    "Name of the folder",
+    { value: "logs", required: true },
+    `It is created in ${server.storage}`,
+  );
+  const move = () =>
+    give({ order: "moveLogs", to: name.input.value.trim() }, "Move the logs").then(refresh);
+  return section(
+    "Where logs lie",
+    facts([["Folder", element("code", {}, folder || "unknown")], ["Room", detail]]),
+    extra("Move them", "Look at what will happen", [name.whole], move),
+    rootNote(),
+  );
+}
 
 /** The part about the time. */
 export function keeping({ server }: Overview, refresh: () => void): HTMLElement {

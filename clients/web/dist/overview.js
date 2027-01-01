@@ -65,7 +65,7 @@ export function warnings({ server }) {
     const { level, detail: room } = server.logs;
     if (level !== "fine") {
         const tone = level === "early" ? "warn" : "bad";
-        const link = element("a", { href: "#storage" }, "Move the logs to another disk");
+        const link = element("a", { href: "#logs/keeping" }, "Move the logs to another disk");
         all.push(notice(tone, `The disk with the logs fills up: ${room}. `, link, "."));
     }
     if (server.backup.warning) {
@@ -79,11 +79,11 @@ export function warnings({ server }) {
     for (const { failure } of server.alerts.receivers) {
         if (!failure)
             continue;
-        const link = element("a", { href: "#alerts" }, "Alerts");
+        const link = element("a", { href: "#alerts/receivers" }, "Alerts");
         all.push(notice("warn", `An alert could not be sent: ${failure}. `, link, "."));
     }
     if (server.egress.problem) {
-        const link = element("a", { href: "#egress" }, "Look at it");
+        const link = element("a", { href: "#egress/gateway" }, "Look at it");
         all.push(notice("bad", `${server.egress.problem}. `, link, "."));
     }
     for (const { name, daysLeft, automatic, trouble, problem } of server.sites) {
@@ -93,7 +93,7 @@ export function warnings({ server }) {
             continue;
         }
         if (automatic) {
-            const link = element("a", { href: "#ingress" }, "Look at it");
+            const link = element("a", { href: "#ingress/websites" }, "Look at it");
             const text = `The certificate of ${name} could not be fetched: ${trouble}. `;
             if (trouble)
                 all.push(notice(daysLeft === null ? "bad" : "warn", text, link, "."));
@@ -102,7 +102,7 @@ export function warnings({ server }) {
         if (daysLeft !== null && daysLeft > 14)
             continue;
         const when = (daysLeft ?? -1) < 0 ? "is missing or has expired" : `expires in ${daysLeft} days`;
-        const link = element("a", { href: "#ingress" }, "Replace it");
+        const link = element("a", { href: "#ingress/websites" }, "Replace it");
         all.push(notice("warn", `The certificate of ${name} ${when}. `, link, "."));
     }
     if (!server.protected) {

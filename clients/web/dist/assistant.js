@@ -86,12 +86,10 @@ function connection({ model }, refresh) {
         ])
         : element("p", { class: "quiet" }, "Optional. A language model explains what is going on here, and suggests changes that you decide about."), extra(model ? "Change it" : "Connect one", "Look at what will happen", [address, named, key, own, authority].map(({ whole }) => whole), save), model ? element("div", { class: "buttons left" }, button("Do without it", end, "danger")) : null);
 }
-/** Questions, answers, and the model that gives them. */
-export async function assistantPage(overview, refresh) {
+/** Questions and answers, or the model that gives them. */
+export async function assistantPage(sub, overview, refresh) {
     const talk = await data({ ask: "assistant", data: true });
-    return [
-        element("h1", {}, "Assistant"),
-        talk.model ? ask(overview, talk, refresh) : "",
-        connection(talk, refresh),
-    ].filter((part) => part !== "");
+    const none = () => section("Questions", element("p", { class: "quiet" }, "Nobody answers yet. Connect a language model first, in the cloud or on your own computers."), element("div", { class: "buttons left" }, element("a", { href: "#assistant/model", class: "button" }, "Choose a language model")));
+    const part = sub ? connection(talk, refresh) : talk.model ? ask(overview, talk, refresh) : none();
+    return [element("h1", {}, "Assistant"), part];
 }

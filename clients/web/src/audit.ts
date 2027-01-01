@@ -1,8 +1,10 @@
 // Who did what, and when.
 
 import { moment } from "./format.js";
-import { badge, button, element, extra, field, notice, table, tell } from "./page.js";
-import { data, text } from "./server.js";
+import { forwarding, keeping, place } from "./logs.js";
+import { badge, button, element, field, notice, section, table, tell } from "./page.js";
+import { data, type Overview, text } from "./server.js";
+import { form } from "./choice.js";
 
 /** The latest entries, newest first. */
 interface Reading {
@@ -34,11 +36,15 @@ function order(): HTMLElement {
       (error: Error) => error.message,
     );
   };
-  return extra("What became of an order", "Look it up", [name.whole, answer], look);
+  return section(
+    "What became of an order",
+    element("p", { class: "quiet" }, "On the command line, an order says its name when it is given."),
+    form("Look it up", look, name.whole),
+    answer,
+  );
 }
 
-/** The page. */
-export function auditPage(): Node[] {
+function entries(): HTMLElement {
   const find = field("Search", { type: "search", placeholder: "for example a name" });
   const list = element("div", {}, element("p", { class: "quiet" }, "Reading …"));
   const load = async (last: number) => {
@@ -67,10 +73,19 @@ export function auditPage(): Node[] {
   };
   find.input.addEventListener("change", () => load(FIRST).catch(tell));
   load(FIRST).catch(tell);
-  return [
-    element("div", { class: "title" }, element("h1", {}, "Audit")),
+  return section(
+    "Audit",
     element("div", { class: "fields" }, find.whole, button("Read again", () => load(FIRST), "plain")),
-    order(),
     list,
-  ];
+  );
+}
+
+/** One of its pages. */
+export function logsPage(sub: string, overview: Overview, refresh: () => void): Node[] {
+  const parts: Record<string, () => HTMLElement[]> = {
+    orders: () => [order()],
+    keeping: () => [place(overview, refresh), keeping(overview, refresh)],
+    forwarding: () => [forwarding(overview, refresh)],
+  };
+  return [element("h1", {}, "Logs"), ...(parts[sub] ?? (() => [entries()]))()];
 }

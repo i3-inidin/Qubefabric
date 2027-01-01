@@ -57,6 +57,7 @@ await step("with the role, its keyboard as well", async () => {
 await step("the form for another one is complete", async () => {
   await visit("template/machine");
   await page.sees("Virtual machine");
+  await page.press("Operating system");
   await page.fill("Operating system", "AlmaLinux 10");
   await page.sees("The machine fetches this itself from repo.almalinux.org:443.");
   await page.picture(join(pictures, "machine-template.png"));

@@ -116,7 +116,7 @@ There is no terminal: a command cannot ask anything back.
 
 ## Coming from Docker, Compose or Kubernetes
 
-In the browser, under **New Cube**, **From Docker**:
+In the browser, under **New Cube**, **Docker**:
 
 - The name of an image or a complete `docker run` line.
 - **Compose or Kubernetes file**: paste it, or choose it together with the files that it

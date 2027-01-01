@@ -1,0 +1,102 @@
+/* Sub pages: a submenu at the side, or a row of links above the content. */
+.submenu {
+  display: grid;
+  gap: 1px;
+  margin: 3px 0 6px 20px;
+  padding-left: 9px;
+  border-left: 1px solid #ffffff2b;
+}
+
+.sidebar nav .submenu a {
+  min-height: 29px;
+  padding: 3px 9px;
+  color: #c0d0e7;
+  font-size: 0.8125rem;
+}
+
+.sidebar nav .submenu a:hover {
+  color: white;
+}
+
+.sidebar nav .submenu a[aria-current] {
+  background: #ffffff1c;
+  color: white;
+  font-weight: 600;
+}
+
+/* The same look for links between pages and for the sheets of a form. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  margin: 0 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs :is(a, button) {
+  margin-bottom: -1px;
+  padding: 8px 11px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--quiet);
+  font-size: 0.875rem;
+  font-weight: 550;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.tabs :is(a, button:enabled):hover {
+  background: none;
+  color: var(--accent);
+}
+
+.tabs :is([aria-current], [aria-selected="true"]) {
+  border-color: var(--action);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.tabs + div > div > section:first-child,
+.tabs + section {
+  margin-top: 0;
+}
+
+/* Where the submenu is seen, the row would say the same again. */
+@media (min-width: 845px) {
+  .tabs.narrow {
+    display: none;
+  }
+}
+
+@media (max-width: 844px) {
+  .submenu {
+    display: none;
+  }
+}
+
+/* Without lines, several rows of them stay easy to read. */
+@media (max-width: 609px) {
+  .tabs {
+    gap: 6px;
+    border: 0;
+  }
+
+  .tabs :is(a, button) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 38px;
+    margin: 0;
+    padding: 5px 11px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--card);
+    font-size: 0.8125rem;
+  }
+
+  .tabs :is([aria-current], [aria-selected="true"]) {
+    border-color: var(--action);
+    background: var(--selected);
+  }
+}

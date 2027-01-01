@@ -24,7 +24,7 @@ const steps = {
     await page.sees("New Cube");
   },
   "it says where it is reached": async () => {
-    await visit("ingress");
+    await visit("ingress/address");
     await page.sees(origin.startsWith("https") ? origin : "only reached through a tunnel");
     await page.picture(join(pictures, "address.png"));
     await visit("");
@@ -35,7 +35,7 @@ const steps = {
     await page.picture(join(pictures, "start.png"));
   },
   "the guest gets no answer": async () => {
-    await visit("cube/guest");
+    await visit("cube/guest/output");
     await page.sees("no answer", 60_000);
   },
   "the visit is allowed": async () => {
@@ -48,7 +48,7 @@ const steps = {
     await confirm("Confirm with passkey", "is allowed");
   },
   "now the guest gets the page": async () => {
-    await visit("cube/guest");
+    await visit("cube/guest/output");
     await page.sees("Welcome to nginx", 60_000);
     await page.picture(join(pictures, "guest.png"));
   },

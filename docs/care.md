@@ -13,7 +13,7 @@ qf cube care web --severity high --behavior isolate  # decide something else
 
 ## The daily check
 
-It begins at 04:10, as long as nobody chooses another time on the page **Images**:
+It begins at 04:10, as long as nobody chooses another time on the page **Images**, **Daily checks**:
 
 ```sh
 qf image check                 # now

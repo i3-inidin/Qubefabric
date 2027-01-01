@@ -111,22 +111,36 @@ export function settings(name, before, overview) {
             secrets.add({ name: secret });
     };
     const quiet = (words) => element("p", { class: "quiet" }, words);
+    const order = others.length
+        ? [section("Needs", quiet("Cubes that start before it and stop after it."), needs.whole)]
+        : [];
     return {
-        parts: [
-            section("Program", fields(command.whole, user.whole, patience.whole)),
-            time.whole,
-            section("Variables", quiet("They replace those of the image."), environment.whole),
-            section("Secrets", quiet("Passwords do not belong into variables: those can be read by everybody here."), secrets.whole, secretForm("Store a new secret", stored)),
-            given.whole,
-            check.whole,
-            section("Protection", quiet("L2 separates it better from the server. It takes 64 MiB more and is a bit slower."), fields(element("label", {}, element("span", {}, "Label"), label))),
-            section("Limits", fields(memory.whole, processor.whole, processes.whole, disk.whole, network.whole, output.whole)),
-            section("Data", quiet("Volumes are encrypted and kept. They need a KMS."), volumes.whole, quiet("Temporary folders are empty after every start."), writable.whole),
-            belongs.whole ?? "",
-            others.length
-                ? section("Needs", quiet("Cubes that start before it and stop after it."), needs.whole)
-                : "",
-        ].filter((part) => part !== ""),
+        sheets: [
+            ["Program", [section("Program", fields(command.whole, user.whole, patience.whole)), time.whole, ...order]],
+            [
+                "Variables and files",
+                [
+                    section("Variables", quiet("They replace those of the image."), environment.whole),
+                    section("Secrets", quiet("Passwords do not belong into variables: those can be read by everybody here."), secrets.whole, secretForm("Store a new secret", stored)),
+                    given.whole,
+                ],
+            ],
+            [
+                "Data",
+                [
+                    section("Data", quiet("Volumes are encrypted and kept. They need a KMS."), volumes.whole, quiet("Temporary folders are empty after every start."), writable.whole),
+                    ...(belongs.whole ? [belongs.whole] : []),
+                ],
+            ],
+            ["Health", [check.whole]],
+            [
+                "Protection and limits",
+                [
+                    section("Protection", quiet("L2 separates it better from the server. It takes 64 MiB more and is a bit slower."), fields(element("label", {}, element("span", {}, "Label"), label))),
+                    section("Limits", fields(memory.whole, processor.whole, processes.whole, disk.whole, network.whole, output.whole)),
+                ],
+            ],
+        ],
         values: () => {
             const checked = check.value();
             return {

@@ -2,31 +2,34 @@
 import { accountPage } from "./account.js";
 import { alertsPage } from "./alerts.js";
 import { assistantPage } from "./assistant.js";
-import { auditPage } from "./audit.js";
+import { logsPage } from "./audit.js";
 import { backupsPage } from "./backups.js";
 import { connectionsPage } from "./connections.js";
 import { formPage } from "./create.js";
 import { cubePage } from "./cube.js";
-import { adaptPage, dockerPage, dockerSection, programs } from "./docker.js";
+import { adaptPage, beginPage, dockerPage } from "./docker.js";
 import { egressPage } from "./egress.js";
 import { firewallPage } from "./firewall.js";
 import { forget, invitationPage, restore, signInPage } from "./enter.js";
 import { imagesPage } from "./images.js";
 import { ingressPage } from "./ingress.js";
 import { icon } from "./icons.js";
+import { menuOf, row } from "./menus.js";
 import { navigation } from "./navigation.js";
 import { overviewPage } from "./overview.js";
 import { button, element, informWith, notice, tell } from "./page.js";
 import { confirmWith, data, SignedOut, text } from "./server.js";
 import { screenPage } from "./screen.js";
 import { storagePage } from "./storage.js";
-import { template, templatesPage } from "./templates.js";
+import { template } from "./templates.js";
 import { updatesPage } from "./updates.js";
 import { BACK, handBack } from "./voucher.js";
 /** Pages look again by themselves after so many milliseconds. */
 const INTERVAL = 5000;
-/** Except for this one, and while somebody describes a Cube. */
-const CALM = ["audit", "screen"];
+/** Except for these, and while somebody describes a Cube. */
+const CALM = ["logs", "logs/orders", "screen"];
+/** Their submenu is not part of the sidebar. */
+const APART = ["create", "account"];
 let shown = 0;
 let earlier = "";
 /** Somebody has chosen something on this page. */
@@ -46,15 +49,30 @@ async function leave() {
     await forget();
     enter();
 }
-function frame(page, overview, content) {
+/** The page above this one. */
+function above(page, [name = ""]) {
+    const link = (place, label) => element("a", { class: "back-link", href: `#${place}` }, icon("back"), label);
+    if (page === "change" || page === "screen")
+        return link(`cube/${name}`, name);
+    if (["template", "docker", "adapt"].includes(page))
+        return link("create", "New Cube");
+    if (page === "create" && !menuOf(page, null).some(([place]) => place === name)) {
+        return link("create/image", "New Cube");
+    }
+    return page === "cube" || page === "create" ? link("", "Cubes") : null;
+}
+function frame(page, rest, overview, content) {
     touched = false;
     document.body.classList.add("console");
-    const back = page
-        ? element("a", { class: "back-link", href: "#" }, icon("back"), "Cubes")
+    const sub = rest.join("/");
+    const menu = menuOf(page, overview);
+    const [title = "", ...others] = content;
+    const tabs = menu.some(([place]) => place === sub)
+        ? row(page, sub, menu, APART.includes(page) ? "" : "narrow")
         : null;
     const parts = [
-        navigation(page, overview, () => void show()),
-        element("main", { "data-page": page || "overview" }, back, ...content),
+        navigation(page, sub, overview, () => void show()),
+        element("main", { "data-page": page || "overview" }, above(page, rest), title, tabs, ...others),
         element("footer", { class: "quiet" }, "Prototype, not released for operation."),
     ];
     // Somebody may have begun the next order before the page has caught up.
@@ -68,7 +86,14 @@ function frame(page, overview, content) {
             old.remove();
     dialog.before(...parts);
 }
-async function content(page, detail, overview) {
+async function content(page, rest, overview) {
+    // The name of an image contains slashes.
+    const detail = rest.join("/");
+    const menu = menuOf(page, overview);
+    const known = menu.some(([place]) => place === detail);
+    if (menu.length && !known && page !== "create") {
+        return [notice("warn", "There is no such page.")];
+    }
     // If an order came to nothing, what was entered for it stays.
     const refresh = (answer) => void show(answer !== null);
     const done = (cube) => {
@@ -78,12 +103,12 @@ async function content(page, detail, overview) {
         case "":
             return overviewPage(overview);
         case "cube":
-            return cubePage(detail, overview, refresh);
+            return cubePage(rest[0] ?? "", rest[1] ?? "", overview, refresh);
         case "screen":
             return screenPage(detail, overview, refresh);
         case "create":
-            if (!detail)
-                return templatesPage(overview, dockerSection(overview), programs(overview));
+            if (known)
+                return beginPage(detail, overview);
             return formPage(detail === "own" ? {} : { image: detail }, overview, done, refresh);
         case "change":
             return formPage({ cube: detail }, overview, done, refresh);
@@ -98,29 +123,29 @@ async function content(page, detail, overview) {
         case "adapt":
             return adaptPage(detail, overview, done, refresh);
         case "images":
-            return imagesPage(overview, refresh);
+            return imagesPage(detail, overview, refresh);
         case "connections":
-            return connectionsPage(overview, refresh);
+            return connectionsPage(detail, overview, refresh);
         case "ingress":
-            return ingressPage(overview, refresh);
+            return ingressPage(detail, overview, refresh);
         case "egress":
-            return egressPage(overview, refresh);
+            return egressPage(detail, overview, refresh);
         case "storage":
-            return storagePage(overview, refresh);
+            return storagePage(detail, overview, refresh);
         case "backups":
-            return backupsPage(overview, refresh);
+            return backupsPage(detail, overview, refresh);
         case "alerts":
-            return alertsPage(overview, refresh);
+            return alertsPage(detail, overview, refresh);
         case "updates":
-            return updatesPage(overview, refresh);
+            return updatesPage(detail, overview, refresh);
         case "firewall":
-            return firewallPage(overview, refresh);
+            return firewallPage(detail, overview, refresh);
         case "assistant":
-            return assistantPage(overview, refresh);
-        case "audit":
-            return auditPage();
+            return assistantPage(detail, overview, refresh);
+        case "logs":
+            return logsPage(detail, overview, refresh);
         case "account":
-            return accountPage(overview, refresh, leave);
+            return accountPage(detail, overview, refresh, leave);
         default:
             return [notice("warn", "There is no such page.")];
     }
@@ -134,15 +159,13 @@ async function show(asked = true) {
     const before = unfolded();
     const entered = entries;
     const [page = "", ...rest] = place();
-    // The name of an image contains slashes.
-    const detail = rest.join("/");
     try {
         const overview = await data({ ask: "overview" });
         confirmWith(overview);
         // Somebody may have gone on to another page in the meantime.
         if (mine !== shown)
             return;
-        const parts = await content(page, detail, overview);
+        const parts = await content(page, rest, overview);
         if (mine !== shown)
             return;
         // Somebody may have begun to type in the meantime.
@@ -153,7 +176,7 @@ async function show(asked = true) {
         }
         // What somebody has opened since then stays open.
         const since = unfolded().filter((name) => !before.includes(name));
-        frame(page, overview, parts);
+        frame(page, rest, overview, parts);
         for (const one of document.querySelectorAll("details > summary")) {
             if (since.includes(one.innerText))
                 one.parentElement?.setAttribute("open", "");
@@ -161,7 +184,7 @@ async function show(asked = true) {
         if (earlier !== location.hash)
             scrollTo(0, 0);
         earlier = location.hash;
-        if (!CALM.includes(page) && !document.querySelector("form.calm"))
+        if (!CALM.includes([page, ...rest].join("/")) && !document.querySelector("form.calm"))
             setTimeout(() => void again(mine), INTERVAL);
     }
     catch (error) {
@@ -170,7 +193,7 @@ async function show(asked = true) {
         if (error instanceof SignedOut)
             return tell(error);
         const words = error instanceof Error ? error.message : String(error);
-        frame(page, null, [notice("bad", words), button("Try again", () => show())]);
+        frame(page, rest, null, [notice("bad", words), button("Try again", () => show())]);
     }
 }
 /** Whether somebody is doing something that a new page would undo. */

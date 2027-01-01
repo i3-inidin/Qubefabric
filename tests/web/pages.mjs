@@ -9,7 +9,7 @@ import { Page, eventually } from "./browser.mjs";
 import { create } from "./create.mjs";
 import { network } from "./network.mjs";
 import { outside } from "./outside.mjs";
-import { overview, smallScreen } from "./overview.mjs";
+import { everywhere, overview, smallScreen } from "./overview.mjs";
 
 const [invitation, images, pictures, proof, storage, service] = process.argv.slice(2);
 const BUSYBOX =
@@ -85,6 +85,7 @@ await smallScreen({ page, step });
 await step("an image is fetched", async () => {
   await visit("images");
   await page.sees("No image has been fetched yet.");
+  await page.press("Fetch another image");
   await page.fill("Name of the image", BUSYBOX);
   await page.press("Fetch");
   await page.press("Activate operation for 60 minutes");
@@ -99,7 +100,9 @@ await step("it is accepted with the passkey", async () => {
   await page.press("Activate image-trust for 60 minutes");
   await page.sees("signed with the key of this server");
   await confirm("Confirm with passkey", "is accepted");
+  await visit("images/keys");
   await page.sees("this server, for images that are accepted here");
+  await visit("images");
 });
 await step("a Cube is described", async () => {
   await page.press("Use it");
@@ -112,6 +115,7 @@ await step("a Cube is described", async () => {
   await page.sees("Origin");
 });
 await step("it gets a new secret", async () => {
+  await page.press("Variables and files");
   await page.press("Store a new secret");
   await page.fill("Name of the secret", "password");
   await page.press("Make up a random one");
@@ -131,6 +135,7 @@ await step("everything is shown before the start", async () => {
 await step("the Cube starts", () => confirm("Confirm", "cube page is running as page-1"));
 await step("its page shows state and output", async () => {
   await page.sees("running");
+  await page.press("Output");
   await page.sees("hello page, good morning, 32 letters");
   await page.picture(join(pictures, "cube.png"));
 });
@@ -142,11 +147,11 @@ await step("its output can be searched", async () => {
 });
 await overview({ page, step, visit, pictures });
 await step("its image is checked", async () => {
-  await visit("images");
+  await visit("images/checks");
   await page.press("Check now");
   await confirm("Confirm", "the images are being checked");
   await page.sees(", complete", 120_000);
-  await visit("cube/page");
+  await visit("cube/page/versions");
   await page.sees("unknown: the image has no package list");
   await page.sees("its origin is no name that could lead to a newer one");
 });
@@ -187,6 +192,7 @@ await step("a new version is ordered", async () => {
   await page.sees("password, as the file");
   // Its program does not react to the signal.
   await confirm("Confirm", "its time is up and it still runs");
+  await page.press("Output");
   await page.sees("The latest 500 lines");
 });
 await step("the first page and the page for updates say so", async () => {
@@ -203,6 +209,7 @@ await step("a person does not wait", async () => {
   await page.sees("No update is under way.");
 });
 await step("a maintenance window is set and removed", async () => {
+  await visit("updates/maintenance");
   await page.press("Set");
   await confirm("Confirm", "22:00-04:00");
   await page.sees("Updates begin between 22:00-04:00");
@@ -228,12 +235,14 @@ await step("one button starts it again as it was", async () => {
 await step("a folder for backups and logs is chosen", async () => {
   await visit("backups");
   await page.sees("No backups are made yet.");
+  await visit("storage/folder");
   await page.sees("/srv/qubefabric-data");
   await page.press("Choose another folder");
   await page.fill("Full path of the folder", storage);
   await page.press("Use this folder");
   await page.sees("the folder is not there yet");
   await confirm("Confirm", "backups and logs get their places in");
+  await visit("backups");
   await page.sees(`It is created in ${storage}`);
 });
 await step("everything is backed up", async () => {
@@ -244,9 +253,10 @@ await step("everything is backed up", async () => {
   await page.press("Back up now");
   await confirm("Confirm", "a backup is being made");
   await page.sees("2 Cubes, 0 MiB in their volumes", 60_000);
+  await visit("backups/restore");
   await page.sees("without secrets");
   await page.picture(join(pictures, "backups.png"));
-  await visit("cube/page");
+  await visit("cube/page/storage");
 });
 await step("a Cube belongs into backups without its volumes", async () => {
   await page.fill("What belongs into them", "settings");
@@ -254,7 +264,7 @@ await step("a Cube belongs into backups without its volumes", async () => {
   await confirm("Confirm", "cube page is backed up with its settings and its image");
 });
 await step("a Cube is taken elsewhere, and comes from there", async () => {
-  await visit("backups");
+  await visit("backups/transfer");
   await page.press("Export a Cube");
   await page.fill("Cube", "page");
   await page.fill("Passphrase", "only used in these tests");
@@ -265,7 +275,7 @@ await step("a Cube is taken elsewhere, and comes from there", async () => {
   // The page before has the same form, and it would be replaced while it is filled in.
   await visit("");
   await page.sees("New Cube");
-  await visit("backups");
+  await visit("backups/transfer");
   await page.press("Import a Cube");
   await page.fill("Name of the Cube here", "moved");
   await page.fill("Its passphrase", "only used in these tests");
@@ -282,8 +292,9 @@ await step("a Cube is taken elsewhere, and comes from there", async () => {
   await visit("cube/page");
 });
 await step("newer versions of the software are looked for", async () => {
-  await visit("updates");
+  await visit("updates/packages");
   await page.sees("Packages of the system");
+  await visit("updates/daily");
   await page.press("Change what happens every day");
   await page.fill("Newer packages of the system", "Show them, and send an alert");
   await page.press("Look at the change");
@@ -308,7 +319,7 @@ await step("the page of the firewall shows that it is off", async () => {
   await visit("cube/page");
 });
 await step("somebody is told when something is wrong", async () => {
-  await visit("alerts");
+  await visit("alerts/receivers");
   await page.sees("Nobody yet.");
   await page.fill("Mail server", "smtps://mail.example.org");
   await page.fill("Sender", "server@example.org");
@@ -316,12 +327,14 @@ await step("somebody is told when something is wrong", async () => {
   await page.press("Look at what will happen");
   await confirm("Confirm", "problems are told to");
   await page.sees("none was needed yet");
+  await visit("alerts/limits");
   await page.press("Choose the limits");
   await page.fill("Memory of a Cube in percent", "90");
   await page.press("Look at the limits");
   await page.sees("compared with what each may use: from 90 %");
   await confirm("Confirm", "count from these limits on");
   await page.picture(join(pictures, "alerts.png"));
+  await visit("alerts/receivers");
   await page.press("Do not tell main any more");
   await confirm("Confirm", "is not told any more");
   await page.sees("Nobody yet.");
@@ -333,7 +346,7 @@ await step("it is deleted", async () => {
   await page.sees("New Cube");
 });
 await step("it comes back from the backup", async () => {
-  await visit("backups");
+  await visit("backups/restore");
   await page.press("Bring back");
   await page.sees("password stay as they are here now");
   await confirm("Confirm with passkey", "it is being brought back");
@@ -345,13 +358,14 @@ await step("it comes back from the backup", async () => {
   await page.sees("New Cube");
 });
 await step("then its secret is not needed any more", async () => {
-  await visit("storage");
+  await visit("storage/secrets");
   await page.sees("no Cube");
   await page.press("Delete");
   await confirm("Confirm with passkey", "the secret password was deleted");
   await page.sees("There are no secrets.");
 });
 await step("the form for the KMS follows the provider", async () => {
+  await visit("storage/kms");
   await page.press("Connect");
   await page.fill("Who runs the KMS", "Azure Key Vault");
   await page.fill("Tenant", "tenant-1");
@@ -370,11 +384,12 @@ await step("ingress is set up in three steps", async () => {
   await fetched();
   await page.press("Start ingress");
   await confirm("Confirm", "cube ingress is running as ingress-1");
+  await page.press("Visits");
   await page.sees("Visits and messages");
 });
 await create({ page, step, visit, confirm, fetched, visitor, pictures, proof, busybox: BUSYBOX });
 await step("the gateway gets other limits", async () => {
-  await visit("egress");
+  await visit("egress/gateway");
   await page.press("Change its limits");
   await page.fill("Memory in MiB", "2048");
   await page.press("Look at what will happen");
@@ -399,7 +414,7 @@ await step("it is replaced by a new one", async () => {
   await page.picture(join(pictures, "overview-all.png"));
 });
 await step("the audit shows all of it", async () => {
-  await visit("audit");
+  await visit("logs");
   await page.sees("entries, complete.");
   await page.press("Show more");
   await page.sees("force-end");
@@ -409,24 +424,22 @@ await step("the audit shows all of it", async () => {
   await page.sees("accept-image");
   await page.picture(join(pictures, "audit.png"));
 });
-for (const [place, words] of [["images", "Trusted image keys"], ["storage", "Key management service"], ["account", "laptop"]]) {
-  await step(`the page ${place} opens`, async () => {
-    await visit(place);
-    await page.sees(words);
-  });
-}
+await step("every page and every page below it opens", () => everywhere({ page, visit }));
 await step("roles are decided anew, and one ends early", async () => {
+  await visit("account/people");
   await page.press("Change roles");
   await page.press("Look at what will happen");
   await page.sees("holds exactly these roles already");
   await page.finish("Close");
-  await page.press("End it");
+  await visit("account");
   await page.sees("Minutes");
+  await page.press("End it");
   await page.picture(join(pictures, "account.png"));
 });
 await assistant({ page, step, visit, confirm, pictures, service });
 await outside({ page, step, visit, confirm, pictures, service });
 await step("signing out ends the session", async () => {
+  await visit("account");
   await page.press("Sign out");
   await page.sees("Sign in with the passkey of this device.");
   await page.call("Page.reload");
@@ -434,7 +447,7 @@ await step("signing out ends the session", async () => {
 });
 await step("the passkey opens another one", async () => {
   await page.press("Sign in");
-  await page.sees("Passkeys");
+  await page.sees("Sign out");
   // This page looks again by itself.
   await visit("");
   await page.sees("New Cube");

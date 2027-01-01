@@ -221,12 +221,8 @@ export function steps(
   return element("ol", { class: "steps" }, ...all);
 }
 
-/** The page on which a new Cube begins. */
-export function templatesPage(
-  overview: Overview,
-  docker: HTMLElement,
-  programs: HTMLElement | null,
-): Node[] {
+/** Templates to choose from. */
+export function templatesSection(overview: Overview): HTMLElement {
   const symbols: Record<string, Icon> = {
     website: "world", database: "Storage", tool: "terminal", scanner: "Firewall", machine: "vm", ingress: "Ingress",
   };
@@ -239,38 +235,37 @@ export function templatesPage(
       element("span", { class: "quiet" }, about),
     );
   const ingress = overview.server.cubes.some(({ name }) => name === INGRESS.name);
-  return [
-    element("h1", {}, "New Cube"),
-    section(
-      "Begin with a template",
-      element(
-        "p",
-        { class: "quiet" },
-        "The settings are filled in already. You can change all of them before the start.",
-      ),
-      element(
-        "div",
-        { class: "cards" },
-        ...TEMPLATES.map((one) => card(one)),
-        ingress ? null : card(INGRESS, "#ingress"),
-      ),
+  return section(
+    "Begin with a template",
+    element(
+      "p",
+      { class: "quiet" },
+      "The settings are filled in already. You can change all of them before the start.",
     ),
-    docker,
-    ...(programs ? [programs] : []),
-    section(
-      "Begin with an image of your own",
-      element(
-        "p",
-        { class: "quiet" },
-        "Fetch and accept it on the page Images. Then describe the Cube yourself, or read its " +
-          "settings from a manifest file.",
-      ),
-      element(
-        "div",
-        { class: "buttons left" },
-        element("a", { href: "#create/own", class: "button" }, "Describe it yourself"),
-        element("a", { href: "#images", class: "button plain" }, "Fetch an image"),
-      ),
+    element(
+      "div",
+      { class: "cards" },
+      ...TEMPLATES.map((one) => card(one)),
+      ingress ? null : card(INGRESS, "#ingress"),
     ),
-  ];
+  );
+}
+
+/** The way for those who describe everything themselves. */
+export function ownSection(): HTMLElement {
+  return section(
+    "Begin with an image of your own",
+    element(
+      "p",
+      { class: "quiet" },
+      "Fetch and accept it on the page Images. Then describe the Cube yourself, or read its " +
+        "settings from a manifest file.",
+    ),
+    element(
+      "div",
+      { class: "buttons left" },
+      element("a", { href: "#create/own", class: "button" }, "Describe it yourself"),
+      element("a", { href: "#images/fetch", class: "button plain" }, "Fetch an image"),
+    ),
+  );
 }

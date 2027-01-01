@@ -2,16 +2,14 @@
 
 import { size } from "./format.js";
 import { give } from "./orders.js";
-import { badge, button, element, extra, facts, field, section, table } from "./page.js";
+import { badge, button, element, section, table } from "./page.js";
 import { kmsSection } from "./kms.js";
-import { forwarding, keeping } from "./logs.js";
 import { rootFolder } from "./root.js";
 import { secretsSection } from "./secrets.js";
 import type { Overview } from "./server.js";
 
-/** The page. */
-export function storagePage(overview: Overview, refresh: () => void): Node[] {
-  const { volumes, logs, storage } = overview.server;
+function volumesSection(overview: Overview, refresh: () => void): HTMLElement {
+  const { volumes } = overview.server;
   const change = (order: { order: string; [field: string]: unknown }, title: string) => () =>
     give(order, title).then(refresh);
   const data = volumes.map(({ cube, name, sizeMib, filledMib, inUse, key }) => [
@@ -28,43 +26,38 @@ export function storagePage(overview: Overview, refresh: () => void): Node[] {
           "danger",
         ),
   ]);
-  const place = field(
-    "Name of the folder",
-    { value: "logs", required: true },
-    `It is created in ${storage}`,
+  return section(
+    "Volumes",
+    table(["Cube", "Name", "Size", "State", "Key", ""], data, "There are no volumes."),
+    volumes.length
+      ? element(
+          "p",
+          { class: "quiet" },
+          "For more room, press Change on the page of the Cube and choose a larger size.",
+        )
+      : null,
   );
-  return [
-    element("h1", {}, "Storage"),
-    section(
-      "Volumes",
-      table(["Cube", "Name", "Size", "State", "Key", ""], data, "There are no volumes."),
-      volumes.length
-        ? element(
-            "p",
-            { class: "quiet" },
-            "For more room, press Change on the page of the Cube and choose a larger size.",
-          )
-        : null,
+}
+
+function folder(refresh: () => void): HTMLElement {
+  return section(
+    "Folder for backups and logs",
+    element(
+      "p",
+      { class: "quiet" },
+      "Backups and logs get folders of their own in it. Best on another disk than the server.",
     ),
-    secretsSection(overview, refresh),
-    kmsSection(overview, refresh),
-    section(
-      "Folder for backups and logs",
-      element(
-        "p",
-        { class: "quiet" },
-        "Backups and logs get folders of their own in it. Best on another disk than the server.",
-      ),
-      rootFolder(refresh),
-    ),
-    section(
-      "Logs",
-      facts([["Folder", element("code", {}, logs.folder || "unknown")], ["Room", logs.detail]]),
-      extra("Move them", "Look at what will happen", [place.whole], () =>
-        change({ order: "moveLogs", to: place.input.value.trim() }, "Move the logs")(),
-      ),
-    ),
-    keeping(overview, refresh),
-    forwarding(overview, refresh),
-  ];
+    rootFolder(refresh),
+  );
+}
+
+/** One of its pages. */
+export function storagePage(sub: string, overview: Overview, refresh: () => void): Node[] {
+  const parts: Record<string, () => HTMLElement> = {
+    secrets: () => secretsSection(overview, refresh),
+    kms: () => kmsSection(overview, refresh),
+    folder: () => folder(refresh),
+  };
+  const part = parts[sub] ?? (() => volumesSection(overview, refresh));
+  return [element("h1", {}, "Storage"), part()];
 }

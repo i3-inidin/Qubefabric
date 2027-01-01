@@ -14,7 +14,7 @@ Then you can cut it off, without losing what helps to find out what has happened
 The server can do the same by itself, if you have [decided that](care.md) for the Cube.
 
 This needs the role `incidents`. There is no fresh proof, because every second counts. In the
-browser, it is at the end of the page of the Cube.
+browser, it is under **Cut off** on the page of the Cube.
 
 The words at the end are the reason. They are shown with the Cube and recorded in the audit.
 

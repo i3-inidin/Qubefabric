@@ -193,12 +193,23 @@ function connection({ model }: Talk, refresh: () => void): HTMLElement {
   );
 }
 
-/** Questions, answers, and the model that gives them. */
-export async function assistantPage(overview: Overview, refresh: () => void): Promise<Node[]> {
+/** Questions and answers, or the model that gives them. */
+export async function assistantPage(sub: string, overview: Overview, refresh: () => void): Promise<Node[]> {
   const talk = await data<Talk>({ ask: "assistant", data: true });
-  return [
-    element("h1", {}, "Assistant"),
-    talk.model ? ask(overview, talk, refresh) : "",
-    connection(talk, refresh),
-  ].filter((part): part is HTMLElement => part !== "");
+  const none = () =>
+    section(
+      "Questions",
+      element(
+        "p",
+        { class: "quiet" },
+        "Nobody answers yet. Connect a language model first, in the cloud or on your own computers.",
+      ),
+      element(
+        "div",
+        { class: "buttons left" },
+        element("a", { href: "#assistant/model", class: "button" }, "Choose a language model"),
+      ),
+    );
+  const part = sub ? connection(talk, refresh) : talk.model ? ask(overview, talk, refresh) : none();
+  return [element("h1", {}, "Assistant"), part];
 }

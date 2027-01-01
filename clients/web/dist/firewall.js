@@ -1,8 +1,8 @@
 // The firewall of the server, and stricter settings. All of it is off at first.
 import { give } from "./orders.js";
 import { button, choice, element, extra, facts, field, notice, section } from "./page.js";
-/** The page. */
-export function firewallPage({ server }, refresh) {
+/** One of its pages. */
+export function firewallPage(sub, { server }, refresh) {
     const { guard } = server;
     const change = (order, title) => () => give(order, title).then(refresh);
     const managers = field("Who reaches SSH and this interface", { value: guard.managers, placeholder: "203.0.113.0/24" }, "Networks with commas between them. Empty: everybody");
@@ -28,22 +28,23 @@ export function firewallPage({ server }, refresh) {
         guard.secondsLeft !== null
             ? notice("warn", `The firewall is only being tried for ${guard.secondsLeft} more seconds. Open a second SSH connection now. If that works, confirm it. `, button("I still get in, keep it", change({ order: "keepFirewall" }, "Keep the firewall")))
             : "",
-        section("What gets into this server", element("p", { class: "quiet" }, guard.on
-            ? "Only what Qubefabric and SSH need, and the ports below. Ports that you open for Cubes are added by themselves."
-            : "It is off. Every program of this server that listens can be reached, unless something else prevents that."), guard.on
-            ? facts([
-                ["SSH and this interface", guard.managers || "everybody"],
-                ["Further ports", guard.more || "none"],
-            ])
-            : null, extra(guard.on ? "Change it" : "Turn it on", "Look at the firewall", [managers.whole, more.whole], set), guard.on
-            ? element("div", { class: "buttons left" }, button("Turn it off", off, "danger"))
-            : null),
-        section("Stricter settings", facts([
-            [
-                "Passwords for SSH",
-                guard.passwords === null ? "no SSH here" : guard.passwords ? "accepted" : "refused",
-            ],
-            ["Kernel", guard.strict ? "strict" : "as the system comes"],
-        ]), extra("Choose them", "Look at the settings", [passwords.whole, kernel.whole], harden)),
+        sub === "strict"
+            ? section("Stricter settings", facts([
+                [
+                    "Passwords for SSH",
+                    guard.passwords === null ? "no SSH here" : guard.passwords ? "accepted" : "refused",
+                ],
+                ["Kernel", guard.strict ? "strict" : "as the system comes"],
+            ]), extra("Choose them", "Look at the settings", [passwords.whole, kernel.whole], harden))
+            : section("What gets into this server", element("p", { class: "quiet" }, guard.on
+                ? "Only what Qubefabric and SSH need, and the ports below. Ports that you open for Cubes are added by themselves."
+                : "It is off. Every program of this server that listens can be reached, unless something else prevents that."), guard.on
+                ? facts([
+                    ["SSH and this interface", guard.managers || "everybody"],
+                    ["Further ports", guard.more || "none"],
+                ])
+                : null, extra(guard.on ? "Change it" : "Turn it on", "Look at the firewall", [managers.whole, more.whole], set), guard.on
+                ? element("div", { class: "buttons left" }, button("Turn it off", off, "danger"))
+                : null),
     ].filter((part) => part !== "");
 }

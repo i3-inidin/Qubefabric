@@ -6,6 +6,7 @@ import { commands } from "./commands.js";
 import { scopeOf } from "./exports.js";
 import { short, size } from "./format.js";
 import { cutOff, incident } from "./incident.js";
+import { type Entry, row } from "./menus.js";
 import { give } from "./orders.js";
 import { detail, kind, state } from "./overview.js";
 import { badge, button, element, facts, field, notice, section, table, tell } from "./page.js";
@@ -169,8 +170,13 @@ function composition(cube: Cube): string {
   return `${kind(cube)}, processors: ${processors}, memory: ${size(memoryMib)}, disk: ${diskGib} GiB`;
 }
 
-/** How it is doing, and what it uses. */
-export function vitals(cube: Cube): HTMLElement[] {
+/** How much it uses. */
+export function usage(cube: Cube): HTMLElement {
+  return section("Usage", course(cube.name, cube.memoryLimitMib));
+}
+
+/** How it is doing. */
+export function condition(cube: Cube): HTMLElement {
   const manifest = element("pre", { class: "output", tabindex: 0 }, "Reading …");
   const settings = element("details", {}, element("summary", {}, "Show its manifest"), manifest);
   settings.addEventListener("toggle", () => {
@@ -181,41 +187,43 @@ export function vitals(cube: Cube): HTMLElement[] {
       })
       .catch(tell);
   });
-  return [
-    section(
-      "State",
-      facts([
-        ["Type", composition(cube)],
-        ["Now", detail(cube) || cube.state],
-        ["Health", healthy(cube)],
-        ["Times", cube.planned?.times ?? null],
-        ["Next run", cube.planned?.next ?? null],
-        ["Run", cube.instance ?? null],
-        ["Image", digest(cube.image)],
-        ["Label", cube.label ?? null],
-        ["Signed by", digest(cube.signer)],
-        ["Identity", digest(cube.identity)],
-        ["Again", again(cube)],
-      ]),
-      cube.state === "new" ? null : settings,
-    ),
-    section("Use", course(cube.name, cube.memoryLimitMib)),
-  ];
+  return section(
+    "State",
+    facts([
+      ["Type", composition(cube)],
+      ["Now", detail(cube) || cube.state],
+      ["Health", healthy(cube)],
+      ["Times", cube.planned?.times ?? null],
+      ["Next run", cube.planned?.next ?? null],
+      ["Run", cube.instance ?? null],
+      ["Image", digest(cube.image)],
+      ["Label", cube.label ?? null],
+      ["Signed by", digest(cube.signer)],
+      ["Identity", digest(cube.identity)],
+      ["Again", again(cube)],
+    ]),
+    cube.state === "new" ? null : settings,
+  );
 }
 
-/** The page. */
-export function cubePage(name: string, overview: Overview, refresh: () => void): Node[] {
-  const { cubes, connections, volumes, stock } = overview.server;
-  const cube = cubes.find((one) => one.name === name);
-  if (!cube) return [notice("warn", `There is no Cube ${name}.`)];
-  const links = connections
+/** With whom it may talk. */
+function neighbours({ name }: Cube, { server }: Overview): HTMLElement {
+  const links = server.connections
     .filter((rule) => rule.from === name || rule.to === name)
     .map((rule) =>
       rule.from === name
         ? ["may reach", rule.to, String(rule.port)]
         : ["reachable for", rule.from, String(rule.port)],
     );
-  const own = volumes
+  return section(
+    "Connections",
+    table(["", "Cube", "Port"], links, "No connection is allowed."),
+    element("a", { href: "#connections" }, "Change connections"),
+  );
+}
+
+function kept({ name }: Cube, { server }: Overview): HTMLElement {
+  const own = server.volumes
     .filter((volume) => volume.cube === name)
     .map((volume) => [
       volume.name,
@@ -224,28 +232,56 @@ export function cubePage(name: string, overview: Overview, refresh: () => void):
         : `${size(volume.filledMib)} of ${size(volume.sizeMib)}`,
       volume.inUse ? "in use" : "closed",
     ]);
-  const [now = "", use = ""] = vitals(cube);
+  return section("Volumes", table(["Name", "Size", ""], own, "It keeps no data."));
+}
+
+/** Its pages. Before the first start, most of them would be empty. */
+function menu(cube: Cube): Entry[] {
+  const first: Entry[] = [["", "State"], ["connections", "Connections"], ["storage", "Storage"]];
+  if (cube.state === "new") return first;
+  return [
+    ["", "State"],
+    ["usage", "Usage"],
+    ["output", "Output"],
+    ["commands", "Commands"],
+    ["connections", "Connections"],
+    ["storage", "Storage"],
+    ...(cube.care ? [["versions", "Versions"] as Entry] : []),
+    ["incident", "Cut off"],
+  ];
+}
+
+/** One of its pages. */
+export function cubePage(
+  name: string,
+  wanted: string,
+  overview: Overview,
+  refresh: () => void,
+): Node[] {
+  const { cubes, stock } = overview.server;
+  const cube = cubes.find((one) => one.name === name);
+  if (!cube) return [notice("warn", `There is no Cube ${name}.`)];
+  const entries = menu(cube);
+  const sub = entries.some(([place]) => place === wanted) ? wanted : "";
+  const parts: Record<string, () => (HTMLElement | string | null)[]> = {
+    "": () => [condition(cube), family(cube, cubes)],
+    usage: () => [usage(cube)],
+    output: () => [output(cube)],
+    commands: () => [commands(cube, refresh)],
+    connections: () => [neighbours(cube, overview)],
+    storage: () => [kept(cube, overview), cube.state === "new" ? null : scopeOf(cube, refresh)],
+    versions: () => [careOf(cube, overview, refresh)],
+    incident: () => [incident(cube, refresh)],
+  };
   return [
     element("div", { class: "title" }, element("h1", {}, name), badge(kind(cube), ""), state(cube)),
-    cube.waiting ? notice("warn", element("pre", {}, cube.waiting)) : "",
+    cube.waiting ? notice("warn", element("pre", {}, cube.waiting)) : null,
     cube.supervised === false
       ? notice("warn", "Nobody watches this Cube. Please stop it and start it again.")
-      : "",
-    cutOff(cube, refresh) ?? "",
+      : null,
+    cutOff(cube, refresh),
     actions(cube, stock, refresh),
-    now,
-    output(cube),
-    cube.state === "new" ? "" : commands(cube, refresh),
-    use,
-    section(
-      "Connections",
-      table(["", "Cube", "Port"], links, "No connection is allowed."),
-      element("a", { href: "#connections" }, "Change connections"),
-    ),
-    section("Volumes", table(["Name", "Size", ""], own, "It keeps no data.")),
-    family(cube, cubes) ?? "",
-    cube.state === "new" ? "" : scopeOf(cube, refresh),
-    careOf(cube, overview, refresh),
-    cube.state === "new" ? "" : incident(cube, refresh),
-  ].filter((part): part is HTMLElement => part !== "");
+    row(`cube/${name}`, sub, entries),
+    ...(parts[sub]?.() ?? []),
+  ].filter((part): part is HTMLElement => part instanceof HTMLElement);
 }

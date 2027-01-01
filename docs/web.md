@@ -37,7 +37,7 @@ firewall in front of the server, which is set in their customer area.
 A passkey belongs to the name under which it was added. If you change the name, add new
 ones. `qf address clear` closes this way again. The name is not part of a backup.
 
-The page **Ingress** offers the same.
+The page **Ingress**, **This interface** offers the same.
 
 ### Through a tunnel
 
@@ -51,6 +51,30 @@ ssh -L 7480:localhost:7480 <server>
 As long as this runs, open `http://localhost:7480` in a browser on your computer.
 No port is opened to the network, and no certificate is needed. This also helps if the
 certificate has expired. Passkeys for this way are separate ones.
+
+## Finding your way
+
+Every page is divided into short ones. On a wide screen, they are listed in the navigation
+below the page that is open. On a narrow one, they are in a row above the content.
+
+| Page | Below it |
+|---|---|
+| New Cube | Templates, Docker, Compose or Kubernetes, Image of your own |
+| A Cube | State, Usage, Output, Commands, Connections, Storage, Versions, Cut off |
+| Images | On this server, Fetch an image, Daily checks, Trusted keys |
+| Storage | Volumes, Secrets, Key management, Backup folder |
+| Backups | Schedule, Restore, Export and import |
+| Connections | Allowed, What happened |
+| Ingress | State, Websites, Open ports, This interface, Usage, Visits |
+| Egress | Permissions, Gateway, Usage, What happened |
+| Firewall | Access, Stricter settings |
+| Alerts | Current issues, Receivers, Limits |
+| Updates | Under way, Qubefabric, Packages, Daily check, Maintenance |
+| Logs | Audit, Orders, Folder and time, Forwarding |
+| Assistant | Questions, Language model |
+| Account | Roles, Sign-in, People, Identity service |
+
+Each of them has an address of its own, such as `#storage/secrets`, for a bookmark.
 
 ## The first sign-in
 
@@ -69,7 +93,7 @@ address begins with it.
 
 Every device can have one of its own. `qf passkey remove <name>` ends sessions that
 were opened with it at once. Whoever is signed in can also do this on the page
-**Account**, which opens with a click on your name or avatar in the navigation.
+**Account**, **Sign-in**. It opens with a click on your name or avatar in the navigation.
 
 ## What a passkey can do
 
@@ -109,7 +133,7 @@ sign in. They create their key themselves with `qf account key <file>` and only
 hand over the public part. This is always optional. Whoever removes accounts can
 never remove the last one that decides about accounts.
 
-**Change roles** on the page **Account** decides anew what somebody may do. A role that is
+**Change roles** on the page **Account**, **People** decides anew what somebody may do. A role that is
 taken away does not count from that moment on, even if it was active. The same on the
 command line: `qf account roles kim operation,logs`.
 
@@ -120,13 +144,13 @@ time is left. You can end one role early, or all of them.
 
 Your personal key can be replaced, for example if somebody may have seen its file. Create
 a new one with `qf account key new.key` and hand over its public part, on the page
-**Account** or with `qf account replace-key new.pub.pem`. The former key is refused at once.
+**Account**, **Sign-in** or with `qf account replace-key new.pub.pem`. The former key is refused at once.
 If you have lost your key, sign in with a passkey to do this. Without either of them,
 see [installation](installation.md).
 
 ## Images
 
-A Cube needs an image. On the page **Images** you give its name, for example
+A Cube needs an image. On the page **Images**, **Fetch an image** you give its name, for example
 `docker.io/library/nginx:1.29`. The server fetches it, lists its packages and asks for
 their known weaknesses. **Look and accept** shows all of that. Only when you have
 confirmed it with your passkey may the image run. **Use it** leads to a new Cube, with
@@ -134,25 +158,25 @@ the settings that the image needs.
 
 For a new version of a Cube, fetch and accept the new image, press **Change** on the
 page of the Cube and choose it there. For images that are not public, store the
-password of your account at the registry under **Storage** first.
+password of your account at the registry under **Storage**, **Secrets** first.
 
 More about it is explained in [trust](trust.md#images-that-the-server-fetches).
 
 Images in use are checked every day for new weaknesses and newer versions. The time can be
-changed here. On the page of a Cube, **Versions and weaknesses** shows what was found, installs
+changed under **Daily checks**. On the page of a Cube, **Versions** shows what was found, installs
 a newer version and decides what happens by itself, see [care](care.md).
 
 ## Websites and ports
 
-On the page **Ingress**, each website has **Settings**: which Cubes show which paths, who
+Under **Ingress**, **Websites**, each website has **Settings**: which Cubes show which paths, who
 gets in, how large an upload may be and how long an answer may take. Ports for other
-programs are opened there as well, for TCP or UDP. **Egress** decides what Cubes may reach,
+programs are opened under **Open ports**, for TCP or UDP. **Egress** decides what Cubes may reach,
 on the internet and in your own network. All of it is explained in
 [to and from the internet](internet.md).
 
 ## From Docker
 
-Under **New Cube** you give the name of an image, such as `redis:8`, or a complete
+Under **New Cube**, **Docker** you give the name of an image, such as `redis:8`, or a complete
 `docker run` line from its instructions. Qubefabric fetches the image and lets you look at
 it and accept it. Then it shows the settings that it has found, and **Start it** starts the
 Cube with them. **Change something first** opens them as a form.
@@ -175,7 +199,7 @@ no promises. If a Cube ends right after its start, its output usually names what
 | Networks and links | Allow the connection on the page **Connections** |
 | Helm charts | Let Helm write the files with `helm template` first |
 
-A **Compose or Kubernetes file** can be read there as well, together with the files that it
+A **Compose or Kubernetes** file can be read on the page beside it, together with the files that it
 names. Each of its programs becomes a Cube, see
 [settings](cubes.md#coming-from-docker-compose-or-kubernetes).
 
@@ -205,8 +229,12 @@ everything before the start.
 | Tool box | `busybox` | Waits and does nothing |
 | Ingress | `envoyproxy/envoy` | On the page **Ingress** |
 
-**Describe it yourself** begins with an empty form. There you can also read the settings
-from a manifest file, or show what you have entered as one.
+**Describe it yourself**, under **Image of your own**, begins with an empty form.
+
+The form has several sheets: name and image, program, variables and files, data, health,
+protection and limits. You can change between them as you like, nothing is lost. On the sheet
+**Manifest** you can read the settings from a manifest file, or show what you have entered as
+one.
 
 ## Ingress and egress
 
@@ -234,20 +262,20 @@ More about both: [to and from the internet](internet.md).
 The form under **Change** contains all [settings](cubes.md): files, health check, times and
 limits as well.
 
-Passwords are stored under **Storage**, or while a Cube is described. They are
+Passwords are stored under **Storage**, **Secrets**, or while a Cube is described. They are
 never shown again.
 
 ## Backups
 
-On the page **Backups** you decide once where they go and when. Folders are created by
-themselves inside of the one that you choose there for backups and logs. The same page brings a
-Cube back, or everything that is missing, tries out a Cube from a backup without touching
-the present one, and takes a Cube to another server. What of a Cube belongs into backups is
-decided on its own page. More about it: [backups](backup.md).
+On the page **Backups** you decide once when they are made. Folders are created by themselves
+inside of the one that you choose under **Storage**, **Backup folder**. **Restore** brings a
+Cube back, or everything that is missing, and tries out a Cube from a backup without touching
+the present one. **Export and import** takes a Cube to another server. What of a Cube belongs into backups is
+decided on its own page, under **Storage**. More about it: [backups](backup.md).
 
 ## Alerts
 
-On the page **Alerts** you decide who gets a mail or a message when something is wrong.
+Under **Alerts**, **Receivers** you decide who gets a mail or a message when something is wrong.
 The number in the navigation counts Cubes marked red and receivers whose latest delivery
 failed. Select an affected Cube under **Current issues** to see its details and output.
 More about it: [alerts](alerts.md).
@@ -257,8 +285,8 @@ More about it: [alerts](alerts.md).
 | Page | What it shows |
 |---|---|
 | Cubes | Host load above the list of Cubes and virtual machines, with Ingress and Egress below |
-| Page of a Cube | The same for this Cube, and its output. New lines appear by themselves |
-| Audit | Who did what, with a search over all entries |
+| Page of a Cube | Its state. **Usage** and **Output** are below it. New lines appear by themselves |
+| Logs | Who did what, with a search over all entries |
 
 Select a row or its arrow to see the current state without leaving the list. **View output**
 shows the latest eight lines. The Cube name and **Details** both open the full page.
@@ -271,7 +299,7 @@ below the name. A reading of the host above 80 percent is marked **high**.
 |---|---|
 | Updates | Newer versions of Qubefabric and of the [packages of the system](updates.md) |
 | Firewall | What gets [into the server](protection.md), and stricter settings of SSH and the kernel |
-| Storage | How long [logs](logs.md) are kept, and which other server gets them |
+| Logs | How long [logs](logs.md) are kept, and which other server gets them |
 | Alerts | Who is [told](alerts.md) about what, and from which limits on |
 
 The charts show averages of one minute for up to 24 hours. They are kept in memory, so

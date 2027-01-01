@@ -17,20 +17,26 @@ const PACKAGES: [string, string][] = [...DAILY, ["install", "Install them by the
 /** What is worth a line on the first page. */
 export function news({ server }: Overview): Node[] {
   const { software } = server;
-  const link = () => element("a", { href: "#updates" }, "Look at it");
+  const link = (place: string) => element("a", { href: `#updates/${place}` }, "Look at it");
   const all: Node[] = [];
   if (software.newer) {
-    all.push(notice("", `There is a newer version of Qubefabric of ${software.newer.date}. `, link(), "."));
+    all.push(notice("", `There is a newer version of Qubefabric of ${software.newer.date}. `, link("software"), "."));
   }
   const security = software.packages.filter((one) => one.security).length;
   if (security) {
     const words = `${security} newer packages of the system solve security problems. `;
-    all.push(notice("warn", words, link(), "."));
+    all.push(notice("warn", words, link("packages"), "."));
   }
   if (software.restart) {
-    all.push(notice("warn", "The server needs a restart to use what was installed. ", link(), "."));
+    all.push(notice("warn", "The server needs a restart to use what was installed. ", link("maintenance"), "."));
   }
   return all;
+}
+
+/** The button that asks for newer versions now. */
+function look({ latest }: Software, change: Change): HTMLElement | null {
+  const title = "Look for newer versions";
+  return latest?.running ? null : button(title, change({ order: "lookForSoftware" }, title), "plain");
 }
 
 function latest({ latest }: Software, change: Change): Node | null {
@@ -84,6 +90,7 @@ function qubefabric(software: Software, change: Change): HTMLElement {
       software.before && !software.latest?.running
         ? button("Return to the version before", change({ order: "returnQubefabric" }, "Return"), "plain")
         : null,
+      look(software, change),
     ),
   );
 }
@@ -97,24 +104,30 @@ function packages(software: Software, change: Change): HTMLElement {
   ]);
   return section(
     "Packages of the system",
-    software.restart ? notice("warn", "The server needs a restart to use what was installed.") : null,
+    software.restart
+      ? notice(
+          "warn",
+          "The server needs a restart to use what was installed. ",
+          element("a", { href: "#updates/maintenance" }, "Go there"),
+          ".",
+        )
+      : null,
     rows.length
       ? table(["Package", "Installed", "Newer", ""], rows, "")
       : element("p", { class: "quiet" }, "No newer ones are known."),
-    rows.length && !software.latest?.running
-      ? element(
-          "div",
-          { class: "buttons left" },
-          button("Install these packages", change({ order: "installPackages" }, "Install packages")),
-        )
-      : null,
+    element(
+      "div",
+      { class: "buttons left" },
+      rows.length && !software.latest?.running
+        ? button("Install these packages", change({ order: "installPackages" }, "Install packages"))
+        : null,
+      look(software, change),
+    ),
   );
 }
 
-/** The part of the page for updates about the software of the server. */
-export function softwareSections({ server }: Overview, refresh: () => void): Node[] {
+function daily({ server }: Overview, change: Change): HTMLElement {
   const { software } = server;
-  const change: Change = (order, title) => () => give(order, title).then(refresh);
   const own = choice("Newer versions of Qubefabric", DAILY, software.plan.qubefabric);
   const system = choice("Newer packages of the system", PACKAGES, software.plan.packages);
   const plan = () =>
@@ -127,26 +140,27 @@ export function softwareSections({ server }: Overview, refresh: () => void): Nod
       "Every day",
     )();
   const time = server.care.time;
-  const parts = [
-    section(
-      "Software of this server",
-      latest(software, change),
-      facts([
-        ["Looked", software.looked ? moment(software.looked) : "not yet"],
-        ["Every day", time ? `at ${time}` : "never, the daily check on the page Images is off"],
-        ["Problem", software.failure],
-      ]),
-      software.latest?.running
-        ? null
-        : element(
-            "div",
-            { class: "buttons left" },
-            button("Look for newer versions", change({ order: "lookForSoftware" }, "Look for newer versions")),
-          ),
-      extra("Change what happens every day", "Look at the change", [own.whole, system.whole], plan),
-    ),
-    qubefabric(software, change),
-    packages(software, change),
-  ];
-  return parts;
+  return section(
+    "Software of this server",
+    facts([
+      ["Looked", software.looked ? moment(software.looked) : "not yet"],
+      ["Every day", time ? `at ${time}` : "never, the daily check on the page Images is off"],
+      ["Problem", software.failure],
+    ]),
+    element("div", { class: "buttons left" }, look(software, change)),
+    extra("Change what happens every day", "Look at the change", [own.whole, system.whole], plan),
+  );
+}
+
+/** The pages below the one for updates that are about the software of the server. */
+export function software(sub: string, overview: Overview, refresh: () => void): Node[] {
+  const { software } = overview.server;
+  const change: Change = (order, title) => () => give(order, title).then(refresh);
+  const part =
+    sub === "software"
+      ? qubefabric(software, change)
+      : sub === "packages"
+        ? packages(software, change)
+        : daily(overview, change);
+  return [latest(software, change), part].filter((one) => one !== null);
 }

@@ -1,7 +1,7 @@
 // New versions of Cubes, the restart of the server, and when both may begin.
 import { give } from "./orders.js";
 import { button, element, field, notice, section } from "./page.js";
-import { news, softwareSections } from "./software.js";
+import { news, software } from "./software.js";
 function name({ cube }) {
     return cube ? `Cube ${cube}` : "This server";
 }
@@ -39,17 +39,24 @@ function period({ server }, change) {
         ? `Updates begin between ${server.window.times}, by the clock of the server.`
         : "There is none, updates begin at once.", " What has begun is brought to an end."), form, element("div", { class: "buttons left" }, button("Set", set), server.window ? button("Remove", clear, "plain") : null));
 }
-/** The page about everything that is under way. */
-export function updatesPage(overview, refresh) {
+/** One of its pages. */
+export function updatesPage(sub, overview, refresh) {
     const change = (order, title) => () => give(order, title).then(refresh);
     const { updates } = overview.server;
+    const title = element("h1", {}, "Updates");
+    if (sub === "maintenance") {
+        return [
+            title,
+            section("This server", element("p", { class: "quiet" }, "Its Cubes stop one after the other, without cutting anybody off. Then it restarts."), button("Restart the server", change({ order: "restartServer" }, "Restart the server"), "danger")),
+            period(overview, change),
+        ];
+    }
+    if (sub)
+        return [title, ...software(sub, overview, refresh)];
     return [
-        element("h1", {}, "Updates"),
+        title,
         section("Under way", button("Look again", refresh, "plain"), ...(updates.length
             ? updates.map((update) => one(update, change))
             : [element("p", { class: "quiet" }, "No update is under way.")]), element("p", { class: "quiet" }, "A new version of a Cube is ordered on its own page.")),
-        ...softwareSections(overview, refresh),
-        section("This server", element("p", { class: "quiet" }, "Its Cubes stop one after the other, without cutting anybody off. Then it restarts."), button("Restart the server", change({ order: "restartServer" }, "Restart the server"), "danger")),
-        period(overview, change),
     ];
 }

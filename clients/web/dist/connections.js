@@ -2,10 +2,12 @@
 import { chooser, events, portField } from "./choice.js";
 import { give } from "./orders.js";
 import { button, element, section, table } from "./page.js";
-/** The page. */
-export function connectionsPage(overview, refresh) {
+/** One of its pages. */
+export function connectionsPage(sub, overview, refresh) {
     const { cubes, connections } = overview.server;
     const names = cubes.map((cube) => cube.name).sort();
+    if (sub === "events")
+        return [element("h1", {}, "Connections"), events(names)];
     const change = (order, rule) => {
         const title = order === "allow" ? "Allow a connection" : "Withdraw a connection";
         const { from, to, port } = rule;
@@ -35,6 +37,5 @@ export function connectionsPage(overview, refresh) {
         element("p", { class: "quiet" }, "Everything is refused unless it is listed here. Between two Cubes all data is encrypted."),
         section("Allowed", table(["From", "To", "Port", ""], rows, "No connection is allowed.")),
         section("Allow another one", form),
-        events(names),
     ];
 }

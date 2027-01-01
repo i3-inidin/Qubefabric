@@ -1,7 +1,8 @@
 // Cutting a Cube off when something is wrong with it, and taking that back.
 
+import { form } from "./choice.js";
 import { give } from "./orders.js";
-import { button, element, extra, field, notice } from "./page.js";
+import { button, element, field, notice, section } from "./page.js";
 import type { Cube } from "./server.js";
 
 const MEASURES: [string, string][] = [
@@ -44,10 +45,18 @@ export function incident(cube: Cube, refresh: () => void): HTMLElement {
     };
     if (await give(wish, title)) refresh();
   };
-  return extra(
-    "Something is wrong: cut it off",
-    "Look at what will happen",
-    [element("label", { class: "all" }, element("span", {}, "How far"), measure), reason.whole],
-    order,
+  return section(
+    "Cut it off",
+    element(
+      "p",
+      { class: "quiet" },
+      "For when something is wrong with it, for example after an attack. It can be taken back.",
+    ),
+    form(
+      "Look at what will happen",
+      order,
+      element("label", { class: "all" }, element("span", {}, "How far"), measure),
+      reason.whole,
+    ),
   );
 }

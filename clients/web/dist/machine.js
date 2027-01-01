@@ -201,11 +201,21 @@ export function machineSettings(name, before, { server }) {
     };
     const fields = (...all) => element("div", { class: "fields" }, ...all);
     return {
-        parts: [
-            isNew
-                ? section("Operating system", fields(system.whole, from.whole, media.whole, user.whole, password.whole, key.whole, way))
-                : section("Operating system", element("p", { class: "quiet" }, "It is on its disk already, and not changed from here."), fields(media.whole)),
-            section("Machine", fields(processors.whole, memory.whole, disk.whole, ports.whole, patience.whole, uefi.whole, common.whole)),
+        sheets: [
+            [
+                "Operating system",
+                [
+                    isNew
+                        ? section("Operating system", fields(system.whole, from.whole, media.whole, user.whole, password.whole, key.whole, way))
+                        : section("Operating system", element("p", { class: "quiet" }, "It is on its disk already, and not changed from here."), fields(media.whole)),
+                ],
+            ],
+            [
+                "Machine",
+                [
+                    section("Machine", fields(processors.whole, memory.whole, disk.whole, ports.whole, patience.whole, uefi.whole, common.whole)),
+                ],
+            ],
         ],
         values,
     };

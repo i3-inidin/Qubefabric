@@ -42,31 +42,41 @@ function limits(egress, change) {
     }, "Limits of the gateway");
     return extra("Change its limits", "Look at what will happen", [memory.whole, processor.whole], send);
 }
-/** The page. */
-export function egressPage(overview, refresh) {
+function gateway(egress, change) {
+    const restart = () => change({ order: "restartGateway" }, "Restart the gateway");
+    const processor = egress.cpuLimitPercent === null ? "no limit" : `${egress.cpuLimitPercent} %`;
+    return section("The gateway", element("p", { class: "quiet" }, "A program of Qubefabric with an identity and limits of its own, like a Cube. It works " +
+        "in the network of the server, needs no image and is there by itself. It also brings " +
+        "visitors to ingress and to open ports. It never looks into the data."), facts([
+        ["Run", egress.run],
+        ["Now", egress.seconds === null ? null : `for ${duration(egress.seconds)}`],
+        ["Processor", `${egress.usage?.cpuPercent ?? 0} %, limit: ${processor}`],
+        ["Memory", `${egress.usage?.memoryMib ?? 0} MiB, limit: ${egress.memoryLimitMib} MiB`],
+        ["At most", "2048 connections in each direction, 768 of them for one Cube"],
+    ]), limits(egress, change), element("div", { class: "buttons left" }, egress.running ? button("Restart", restart, "danger") : null));
+}
+/** One of its pages. */
+export function egressPage(sub, overview, refresh) {
     const { egress, cubes } = overview.server;
     const names = cubes.map((cube) => cube.name).sort();
     const change = (order, title) => give(order, title).then(refresh);
-    const restart = () => change({ order: "restartGateway" }, "Restart the gateway");
-    const processor = egress.cpuLimitPercent === null ? "no limit" : `${egress.cpuLimitPercent} %`;
+    const parts = {
+        gateway: () => gateway(egress, change),
+        usage: () => section("Usage", course("internet", egress.memoryLimitMib)),
+        events: () => events(["internet"]),
+    };
+    const part = parts[sub];
     return [
         element("div", { class: "title" }, element("h1", {}, "Egress"), egressState(egress)),
-        element("p", { class: "quiet" }, "The way out. No Cube reaches the internet unless it is listed here."),
         ...(egress.running
             ? []
             : [notice("bad", "The gateway is not running. Nobody gets in or out at the moment.")]),
         ...(egress.problem ? [notice("bad", `${egress.problem}.`)] : []),
-        permissions(overview, names, change),
-        section("The gateway", element("p", { class: "quiet" }, "A program of Qubefabric with an identity and limits of its own, like a Cube. It works " +
-            "in the network of the server, needs no image and is there by itself. It also brings " +
-            "visitors to ingress and to open ports. It never looks into the data."), facts([
-            ["Run", egress.run],
-            ["Now", egress.seconds === null ? null : `for ${duration(egress.seconds)}`],
-            ["Processor", `${egress.usage?.cpuPercent ?? 0} %, limit: ${processor}`],
-            ["Memory", `${egress.usage?.memoryMib ?? 0} MiB, limit: ${egress.memoryLimitMib} MiB`],
-            ["At most", "2048 connections in each direction, 768 of them for one Cube"],
-        ]), limits(egress, change), element("div", { class: "buttons left" }, egress.running ? button("Restart", restart, "danger") : null)),
-        section("Use", course("internet", egress.memoryLimitMib)),
-        events(["internet"]),
+        ...(part
+            ? [part()]
+            : [
+                element("p", { class: "quiet" }, "The way out. No Cube reaches the internet unless it is listed here."),
+                permissions(overview, names, change),
+            ]),
     ];
 }

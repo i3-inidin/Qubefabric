@@ -14,7 +14,7 @@ export async function network({ page, step, visit, confirm, pictures, proof }) {
     await page.sees("Withdraw");
   });
   await step("a port is opened", async () => {
-    await visit("ingress");
+    await visit("ingress/ports");
     await page.fill("Port of this server", "8081");
     await page.fill("Leads to the Cube", "page");
     await page.fill("Port of the Cube", "8080");
@@ -34,6 +34,7 @@ export async function network({ page, step, visit, confirm, pictures, proof }) {
     await confirm("Confirm", "is closed");
   });
   await step("a website is published", async () => {
+    await visit("ingress/websites");
     await page.fill("Name", "www.example.org");
     await page.fill("Cube with the pages", "page");
     await page.fill("Its port", "8080");
@@ -57,6 +58,7 @@ export async function network({ page, step, visit, confirm, pictures, proof }) {
   await step("all of it is taken back", async () => {
     await page.press("Remove");
     await confirm("Confirm", "no longer published");
+    await visit("ingress/ports");
     await page.press("Close");
     await confirm("Confirm", "is closed");
     await visit("egress");

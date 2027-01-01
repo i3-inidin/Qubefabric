@@ -4,7 +4,7 @@ The server tells somebody outside when something is wrong, and again when that i
 
 ## Set it up
 
-On the page **Alerts**, or on the command line:
+On the page **Alerts**, **Receivers**, or on the command line:
 
 ```sh
 qf role activate operation

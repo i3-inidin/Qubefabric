@@ -69,6 +69,17 @@ function show(storage: Storage, refresh: () => void): Node[] {
   ];
 }
 
+/** Where somebody chooses this folder. */
+export function rootNote(): HTMLElement {
+  return element(
+    "p",
+    { class: "quiet" },
+    "The folder that contains both backups and logs is chosen on the page ",
+    element("a", { href: "#storage/folder" }, "Storage"),
+    ".",
+  );
+}
+
 /** Everything about the folder. The disks may be slow, so it comes a bit later. */
 export function rootFolder(refresh: () => void): HTMLElement {
   const whole = element("div", {}, element("p", { class: "quiet" }, "Looking at the disks …"));

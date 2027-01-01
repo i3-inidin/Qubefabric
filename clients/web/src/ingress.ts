@@ -3,11 +3,11 @@
 
 import { addressSection } from "./address.js";
 import { chooser, form, number, portField } from "./choice.js";
-import { actions, output, vitals } from "./cube.js";
+import { actions, condition, output, usage } from "./cube.js";
 import { give, type Order } from "./orders.js";
 import { state } from "./overview.js";
 import { button, element, notice, section, table } from "./page.js";
-import type { FetchedImage, Overview } from "./server.js";
+import type { Cube, FetchedImage, Overview } from "./server.js";
 import { websites } from "./sites.js";
 import { INGRESS, steps } from "./templates.js";
 
@@ -91,13 +91,26 @@ function setUp(overview: Overview, refresh: () => void): HTMLElement {
   );
 }
 
-/** The page. */
-export function ingressPage(overview: Overview, refresh: () => void): Node[] {
+/** One of its pages. */
+export function ingressPage(sub: string, overview: Overview, refresh: () => void): Node[] {
   const { cubes, egress } = overview.server;
   const names = cubes.map((cube) => cube.name).sort();
   const change: Change = (order, title) => give(order, title).then(refresh);
   const cube = cubes.find(({ name }) => name === INGRESS.name);
   const there = cube && cube.state !== "new" ? cube : undefined;
+  const parts: Record<string, () => HTMLElement> = {
+    websites: () => websites(overview, names, change),
+    ports: () => ports(overview, names, change),
+    address: () => addressSection(overview, change),
+  };
+  const own: Record<string, (cube: Cube) => HTMLElement> = {
+    usage,
+    visits: (cube) => output(cube, "Visits and messages"),
+  };
+  const first = there
+    ? [actions(there, overview.server.stock, refresh), condition(there)]
+    : [setUp(overview, refresh)];
+  const part = parts[sub]?.() ?? (there && own[sub]?.(there));
   return [
     element(
       "div",
@@ -105,21 +118,15 @@ export function ingressPage(overview: Overview, refresh: () => void): Node[] {
       element("h1", {}, "Ingress"),
       there ? state(there) : null,
     ),
-    element(
+    sub ? "" : element(
       "p",
       { class: "quiet" },
       "The way in. Nobody on the internet reaches a Cube unless it is listed here.",
     ),
     egress.running
       ? ""
-      : notice("bad", "The gateway is not running. Nobody gets in at the moment.", " ", element("a", { href: "#egress" }, "Look at it")),
+      : notice("bad", "The gateway is not running. Nobody gets in at the moment.", " ", element("a", { href: "#egress/gateway" }, "Look at it")),
     there?.waiting ? notice("warn", element("pre", {}, there.waiting)) : "",
-    ...(there
-      ? [actions(there, overview.server.stock, refresh), ...vitals(there)]
-      : [setUp(overview, refresh)]),
-    websites(overview, names, change),
-    ports(overview, names, change),
-    addressSection(overview, change),
-    there ? output(there, "Visits and messages") : "",
+    ...(part ? [part] : first),
   ].filter((part): part is HTMLElement => part !== "");
 }

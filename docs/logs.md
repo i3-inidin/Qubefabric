@@ -87,7 +87,7 @@ qf role activate logs
 qf log move --to logs
 ```
 
-In the web interface, everything about logs is on the page **Storage**.
+In the web interface, everything about logs is on the page **Logs**.
 
 Everything is copied and compared first. New entries can still be written meanwhile.
 Then the new place takes effect in a single step, and the earlier files are deleted. If
