@@ -2,6 +2,7 @@
 
 import { accountPage, activeRoles } from "./account.js";
 import { alertsPage } from "./alerts.js";
+import { assistantPage } from "./assistant.js";
 import { auditPage } from "./audit.js";
 import { backupsPage } from "./backups.js";
 import { connectionsPage } from "./connections.js";
@@ -32,6 +33,7 @@ const PAGES: [string, string][] = [
   ["alerts", "Alerts"],
   ["updates", "Updates"],
   ["firewall", "Firewall"],
+  ["assistant", "Assistant"],
   ["audit", "Audit"],
 ];
 /** Pages look again by themselves after so many milliseconds. */
@@ -142,6 +144,8 @@ async function content(page: string, detail: string, overview: Overview): Promis
       return updatesPage(overview, refresh);
     case "firewall":
       return firewallPage(overview, refresh);
+    case "assistant":
+      return assistantPage(overview, refresh);
     case "audit":
       return auditPage();
     case "account":

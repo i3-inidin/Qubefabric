@@ -44,6 +44,22 @@ pub enum ServerOrder {
         /// Hours until they are told again.
         again: String,
     },
+    /// Lets people ask a language model about this server.
+    SetAssistant {
+        /// Begins with `https://`, and ends before `/chat/completions`.
+        address: String,
+        /// Name of the model there.
+        name: String,
+        /// What the service asks for. Empty: the one from before, or none. **Secret.**
+        key: String,
+        /// The only certificate that vouches for the service, in PEM form. Empty: those
+        /// of the system.
+        authority: String,
+        /// Whether the operator of this server runs it.
+        own: bool,
+    },
+    /// Nobody can ask it any more.
+    EndAssistant {},
     /// Decides how long entries of the audit are kept.
     KeepLogs {
         /// Number of days, or `forever`.

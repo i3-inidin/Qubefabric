@@ -258,6 +258,14 @@ Change, after a preview and your confirmation:
                                   use another personal key for your own account,
                                   role accounts
   qf account remove <name>        no longer let them, role accounts
+  qf assistant ask "<question>" [--cube <cube>] [--output]
+                                  let a language model explain something. With
+                                  --output, it may read what the Cube has written
+  qf assistant answer             show its latest answer
+  qf assistant forget             delete your questions and the answers
+  qf assistant set --address <https://...> --model <name> [--own] [--certificate <file>]
+                                  choose it. --own if you run it yourself, role logs
+  qf assistant off                do without it, role logs
   qf external status              show the identity service and whom it lets in
   qf external set --issuer <https://...> --client <name there> [--minutes <n>]
                   [--scopes <scope,scope>] [--groups <field>] [--certificate <file>]

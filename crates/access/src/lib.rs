@@ -152,6 +152,8 @@ mod tests {
             Action::KeepLogs,
             Action::ForwardLogs,
             Action::TestForwarding,
+            Action::SetAssistant,
+            Action::EndAssistant,
             Action::SetAlerts,
             Action::TestAlerts,
             Action::SetBackup,

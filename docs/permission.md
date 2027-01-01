@@ -39,7 +39,7 @@ An account *holds* roles. Holding one changes nothing until it is activated, for
 | `internet` | Decide what Cubes may reach on the internet and in your own network, what can be reached from there, and [who sees a website](internet.md) | yes, for anything new |
 | `keys` | Connect the server to a key management service, and export Cubes with their keys | yes |
 | `data-deletion` | Delete Cubes, volumes, secrets and exports for good, and replace data from a backup | yes |
-| `logs` | Move the [logs](logs.md), decide how long they are kept, send them to another server | yes |
+| `logs` | Move the [logs](logs.md), decide how long they are kept, send them to another server. Decide about the [assistant](assistant.md) | yes |
 | `accounts` | Decide who may sign in, with which passkeys, and which [identity service](external.md) vouches for people | yes, for letting somebody in |
 
 *Fresh proof* means that the passphrase or the passkey is asked for again, or the identity

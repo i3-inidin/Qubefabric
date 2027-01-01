@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use qf_crypto::digest;
-use qf_curl::{Proof, Request, header, send};
+use qf_curl::{Proof, Request, USUAL_PATIENCE, header, send};
 use qf_supply::Reference;
 use qf_types::{Digest, ErrorCode, Failure, OrFail};
 use serde_json::Value;
@@ -161,6 +161,7 @@ impl<'a> Registry<'a> {
                 send: None,
                 authority: None,
                 user: None,
+                patience: USUAL_PATIENCE,
             };
             match send(&request, watch)? {
                 200 => return Ok(()),
@@ -200,6 +201,7 @@ impl<'a> Registry<'a> {
             send: None,
             authority: None,
             user: None,
+            patience: USUAL_PATIENCE,
         };
         let status = send(&request, |_| {})?;
         let data = fs::read(&to);

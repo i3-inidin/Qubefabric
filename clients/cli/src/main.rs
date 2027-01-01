@@ -4,6 +4,7 @@
 //! answers and passes on what the person confirms.
 
 mod alert;
+mod assistant;
 mod backup;
 mod care;
 mod command;
@@ -204,6 +205,7 @@ fn complete(draft: Draft) -> Result<Order, Failure> {
         }),
         Draft::SetKms(connect) => connect.complete()?,
         Draft::SetExternal(connect) => connect.complete()?,
+        Draft::SetAssistant(model) => model.complete()?,
         Draft::DeleteVolume { cube, volume } => Order::DeleteVolume { cube, volume },
         Draft::InvitePasskey(name) => Order::InvitePasskey { name },
         Draft::RemovePasskey(name) => Order::RemovePasskey { name },

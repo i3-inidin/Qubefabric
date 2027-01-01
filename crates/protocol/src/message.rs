@@ -182,6 +182,24 @@ pub enum Command {
     },
     /// Shows the identity service and whom it lets in.
     External,
+    /// What this person has asked the assistant, and its answers.
+    Assistant {
+        /// All of it as data. Otherwise the latest one.
+        data: bool,
+    },
+    /// Asks the assistant. Its answer comes later.
+    Ask {
+        /// The question.
+        question: String,
+        /// The Cube that it is about. Empty: none of them.
+        cube: String,
+        /// Whether the model may read what this Cube has written.
+        output: bool,
+    },
+    /// Does not wait for its answer any more.
+    CancelAnswer,
+    /// Deletes one's own questions and the answers.
+    ForgetAnswers,
     /// Shows how the connection to the KMS is doing.
     Kms,
     /// Shows the certificate of this server for the KMS.

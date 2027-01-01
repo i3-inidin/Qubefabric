@@ -1,7 +1,7 @@
 //! Asks the identity service.
 
 use qf_crypto::bytes::{form, form_text};
-use qf_curl::{Proof, Request, send};
+use qf_curl::{Proof, Request, USUAL_PATIENCE, send};
 use qf_login::{Person, Service};
 use qf_protocol::Voucher;
 use qf_service::ALERTS;
@@ -147,6 +147,7 @@ fn ask(
             send: body.as_deref().map(|body| (body, FORM)),
             authority: authority.as_deref(),
             user: Some(ALERTS),
+            patience: USUAL_PATIENCE,
         },
         |_| {},
     );

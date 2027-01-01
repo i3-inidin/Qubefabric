@@ -8,6 +8,7 @@ mod accounts;
 mod address;
 mod admission;
 mod alerts;
+mod assist;
 mod backup;
 mod care;
 mod certificates;
@@ -146,6 +147,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
         ] => server(),
         words if backup::knows(words) => backup::base(words),
         words if external::knows(words) => external::base(),
+        words if assist::knows(words) => assist::base(),
         words if system::knows(words) => system::base(words),
         ["guard-set" | "guard-keep" | "guard-harden", ..] => guard::base(),
         [
@@ -233,6 +235,7 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["passkey-remove", account, name] => accounts::preview_remove_passkey(account, name),
         words if backup::knows(words) => backup::check(words),
         words if external::knows(words) => external::check(words),
+        words if assist::knows(words) => assist::check(words),
         words if system::knows(words) => system::check(words),
         ["guard-set" | "guard-keep" | "guard-harden", ..] => guard::check(words),
         ["log-forward"] => forward::check(words, &input()?),
@@ -396,6 +399,8 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         }
         words if backup::knows(words) => say(&backup::run(words)?),
         words if external::knows(words) => say(&external::run(words)?),
+        ["assist-work", account] => assist::work(account).map(|()| ExitCode::SUCCESS),
+        words if assist::knows(words) => say(&assist::run(words)?),
         ["system-work", ..] => system::work(words).map(|()| ExitCode::SUCCESS),
         words if system::knows(words) => say(&system::run(words)?),
         ["guard-set" | "guard-keep" | "guard-harden", ..] => say(&guard::run(words)?),

@@ -5,7 +5,7 @@ use std::io::ErrorKind;
 use std::os::unix::fs::DirBuilderExt;
 
 use qf_crypto::Certificate;
-use qf_curl::{Proof, Request};
+use qf_curl::{Proof, Request, USUAL_PATIENCE};
 use qf_service::ALERTS;
 use qf_types::{ErrorCode, Failure, OrFail};
 use serde::{Deserialize, Serialize};
@@ -142,6 +142,7 @@ impl Target {
                 send: Some((&content, kind)),
                 authority: authority.as_deref(),
                 user: Some(ALERTS),
+                patience: USUAL_PATIENCE,
             },
             |_| {},
         )?;

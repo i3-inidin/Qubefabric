@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use qf_crypto::WebKey;
 use qf_crypto::bytes::web_text;
-use qf_curl::{Proof, Request, header, send};
+use qf_curl::{Proof, Request, USUAL_PATIENCE, header, send};
 use qf_types::{ErrorCode, Failure, OrFail, printable};
 use serde_json::{Value, json};
 
@@ -141,6 +141,7 @@ impl<'a> Line<'a> {
             send: body.map(|file| (file, "application/jose+json")),
             authority: self.trusted.as_deref(),
             user: None,
+            patience: USUAL_PATIENCE,
         };
         let status = send(&request, |_| {})?;
         let answer = Answer {

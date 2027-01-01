@@ -227,6 +227,22 @@ pre {
   overflow-wrap: anywhere;
 }
 
+.turn {
+  margin-top: 2rem;
+}
+
+.turn h3 {
+  margin-bottom: 0.25rem;
+}
+
+.answer {
+  margin: 1rem 0;
+  max-width: 46rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .output {
   max-height: 26rem;
   padding: 1rem;

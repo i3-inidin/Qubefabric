@@ -47,7 +47,12 @@ pub struct Request<'a> {
     pub authority: Option<&'a Path>,
     /// User number for curl, if it is not to be that of the caller.
     pub user: Option<u32>,
+    /// Gives up if almost nothing arrives for so many seconds.
+    pub patience: u32,
 }
+
+/// Enough for everybody who does not have to think first.
+pub const USUAL_PATIENCE: u32 = 60;
 
 /// Sends a request and returns the status of the answer. `watch` learns now and
 /// then how much there is.
@@ -76,8 +81,8 @@ pub fn send(request: &Request<'_>, watch: impl Fn(u64)) -> Result<u16, Failure> 
         .args(["--config", "-", "--silent", "--show-error", "--location"])
         .args(["--proto", "=https", "--proto-redir", "=https"])
         .args(["--connect-timeout", "20"])
-        // Gives up if almost nothing arrives for a minute.
-        .args(["--speed-limit", "1000", "--speed-time", "60"])
+        .args(["--speed-limit", "1000"])
+        .args(["--speed-time", &request.patience.to_string()])
         .args(["--max-filesize", &request.limit.to_string()])
         .args(["--header", &format!("Accept: {}", request.accept)])
         .args(["--write-out", "%{http_code}", "--output"])

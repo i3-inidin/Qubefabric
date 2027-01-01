@@ -8,6 +8,7 @@ use crate::orders::Checked;
 
 const SOFTWARE: &str = "software of the server";
 const LOGS: &str = "logs";
+const ASSISTANT: &str = "assistant";
 const PROTECTION: &str = "protection of the server";
 
 impl<'a> Checked<'a> {
@@ -46,6 +47,27 @@ impl<'a> Checked<'a> {
                 let words = ["alerts-rules"].into_iter();
                 let words = words.chain(limits.map(String::as_str)).collect();
                 Self::plain(Action::SetAlerts, "alerts", words)
+            }
+            ServerOrder::SetAssistant {
+                address,
+                name,
+                key,
+                authority,
+                own,
+            } => {
+                let fields = json!({
+                    "address": address,
+                    "name": name,
+                    "key": key,
+                    "authority": authority,
+                    "own": own,
+                });
+                let mut order = Self::plain(Action::SetAssistant, ASSISTANT, vec!["assist-set"]);
+                order.input = fields.to_string().into_bytes().into();
+                order
+            }
+            ServerOrder::EndAssistant {} => {
+                Self::plain(Action::EndAssistant, ASSISTANT, vec!["assist-off"])
             }
             ServerOrder::KeepLogs { days } => {
                 Self::plain(Action::KeepLogs, LOGS, vec!["log-keep", days])

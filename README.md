@@ -164,6 +164,7 @@ This is the complete picture. The right column shows when a function arrives.
 | Accounts and roles | Several people with the rights they need | 🟡 Area 7 |
 | Sign in with an account from elsewhere | Connect Microsoft Entra ID, Keycloak or another service with OpenID Connect. Let single people in, or groups with roles | 🟡 Area 7 |
 | Alerts | A mail or a message when something is wrong, and when that is over | 🟡 Area 7 |
+| Assistant | A language model of your choice explains what is going on, and suggests changes that you decide about. Optional | 🟡 Area 7 |
 | Passkeys and hardware keys | Signing in without a password | 🟡 Area 4 |
 | Updates without cut connections | Waits until a Cube is idle. An administrator can still decide to go ahead | 🟡 Area 6 |
 | Own use or for customers | Run it for yourself, or as a provider with strictly separated tenants | Later |

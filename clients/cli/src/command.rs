@@ -3,6 +3,7 @@
 use qf_protocol::{Command, CopyOrder, Order};
 
 use crate::alert::{Receiver, alert};
+use crate::assistant::{Model, assistant};
 use crate::backup::backup;
 use crate::cube::cube;
 use crate::external::{self, external};
@@ -134,6 +135,8 @@ pub enum Draft {
     ForwardLogs(Forwarding),
     /// Connect the server to a KMS. Files and the secret are missing.
     SetKms(Box<Connect>),
+    /// Connect it to a language model. The same is missing.
+    SetAssistant(Model),
     /// Connect it to an identity service. The same is missing.
     SetExternal(Box<external::Connect>),
     /// Delete a volume.
@@ -213,6 +216,7 @@ pub fn decide(arguments: &[String]) -> Action {
         ["address", rest @ ..] => address(rest),
         ["kms", rest @ ..] => kms(rest),
         ["external", rest @ ..] => external(rest),
+        ["assistant", rest @ ..] => assistant(rest),
         ["log", rest @ ..] => log(rest),
         ["storage", "set", folder] => plain(Order::SetStorage {
             folder: (*folder).to_owned(),

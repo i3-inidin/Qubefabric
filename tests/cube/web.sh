@@ -35,6 +35,8 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=
     -addext "subjectAltName=DNS:localhost" -days 2 -keyout "$work/service.key" -out "$work/service/service.pem" 2>/dev/null
 python3 "$here/../web/provider.py" "$work/service/service.pem" "$work/service.key" "$work/service" &
 provider=$!
+python3 "$here/../web/model.py" "$work/service/service.pem" "$work/service.key" "$work/service" &
+model=$!
 BROWSER_TRUSTS=$(openssl x509 -in "$work/service/service.pem" -noout -pubkey |
     openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64)
 export BROWSER_TRUSTS
@@ -54,6 +56,20 @@ cat "$work/pages"
 qf audit --last 300 >"$work/seen" 2>&1
 check "the audit names who signed in through the service" grep -q "mia  sign-in .*https://localhost:9444" "$work/seen"
 check "and who came through a group" grep -q "server  see-groups  account ole  done" "$work/seen"
+check "the model got to know the state of the server" grep -q "# This server" "$work/service/asked"
+check "but nothing that was kept secret" sh -c "! grep -q 'sword fish\|open-sesame' '$work/service/asked'"
+check "the audit names who has asked it" grep -q "admin  ask-assistant  small at https://localhost:9445/v1" "$work/seen"
+check "but not what" sh -c "! grep -q 'get rid of' '$work/seen'"
+check "it can be asked on the command line" qf assistant ask "Is there a backup" --cube page --output
+answered() { qf assistant answer >"$work/answered" 2>&1 && grep -q "There is no backup" "$work/answered"; }
+check "and answers there" eventually answered
+check "with what it suggests" grep -q 'order: {"order":"backUp"}' "$work/answered"
+check "it may have read what the Cube has written" grep -q "hello page" "$work/service/asked"
+check "one's questions can be deleted" qf assistant forget
+qf role activate logs >/dev/null
+check "it is not needed any more" qf assistant off
+refuses "then nobody is asked" 1 qf assistant ask "And now"
+kill "$model"
 check "the folder for backups was created" test -d "$work/storage/daily/qubefabric"
 qf role activate operation >/dev/null
 for name in ingress web db tool greeter cache postgres; do

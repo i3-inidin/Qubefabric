@@ -145,6 +145,10 @@ pub enum Action {
     ForwardLogs,
     /// Send one entry there.
     TestForwarding,
+    /// Let people ask a language model about this server.
+    SetAssistant,
+    /// End that.
+    EndAssistant,
     /// End work on the software as long as possible.
     CancelSoftware,
     /// Add a passkey to the own account.
@@ -258,7 +262,8 @@ impl Action {
             | Self::Restore => (Role::DataDeletion, true, false),
             // Solves the very problem that nothing can be recorded.
             Self::MoveLogs => (Role::Logs, true, true),
-            Self::KeepLogs | Self::ForwardLogs => (Role::Logs, true, false),
+            Self::KeepLogs | Self::ForwardLogs | Self::SetAssistant => (Role::Logs, true, false),
+            Self::EndAssistant => (Role::Logs, false, true),
             Self::TestForwarding => (Role::Logs, false, false),
             Self::InvitePasskey
             | Self::AddAccount
@@ -336,6 +341,8 @@ impl Action {
             Self::KeepLogs => "keep-logs",
             Self::ForwardLogs => "forward-logs",
             Self::TestForwarding => "test-forwarding",
+            Self::SetAssistant => "set-assistant",
+            Self::EndAssistant => "end-assistant",
             Self::SetAlerts => "set-alerts",
             Self::TestAlerts => "test-alerts",
             Self::SetBackup => "set-backup",

@@ -5,7 +5,7 @@ use std::io::ErrorKind;
 use std::os::unix::fs::{DirBuilderExt, chown};
 use std::path::{Path, PathBuf};
 
-use qf_curl::{Mail, Proof, Request, mail};
+use qf_curl::{Mail, Proof, Request, USUAL_PATIENCE, mail};
 use qf_service::{ALERTS, RUN};
 use qf_types::{ErrorCode, Failure, OrFail, date, now};
 use serde_json::json;
@@ -87,6 +87,7 @@ impl Folder {
                 send: Some((&content, "application/json")),
                 authority: authority.as_deref(),
                 user: Some(ALERTS),
+                patience: USUAL_PATIENCE,
             },
             |_| {},
         )?;
