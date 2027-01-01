@@ -70,7 +70,9 @@ pub(crate) fn prepare() -> Result<(), Failure> {
     if long {
         let own = format!("{LONG_ADDRESS}/128");
         for words in [
-            &["address", "add", &own, "dev", "lo"][..],
+            // Nobody else can have it here. While the kernel looks for others, which takes
+            // a moment on a busy server, no route may use it.
+            &["address", "add", &own, "dev", "lo", "nodad"][..],
             // The kernel refuses any other kind of route over this device.
             &[
                 "route",
