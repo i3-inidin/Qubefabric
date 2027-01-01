@@ -78,8 +78,8 @@ fn read(entry: &Value, collection: &str) -> Result<Detail, Failure> {
         }
         let ranges = list(&one["ranges"]);
         let events = ranges.iter().flat_map(|range| list(&range["events"]));
-        let latest = events.filter_map(|event| Some(event["fixed"].as_str()?.to_owned()));
-        if let (Some(name), Some(version)) = (one["package"]["name"].as_str(), latest.last()) {
+        let mut all = events.filter_map(|event| Some(event["fixed"].as_str()?.to_owned()));
+        if let (Some(name), Some(version)) = (one["package"]["name"].as_str(), all.next_back()) {
             fixed.insert(name.to_owned(), version);
         }
     }

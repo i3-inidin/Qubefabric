@@ -251,7 +251,7 @@ export function programs(overview: Overview): HTMLElement | null {
       there
         ? element("a", { href: `#cube/${one.name}` }, "is there")
         : one.image
-          ? button("Fetch and set up", () => setUp(one, overview))
+          ? button(`Set up ${one.name}`, () => setUp(one, overview))
           : element("span", { class: "hint" }, one.notes.join(" ")),
     ];
   });

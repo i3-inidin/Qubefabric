@@ -109,7 +109,7 @@ begin start fails fails >/dev/null
 # The minute passes while the limits are looked at.
 
 echo "Limits for disk and network"
-manifest box "$(jq -n --arg script "trap 'exit 0' TERM; nc -ll -p 8000 -e /bin/cat & while :; do sleep 1; done" \
+manifest box "$(jq -n --arg script "trap 'exit 0' TERM; nc -ll -p 8000 -e dd if=/dev/zero bs=1000 count=3000 & while :; do sleep 1; done" \
     '["/bin/sh", "-c", $script]')"
 with slow box '.networkMbitPerSecond = 8 | .diskMibPerSecond = 5'
 check "a Cube with limits starts" begin start slow slow
@@ -119,9 +119,9 @@ manifest box "$(jq -n --arg script "$waits" '["/bin/sh", "-c", $script]')"
 begin start client box >/dev/null
 qf connection allow --from client --to slow --port 8000 >/dev/null
 check "three megabytes get through" qf cube run client -- sh -c \
-    'began=$(date +%s); dd if=/dev/zero bs=1000 count=3000 2>/dev/null | nc -w 30 slow 8000 | wc -c; echo "took $(($(date +%s) - began))"'
+    'began=$(date +%s); nc -w 30 slow 8000 </dev/null | wc -c; echo "took $(($(date +%s) - began))"'
 took=$(sed -n 's/^took //p' "$work/check")
-# One megabyte per second in each direction. Without the limit it takes no second.
+# One megabyte per second. Without the limit it takes no second.
 check "all of them" grep -q "^3000000$" "$work/check"
 check "but slowly" test "${took:-0}" -ge 2
 qf cube stop client >/dev/null

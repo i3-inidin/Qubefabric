@@ -116,7 +116,7 @@ configs:
     // The one that it needs comes first and is there already.
     await page.sees("is there");
     // Its image has been accepted before.
-    await page.press("Fetch and set up");
+    await page.press("Set up greeter");
     await page.sees("/etc/greeting");
     await page.sees("Opening ports (8080:80) is a step of its own");
     await page.press("Start it");

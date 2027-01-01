@@ -13,7 +13,7 @@ with() { jq "$3" "$work/$2.json" >"$work/$1.json"; }
 begin() { qf cube start "$1" --manifest "$work/$1.json" --images "$images/$2"; }
 
 # This name leads to another image by now. The mirror does not count who asks.
-echo yes | qf image sign "$images/box" --key "$work/operator.pem" \
+echo yes | "$bin/qf" image sign "$images/box" --key "$work/operator.pem" \
     --source mirror.gcr.io/library/busybox:stable --offline >/dev/null
 accept postgres "$work/operator.pem" --offline >/dev/null
 for role in operation image-trust; do qf role activate "$role" >/dev/null; done
