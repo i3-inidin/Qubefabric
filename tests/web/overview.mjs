@@ -73,7 +73,7 @@ const substance = (page) =>
 
 /** A page that looks again by itself must not be built anew, or it flickers. */
 export async function stays({ page, visit }) {
-  const places = ["", "cube/web", "cube/web/usage", "storage/folder", "ingress/websites"];
+  const places = ["", "cube/web", "cube/web/usage", "storage/folder", "storage/disks", "ingress/websites"];
   // A Cube may really have changed in the meantime. Then the page is looked at again.
   for (let index = 0, changes = 0; index < places.length; index += 1) {
     const place = places[index];

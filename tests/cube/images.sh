@@ -1,6 +1,7 @@
 #!/bin/sh
 # Fetches the test images in a fixed version into the given folder. With the word
 # "tests" after it also a program that plays an authority for certificates, and gVisor.
+# The part "storage" of the tests needs a server for S3 as well.
 set -eu
 folder=$1
 
@@ -13,6 +14,8 @@ fetch postgres "library/postgres@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a
 fetch envoy "envoyproxy/envoy@sha256:1cac8b3a2f72d5a0918f54d7b49e68aae0b0ba325c2d50c8a9a3fff7a4d1f994"
 # Everything else is only needed by tests/cube/run.sh.
 [ "${2:-}" = tests ] || exit 0
+[ "${3:-}" != storage ] ||
+    fetch s3 "rustfs/rustfs@sha256:731e5da6197ab36a70be97a3fc094e9b56958c2f6ec2c1386189c5817f28b249"
 mkdir "$folder/authority"
 curl -fsSL --proto '=https' --retry 3 -o "$folder/authority/pebble.tar.gz" \
     https://github.com/letsencrypt/pebble/releases/download/v2.8.0/pebble-linux-amd64.tar.gz

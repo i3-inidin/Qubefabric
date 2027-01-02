@@ -125,6 +125,36 @@ check "logs go to a partition" qf log move --to "$base/safe/logs"
 check "they are there" sh -c "find '$base/safe/logs' -type f | grep -q ."
 check "the list names all of it" sh -c "'$bin/qf-runtime' spaces | grep -A 1 '^Partition safe' | grep -q 'backups, logs'"
 
+echo "Files for programs that speak S3"
+word() { printf '%s\nyes\n%s\n' "$2" "$passphrase" | person secret set "$1"; }
+s3() { # s3 <address> <words for curl...>: asks it as a program would do
+    address=$1
+    shift
+    nsenter --target "$(pid s3)" --net curl -fsS --max-time 20 \
+        --aws-sigv4 aws:amz:us-east-1:s3 --user "tester:$password" "$@" "http://127.0.0.1:9000/$address"
+}
+password="only for these tests"
+word s3-access-key tester >/dev/null 2>&1
+word s3-secret-key "$password" >/dev/null 2>&1
+accept s3 "$work/operator.pem" --offline >/dev/null
+check "a partition for it is created" qf partition create files --size 640 --mirror
+node "$here/../web/s3.mjs" files 512 | jq --arg image "$(digest s3)" '.image = $image' >"$work/s3.json"
+check "the template starts" qf cube start s3 --manifest "$work/s3.json" --images "$images/s3"
+check "it is healthy" slowly says s3 healthy
+check "a bucket is created" s3 pictures -X PUT
+echo "a picture" >"$work/picture"
+check "a file is stored" s3 pictures/one --upload-file "$work/picture"
+check "it comes back" sh -c "[ \"\$(nsenter --target $(pid s3) --net curl -fsS --aws-sigv4 aws:amz:us-east-1:s3 \
+    --user 'tester:$password' http://127.0.0.1:9000/pictures/one)\" = 'a picture' ]"
+refuses "without the password nothing does" 22 nsenter --target "$(pid s3)" --net \
+    curl -fsS http://127.0.0.1:9000/pictures/one
+check "its data lies on the partition" file_on "$base/files"
+qf cube stop s3 >/dev/null 2>&1
+check "it starts again" qf cube start s3 --manifest "$work/s3.json" --images "$images/s3"
+slowly says s3 healthy
+check "the file is still there" s3 pictures/one
+qf cube stop s3 >/dev/null 2>&1
+
 echo "A side of a mirror fails"
 damaged() { partition safe "DAMAGED"; }
 whole() { copied && ! damaged; }

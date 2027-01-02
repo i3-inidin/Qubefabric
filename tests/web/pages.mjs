@@ -364,6 +364,14 @@ await step("then its secret is not needed any more", async () => {
   await confirm("Confirm with passkey", "the secret password was deleted");
   await page.sees("There are no secrets.");
 });
+await step("disks are shown, and partitions ask for room first", async () => {
+  await visit("storage/disks");
+  await page.sees("/dev/");
+  await visit("storage");
+  await page.sees("There are no partitions.");
+  await visit("storage/use");
+  await page.sees("New volumes of Cubes");
+});
 await step("the form for the KMS follows the provider", async () => {
   await visit("storage/kms");
   await page.press("Connect");
