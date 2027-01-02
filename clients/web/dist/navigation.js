@@ -37,9 +37,10 @@ function profile(overview, current, refresh, leave) {
 function opensByItself(menu) {
     let kept = false;
     let end = 0;
-    menu.addEventListener("pointerenter", ({ pointerType }) => {
+    // A page that changes below a resting mouse does not count as coming here.
+    menu.addEventListener("pointermove", ({ pointerType, movementX, movementY }) => {
         clearTimeout(end);
-        if (pointerType !== "mouse" || menu.open)
+        if (pointerType !== "mouse" || menu.open || !(movementX || movementY))
             return;
         kept = false;
         menu.open = true;
