@@ -62,6 +62,9 @@ start of a machine, so for one that is there already, change it inside:
 | Common devices | For systems that do not know the faster ones, such as Windows without further drivers |
 | Address of a disc | For installing a system yourself. Take it out again when the system is installed |
 
+A machine with a volume keeps its disk on the partition that is chosen for virtual machines. The
+field **Partition** chooses another one, see [disks and partitions](storage.md).
+
 ## Connections
 
 In the machine, other Cubes have their usual names. `curl http://web:8080` works if the

@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [cubes, connections, volumes, internet, updates, additions, care, isolation, alerts, web, machine]
+        part: [cubes, connections, volumes, internet, updates, additions, care, isolation, alerts, storage, web, machine]
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
@@ -52,8 +52,8 @@ jobs:
       - name: Fetch test images and tools
         run: |
           mkdir images && sh tests/cube/images.sh images tests
-          sudo apt-get install -y -qq --no-install-recommends cryptsetup-bin nftables strace >/dev/null
-          sudo modprobe dm_crypt || sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null
+          sudo apt-get install -y -qq --no-install-recommends cryptsetup-bin fdisk lvm2 nftables strace >/dev/null
+          sudo modprobe -a dm_crypt dm_raid || sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null
       - name: Run real Cubes
         run: sudo env QF_THROWAWAY_MACHINE=yes sh tests/cube/run.sh target/debug images ${{ matrix.part }}
 

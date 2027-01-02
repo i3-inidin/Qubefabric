@@ -77,6 +77,8 @@ given up, so that you can still sign in and move the logs away.
 
 ## Move the logs to another disk
 
+With [partitions](storage.md), choose one under **Storage**, **What goes where**. Otherwise:
+
 The disk must be mounted already. Choose a folder on it for backups and logs, and then a
 name for the logs in there. What is missing is created:
 

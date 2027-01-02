@@ -22,12 +22,22 @@ function bar(device: Device): HTMLElement {
   return element("div", { class: "disk-bar", "aria-hidden": "true" }, ...all);
 }
 
+/** The names that the system has for them say little. */
+const KINDS: Record<string, string> = {
+  linux_raid_member: "one side of a mirror of the system",
+  LVM2_member: "a volume group of the system",
+  swap: "swap space",
+  vfat: "files for the start",
+  crypto_LUKS: "encrypted data",
+};
+
 function content({ state, holds, at }: Piece): string {
   if (state === "free") return "nothing";
   if (state === "ours") return "partitions of Qubefabric";
   const shown = at.filter((place) => !place.startsWith("["));
   const where = shown.length ? `shown at ${shown.slice(0, 3).join(", ")}` : "";
-  return [holds, where].filter(Boolean).join(", ") || (state === "used" ? "something of the system" : "nothing known");
+  const [kind = ""] = holds.split(" ");
+  return [KINDS[kind] ?? holds, where].filter(Boolean).join(", ") || (state === "used" ? "something of the system" : "nothing known");
 }
 
 function disk(device: Device, { space }: Space, refresh: () => void): HTMLElement {

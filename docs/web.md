@@ -62,7 +62,7 @@ below the page that is open. On a narrow one, they are in a row above the conten
 | New Cube | Templates, Docker, Compose or Kubernetes, Image of your own |
 | A Cube | State, Usage, Output, Commands, Connections, Storage, Versions, Cut off |
 | Images | On this server, Fetch an image, Daily checks, Trusted keys |
-| Storage | Volumes, Secrets, Key management, Backup folder |
+| Storage | Partitions, Disks, What goes where, Volumes, Secrets, Key management, Backup folder |
 | Backups | Schedule, Restore, Export and import |
 | Connections | Allowed, What happened |
 | Ingress | State, Websites, Open ports, This interface, Usage, Visits |
@@ -228,6 +228,7 @@ everything before the start.
 |---|---|---|
 | Web server | `nginxinc/nginx-unprivileged` | Port 8080 |
 | PostgreSQL | `postgres` | Port 5432. Its data is only kept if the server is connected to a KMS |
+| S3 storage | `rustfs/rustfs` | Port 9000. See [disks and partitions](storage.md#s3-storage) |
 | Tool box | `busybox` | Waits and does nothing |
 | Ingress | `envoyproxy/envoy` | On the page **Ingress** |
 

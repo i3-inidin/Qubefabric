@@ -202,6 +202,9 @@ belongs to the user of the program. Programs cannot be started from it.
 qf volume list
 ```
 
+It lies on the [partition](storage.md) that is chosen for new volumes. To choose another one for
+this volume, add `"partition": "<name>"`. Later, an order moves it, see below.
+
 ## More room
 
 Write a larger `sizeMib` into the manifest and start the Cube with it, or press **Change**
@@ -210,6 +213,18 @@ taken at once, and the preview refuses more than the disk has.
 
 A volume never gets smaller. A smaller number changes nothing, so the way back to the
 former version of a Cube stays open.
+
+## Move a volume
+
+With [partitions](storage.md), a volume can move to another one. Its Cube has to be stopped:
+
+```sh
+qf cube stop db
+qf volume move db data --to fast
+```
+
+The encrypted file is copied. Only when the copy is complete is it used, and the former one
+deleted. `--to --server` stands for the disk of the server itself.
 
 ## Delete a volume
 

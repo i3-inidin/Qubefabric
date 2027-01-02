@@ -18,6 +18,14 @@ function bar(device) {
     });
     return element("div", { class: "disk-bar", "aria-hidden": "true" }, ...all);
 }
+/** The names that the system has for them say little. */
+const KINDS = {
+    linux_raid_member: "one side of a mirror of the system",
+    LVM2_member: "a volume group of the system",
+    swap: "swap space",
+    vfat: "files for the start",
+    crypto_LUKS: "encrypted data",
+};
 function content({ state, holds, at }) {
     if (state === "free")
         return "nothing";
@@ -25,7 +33,8 @@ function content({ state, holds, at }) {
         return "partitions of Qubefabric";
     const shown = at.filter((place) => !place.startsWith("["));
     const where = shown.length ? `shown at ${shown.slice(0, 3).join(", ")}` : "";
-    return [holds, where].filter(Boolean).join(", ") || (state === "used" ? "something of the system" : "nothing known");
+    const [kind = ""] = holds.split(" ");
+    return [KINDS[kind] ?? holds, where].filter(Boolean).join(", ") || (state === "used" ? "something of the system" : "nothing known");
 }
 function disk(device, { space }, refresh) {
     const take = (what, title) => button("Take it", () => give({ order: "takeSpace", what }, title).then(refresh), "plain");

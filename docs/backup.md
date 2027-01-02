@@ -14,6 +14,9 @@ of the server with their free room, so that you can take one.
 **2. Decide when.** A name for the folder, one or more times of day, and how many backups
 are kept: the latest ones, and if you like also the last one of each week and each month.
 
+The room of a [partition](storage.md) can be used as well: choose it under **Storage**, **What goes
+where**.
+
 Folders that are missing are created. The same on the command line:
 
 ```sh

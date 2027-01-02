@@ -2,6 +2,10 @@
 
 Qubefabric is installed on an existing Debian 13. There are two ways.
 
+**Before you install Debian:** Qubefabric can divide the room of your disks into partitions, for
+example for backups and volumes. It only takes room that is free. So do not let the system fill
+the whole disk, see [disks and partitions](storage.md#leave-room-during-the-installation-of-the-server).
+
 ## The easy way
 
 Sign in to a new server with SSH, as root or as a user who may use `sudo`:
@@ -62,6 +66,7 @@ Everything below explains the way by hand, and what an installation consists of.
 | The packages `iproute2` and `nftables` | Lead the connections of a Cube to its endpoint |
 | The program `setpriv`, part of every Debian | Starts the gateway to the internet with a single right |
 | The packages `cryptsetup-bin` and `e2fsprogs` | Create and open encrypted [volumes](volumes.md) |
+| The packages `lvm2` and `fdisk` | Divide free room of the disks into [partitions](storage.md). If you never do that, they are not needed |
 | The packages `curl` and `ca-certificates` | Fetch images and certificates and send [alerts](alerts.md), always over connections that prove who answers |
 | The packages `rustup`, `gcc`, `libssl-dev`, `pkg-config` | Only for building. There are no finished packages yet. The first `cargo build` fetches the right version of Rust by itself |
 | A security chip (TPM 2.0) | Notices when the server is reset to an older state. Without one you have to say so, see below |
@@ -204,7 +209,7 @@ programs, services, data and the counter are deleted for good. **This includes
 all volumes and the audit.** Before you confirm, the command names the folder with the
 audit. Copy it first if you need it.
 
-Your images and your keys remain. Messages in the system journal remain until the
+[Partitions](storage.md) stay with the backups and logs on them. Your images and your keys remain. Messages in the system journal remain until the
 system deletes them.
 
 Anything foreign that lies between the files of Qubefabric in `/opt` stays and is
