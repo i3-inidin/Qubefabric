@@ -54,6 +54,16 @@ pub fn add(names: &[String], progress: &mut Progress) -> Result<(), Failure> {
     progress.follow(install, false, |_| false)
 }
 
+/// The same for an order that waits for it.
+pub fn provide(names: &[String]) -> Result<(), Failure> {
+    refresh()?;
+    let mut install = apt();
+    install
+        .args(["-y", "-q", "install", "--no-install-recommends"])
+        .args(names);
+    answer(install).map(|_| ())
+}
+
 fn is_step(line: &str) -> bool {
     line.starts_with("Unpacking ") || line.starts_with("Setting up ")
 }

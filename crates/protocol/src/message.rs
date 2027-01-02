@@ -248,6 +248,8 @@ pub enum Command {
     BackupList,
     /// The folder for backups and logs, and the disks of the server, as data.
     Storage,
+    /// The same for people, with partitions and what they are used for.
+    Spaces,
     /// Lists updates that are not over, and the maintenance window.
     Updates,
     /// Shows how the server itself is doing.

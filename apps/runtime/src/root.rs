@@ -11,11 +11,12 @@ use std::path::{Component, Path, PathBuf};
 use qf_audit::location;
 use qf_runtime::space;
 use qf_service::{DATA, RUN, store};
+use qf_storage::{BASE, check, disks_below, expect, partition_of};
 use qf_types::{ErrorCode, Failure, OrFail};
 use serde_json::{Value, json};
 
 /// Where it is until somebody decides otherwise.
-const USUAL: &str = "/srv/qubefabric-data";
+pub const USUAL: &str = "/srv/qubefabric-data";
 const WHAT: &str = "folder for backups and logs";
 /// Folders of the system. Nobody looks for data there.
 const SYSTEM: [&str; 11] = [
@@ -42,9 +43,13 @@ pub fn folder() -> Result<PathBuf, Failure> {
 }
 
 /// Finds the place for a name inside of it. A full path counts as well if it leads
-/// there.
+/// there or to a partition.
 pub fn inside(name: &str) -> Result<PathBuf, Failure> {
-    let root = folder()?;
+    let root = match partition_of(Path::new(name.trim())) {
+        Some(partition) => expect(&partition)?,
+        None => folder()?,
+    };
+    check(&root)?;
     if root != Path::new(USUAL) && !root.is_dir() {
         let text = format!("{} is not there. Is its disk connected?", root.display());
         return Err(Failure::new(ErrorCode::Unavailable, text));
@@ -86,7 +91,15 @@ pub fn present(path: &Path) -> Result<&Path, Failure> {
 /// Whether it lies on the same disk as the server itself, or would.
 pub fn is_on_own_disk(path: &Path) -> bool {
     let device = |path: &Path| path.metadata().map(|data| data.dev()).ok();
-    present(path).is_ok_and(|there| device(there) == device(Path::new(DATA)))
+    let own = disks_below(Path::new(DATA));
+    present(path).is_ok_and(|there| {
+        let disks = disks_below(there);
+        if own.is_empty() || disks.is_empty() {
+            return device(there) == device(Path::new(DATA));
+        }
+        // Several partitions can lie on the same disk.
+        disks.is_subset(&own)
+    })
 }
 
 /// Creates everything that is missing. Others may pass through, but not look inside.
@@ -129,6 +142,7 @@ fn parse(to: &str) -> Result<PathBuf, Failure> {
         );
         return Err(refuse(text));
     }
+    check(&path)?;
     present(&path)?;
     Ok(path)
 }
@@ -225,6 +239,8 @@ fn disks() -> Vec<Value> {
         let own = is_on_own_disk(&place);
         let folder = if place == Path::new("/") {
             USUAL.into()
+        } else if place.starts_with(BASE) {
+            place.clone()
         } else {
             place.join("qubefabric-data")
         };

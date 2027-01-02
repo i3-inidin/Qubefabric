@@ -167,12 +167,20 @@ pub(crate) fn contents(
     for volume in &manifest.volumes {
         let name = Id::parse(&volume.name).or_fail(ErrorCode::Invalid, "volume name")?;
         let wanted = volume.size_mib;
-        let (size, known) = match Volume::find(cube.name(), &name)? {
-            None => (wanted, "new and empty".to_owned()),
+        let place = volume.place(manifest.machine.is_some())?;
+        let present = Volume::find(cube.name(), &name)?;
+        let lies = present.as_ref().map_or(place.as_ref(), Volume::place);
+        let at = lies.map_or_else(String::new, |name| format!(", on partition {name}"));
+        let moves = volume.partition.is_some() && lies != place.as_ref();
+        let (size, known) = match &present {
+            None => {
+                expect_room(lies, wanted)?;
+                (wanted, "new and empty".to_owned())
+            }
             Some(present) => {
                 let (size, known) = (present.size_mib(), "keeps its data from before");
                 if wanted > size {
-                    expect_room(wanted - size)?;
+                    expect_room(lies, wanted - size)?;
                     (wanted, format!("{known}, grows from {size} MiB"))
                 } else if wanted < size {
                     let never = "volumes never get smaller";
@@ -183,9 +191,15 @@ pub(crate) fn contents(
             }
         };
         text = format!(
-            "{text}\nVolume    {name} at {:?}, {size} MiB, encrypted, {known}",
+            "{text}\nVolume    {name} at {:?}, {size} MiB, encrypted, {known}{at}",
             volume.path
         );
+        if moves {
+            text = format!(
+                "{text}\nNote      it stays where it is. Moving it is an order of its own:\n\
+                 \u{20}         qf volume move"
+            );
+        }
     }
     Ok(text)
 }

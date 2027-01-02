@@ -4,7 +4,8 @@ use qf_runtime::{Cube, State, status};
 use qf_types::{ErrorCode, Failure, Id, OrFail};
 use qf_volume::{Volume, delete};
 
-fn find(cube: &str, name: &str) -> Result<Volume, Failure> {
+/// Finds a volume by its names.
+pub fn find(cube: &str, name: &str) -> Result<Volume, Failure> {
     let id = |text| Id::parse(text).or_fail(ErrorCode::Invalid, "invalid name");
     Volume::find(&id(cube)?, &id(name)?)?.ok_or_else(|| {
         let text = format!("cube {cube} has no volume {name}");
@@ -22,10 +23,13 @@ pub fn list() -> Result<String, Failure> {
         let state = if volume.is_open() { "in use" } else { "closed" };
         let key = volume.key();
         format!(
-            "{:<12} {:<12} {:>7} MiB  {state}  key {} in {}",
+            "{:<12} {:<12} {:>7} MiB  {state}  {}key {} in {}",
             volume.cube.as_str(),
             volume.name.as_str(),
             volume.size_mib(),
+            volume
+                .place()
+                .map_or_else(String::new, |name| format!("on partition {name}  ")),
             key.kms.key,
             key.kms.address
         )
@@ -36,7 +40,12 @@ pub fn list() -> Result<String, Failure> {
 /// Changes when the volume was deleted and created again.
 pub fn revision(cube: &str, name: &str) -> Result<String, Failure> {
     let volume = find(cube, name)?;
-    Ok(format!("{} {}", volume.id(), volume.is_open()))
+    Ok(format!(
+        "{} {} {:?}",
+        volume.id(),
+        volume.is_open(),
+        volume.place()
+    ))
 }
 
 /// Says what deleting means.

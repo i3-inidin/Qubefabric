@@ -41,6 +41,8 @@ fn run() -> Result<ExitCode, Failure> {
         .nth(1)
         .is_none_or(|word| word != "--without-chip");
     let _lock = place::prepare()?;
+    // Data and logs may lie on partitions. Whatever does not open is tried again later.
+    start::open_partitions()?;
     let own = place::listen(Service::Host)?;
     for service in Service::STARTED {
         start::keep_running(service, place::listen(service)?, chip)?;

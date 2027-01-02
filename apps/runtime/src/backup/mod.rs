@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use crate::job::Job;
 use crate::{input, root, unknown};
 
-pub use plan::{is_time, keep, today_at};
+pub use plan::{folder, go_to, is_time, keep, today_at};
 pub use scope::{forget, of as scope};
 pub use work::work;
 

@@ -40,6 +40,7 @@ mod secrets;
 mod server;
 mod signer;
 mod sites;
+mod storage;
 mod suggest;
 mod system;
 mod tell;
@@ -147,6 +148,7 @@ fn base(words: &[&str]) -> Result<String, Failure> {
             ..,
         ] => server(),
         words if backup::knows(words) => backup::base(words),
+        words if storage::knows(words) => storage::base(words),
         words if external::knows(words) => external::base(),
         words if assist::knows(words) => assist::base(),
         words if system::knows(words) => system::base(words),
@@ -235,6 +237,7 @@ fn check(words: &[&str]) -> Result<String, Failure> {
         ["passkey-invite", account, name] => accounts::preview_invite(account, name),
         ["passkey-remove", account, name] => accounts::preview_remove_passkey(account, name),
         words if backup::knows(words) => backup::check(words),
+        words if storage::knows(words) => storage::check(words),
         words if external::knows(words) => external::check(words),
         words if assist::knows(words) => assist::check(words),
         words if system::knows(words) => system::check(words),
@@ -300,6 +303,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
             std::thread::spawn(alerts::keep);
             std::thread::spawn(care::keep);
             std::thread::spawn(system::keep);
+            std::thread::spawn(storage::keep);
             std::thread::spawn(guard::keep);
             std::thread::spawn(forward::keep);
             std::thread::spawn(care::watch_behavior);
@@ -375,7 +379,7 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
         ["sites-anew"] => sites::prepare(&Id::ingress()).map(|()| ExitCode::SUCCESS),
         ["internet"] => say(&internet::list()?),
         ["kms-set"] => say(&kms::set(&Wanted::parse(&input()?)?)?),
-        ["storage"] => say(&root::data()?.to_string()),
+        ["storage"] => say(&storage::data()?.to_string()),
         ["storage-set", to] => say(&root::set(to)?),
         ["log-move", to] => say(&logs::relocate(to)?),
         ["gateway-limit", memory, processor] => say(&egress::limit(memory, processor)?),
@@ -399,6 +403,9 @@ fn run(words: &[&str]) -> Result<ExitCode, Failure> {
             backup::work(words).map(|()| ExitCode::SUCCESS)
         }
         words if backup::knows(words) => say(&backup::run(words)?),
+        ["storage-open"] => qf_storage::open_all().map(|()| ExitCode::SUCCESS),
+        ["volume-work", ..] => storage::work(words).map(|()| ExitCode::SUCCESS),
+        words if storage::knows(words) => say(&storage::run(words)?),
         words if external::knows(words) => say(&external::run(words)?),
         ["assist-work", account] => assist::work(account).map(|()| ExitCode::SUCCESS),
         words if assist::knows(words) => say(&assist::run(words)?),

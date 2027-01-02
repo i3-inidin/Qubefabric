@@ -100,6 +100,26 @@ Change, after a preview and your confirmation:
   qf storage set <folder>         choose the folder in which backups and logs get
                                   their places, best on another disk. What is
                                   missing is created, role operation
+                                  name a partition with its full path, for
+                                  example /mnt/qubefabric/backups
+  qf storage list                 show disks, free parts of them and partitions,
+                                  and what these are used for
+  qf storage take <name>          give Qubefabric a free part, a partition or a
+                                  whole disk from this list, role data-deletion
+  qf storage return <device>      take it away again if no partition lies on it,
+                                  role data-deletion
+  qf partition create <name> --size <MiB> [--mirror] [--disk <disk>]...
+                                  create a partition, with --mirror on two disks at
+                                  once, role operation
+  qf partition grow <name> --size <MiB>
+                                  enlarge one while it is in use, role operation
+  qf partition mirror <name>      keep it on a second disk as well, role operation
+  qf partition repair <name>      make the lost side of a mirror anew,
+                                  role operation
+  qf partition delete <name>      delete one with its content, role data-deletion
+  qf partition use <name>|--server --for cubes|machines|backups
+                                  put new volumes of Cubes or of virtual machines,
+                                  or backups there, role operation
   qf server look                  look for newer versions of Qubefabric and of the
                                   packages of the system, role operation
   qf server update <version>      build a newer version of Qubefabric that was found
@@ -241,6 +261,9 @@ Change, after a preview and your confirmation:
                                   the token of a local user is asked for
   qf volume delete <cube> <name>  delete a volume with its data for good,
                                   role data-deletion
+  qf volume move <cube> <name> --to <partition>|--server
+                                  take the data of a stopped Cube to another
+                                  partition, role operation
   qf log move --to <name>         move the logs to a folder of this name in the one
                                   for backups and logs, role logs
   qf log keep <days>              remove older entries of the audit every day, or:

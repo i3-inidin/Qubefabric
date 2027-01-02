@@ -13,6 +13,7 @@ use crate::kms::{Connect, kms};
 use crate::log::{Forwarding, log};
 use crate::machine::machine;
 use crate::network::{address, connection, internet, port, site};
+use crate::storage::{partition, storage, volume};
 use crate::upkeep::{plain, update, window};
 
 const ACCOUNT_EXAMPLE: &str = "qf account add kim --key kim.pub.pem --roles operation,logs";
@@ -218,18 +219,13 @@ pub fn decide(arguments: &[String]) -> Action {
         ["external", rest @ ..] => external(rest),
         ["assistant", rest @ ..] => assistant(rest),
         ["log", rest @ ..] => log(rest),
-        ["storage", "set", folder] => plain(Order::SetStorage {
-            folder: (*folder).to_owned(),
-        }),
+        ["storage", rest @ ..] => storage(rest),
+        ["partition", rest @ ..] => partition(rest),
+        ["volume", rest @ ..] => volume(rest),
         ["secret", "list"] => Action::Ask(Command::Secrets),
         ["secret", "set", name] => Action::Change(Draft::SetSecret((*name).to_owned())),
         ["secret", "remove", name] => plain(Order::RemoveSecret {
             name: (*name).to_owned(),
-        }),
-        ["volume", "list"] => Action::Ask(Command::Volumes),
-        ["volume", "delete", cube, volume] => Action::Change(Draft::DeleteVolume {
-            cube: (*cube).to_owned(),
-            volume: (*volume).to_owned(),
         }),
         _ => unknown(),
     }
@@ -384,6 +380,10 @@ mod tests {
             "volume delete db data",
             "log move --to logs",
             "storage set /srv/data",
+            "storage take /dev/sda@2048",
+            "partition create data --size 1024 --disk sda --mirror",
+            "partition use data --for cubes",
+            "volume move db data --to --server",
             "internet limit --memory 2048 --processor none",
             "internet restart",
             "passkey add laptop",

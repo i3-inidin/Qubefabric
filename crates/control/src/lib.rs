@@ -27,6 +27,7 @@ mod previews;
 mod server;
 mod settings;
 mod site;
+mod space;
 mod views;
 
 pub use control::Control;

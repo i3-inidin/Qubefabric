@@ -6,7 +6,7 @@ use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixListener;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::time::Duration;
 
 use qf_service::Service;
@@ -44,6 +44,21 @@ pub fn keep_running(service: Service, listener: UnixListener, chip: bool) -> Res
             std::thread::sleep(PAUSE);
         }
     });
+    Ok(())
+}
+
+/// Opens the partitions of this server before anybody needs them.
+pub fn open_partitions() -> Result<(), Failure> {
+    let result = Command::new(sibling("qf-runtime")?)
+        .arg("storage-open")
+        .env_clear()
+        .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
+        .current_dir("/")
+        .stdin(Stdio::null())
+        .status();
+    if !result.as_ref().is_ok_and(ExitStatus::success) {
+        let _ = writeln!(io::stderr(), "qf-host: partitions did not open, {result:?}");
+    }
     Ok(())
 }
 

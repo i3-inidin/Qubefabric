@@ -7,12 +7,13 @@ use std::fs::{self, File, OpenOptions};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
-use qf_service::{DATA, RUN};
+use qf_service::RUN;
 use qf_types::{ErrorCode, Failure, Id, OrFail};
-use rustix::fs::{FallocateFlags, fallocate, statvfs};
+use rustix::fs::{FallocateFlags, fallocate};
 
-use crate::disk::{KEPT_MIB, MIB};
-use crate::store::{Keys, Volume, create_folder, folder};
+use crate::disk::MIB;
+use crate::place::expect_room;
+use crate::store::{Keys, Note, Volume, create_folder};
 use crate::tools::{Tool, run};
 
 /// Volumes whose content does not change until this is dropped. Programs that
@@ -111,7 +112,9 @@ impl Volume {
     ///
     /// Never in practice.
     pub fn about(&self) -> Result<String, Failure> {
-        serde_json::to_string(&self.note).or_fail(ErrorCode::Invalid, "volume")
+        // Another server has other partitions.
+        let note = self.clone().at(None).note;
+        serde_json::to_string(&note).or_fail(ErrorCode::Invalid, "volume")
     }
 
     /// Reads what [`Volume::about`] has returned.
@@ -120,9 +123,9 @@ impl Volume {
     ///
     /// Fails if it cannot be understood.
     pub fn from_about(cube: Id, name: Id, about: &str) -> Result<Self, Failure> {
-        let note = serde_json::from_str(about);
+        let note: Result<Note, _> = serde_json::from_str(about);
         let note = note.or_fail(ErrorCode::Invalid, "volume in the backup")?;
-        Ok(Self { cube, name, note })
+        Ok(Self { cube, name, note }.at(None))
     }
 
     /// Fails if this server does not get the key.
@@ -136,7 +139,8 @@ impl Volume {
 }
 
 /// Puts a volume in place whose file comes from elsewhere. One of the same name
-/// is replaced once the new one is complete. `fill` writes the file.
+/// is replaced once the new one is complete, and stays on its partition. `fill`
+/// writes the file.
 ///
 /// # Errors
 ///
@@ -149,24 +153,23 @@ pub fn bring_back(
 ) -> Result<(), Failure> {
     let what = "cannot bring the volume back";
     let present = Volume::find(&volume.cube, &volume.name)?;
-    if present.is_some_and(|present| present.is_open()) {
+    if present.as_ref().is_some_and(Volume::is_open) {
         let text = format!("volume {} is in use", volume.name);
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
+    let _held = present.as_ref().map(Volume::hold).transpose()?;
+    let place = present.as_ref().map_or(&volume.note.place, |one| &one.note.place);
+    let volume = &volume.clone().at(place.clone());
     let key = volume.secret_key(keys)?;
     create_folder(&volume.cube, &volume.name)?;
-    let draft = folder(&volume.cube, &volume.name).join("draft.luks");
+    volume.create_data_folder()?;
+    let draft = volume.data_folder().join("draft.luks");
     let _ = fs::remove_file(&draft);
     let size = volume.size_mib();
-    let disk = statvfs(DATA).or_fail(ErrorCode::Unavailable, what)?;
-    if disk.f_bavail * disk.f_frsize < (size + KEPT_MIB) * MIB {
-        let text = format!(
-            "there is no room for volume {} with {size} MiB. If the present one is not needed \
-             any more, delete it first",
-            volume.name
-        );
-        return Err(Failure::new(ErrorCode::Exhausted, text));
-    }
+    expect_room(volume.place(), size).map_err(|failure| {
+        let text = format!("{failure}. If the present one is not needed any more, delete it first");
+        Failure::new(failure.code(), text)
+    })?;
     let written = OpenOptions::new()
         .create_new(true)
         .write(true)

@@ -174,6 +174,7 @@ fn volume(volume: &Volume) -> Value {
         "sizeMib": volume.size_mib(),
         "filledMib": volume.filled_mib(),
         "inUse": volume.is_open(),
+        "partition": volume.place().map(ToString::to_string),
         "key": key.kms.key,
         "kms": key.kms.address,
     })

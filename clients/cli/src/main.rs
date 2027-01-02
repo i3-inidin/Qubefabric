@@ -18,6 +18,7 @@ mod machine;
 mod network;
 mod server;
 mod session;
+mod storage;
 mod terminal;
 mod upkeep;
 mod website;

@@ -16,6 +16,7 @@ impl<'a> Checked<'a> {
             Order::Server(order) => Ok(Self::of_software(order)),
             Order::Site(order) => Self::of_site(order),
             Order::External(order) => Self::of_external(order),
+            Order::Space(order) => Self::of_space(order),
             Order::RunCommand {
                 cube,
                 command,

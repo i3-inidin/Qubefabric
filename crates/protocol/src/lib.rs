@@ -13,6 +13,7 @@ mod order;
 mod proof;
 mod server;
 mod site;
+mod space;
 mod transport;
 
 pub use care::CareOrder;
@@ -27,6 +28,7 @@ pub use proof::{
 };
 pub use server::ServerOrder;
 pub use site::SiteOrder;
+pub use space::SpaceOrder;
 pub use transport::{receive, send};
 
 /// Where the server listens.

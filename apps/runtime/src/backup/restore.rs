@@ -2,7 +2,8 @@
 
 use qf_quorum::{State as Confirmed, read};
 use qf_runtime::{Cube, Manifest, Measure, adopt, confine};
-use qf_types::{ErrorCode, Failure, date};
+use qf_storage::is_there;
+use qf_types::{ErrorCode, Failure, Id, date};
 use qf_volume::{Volume, bring_back};
 
 use super::JOB;
@@ -21,6 +22,15 @@ pub(super) fn revision(cube: Option<&str>) -> Result<String, Failure> {
         text.push_str(&format!(" {present}"));
     }
     Ok(text)
+}
+
+/// The partition for a volume that is not here yet. A server without this partition
+/// keeps it on its own disk.
+fn place(manifest: &Manifest, name: &Id) -> Result<Option<Id>, Failure> {
+    let mut all = manifest.volumes.iter();
+    let spec = all.find(|spec| spec.name == name.as_str());
+    let place = spec.map(|spec| spec.place(manifest.machine.is_some()));
+    Ok(place.transpose()?.flatten().filter(is_there))
 }
 
 /// Lets a process of its own do it.
@@ -175,7 +185,8 @@ pub(super) fn carry_out(
                     confine(&cube, Measure::Separate, "the return of a backup", reason)?;
                 }
                 for part in &copy.volumes {
-                    let volume = chosen.volume(copy, part)?;
+                    let place = place(&manifest, &part.name)?;
+                    let volume = chosen.volume(copy, part)?.at(place);
                     let what = format!("volume {} of cube {name}", volume.name);
                     bring_back(&volume, &Vault, |file| {
                         let mut step = |bytes| progress.step(bytes, &what);

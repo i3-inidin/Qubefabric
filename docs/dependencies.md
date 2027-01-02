@@ -52,6 +52,8 @@ Packages for Windows appear in `Cargo.lock` but are never built.
 | `setpriv` (util-linux) | GPL-2.0-or-later | Starts the gateway to the internet with the single right to open low ports. Taken from the distribution, called as a program. |
 | `cryptsetup` | GPL-2.0-or-later WITH cryptsetup-OpenSSL-exception | Encrypts volumes. Taken from the distribution, called as a program. |
 | `mkfs.ext4` (e2fsprogs) | GPL-2.0-only | Creates the file system of a volume. Taken from the distribution, called as a program. |
+| `lvm2` | GPL-2.0-only | Divides disks into partitions that can grow and lie on two disks at once. Taken from the distribution, called as a program. |
+| `lsblk`, `sfdisk`, `partx`, `wipefs` (util-linux) | GPL-2.0-or-later | Show disks, and make a partition of a free part of one. Taken from the distribution, called as programs. |
 | `curl` | curl | Fetches images and asks osv.dev for known weaknesses. Taken from the distribution, called as a program. |
 
 ## For tests only

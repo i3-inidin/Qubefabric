@@ -21,6 +21,7 @@ use crate::unknown;
 use follow::{Progress, State};
 pub use follow::{answer, program};
 use packages::needs_restart;
+pub use packages::provide;
 use plan::{Choice, Found, Plan};
 use source::{COMMIT, Newer, Origin, previous};
 

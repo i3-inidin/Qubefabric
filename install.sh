@@ -318,7 +318,7 @@ ask_everything() {
 
 # --- The steps ---
 
-packages="git rustup gcc libc6-dev libssl-dev pkg-config runc iproute2 nftables cryptsetup-bin e2fsprogs curl ca-certificates"
+packages="git rustup gcc libc6-dev libssl-dev pkg-config runc iproute2 nftables cryptsetup-bin e2fsprogs lvm2 fdisk curl ca-certificates"
 
 refresh_packages() {
     attempts=0

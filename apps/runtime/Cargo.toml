@@ -27,6 +27,7 @@ qf-protocol.workspace = true
 qf-quorum.workspace = true
 qf-runtime.workspace = true
 qf-service.workspace = true
+qf-storage.workspace = true
 qf-supply.workspace = true
 qf-types.workspace = true
 qf-volume.workspace = true

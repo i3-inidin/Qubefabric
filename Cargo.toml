@@ -27,6 +27,7 @@ qf-protocol = { path = "crates/protocol" }
 qf-quorum = { path = "crates/quorum" }
 qf-runtime = { path = "crates/runtime" }
 qf-service = { path = "crates/service" }
+qf-storage = { path = "crates/storage" }
 qf-supply = { path = "crates/supply" }
 qf-volume = { path = "crates/volume" }
 qf-types = { path = "crates/types" }

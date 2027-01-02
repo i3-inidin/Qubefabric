@@ -42,6 +42,8 @@ pub struct Spec {
     pub path: String,
     /// Size in MiB.
     pub size_mib: u64,
+    /// The partition on which it is created, see [`Spec::place`].
+    pub partition: Option<String>,
 }
 
 /// A volume that exists.
@@ -63,6 +65,9 @@ pub(crate) struct Note {
     pub(crate) id: String,
     pub(crate) size_mib: u64,
     pub(crate) key: Wrapped,
+    /// The partition with the data. Without one, it lies next to this note.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) place: Option<Id>,
 }
 
 impl Volume {
@@ -85,7 +90,12 @@ impl Volume {
         Ok(Self {
             cube: cube.clone(),
             name: name.clone(),
-            note: Note { id, size_mib, key },
+            note: Note {
+                id,
+                size_mib,
+                key,
+                place: None,
+            },
         })
     }
 
@@ -195,11 +205,6 @@ impl Volume {
         purpose(&self.cube, &self.name, &self.note.id)
     }
 
-    /// The encrypted file.
-    pub(crate) fn file(&self) -> PathBuf {
-        folder(&self.cube, &self.name).join(DATA_FILE)
-    }
-
     /// Name of the opened device in the kernel.
     pub(crate) fn mapping(&self) -> String {
         format!("qubefabric-prototype-{}", self.note.id)
@@ -249,22 +254,14 @@ fn lock_file() -> Result<File, Failure> {
 /// cannot be found out.
 #[must_use]
 pub fn allocated(folder: &Path) -> Option<u64> {
-    let device = |path: &Path| path.metadata().map(|data| data.dev());
-    let base = base();
-    if !base.exists() || device(&base).ok()? != device(folder).ok()? {
-        return Some(0);
-    }
-    let mut bytes = 0;
-    for cube in names(&base).ok()? {
-        for name in names(&base.join(cube.as_str())).ok()? {
-            let file = self::folder(&cube, &name).join(DATA_FILE);
-            bytes += file.metadata().map_or(0, |data| data.len());
-        }
-    }
-    Some(bytes)
+    let device = folder.metadata().ok()?.dev();
+    let files = Volume::all().ok()?;
+    let files = files.iter().filter_map(|volume| volume.file().metadata().ok());
+    let here = files.filter(|data| data.dev() == device);
+    Some(here.map(|data| data.len()).sum())
 }
 
-const DATA_FILE: &str = "data.luks";
+pub(crate) const DATA_FILE: &str = "data.luks";
 const NOTE: &str = "volume.json";
 
 fn base() -> PathBuf {
@@ -312,9 +309,11 @@ pub fn delete(volume: &Volume) -> Result<(), Failure> {
         let text = format!("volume {} is in use", volume.name);
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
+    let _held = volume.hold()?;
     let place = folder(&volume.cube, &volume.name);
     let what = "cannot delete the volume";
     fs::remove_file(place.join(NOTE)).or_fail(ErrorCode::Unavailable, what)?;
+    volume.discard_data();
     fs::remove_dir_all(&place).or_fail(ErrorCode::Unavailable, what)?;
     // Only goes away with the last volume of the Cube.
     let _ = fs::remove_dir(base().join(volume.cube.as_str()));

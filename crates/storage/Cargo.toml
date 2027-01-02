@@ -1,0 +1,17 @@
+[package]
+name = "qf-storage"
+description = "Disks, free space and partitions of the server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+qf-service.workspace = true
+qf-types.workspace = true
+rustix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

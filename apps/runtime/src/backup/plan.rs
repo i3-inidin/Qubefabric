@@ -216,6 +216,19 @@ pub(super) fn set(folder: &str, rest: [&str; 4]) -> Result<String, Failure> {
     ))
 }
 
+/// Where backups go, if somebody has decided that.
+pub fn folder() -> Result<Option<PathBuf>, Failure> {
+    Ok(load()?.map(|plan| plan.folder))
+}
+
+/// Lets them go to another folder from now on. Everything else stays as it is.
+pub fn go_to(folder: PathBuf) -> Result<(), Failure> {
+    let plan = Plan { folder, ..expect()? };
+    root::create(&plan.folder)?;
+    Place::new(&plan.folder).prepare()?;
+    keep_file("plan.json", &plan)
+}
+
 pub(super) fn preview_off() -> Result<String, Failure> {
     let plan = expect()?;
     Ok(format!(

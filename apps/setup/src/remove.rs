@@ -12,6 +12,7 @@ use qf_chip::{Chip, DEVICE};
 use qf_quorum::{TpmCounter, relies_on_counter};
 use qf_runtime::{Cube, State, Stopped, end_gateway, status, stop};
 use qf_service::{DATA, RUN, Service, discard, is_own};
+use qf_storage::leave;
 use qf_types::{ErrorCode, Failure, OrFail};
 use rustix::process::{Pid, Signal, kill_process};
 
@@ -245,6 +246,16 @@ fn delete() -> Result<Vec<String>, Failure> {
     }
     if is_own(Path::new(RUN)) {
         release(RUN)?;
+    }
+    if is_own(Path::new(DATA)) {
+        let partitions: Vec<String> = leave()?.iter().map(ToString::to_string).collect();
+        if !partitions.is_empty() {
+            notes.push(format!(
+                "These partitions stay with everything on them except for volumes: {}. \
+                 They appear again if Qubefabric is installed once more",
+                partitions.join(", ")
+            ));
+        }
     }
     for folder in [DATA, RUN] {
         if is_own(Path::new(folder)) {

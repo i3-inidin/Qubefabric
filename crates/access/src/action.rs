@@ -101,6 +101,20 @@ pub enum Action {
     DeleteVolume,
     /// Choose the folder in which backups and logs get their places.
     SetStorage,
+    /// Give Qubefabric a part of a disk.
+    TakeSpace,
+    /// Take it away again.
+    ReturnSpace,
+    /// Create a partition.
+    CreatePartition,
+    /// Enlarge, mirror or repair one.
+    GrowPartition,
+    /// Delete one with its content.
+    DeletePartition,
+    /// Decide what one is used for.
+    UsePartition,
+    /// Take the data of a volume to another one.
+    MoveVolume,
     /// Move the logs to another disk.
     MoveLogs,
     /// Decide who is told when something is wrong.
@@ -206,6 +220,8 @@ impl Action {
             | Self::SetSoftwarePlan
             | Self::InstallPackages
             | Self::KeepFirewall
+            | Self::CreatePartition
+            | Self::MoveVolume
             | Self::BackUp => (Role::Operation, false, false),
             // What it brings decides about everything else.
             Self::UpdateQubefabric
@@ -218,7 +234,9 @@ impl Action {
             | Self::CancelSoftware
             | Self::CancelBackup => (Role::Operation, false, true),
             // Moving the logs may depend on it, so it must be possible without them.
-            Self::SetStorage => (Role::Operation, false, true),
+            Self::SetStorage | Self::GrowPartition | Self::UsePartition => {
+                (Role::Operation, false, true)
+            }
             Self::ForceEnd | Self::ForceUpdate | Self::RestartGateway => {
                 (Role::ForcedEnd, true, false)
             }
@@ -256,6 +274,9 @@ impl Action {
             // From then on, the KMS does not protect the exported data any more.
             Self::SetKms | Self::ExportCube => (Role::Keys, true, false),
             Self::DeleteVolume
+            | Self::TakeSpace
+            | Self::ReturnSpace
+            | Self::DeletePartition
             | Self::RemoveCube
             | Self::RemoveSecret
             | Self::DeleteExport
@@ -334,6 +355,13 @@ impl Action {
             Self::SetKms => "set-kms",
             Self::DeleteVolume => "delete-volume",
             Self::SetStorage => "set-storage",
+            Self::TakeSpace => "take-space",
+            Self::ReturnSpace => "return-space",
+            Self::CreatePartition => "create-partition",
+            Self::GrowPartition => "change-partition",
+            Self::DeletePartition => "delete-partition",
+            Self::UsePartition => "use-partition",
+            Self::MoveVolume => "move-volume",
             Self::MoveLogs => "move-logs",
             Self::SetFirewall => "set-firewall",
             Self::KeepFirewall => "keep-firewall",

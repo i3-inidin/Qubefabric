@@ -6,7 +6,8 @@ use std::fs::File;
 use qf_types::{ErrorCode, Failure, OrFail};
 use rustix::fs::{FallocateFlags, fallocate};
 
-use crate::disk::{MIB, expect_room};
+use crate::disk::MIB;
+use crate::place::expect_room;
 use crate::store::Volume;
 use crate::tools::{Tool, run};
 
@@ -21,7 +22,8 @@ pub(crate) fn extend(volume: &Volume, size_mib: u64) -> Result<(), Failure> {
     if present.len() >= wanted {
         return Ok(());
     }
-    expect_room((wanted - present.len()).div_ceil(MIB))?;
+    let more = (wanted - present.len()).div_ceil(MIB);
+    expect_room(volume.place(), more)?;
     fallocate(&file, FallocateFlags::empty(), 0, wanted).or_fail(ErrorCode::Exhausted, &what)?;
     file.sync_all().or_fail(ErrorCode::Unavailable, &what)
 }

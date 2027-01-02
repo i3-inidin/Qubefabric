@@ -214,7 +214,12 @@ fn run(
     let attached = manifest.extends.as_ref();
     let attached = attached.map(|one| one.attach(cube)).transpose()?;
     // Before anything is noted: waiting for the KMS is not a failed run.
-    let volumes = open_all(cube.name(), &manifest.volumes, keys)?;
+    let volumes = open_all(
+        cube.name(),
+        &manifest.volumes,
+        manifest.machine.is_some(),
+        keys,
+    )?;
     let mut record = match reserve(cube, previous, manifest, &approval, signal) {
         Ok(record) => record,
         Err(failure) => {
