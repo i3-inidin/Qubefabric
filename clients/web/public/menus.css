@@ -100,3 +100,32 @@
     background: var(--selected);
   }
 }
+
+/* The parts of a disk, as wide as they are large. */
+.disk-bar {
+  display: flex;
+  gap: 3px;
+  height: 14px;
+  margin: 14px 0 20px;
+}
+
+.disk-bar span {
+  flex: 1 1 0;
+  min-width: 4px;
+  border-radius: 4px;
+  background: var(--quiet);
+  opacity: 0.55;
+}
+
+.disk-bar .ours {
+  background: var(--good);
+  opacity: 1;
+}
+
+.disk-bar .idle,
+.disk-bar .free {
+  background: var(--track);
+  outline: 1px dashed var(--quiet);
+  outline-offset: -1px;
+  opacity: 1;
+}

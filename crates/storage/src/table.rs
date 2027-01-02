@@ -64,7 +64,10 @@ pub(crate) fn cut(disk: &Device, start: u64, bytes: u64) -> Result<String, Failu
         run("sfdisk", &words)?;
     }
     let line = if new {
-        format!("start={begin}, size={count}, type={}, name=\"{NAME}\"\n", KINDS[0])
+        format!(
+            "start={begin}, size={count}, type={}, name=\"{NAME}\"\n",
+            KINDS[0]
+        )
     } else {
         format!("start={begin}, size={count}, type={}\n", KINDS[1])
     };
@@ -118,7 +121,11 @@ fn parts(table: &Value) -> Vec<(String, u64, String)> {
     let list = list.into_iter().flatten();
     list.filter_map(|one| {
         let name = one["name"].as_str().unwrap_or_default().to_owned();
-        Some((one["node"].as_str()?.to_owned(), one["start"].as_u64()?, name))
+        Some((
+            one["node"].as_str()?.to_owned(),
+            one["start"].as_u64()?,
+            name,
+        ))
     })
     .collect()
 }

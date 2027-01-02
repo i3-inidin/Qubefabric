@@ -116,7 +116,9 @@ pub fn list() -> Result<String, Failure> {
         }
     }
     let Some(group) = Group::read()? else {
-        lines.push("Space     none was given yet. To change that: qf storage take <name>".to_owned());
+        lines.push(
+            "Space     none was given yet. To change that: qf storage take <name>".to_owned(),
+        );
         return Ok(trimmed(&lines));
     };
     lines.push(format!(

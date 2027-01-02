@@ -158,7 +158,9 @@ pub fn bring_back(
         return Err(Failure::new(ErrorCode::Conflict, text));
     }
     let _held = present.as_ref().map(Volume::hold).transpose()?;
-    let place = present.as_ref().map_or(&volume.note.place, |one| &one.note.place);
+    let place = present
+        .as_ref()
+        .map_or(&volume.note.place, |one| &one.note.place);
     let volume = &volume.clone().at(place.clone());
     let key = volume.secret_key(keys)?;
     create_folder(&volume.cube, &volume.name)?;

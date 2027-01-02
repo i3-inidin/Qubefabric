@@ -123,7 +123,11 @@ impl Node {
             solid: !truth("rota"),
             filesystem: text("fstype"),
             label: text("label"),
-            at: at.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
+            at: at
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect(),
             table: value["pttype"].as_str().map(str::to_owned),
             part: text("parttype"),
             children: list("children").iter().filter_map(Self::read).collect(),
@@ -138,7 +142,10 @@ impl Node {
     /// program does.
     fn is_used(&self) -> bool {
         !self.at.is_empty()
-            || self.children.iter().any(|child| !child.is_part() || child.is_used())
+            || self
+                .children
+                .iter()
+                .any(|child| !child.is_part() || child.is_used())
             || is_claimed(&self.path)
     }
 
@@ -158,7 +165,9 @@ impl Node {
 
     fn start(&self) -> u64 {
         let text = fs::read_to_string(format!("/sys/class/block/{}/start", self.kernel));
-        text.ok().and_then(|text| text.trim().parse().ok()).unwrap_or(0)
+        text.ok()
+            .and_then(|text| text.trim().parse().ok())
+            .unwrap_or(0)
     }
 
     fn piece(&self, ours: &[String]) -> Piece {
@@ -175,7 +184,11 @@ impl Node {
             bytes: self.bytes,
             state,
             holds: self.holds(),
-            at: if state == State::Ours { Vec::new() } else { self.places() },
+            at: if state == State::Ours {
+                Vec::new()
+            } else {
+                self.places()
+            },
         }
     }
 
@@ -186,7 +199,9 @@ impl Node {
             pieces.push(self.piece(ours));
         }
         // Extended partitions of old tables overlap with others.
-        let plain = parts.iter().all(|one| !["0x5", "0xf", "0x85"].contains(&&*one.part));
+        let plain = parts
+            .iter()
+            .all(|one| !["0x5", "0xf", "0x85"].contains(&&*one.part));
         let more = match self.table.as_deref() {
             Some("gpt") => parts.len() < 128,
             Some("dos") => plain && parts.len() < 4,
@@ -229,7 +244,12 @@ impl Node {
 
 /// Whether the kernel keeps others from using it alone, because somebody does.
 pub(crate) fn is_claimed(path: &str) -> bool {
-    open(path, OFlags::RDONLY | OFlags::EXCL | OFlags::CLOEXEC, Mode::empty()).is_err()
+    open(
+        path,
+        OFlags::RDONLY | OFlags::EXCL | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .is_err()
 }
 
 /// All disks of this server.
@@ -248,7 +268,10 @@ fn nodes() -> Result<Vec<Node>, Failure> {
     let text = run("lsblk", &["--json", "--bytes", "--output", COLUMNS])?;
     let value: Value =
         serde_json::from_str(&text).or_fail(ErrorCode::Unavailable, "cannot read the disks")?;
-    let list = value["blockdevices"].as_array().cloned().unwrap_or_default();
+    let list = value["blockdevices"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     let mut all = Vec::new();
     for node in list.iter().filter_map(Node::read) {
         joined(&node, &mut all);
@@ -300,7 +323,10 @@ pub fn disks_below(folder: &Path) -> BTreeSet<String> {
     if let Ok(data) = folder.metadata() {
         let device = data.dev();
         let (major, minor) = (rustix::fs::major(device), rustix::fs::minor(device));
-        descend(Path::new(&format!("/sys/dev/block/{major}:{minor}")), &mut all);
+        descend(
+            Path::new(&format!("/sys/dev/block/{major}:{minor}")),
+            &mut all,
+        );
     }
     all
 }
@@ -321,7 +347,10 @@ fn descend(device: &Path, all: &mut BTreeSet<String>) {
             Some(parent) if device.join("partition").exists() => parent,
             _ => &device,
         };
-        all.extend(disk.file_name().map(|name| name.to_string_lossy().into_owned()));
+        all.extend(
+            disk.file_name()
+                .map(|name| name.to_string_lossy().into_owned()),
+        );
     }
 }
 

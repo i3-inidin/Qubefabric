@@ -39,9 +39,10 @@ impl<'a> Checked<'a> {
             SpaceOrder::RepairPartition { name: one } => {
                 disks(Action::GrowPartition, vec!["partition-repair", name(one)?])
             }
-            SpaceOrder::DeletePartition { name: one } => {
-                disks(Action::DeletePartition, vec!["partition-delete", name(one)?])
-            }
+            SpaceOrder::DeletePartition { name: one } => disks(
+                Action::DeletePartition,
+                vec!["partition-delete", name(one)?],
+            ),
             SpaceOrder::UsePartition { purpose, partition } => disks(
                 Action::UsePartition,
                 vec!["partition-use", name(purpose)?, either(partition)?],
@@ -51,7 +52,12 @@ impl<'a> Checked<'a> {
                 volume,
                 partition,
             } => {
-                let words = vec!["volume-move", name(cube)?, name(volume)?, either(partition)?];
+                let words = vec![
+                    "volume-move",
+                    name(cube)?,
+                    name(volume)?,
+                    either(partition)?,
+                ];
                 Ok(Self::plain(Action::MoveVolume, cube, words))
             }
         }

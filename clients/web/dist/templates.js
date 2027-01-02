@@ -7,6 +7,7 @@ import { latest } from "./images.js";
 import { MACHINE } from "./machine.js";
 import { give } from "./orders.js";
 import { badge, button, element, field, section } from "./page.js";
+import { S3 } from "./s3.js";
 const COMMON = {
     version: 1,
     label: "L1",
@@ -88,6 +89,7 @@ export const TEMPLATES = [
         }),
         notes: () => ["Change the command to let it do something."],
     },
+    S3,
     SCANNER,
     MACHINE,
 ];
@@ -170,7 +172,7 @@ export function steps(one, overview, refresh, last) {
 /** Templates to choose from. */
 export function templatesSection(overview) {
     const symbols = {
-        website: "world", database: "Storage", tool: "terminal", scanner: "Firewall", machine: "vm", ingress: "Ingress",
+        website: "world", database: "Storage", s3: "Storage", tool: "terminal", scanner: "Firewall", machine: "vm", ingress: "Ingress",
     };
     const card = ({ key, title, about }, href = `#template/${key}`) => element("a", { href, class: "card" }, icon(symbols[key] ?? "cube"), element("strong", {}, title), element("span", { class: "quiet" }, about));
     const ingress = overview.server.cubes.some(({ name }) => name === INGRESS.name);

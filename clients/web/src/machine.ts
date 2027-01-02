@@ -5,6 +5,7 @@ import { LAYOUTS } from "./keyboard.js";
 import type { Manifest } from "./manifest.js";
 import { data, type Overview } from "./server.js";
 import type { Sheet } from "./sheets.js";
+import { placeField } from "./space.js";
 import type { Template } from "./templates.js";
 
 /** What a manifest says about the machine. */
@@ -151,13 +152,16 @@ function userData(
 export function machineSettings(
   name: string,
   before: Omit<Manifest, "image">,
-  { server }: Overview,
+  overview: Overview,
 ) {
+  const { server } = overview;
   const present = before.machine as Machine;
   const number = (label: string, value: number, min: number, hint = "") =>
     field(label, { type: "number", value, min, required: true }, hint);
   const processors = number("Processors", present.processors, 1);
   const memory = number("Memory in MiB", present.memoryMib, 64);
+  const own = before.volumes?.find(({ path }) => path === present.folder);
+  const place = placeField(overview, true, own?.partition);
   const disk = number("Disk in GiB", present.diskGib, 1, "It can grow later, but never gets smaller");
   const ports = field(
     "Ports for others",
@@ -266,6 +270,7 @@ export function machineSettings(
     const count = processors.input.valueAsNumber;
     const kept = before.volumes ?? [];
     const own = { path: present.folder, sizeMib: Math.ceil(gib * 1024 * 1.08) + 256 };
+    const at = place.value();
     const more = server.kms || kept.length > 0 ? 0 : own.sizeMib;
     const others = kept.filter(({ path }) => path !== own.path);
     return {
@@ -287,7 +292,7 @@ export function machineSettings(
       stopTimeoutSeconds: patience.input.valueAsNumber,
       ...(more > 0
         ? { writable: [own], volumes: others }
-        : { writable: [], volumes: [...others, { name: "disk", ...own }] }),
+        : { writable: [], volumes: [...others, { name: "disk", ...own, ...at }] }),
     };
   };
   const fields = (...all: HTMLElement[]) => element("div", { class: "fields" }, ...all);
@@ -313,7 +318,7 @@ export function machineSettings(
         [
           section(
             "Machine",
-            fields(processors.whole, memory.whole, disk.whole, ports.whole, patience.whole, uefi.whole, common.whole),
+            fields(processors.whole, memory.whole, disk.whole, place.whole, ports.whole, patience.whole, uefi.whole, common.whole),
           ),
         ],
       ],

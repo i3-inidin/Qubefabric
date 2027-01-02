@@ -21,7 +21,9 @@ fn find(program: &str) -> Option<PathBuf> {
 /// Packages that have to be installed before any space can be taken.
 #[must_use]
 pub fn missing() -> Vec<String> {
-    let missing = PACKAGES.iter().filter(|(program, _)| find(program).is_none());
+    let missing = PACKAGES
+        .iter()
+        .filter(|(program, _)| find(program).is_none());
     missing.map(|(_, package)| (*package).to_owned()).collect()
 }
 

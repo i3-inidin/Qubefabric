@@ -34,7 +34,9 @@ fn no_room(text: String) -> Failure {
 
 /// Full steps for a size in MiB.
 fn steps(mib: u64) -> u64 {
-    mib.saturating_mul(MIB).div_ceil(EXTENT).saturating_mul(EXTENT)
+    mib.saturating_mul(MIB)
+        .div_ceil(EXTENT)
+        .saturating_mul(EXTENT)
 }
 
 /// Chooses one device on each of `count` disks that has so much room.
@@ -77,7 +79,11 @@ fn choose(group: &Group, wanted: &Wanted) -> Result<Vec<String>, Failure> {
         let text = format!("there is no space on a disk {unknown}");
         return Err(refuse(text));
     }
-    let disks = if wanted.disks.is_empty() { &all } else { &wanted.disks };
+    let disks = if wanted.disks.is_empty() {
+        &all
+    } else {
+        &wanted.disks
+    };
     let bytes = steps(wanted.mib);
     if wanted.mirror {
         // Each side also notes what it knows about the other one.
@@ -153,7 +159,11 @@ pub fn create(wanted: &Wanted) -> Result<String, Failure> {
     settle();
     let path = device(&wanted.name);
     let options = ["-q", "-m", "0", "-E", "nodiscard", "-L"];
-    let label = wanted.name.as_str().get(..16).unwrap_or(wanted.name.as_str());
+    let label = wanted
+        .name
+        .as_str()
+        .get(..16)
+        .unwrap_or(wanted.name.as_str());
     let made = run("mkfs.ext4", &[&options[..], &[label, &path]].concat());
     let made = made.and_then(|_| open(Group::expect()?.partition(wanted.name.as_str())?));
     if let Err(failure) = made {
@@ -177,7 +187,9 @@ fn growth(group: &Group, one: &Partition, mib: u64) -> Result<Vec<String>, Failu
     }
     let free = |path: &String| {
         let mut pieces = group.pieces.iter();
-        pieces.find(|piece| piece.path == *path).map_or(0, |piece| piece.free)
+        pieces
+            .find(|piece| piece.path == *path)
+            .map_or(0, |piece| piece.free)
     };
     if one.mirrored {
         if one.pieces.len() >= 2 && one.pieces.iter().all(|path| free(path) >= more) {
@@ -250,7 +262,11 @@ fn second(group: &Group, one: &Partition) -> Result<String, Failure> {
     let taken = one.disks();
     let other = |disk: &String| {
         let mut names = disk.split('+');
-        names.all(|name| !taken.iter().any(|one| one.split('+').any(|one| one == name)))
+        names.all(|name| {
+            !taken
+                .iter()
+                .any(|one| one.split('+').any(|one| one == name))
+        })
     };
     let disks: Vec<String> = group.disks().into_iter().filter(other).collect();
     let found = on_disks(group, &disks, 1, one.bytes + EXTENT);
@@ -299,7 +315,15 @@ pub fn mirror(name: &str) -> Result<String, Failure> {
     let one = plain(&group, name)?;
     let other = second(&group, one)?;
     let target = format!("{GROUP}/{}", volume(&one.name));
-    let words = ["--yes", "--type", "raid1", "--mirrors", "1", &target, &other];
+    let words = [
+        "--yes",
+        "--type",
+        "raid1",
+        "--mirrors",
+        "1",
+        &target,
+        &other,
+    ];
     run("lvconvert", &words)?;
     Ok(format!(
         "partition {name} is being copied to {}",
@@ -359,12 +383,18 @@ pub fn repair(name: &str) -> Result<String, Failure> {
         None => run("lvchange", &["--refresh", &target])?,
     };
     let group = Group::expect()?;
-    let partial = |one: &Partition| one.trouble.as_deref().is_some_and(|text| text.contains("partial"));
+    let partial = |one: &Partition| {
+        one.trouble
+            .as_deref()
+            .is_some_and(|text| text.contains("partial"))
+    };
     if group.missing > 0 && !group.partitions.iter().any(partial) {
         // Nothing needs the lost disk any more.
         let _ = run("vgreduce", &["--removemissing", GROUP]);
     }
-    Ok(format!("the mirror of partition {name} is being brought up to date"))
+    Ok(format!(
+        "the mirror of partition {name} is being brought up to date"
+    ))
 }
 
 /// Says what deleting one means. Whether something uses it is checked elsewhere.

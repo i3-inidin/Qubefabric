@@ -102,7 +102,9 @@ impl Group {
             return Ok(None);
         };
         let pieces = report("pvs", "pv", "pv_name,pv_size,pv_free", &[])?;
-        let pieces = pieces.iter().filter(|one| text(one, "pv_name").starts_with('/'));
+        let pieces = pieces
+            .iter()
+            .filter(|one| text(one, "pv_name").starts_with('/'));
         let pieces = pieces.map(|one| Stock {
             path: text(one, "pv_name").to_owned(),
             disk: disk_of(text(one, "pv_name")),
@@ -235,7 +237,12 @@ mod tests {
         let lines = [
             line("p-logs", "linear", "/dev/sda4(0)", ""),
             line("p-logs", "linear", "/dev/sdb2(5)", ""),
-            line("p-data", "raid1", "p-data_rimage_0(0),p-data_rimage_1(0)", "42.17"),
+            line(
+                "p-data",
+                "raid1",
+                "p-data_rimage_0(0),p-data_rimage_1(0)",
+                "42.17",
+            ),
             line("[p-data_rimage_0]", "linear", "/dev/sda4(1)", ""),
             line("[p-data_rmeta_0]", "linear", "/dev/sda4(0)", ""),
             line("[p-data_rimage_1]", "linear", "/dev/sdb4(1)", ""),

@@ -31,7 +31,10 @@ impl Target {
                 if !disk.whole {
                     return in_use();
                 }
-                let parts = disk.pieces.iter().filter(|piece| piece.state == State::Idle);
+                let parts = disk
+                    .pieces
+                    .iter()
+                    .filter(|piece| piece.state == State::Idle);
                 let parts = parts.map(|piece| piece.name.clone());
                 let parts = parts.filter(|name| *name != disk.path).collect();
                 return Ok(Self::Whole(disk, parts));
@@ -78,7 +81,12 @@ pub fn preview_take(what: &str) -> Result<String, Failure> {
     };
     let (taken, lost) = match &target {
         Target::Whole(disk, _) => (
-            format!("the whole disk {} {}, {} GiB", disk.path, disk.model, disk.bytes / GIB),
+            format!(
+                "the whole disk {} {}, {} GiB",
+                disk.path,
+                disk.model,
+                disk.bytes / GIB
+            ),
             held(&disk.pieces),
         ),
         Target::Present(piece) => (
@@ -103,7 +111,10 @@ pub fn preview_take(what: &str) -> Result<String, Failure> {
     );
     let packages = missing();
     if !packages.is_empty() {
-        text = format!("{text}\nInstall   the packages {} first", packages.join(" and "));
+        text = format!(
+            "{text}\nInstall   the packages {} first",
+            packages.join(" and ")
+        );
     }
     Ok(text)
 }

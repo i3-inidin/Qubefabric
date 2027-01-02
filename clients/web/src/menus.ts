@@ -21,7 +21,10 @@ const MENUS: Record<string, Entry[]> = {
     ["keys", "Trusted keys"],
   ],
   storage: [
-    ["", "Volumes"],
+    ["", "Partitions"],
+    ["disks", "Disks"],
+    ["use", "What goes where"],
+    ["volumes", "Volumes"],
     ["secrets", "Secrets"],
     ["kms", "Key management"],
     ["folder", "Backup folder"],

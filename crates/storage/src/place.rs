@@ -97,7 +97,8 @@ pub fn is_there(name: &Id) -> bool {
     let point = point.to_string_lossy();
     let list = fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
     // The fifth field is the place. Ours never contains special characters.
-    list.lines().any(|line| line.split(' ').nth(4) == Some(&*point))
+    list.lines()
+        .any(|line| line.split(' ').nth(4) == Some(&*point))
 }
 
 /// The folder of a partition that is open.
@@ -148,7 +149,10 @@ pub fn open_all() -> Result<(), Failure> {
     );
     settle();
     let mut failures: Vec<String> = Vec::new();
-    for partition in Group::read()?.map(|group| group.partitions).unwrap_or_default() {
+    for partition in Group::read()?
+        .map(|group| group.partitions)
+        .unwrap_or_default()
+    {
         if !is_there(&partition.name)
             && let Err(failure) = open(&partition)
         {
@@ -173,6 +177,15 @@ pub fn unopened() -> Result<Vec<Id>, Failure> {
     Ok(names.filter(|name| !is_there(name)).collect())
 }
 
+/// Partitions that are open at the moment.
+#[must_use]
+pub fn opened() -> Vec<Id> {
+    let mut names = shown();
+    names.retain(is_there);
+    names.sort();
+    names
+}
+
 /// Shows the content of a partition in its folder.
 pub(crate) fn open(partition: &Partition) -> Result<(), Failure> {
     let what = "cannot open the partition";
@@ -194,8 +207,7 @@ pub(crate) fn open(partition: &Partition) -> Result<(), Failure> {
     }
     mounted?;
     // Others may pass through, but not look inside.
-    fs::set_permissions(&point, Permissions::from_mode(0o711))
-        .or_fail(ErrorCode::Unavailable, what)
+    fs::set_permissions(&point, Permissions::from_mode(0o711)).or_fail(ErrorCode::Unavailable, what)
 }
 
 /// Takes the content away again.

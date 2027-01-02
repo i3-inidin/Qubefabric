@@ -5,6 +5,7 @@
 
 use qf_quorum::{State as Confirmed, read};
 use qf_runtime::{Cube, Report, Room, STOCK, State, halted, has_command, has_support, status};
+use qf_storage::{Purpose, usual};
 use qf_types::{ErrorCode, Failure, now};
 use qf_volume::Volume;
 use serde_json::{Value, json};
@@ -76,6 +77,11 @@ pub fn describe() -> Result<String, Failure> {
         "host": usage::server(),
         "cubes": cubes,
         "volumes": volumes,
+        "partitions": json!({
+            "names": qf_storage::opened(),
+            "cubes": usual(Purpose::Cubes)?,
+            "machines": usual(Purpose::Machines)?,
+        }),
         "secrets": secrets::data()?,
         "stock": STOCK,
         "images": library::data()?,

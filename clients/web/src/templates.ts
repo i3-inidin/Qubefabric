@@ -10,6 +10,7 @@ import type { Manifest } from "./manifest.js";
 import { give } from "./orders.js";
 import { badge, button, element, field, section } from "./page.js";
 import type { FetchedImage, Overview } from "./server.js";
+import { S3 } from "./s3.js";
 
 /** A template. */
 export interface Template {
@@ -112,6 +113,7 @@ export const TEMPLATES: Template[] = [
     }),
     notes: () => ["Change the command to let it do something."],
   },
+  S3,
   SCANNER,
   MACHINE,
 ];
@@ -224,7 +226,7 @@ export function steps(
 /** Templates to choose from. */
 export function templatesSection(overview: Overview): HTMLElement {
   const symbols: Record<string, Icon> = {
-    website: "world", database: "Storage", tool: "terminal", scanner: "Firewall", machine: "vm", ingress: "Ingress",
+    website: "world", database: "Storage", s3: "Storage", tool: "terminal", scanner: "Firewall", machine: "vm", ingress: "Ingress",
   };
   const card = ({ key, title, about }: Pick<Template, "key" | "title" | "about">, href = `#template/${key}`) =>
     element(

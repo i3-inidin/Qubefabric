@@ -6,6 +6,7 @@ import { machineSettings } from "./machine.js";
 import { area, element, field, section } from "./page.js";
 import { fields, read, rows, show } from "./rows.js";
 import { secretForm } from "./secrets.js";
+import { placeField } from "./space.js";
 /** Labels that this server can protect, and what for. */
 const LABELS = [
     ["L1", "L1 · public or uncritical data"],
@@ -30,12 +31,13 @@ function folder(before) {
         value: () => ({ path: path.input.value.trim(), sizeMib: room.input.valueAsNumber }),
     };
 }
-function volume(before) {
+function volume(overview, before) {
     const name = field("Name", { value: before?.name ?? "data", required: true });
     const rest = folder(before ?? { path: "", sizeMib: 1024 });
+    const place = placeField(overview, false, before?.partition);
     return {
-        whole: fields(name.whole, ...rest.whole.childNodes),
-        value: () => ({ name: name.input.value.trim(), ...rest.value() }),
+        whole: fields(name.whole, ...rest.whole.childNodes, place.whole),
+        value: () => ({ name: name.input.value.trim(), ...rest.value(), ...place.value() }),
     };
 }
 function variable(before) {
@@ -100,7 +102,7 @@ export function settings(name, before, overview) {
     const known = server.secrets.map((one) => one.name);
     const secrets = rows("Add a secret", before?.secrets ?? [], (one) => secret(known, one));
     const writable = rows("Add a temporary folder", before?.writable ?? [], folder);
-    const volumes = rows("Add a volume", before?.volumes ?? [], volume);
+    const volumes = rows("Add a volume", before?.volumes ?? [], (one) => volume(overview, one));
     const belongs = extension(name, before?.extends, overview);
     const others = server.cubes.map((cube) => cube.name).filter((other) => other !== name);
     const needs = rows("Add a Cube", before?.needs ?? [], (one) => needed(others, one));

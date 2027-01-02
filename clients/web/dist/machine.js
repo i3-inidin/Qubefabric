@@ -2,6 +2,7 @@
 import { area, choice, element, field, notice, section } from "./page.js";
 import { LAYOUTS } from "./keyboard.js";
 import { data } from "./server.js";
+import { placeField } from "./space.js";
 /** Operating systems that are ready to start, and who hands them out. */
 const SYSTEMS = {
     "Ubuntu 26.04": [
@@ -118,11 +119,14 @@ function userData(host, user, key, password, remote, layout) {
     return `#cloud-config\n${JSON.stringify(data, null, 2)}\n`;
 }
 /** The settings as a form, like those of every other Cube. */
-export function machineSettings(name, before, { server }) {
+export function machineSettings(name, before, overview) {
+    const { server } = overview;
     const present = before.machine;
     const number = (label, value, min, hint = "") => field(label, { type: "number", value, min, required: true }, hint);
     const processors = number("Processors", present.processors, 1);
     const memory = number("Memory in MiB", present.memoryMib, 64);
+    const own = before.volumes?.find(({ path }) => path === present.folder);
+    const place = placeField(overview, true, own?.partition);
     const disk = number("Disk in GiB", present.diskGib, 1, "It can grow later, but never gets smaller");
     const ports = field("Ports for others", { value: (present.ports ?? []).join(", ") }, "For example 22, 80, 53/udp. Who may reach them is decided on the page Connections");
     const patience = number("Seconds for shutting down", before.stopTimeoutSeconds, 1);
@@ -196,6 +200,7 @@ export function machineSettings(name, before, { server }) {
         const count = processors.input.valueAsNumber;
         const kept = before.volumes ?? [];
         const own = { path: present.folder, sizeMib: Math.ceil(gib * 1024 * 1.08) + 256 };
+        const at = place.value();
         const more = server.kms || kept.length > 0 ? 0 : own.sizeMib;
         const others = kept.filter(({ path }) => path !== own.path);
         return {
@@ -217,7 +222,7 @@ export function machineSettings(name, before, { server }) {
             stopTimeoutSeconds: patience.input.valueAsNumber,
             ...(more > 0
                 ? { writable: [own], volumes: others }
-                : { writable: [], volumes: [...others, { name: "disk", ...own }] }),
+                : { writable: [], volumes: [...others, { name: "disk", ...own, ...at }] }),
         };
     };
     const fields = (...all) => element("div", { class: "fields" }, ...all);
@@ -234,7 +239,7 @@ export function machineSettings(name, before, { server }) {
             [
                 "Machine",
                 [
-                    section("Machine", fields(processors.whole, memory.whole, disk.whole, ports.whole, patience.whole, uefi.whole, common.whole)),
+                    section("Machine", fields(processors.whole, memory.whole, disk.whole, place.whole, ports.whole, patience.whole, uefi.whole, common.whole)),
                 ],
             ],
         ],

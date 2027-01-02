@@ -9,6 +9,7 @@ import { fields, type Row, read, rows, show } from "./rows.js";
 import { secretForm } from "./secrets.js";
 import type { Overview } from "./server.js";
 import type { Sheet } from "./sheets.js";
+import { placeField } from "./space.js";
 
 /** What a manifest can say. */
 export interface Manifest {
@@ -23,7 +24,7 @@ export interface Manifest {
   cpuPercent: number;
   processes: number;
   writable?: Folder[];
-  volumes?: (Folder & { name: string })[];
+  volumes?: Kept[];
   stopTimeoutSeconds: number;
   restart?: boolean;
   needs?: string[];
@@ -41,6 +42,9 @@ interface Folder {
   path: string;
   sizeMib: number;
 }
+
+/** A volume. Without a partition, it goes where volumes usually go. */
+type Kept = Folder & { name: string; partition?: string | null };
 
 /** Labels that this server can protect, and what for. */
 const LABELS = [
@@ -69,12 +73,13 @@ function folder(before?: Folder): Row<Folder> {
   };
 }
 
-function volume(before?: Folder & { name: string }): Row<Folder & { name: string }> {
+function volume(overview: Overview, before?: Kept): Row<Kept> {
   const name = field("Name", { value: before?.name ?? "data", required: true });
   const rest = folder(before ?? { path: "", sizeMib: 1024 });
+  const place = placeField(overview, false, before?.partition);
   return {
-    whole: fields(name.whole, ...rest.whole.childNodes),
-    value: () => ({ name: name.input.value.trim(), ...rest.value() }),
+    whole: fields(name.whole, ...rest.whole.childNodes, place.whole),
+    value: () => ({ name: name.input.value.trim(), ...rest.value(), ...place.value() }),
   };
 }
 
@@ -170,7 +175,7 @@ export function settings(name: string, before: Omit<Manifest, "image"> | undefin
   const known = server.secrets.map((one) => one.name);
   const secrets = rows("Add a secret", before?.secrets ?? [], (one?: Secret) => secret(known, one));
   const writable = rows("Add a temporary folder", before?.writable ?? [], folder);
-  const volumes = rows("Add a volume", before?.volumes ?? [], volume);
+  const volumes = rows("Add a volume", before?.volumes ?? [], (one?: Kept) => volume(overview, one));
   const belongs = extension(name, before?.extends, overview);
   const others = server.cubes.map((cube) => cube.name).filter((other) => other !== name);
   const needs = rows("Add a Cube", before?.needs ?? [], (one?: string) => needed(others, one));

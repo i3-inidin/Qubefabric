@@ -29,6 +29,6 @@ pub use partition::{
     preview_mirror, preview_repair, repair,
 };
 pub use place::{BASE, Purpose, check, is_there, leave, open_all, partition_of, point, usual};
-pub use place::{expect, remember, unopened};
+pub use place::{expect, opened, remember, unopened};
 pub use take::{give_back, preview_give_back, preview_take, take};
 pub use tools::missing;

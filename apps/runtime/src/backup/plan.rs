@@ -223,7 +223,10 @@ pub fn folder() -> Result<Option<PathBuf>, Failure> {
 
 /// Lets them go to another folder from now on. Everything else stays as it is.
 pub fn go_to(folder: PathBuf) -> Result<(), Failure> {
-    let plan = Plan { folder, ..expect()? };
+    let plan = Plan {
+        folder,
+        ..expect()?
+    };
     root::create(&plan.folder)?;
     Place::new(&plan.folder).prepare()?;
     keep_file("plan.json", &plan)

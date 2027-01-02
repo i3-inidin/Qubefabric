@@ -37,6 +37,7 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/connections.js", SCRIPT, "dist/connections.js";
     "/create.js", SCRIPT, "dist/create.js";
     "/cube.js", SCRIPT, "dist/cube.js";
+    "/disks.js", SCRIPT, "dist/disks.js";
     "/docker.js", SCRIPT, "dist/docker.js";
     "/egress.js", SCRIPT, "dist/egress.js";
     "/enter.js", SCRIPT, "dist/enter.js";
@@ -68,16 +69,19 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/orders.js", SCRIPT, "dist/orders.js";
     "/overview.js", SCRIPT, "dist/overview.js";
     "/page.js", SCRIPT, "dist/page.js";
+    "/partitions.js", SCRIPT, "dist/partitions.js";
     "/pending.js", SCRIPT, "dist/pending.js";
     "/passkey.js", SCRIPT, "dist/passkey.js";
     "/renew.js", SCRIPT, "dist/renew.js";
     "/root.js", SCRIPT, "dist/root.js";
     "/rows.js", SCRIPT, "dist/rows.js";
+    "/s3.js", SCRIPT, "dist/s3.js";
     "/screen.js", SCRIPT, "dist/screen.js";
     "/secrets.js", SCRIPT, "dist/secrets.js";
     "/server.js", SCRIPT, "dist/server.js";
     "/sheets.js", SCRIPT, "dist/sheets.js";
     "/sites.js", SCRIPT, "dist/sites.js";
+    "/space.js", SCRIPT, "dist/space.js";
     "/storage.js", SCRIPT, "dist/storage.js";
     "/templates.js", SCRIPT, "dist/templates.js";
     "/updates.js", SCRIPT, "dist/updates.js";

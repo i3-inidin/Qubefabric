@@ -44,7 +44,10 @@ pub fn base(words: &[&str]) -> Result<String, Failure> {
     let mut text = group.map_or_else(|| "none".to_owned(), |group| group.number);
     for disk in devices()? {
         for piece in &disk.pieces {
-            text.push_str(&format!(" {}/{}/{:?}", piece.name, piece.bytes, piece.state));
+            text.push_str(&format!(
+                " {}/{}/{:?}",
+                piece.name, piece.bytes, piece.state
+            ));
         }
     }
     text.push_str(&uses::revision()?);

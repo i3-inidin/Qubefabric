@@ -137,6 +137,7 @@ export interface Overview {
     host: Host;
     cubes: Cube[];
     volumes: Volume[];
+    partitions: { names: string[]; cubes: string | null; machines: string | null };
     secrets: Secret[];
     images: FetchedImage[];
     /** The latest fetch, unless it has gone well. */
@@ -489,6 +490,7 @@ export interface Volume {
   /** Known while it is in use. */
   filledMib: number | null;
   inUse: boolean;
+  partition: string | null;
   key: string;
   kms: string;
 }

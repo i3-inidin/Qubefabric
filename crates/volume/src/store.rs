@@ -256,7 +256,9 @@ fn lock_file() -> Result<File, Failure> {
 pub fn allocated(folder: &Path) -> Option<u64> {
     let device = folder.metadata().ok()?.dev();
     let files = Volume::all().ok()?;
-    let files = files.iter().filter_map(|volume| volume.file().metadata().ok());
+    let files = files
+        .iter()
+        .filter_map(|volume| volume.file().metadata().ok());
     let here = files.filter(|data| data.dev() == device);
     Some(here.map(|data| data.len()).sum())
 }
