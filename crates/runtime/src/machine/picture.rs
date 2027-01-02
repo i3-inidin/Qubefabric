@@ -72,14 +72,14 @@ impl<'a> Picture<'a> {
         let seen = bytes::read(seen).unwrap_or_default();
         // Another size means another picture.
         let known = seen.strip_prefix(size.as_slice()).unwrap_or_default();
-        let mut known = known.chunks_exact(SUM);
+        let mut known = known.as_chunks::<SUM>().0.iter();
         let mut now = size;
         let mut parts: Vec<[usize; 4]> = Vec::new();
         let mut length = 0;
         for [left, top, width, height] in self.tiles() {
             let sum = self.sum([left, top, width, height]);
             let before = known.next();
-            if before == Some(&sum[..]) || length > MOST {
+            if before == Some(&sum) || length > MOST {
                 now.extend_from_slice(before.unwrap_or(&[0; SUM]));
                 continue;
             }
@@ -198,7 +198,11 @@ mod tests {
             if changes.parts.is_empty() {
                 break;
             }
-            pixels += changes.parts.iter().map(|part| part[2] * part[3]).sum::<usize>();
+            pixels += changes
+                .parts
+                .iter()
+                .map(|part| part[2] * part[3])
+                .sum::<usize>();
             answers += 1;
             seen = changes.seen;
         }

@@ -30,6 +30,7 @@ cat >"$work/first" <<'GUEST'
     echo "hello from the guest"
     wget -q -O - http://greeter:8000/
     wget -q -T 5 -O - http://example.org/ || echo "example.org is not reached"
+    echo "keyboards: $(grep -c 'Handlers=.*kbd' /proc/bus/input/devices)"
 } >/dev/ttyS0 2>&1
 while read -r line; do echo "typed: $line" >/dev/ttyS0; done </dev/tty5 &
 GUEST
@@ -93,6 +94,7 @@ check "every key arrived, and none twice" long writes \
     'typed: Hello: you? z_y "1" | ~ @ 100% (many more keys than it remembers)'
 check "a text that was typed at once as well" long writes \
     "typed: from the field: a long text & more of it, without an end that gets lost"
+[ "$failed" = 0 ] || qf cube log vm --last 30 2>&1 | sed "s/^/        | /"
 
 echo "Its end"
 check "it shuts down like with the power button" qf cube stop vm

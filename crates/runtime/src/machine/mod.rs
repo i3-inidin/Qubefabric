@@ -151,8 +151,8 @@ impl Machine {
             "-vga std".to_owned(),
             "-display none".to_owned(),
             "-device qemu-xhci".to_owned(),
-            "-device usb-kbd".to_owned(),
-            // Its pointer goes where the person points.
+            // The keyboard is the one that every computer of this kind has. Small systems
+            // do not know any at USB. The pointer goes where the person points.
             "-device usb-tablet".to_owned(),
             "-device virtio-rng-pci".to_owned(),
             // What the machine writes to its first serial port is the output of the Cube.

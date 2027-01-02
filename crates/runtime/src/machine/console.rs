@@ -34,8 +34,8 @@ const GLANCE: Duration = Duration::from_millis(40);
 const LONGEST: u64 = 64 * 1024;
 /// Most keys and movements at a time.
 const MOST: usize = 256;
-/// The keyboard of a machine remembers 16 keys, and drops the others. If that is the end
-/// of a key, it stays pressed. The machine fetches one of them every 8 ms.
+/// The keyboard of a machine has room for a few keys, and drops the others. If that is
+/// the end of a key, it stays pressed. The machine needs some time to fetch them.
 const AT_ONCE: usize = 6;
 const PACE: Duration = Duration::from_millis(12);
 /// The screen is this wide and high for the pointer.
