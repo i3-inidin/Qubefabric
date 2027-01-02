@@ -21,7 +21,7 @@ use qf_quorum::Registry;
 use qf_service::{Errand, Report, Service, call, enter, serve};
 use qf_types::{ErrorCode, Failure, OrFail};
 
-/// The question must arrive within this time.
+/// The next question must arrive within this time.
 const PATIENCE: Duration = Duration::from_secs(10);
 
 fn main() -> ExitCode {
@@ -45,8 +45,12 @@ fn converse(control: &Control<Host, Writer>, stream: &UnixStream) -> Result<(), 
         nonce: random_name()?,
     };
     send(stream, &greeting)?;
-    let message: Message = receive(stream, Some(PATIENCE))?;
-    send(stream, &control.answer(&greeting.nonce, &message))
+    for number in 0.. {
+        // Most leave after their only question.
+        let message: Message = receive(stream, Some(PATIENCE))?;
+        send(stream, &control.answer(&greeting.of(number), &message))?;
+    }
+    Ok(())
 }
 
 /// Lets `qf-host` do the work.

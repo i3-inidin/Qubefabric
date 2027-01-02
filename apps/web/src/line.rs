@@ -17,13 +17,15 @@ pub struct Timed {
 
 /// Something that a browser is at the other end of.
 pub trait Line: Read + Write {
-    /// Allows the full time again, for the answer.
+    /// Allows the full time again, for the answer or the next question.
     fn renew(&mut self);
 }
 
 impl Timed {
     pub fn new(stream: TcpStream) -> Self {
         let deadline = Instant::now() + PATIENCE;
+        // Answers are written in one piece, so waiting for more would only cost time.
+        let _ = stream.set_nodelay(true);
         Self { stream, deadline }
     }
 

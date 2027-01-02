@@ -187,6 +187,27 @@ export class Page {
     return eventually(`a box "${name}"`, () => this.run(push, name));
   }
 
+  /** Clicks into the middle of something. */
+  async click(selector) {
+    const middle = (selector) => {
+      const one = document.querySelector(selector);
+      one?.scrollIntoView({ block: "center" });
+      const { left, top, width, height } = one.getBoundingClientRect();
+      return { x: left + width / 2, y: top + height / 2 };
+    };
+    const place = await this.run(middle, selector);
+    for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+      await this.call("Input.dispatchMouseEvent", { type, ...place, button: "left", clickCount: 1 });
+    }
+  }
+
+  /** Presses a key like a person does. With `modifiers`, 1 is Alt and 2 is Ctrl. */
+  async key(key, code = "", modifiers = 0) {
+    const text = [...key].length === 1 ? { text: key } : {};
+    await this.call("Input.dispatchKeyEvent", { type: "keyDown", key, code, modifiers, ...text });
+    await this.call("Input.dispatchKeyEvent", { type: "keyUp", key, code, modifiers });
+  }
+
   /** Chooses a file for the field with this name. */
   async attach(name, file) {
     const find = (wanted) => {

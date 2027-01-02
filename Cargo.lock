@@ -561,6 +561,7 @@ dependencies = [
 name = "qf-runtime"
 version = "0.0.1"
 dependencies = [
+ "flate2",
  "qf-capability",
  "qf-crypto",
  "qf-flow",

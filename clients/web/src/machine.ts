@@ -1,6 +1,7 @@
 // A Cube whose program is a virtual machine: its settings as a form.
 
 import { area, choice, element, field, notice, section } from "./page.js";
+import { LAYOUTS } from "./keyboard.js";
 import type { Manifest } from "./manifest.js";
 import { data, type Overview } from "./server.js";
 import type { Sheet } from "./sheets.js";
@@ -113,10 +114,19 @@ export async function closed(cube: string, isNew: boolean, { machine, writable }
 }
 
 /** For cloud-init, JSON is as good as YAML. */
-function userData(host: string, user: string, key: string, password: string, remote: boolean): string {
+function userData(
+  host: string,
+  user: string,
+  key: string,
+  password: string,
+  remote: boolean,
+  layout: string,
+): string {
   const keys = key.split("\n").map((line) => line.trim()).filter(Boolean);
   const data = {
     hostname: host,
+    // It is the usual one anyway.
+    ...(layout === "us" ? {} : { keyboard: { layout } }),
     users: [
       {
         name: user,
@@ -192,6 +202,12 @@ export function machineSettings(
     "Accept the password over SSH as well",
     "Otherwise SSH only accepts your key. With an open port, everybody on the internet can try passwords",
   );
+  const keyboard = choice(
+    "Keyboard in the machine",
+    Object.entries(LAYOUTS).map(([key, { name }]): [string, string] => [key, name]),
+    "us",
+    "English works with every keyboard of yours, because its screen here translates your keys. Choose another one for characters such as ä or é",
+  );
   // Otherwise somebody would only notice it in front of the running machine.
   const entrance = () => {
     // Only these systems certainly get their user from here.
@@ -214,7 +230,7 @@ export function machineSettings(
     from.input.required = choice === DISK;
     media.input.required = choice === DISC;
     const ready = choice !== DISC && choice !== SAME;
-    for (const one of [user, key, password, remote]) one.whole.hidden = !ready;
+    for (const one of [user, key, password, keyboard, remote]) one.whole.hidden = !ready;
     entrance();
     user.input.required = ready;
     const places = [...targets(source()), ...targets(media.input.value)].join(" and ");
@@ -243,6 +259,7 @@ export function machineSettings(
               key.input.value,
               password.input.value,
               remote.box.checked,
+              keyboard.input.value,
             ),
     };
     const gib = disk.input.valueAsNumber;
@@ -282,7 +299,7 @@ export function machineSettings(
           isNew
             ? section(
                 "Operating system",
-                fields(system.whole, from.whole, media.whole, user.whole, password.whole, key.whole, remote.whole, way),
+                fields(system.whole, from.whole, media.whole, user.whole, password.whole, key.whole, keyboard.whole, remote.whole, way),
               )
             : section(
                 "Operating system",

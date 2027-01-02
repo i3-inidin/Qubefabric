@@ -12,6 +12,13 @@ use crate::control::{Caller, Control};
 use crate::orders::{Executor, Outcome, name};
 
 impl<E: Executor, J: Journal> Control<E, J> {
+    pub(crate) fn screen(&self, cube: &str, seen: &str, wait: bool) -> Result<Reply, Failure> {
+        let mut words = vec!["machine-screen", name(cube)?];
+        words.extend(wait.then_some("wait"));
+        let Outcome { code, text } = self.executor.run(&words, seen.as_bytes())?;
+        Ok(Reply::Result { code, text })
+    }
+
     pub(crate) fn press(
         &self,
         caller: &Caller<'_>,

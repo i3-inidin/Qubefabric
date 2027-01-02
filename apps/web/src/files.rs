@@ -29,6 +29,7 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/assistant.js", SCRIPT, "dist/assistant.js";
     "/audit.js", SCRIPT, "dist/audit.js";
     "/backups.js", SCRIPT, "dist/backups.js";
+    "/channel.js", SCRIPT, "dist/channel.js";
     "/chart.js", SCRIPT, "dist/chart.js";
     "/choice.js", SCRIPT, "dist/choice.js";
     "/commands.js", SCRIPT, "dist/commands.js";
@@ -55,6 +56,7 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "/images.js", SCRIPT, "dist/images.js";
     "/incident.js", SCRIPT, "dist/incident.js";
     "/ingress.js", SCRIPT, "dist/ingress.js";
+    "/keyboard.js", SCRIPT, "dist/keyboard.js";
     "/kubernetes.js", SCRIPT, "dist/kubernetes.js";
     "/kms.js", SCRIPT, "dist/kms.js";
     "/line.js", SCRIPT, "dist/line.js";

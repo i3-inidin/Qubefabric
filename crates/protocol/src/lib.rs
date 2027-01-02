@@ -1,9 +1,9 @@
 //! The messages between a user interface and the server.
 //!
-//! One connection carries one question: the server greets with a random number,
-//! the client answers with a signed [`Message`], the server ends with a
-//! [`Reply`]. The random number is part of every signature, so a recorded
-//! message is worthless on any other connection.
+//! The server greets with a random number, the client answers with a signed
+//! [`Message`], the server with a [`Reply`]. The client can go on like that. The random
+//! number and that of the message are part of every signature, so a recorded message is
+//! worthless on any other connection, and a second time on the same one.
 
 mod care;
 mod copies;

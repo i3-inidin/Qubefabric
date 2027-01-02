@@ -9,6 +9,7 @@ const dist = "../../clients/web/dist";
 const { documents } = await import(`${dist}/yaml.js`);
 const { fromCompose } = await import(`${dist}/compose.js`);
 const { cron, fromKubernetes } = await import(`${dist}/kubernetes.js`);
+const { LAYOUTS, typed } = await import(`${dist}/keyboard.js`);
 
 // The web service only serves what it knows.
 const served = readFileSync(new URL("../../apps/web/src/files.rs", import.meta.url), "utf8").split("\n");
@@ -272,4 +273,36 @@ for (const text of ["*/7 * * * *", "0 0 1 * *", "0 0 * * 9", "5 * * * *", "nonse
   equal(cron(text), undefined, text);
 }
 
-console.log("files of Compose and Kubernetes are read correctly");
+// What is pressed in a virtual machine for a text.
+const pressed = (words, layout, held) => {
+  const acts = typed(words, layout, held);
+  const open = new Set();
+  const names = [];
+  for (const { key, down } of acts) {
+    if (down) {
+      ok(!open.has(key), `${key} is pressed twice`);
+      names.push([...open, key].join("+"));
+      open.add(key);
+    } else ok(open.delete(key), `${key} was not pressed`);
+  }
+  equal(open.size, 0, "something stays pressed");
+  // Without those that only hold another one.
+  return names.filter((name, place) => !names[place + 1]?.startsWith(`${name}+`)).join(" ");
+};
+for (const [key, { lines }] of Object.entries(LAYOUTS)) {
+  for (const line of lines) deepEqual(line.map((part) => [...part].length), [13, 12, 12, 11], key);
+}
+equal(pressed("zY?\n", "us"), "z shift+y shift+slash ret");
+equal(pressed("zY?ß@ä", "de"), "y shift+z shift+minus minus alt_r+q apostrophe");
+equal(pressed("^é ", "de"), "grave_accent spc equal e spc");
+equal(pressed("1a^ê", "fr"), "shift+1 q alt_r+9 bracket_left e");
+equal(pressed("Ł", "pl"), "shift+alt_r+l");
+equal(pressed("c", "us", ["ctrl"]), "ctrl+c");
+for (const key of Object.keys(LAYOUTS)) {
+  // What commands and passwords consist of can be typed with each of them.
+  const all = Array.from({ length: 95 }, (_, place) => String.fromCharCode(32 + place)).join("");
+  ok(typed(all, key).length > 0, key);
+}
+throws(() => typed("ß", "us"), /There is no key for ß/);
+
+console.log("files of Compose and Kubernetes are read correctly, and keyboards are complete");

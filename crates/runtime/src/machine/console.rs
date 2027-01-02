@@ -8,6 +8,7 @@ use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::net::UnixStream;
+use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use qf_types::{ErrorCode, Failure, OrFail};
@@ -16,6 +17,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::PLACE;
+use super::picture::{Changes, Picture};
 use crate::cube::Cube;
 use crate::quarantine::refuse_isolated;
 use crate::record::Record;
@@ -23,12 +25,19 @@ use crate::status::{Observed, observe};
 
 const WHAT: &str = "the machine does not answer";
 const PATIENCE: Duration = Duration::from_secs(5);
-/// Largest picture of a screen.
-const LARGEST: u64 = 2 * 1024 * 1024;
+/// Largest picture of a screen. The graphics card has no memory for more.
+const LARGEST: u64 = 16 * 1024 * 1024;
+/// So long somebody waits for a change on the screen, and looks again that often.
+const WATCH: Duration = Duration::from_secs(4);
+const GLANCE: Duration = Duration::from_millis(40);
 /// Longest answer of QEMU.
 const LONGEST: u64 = 64 * 1024;
 /// Most keys and movements at a time.
 const MOST: usize = 256;
+/// The keyboard of a machine remembers 16 keys, and drops the others. If that is the end
+/// of a key, it stays pressed. The machine fetches one of them every 8 ms.
+const AT_ONCE: usize = 6;
+const PACE: Duration = Duration::from_millis(12);
 /// The screen is this wide and high for the pointer.
 const SCALE: f64 = 32767.0;
 
@@ -71,16 +80,32 @@ impl Act {
     }
 }
 
-/// What is on the screen, as a PNG.
+/// What has changed on the screen for somebody who has seen `seen`. If they want to
+/// `wait`, the answer comes as soon as something changes, or after a few seconds.
 ///
 /// # Errors
 ///
 /// Fails if the Cube is no machine, or if it is not running.
-pub fn screen(cube: &Cube) -> Result<Vec<u8>, Failure> {
+pub fn screen(cube: &Cube, seen: &str, wait: bool) -> Result<Changes, Failure> {
+    let end = Instant::now() + if wait { WATCH } else { Duration::ZERO };
+    loop {
+        // In the meantime, others can use the way to the machine.
+        let data = look(cube)?;
+        let picture = Picture::read(&data);
+        let picture = picture.ok_or_else(|| Failure::new(ErrorCode::Invalid, WHAT))?;
+        let changes = picture.changes(seen)?;
+        if !changes.parts.is_empty() || Instant::now() >= end {
+            return Ok(changes);
+        }
+        sleep(GLANCE);
+    }
+}
+
+fn look(cube: &Cube) -> Result<Vec<u8>, Failure> {
     let mut way = Way::open(cube)?;
-    let file = format!("{PLACE}/screen.png");
-    way.say("screendump", &json!({ "filename": file, "format": "png" }))?;
-    let picture = way.find("screen.png", OFlags::RDONLY | OFlags::NONBLOCK)?;
+    let file = format!("{PLACE}/screen.ppm");
+    way.say("screendump", &json!({ "filename": file }))?;
+    let picture = way.find("screen.ppm", OFlags::RDONLY | OFlags::NONBLOCK)?;
     let about = fstat(&picture).or_fail(ErrorCode::Unavailable, WHAT)?;
     if FileType::from_raw_mode(about.st_mode) != FileType::RegularFile {
         return Err(Failure::new(ErrorCode::Invalid, WHAT));
@@ -109,7 +134,14 @@ pub fn press(cube: &Cube, acts: &[u8]) -> Result<(), Failure> {
         ));
     }
     let mut way = Way::open(cube)?;
+    let mut pressed = 0;
     for act in &acts {
+        if !matches!(act, Act::Point { .. }) {
+            if pressed >= AT_ONCE {
+                sleep(PACE);
+            }
+            pressed += 1;
+        }
         let events = act.events();
         let events = events.ok_or_else(|| Failure::new(ErrorCode::Invalid, "no such key"))?;
         way.say("input-send-event", &json!({ "events": events }))?;

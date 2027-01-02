@@ -62,12 +62,49 @@ await step("the page stays while somebody works with the screen", async () => {
   const same = await page.run(() => document.querySelector("canvas")?.dataset.same === "yes");
   if (!same) throw new Error("the page has replaced its screen");
 });
-await step("its keyboard can be used", async () => {
+await step("somebody types on the screen, faster than the machine reads", async () => {
   await page.sees("Click on the screen to use the keyboard.", 30_000);
-  await page.fill("Type a text", "Hello: you?");
+  await page.click("canvas");
+  // There, the machine passes on what it reads. tests/cube/machine.sh looks at that.
+  await page.key("F5", "F5", 1);
+  // What is written on a key counts, and not its place.
+  for (const one of 'Hello: you? z_y "1" | ~ @ 100% (many more keys than it remembers)') await page.key(one);
+  await page.key("Enter", "Enter");
+});
+await step("a key is on the screen at once", async () => {
+  await new Promise((done) => setTimeout(done, 3000));
+  const look = () => {
+    const canvas = document.querySelector("canvas");
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    return data.filter((value, place) => place % 4 === 0 && value > 100).length;
+  };
+  const before = await page.run(look);
+  const begun = Date.now();
+  await page.key("#");
+  // The cursor alone changes fewer points than that.
+  while (Math.abs((await page.run(look)) - before) < 30 && Date.now() - begun < 5000);
+  const time = Date.now() - begun;
+  console.log(`        after ${time} ms`);
+  if (time > 1500) throw new Error("it takes too long");
+  await page.key("Backspace", "Backspace");
+});
+await step("a whole text can be typed at once", async () => {
+  await page.fill("Type a text", "from the field: a long text & more of it, without an end that gets lost");
   await page.press("Type it");
+  await page.key("Enter", "Enter");
   await new Promise((done) => setTimeout(done, 3000));
   await page.picture(join(pictures, "machine.png"));
+});
+await step("its keyboard can be another one, and this browser remembers it", async () => {
+  await page.fill("Keyboard of the machine", "German");
+  await page.key("ß");
+  await visit("cube/vm");
+  await page.sees("Screen and keyboard");
+  await visit("screen/vm");
+  await page.sees("Click on the screen to use the keyboard.", 30_000);
+  const chosen = await page.run(() => document.querySelector("main select").value);
+  if (chosen !== "de") throw new Error(`it is ${chosen}`);
+  await page.fill("Keyboard of the machine", "English (US)");
 });
 await step("the form for another one is complete", async () => {
   await visit("template/machine");

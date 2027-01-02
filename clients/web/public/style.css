@@ -229,7 +229,23 @@ pre {
   border-radius: 0.4rem;
 }
 
-.screen:focus {
+.display {
+  position: relative;
+  margin-bottom: 1rem;
+}
+
+/* Takes what somebody types, and is never seen. */
+.typing {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  resize: none;
+}
+
+.typing:focus + .screen {
   outline: 3px solid var(--accent, currentColor);
   outline-offset: 2px;
 }

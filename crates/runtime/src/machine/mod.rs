@@ -5,6 +5,7 @@
 //! same rules apply to its connections, volumes, limits and backups.
 
 mod console;
+mod picture;
 
 use std::fs::{DirBuilder, remove_file};
 use std::io::ErrorKind;
@@ -20,6 +21,7 @@ use crate::files::Given;
 use crate::manifest::Writable;
 
 pub use console::{press, screen};
+pub use picture::Changes;
 
 /// Prepares everything and runs QEMU.
 const SCRIPT: &str = include_str!("start.sh");

@@ -1,58 +1,214 @@
 // The screen of a virtual machine, with keyboard and mouse.
-import { button, element, field, notice, tell } from "./page.js";
+import { keyOf, LAYOUTS, tap, typed } from "./keyboard.js";
 import { activate, roleHint } from "./orders.js";
-import { text } from "./server.js";
-/** So many milliseconds between two pictures, if somebody works and if not. */
-const QUICK = 250;
-const SLOW = 1000;
-/** For so long after a key, somebody works. */
-const WORKING = 5000;
-/** Keys are sent together after so many milliseconds. */
-const TOGETHER = 60;
-/** Names of keys at QEMU. Letters, digits and function keys follow a rule. */
-const KEYS = {
-    Enter: "ret", Space: "spc", Backspace: "backspace", Tab: "tab", Escape: "esc",
-    ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
-    ShiftLeft: "shift", ShiftRight: "shift_r", ControlLeft: "ctrl", ControlRight: "ctrl_r",
-    AltLeft: "alt", AltRight: "alt_r", MetaLeft: "meta_l", MetaRight: "meta_r", ContextMenu: "menu",
-    Minus: "minus", Equal: "equal", BracketLeft: "bracket_left", BracketRight: "bracket_right",
-    Backslash: "backslash", IntlBackslash: "less", Semicolon: "semicolon", Quote: "apostrophe",
-    Backquote: "grave_accent", Comma: "comma", Period: "dot", Slash: "slash", CapsLock: "caps_lock",
-    Insert: "insert", Delete: "delete", Home: "home", End: "end", PageUp: "pgup", PageDown: "pgdn",
-    PrintScreen: "print", ScrollLock: "scroll_lock", Pause: "pause", NumLock: "num_lock",
-    NumpadEnter: "kp_enter", NumpadAdd: "kp_add", NumpadSubtract: "kp_subtract",
-    NumpadMultiply: "kp_multiply", NumpadDivide: "kp_divide", NumpadDecimal: "kp_decimal",
-};
-/** The key at this place of the keyboard. What it means is up to the machine. */
-export function keyOf(code) {
-    const simple = code.match(/^(?:Key|Digit)(.)$/)?.[1];
-    if (simple)
-        return simple.toLowerCase();
-    const pad = code.match(/^Numpad(\d)$/)?.[1];
-    if (pad)
-        return `kp_${pad}`;
-    return /^F\d{1,2}$/.test(code) ? code.toLowerCase() : KEYS[code];
+import { button, choice, element, field, notice, tell } from "./page.js";
+import { text, watch } from "./server.js";
+/** So many milliseconds between two pictures, if nobody works. */
+const CALM = 1000;
+/** For so long after a key, somebody works. Then every change is shown at once. */
+const WORKING = 60_000;
+/** Pause after movements of the mouse, which come without end. */
+const MOVING = 15;
+/** So many keys and movements at a time, a little more to complete the last key. */
+const TOGETHER = 40;
+/** Keys count by their place, whatever is written on them. */
+const BY_PLACE = "place";
+const MODIFIERS = ["Shift", "Control", "Alt", "AltGraph", "Meta"];
+/** There, the key Option writes further characters, as AltGr does elsewhere. */
+const APPLE = /Mac|iPhone|iPad/.test(navigator.userAgent);
+/** Brings a picture up to date. */
+async function paint(canvas, { width, height, parts, data }) {
+    const packed = Uint8Array.from(atob(data), (one) => one.charCodeAt(0));
+    const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate"));
+    const colors = new Uint8Array(await new Response(stream).arrayBuffer());
+    if (canvas.width !== width)
+        canvas.width = width;
+    if (canvas.height !== height)
+        canvas.height = height;
+    const context = canvas.getContext("2d");
+    let from = 0;
+    for (const [left, top, width, height] of parts) {
+        const picture = new ImageData(width, height);
+        const pixels = picture.data;
+        for (let to = 0; to < pixels.length; to += 4) {
+            const isFirst = to % (width * 4) === 0;
+            for (let color = 0; color < 3; color += 1) {
+                const before = isFirst ? 0 : (pixels[to - 4 + color] ?? 0);
+                pixels[to + color] = (before + (colors[from] ?? 0)) & 255;
+                from += 1;
+            }
+            pixels[to + 3] = 255;
+        }
+        context?.putImageData(picture, left, top);
+    }
 }
-/** Where characters are on an American keyboard: without shift, and with it. */
-const PLACES = [
-    ["minus", "-", "_"], ["equal", "=", "+"], ["bracket_left", "[", "{"], ["bracket_right", "]", "}"],
-    ["backslash", "\\", "|"], ["semicolon", ";", ":"], ["apostrophe", "'", '"'],
-    ["grave_accent", "`", "~"], ["comma", ",", "<"], ["dot", ".", ">"], ["slash", "/", "?"],
-    ["spc", " ", " "], ["ret", "\n", "\n"], ["tab", "\t", "\t"],
-    ...[...")!@#$%^&*("].map((above, digit) => [String(digit), String(digit), above]),
-];
-/** The keys for a text, as if somebody typed it on an American keyboard. */
-export function typed(words) {
-    return [...words].flatMap((one) => {
-        const letter = /^[a-z]$/i.test(one);
-        const place = PLACES.find(([, plain, above]) => one === plain || one === above);
-        const key = letter ? one.toLowerCase() : place?.[0];
-        if (!key)
-            throw new Error(`There is no key for ${one} on an American keyboard.`);
-        const shift = letter ? one !== key : place?.[1] !== one;
-        const press = [{ key, down: true }, { key, down: false }];
-        return shift ? [{ key: "shift", down: true }, ...press, { key: "shift", down: false }] : press;
+/** Passes on what somebody does, in the right order. */
+function sender(cube) {
+    const waiting = [];
+    let sending = false;
+    const batch = () => {
+        const acts = [];
+        let pressed = 0;
+        // A key that stays down between two messages would repeat itself in the machine.
+        while (acts.length < TOGETHER || pressed > 0) {
+            const next = waiting.shift();
+            if (!next)
+                break;
+            if ("key" in next)
+                pressed += next.down ? 1 : -1;
+            acts.push(next);
+        }
+        return acts;
+    };
+    const flush = async () => {
+        if (sending)
+            return;
+        sending = true;
+        try {
+            while (waiting.length > 0) {
+                const acts = batch();
+                await text({ ask: "press", cube, acts: JSON.stringify(acts) });
+                if (acts.every((act) => "x" in act))
+                    await new Promise((done) => setTimeout(done, MOVING));
+            }
+        }
+        catch (error) {
+            waiting.length = 0;
+            tell(error);
+        }
+        finally {
+            sending = false;
+        }
+    };
+    return {
+        /** Whether keys wait. Then a key that is held down need not repeat itself. */
+        isBusy: () => waiting.length > 6,
+        add(acts) {
+            // Only the latest place of the pointer matters.
+            const last = waiting.at(-1);
+            if (last && "x" in last && acts[0] && "x" in acts[0])
+                waiting.pop();
+            waiting.push(...acts);
+            void flush();
+        },
+    };
+}
+/** Keys that are held down during something else. */
+function heldWith({ ctrlKey, altKey, metaKey }) {
+    return [ctrlKey && "ctrl", altKey && "alt", metaKey && "meta_l"].filter((key) => key !== false);
+}
+/**
+ * Where somebody types. The browser writes their characters into a hidden field, so
+ * accents and every keyboard work. They go on to the machine as complete presses of keys:
+ * however slow the way is, no key hangs or repeats itself.
+ */
+function keyboardOf(layout, act, isBusy) {
+    const typing = element("textarea", {
+        class: "typing", "aria-label": "Keyboard of the machine", rows: 1, spellcheck: "false",
+        autocomplete: "off", autocapitalize: "off", autocorrect: "off",
     });
+    const pass = () => {
+        const words = typing.value;
+        typing.value = "";
+        try {
+            if (words)
+                act(typed(words, layout()));
+        }
+        catch (error) {
+            tell(error);
+        }
+    };
+    typing.addEventListener("input", (event) => {
+        if (!event.isComposing)
+            pass();
+    });
+    typing.addEventListener("compositionend", () => setTimeout(pass));
+    // Alt and the Windows key open menus if nothing else is pressed meanwhile.
+    let alone = "";
+    typing.addEventListener("keydown", (event) => {
+        const { key, code, shiftKey, altKey, ctrlKey } = event;
+        if (event.isComposing)
+            return;
+        const byPlace = layout() === BY_PLACE;
+        const writes = [...key].length === 1;
+        const graph = event.getModifierState("AltGraph") || (APPLE && writes && altKey && !ctrlKey && !byPlace);
+        alone = key === "Alt" || key === "Meta" ? code : "";
+        if (alone)
+            event.preventDefault();
+        if (MODIFIERS.includes(key))
+            return;
+        // With AltGr, some systems say that Ctrl and Alt are pressed.
+        const held = heldWith(event).filter((key) => !graph || key === "meta_l");
+        if (!byPlace) {
+            // The browser makes a character out of it.
+            if (["Dead", "Process", "Unidentified", "Compose"].includes(key))
+                return;
+            if (writes && held.length === 0 && !(event.repeat && isBusy()))
+                return;
+            // What is written here has taken them into account.
+            if (key === "CapsLock" || key === "NumLock")
+                return;
+        }
+        event.preventDefault();
+        if (event.repeat && isBusy())
+            return;
+        if (writes && !byPlace) {
+            try {
+                return act(typed(key, layout(), held));
+            }
+            catch {
+                // For example with a Greek keyboard. Then the place has to do.
+            }
+        }
+        const name = keyOf(code);
+        if (shiftKey)
+            held.unshift("shift");
+        if (graph)
+            held.unshift("alt_r");
+        if (name)
+            act(tap(name, held));
+    });
+    typing.addEventListener("keyup", ({ code }) => {
+        const name = alone === code && keyOf(code);
+        if (name)
+            act(tap(name));
+        alone = "";
+    });
+    typing.addEventListener("blur", () => void (alone = ""));
+    return typing;
+}
+/** Passes on what the mouse does on the screen. */
+function followMouse(canvas, act, focus) {
+    const place = (event) => {
+        const { left, top, width, height } = canvas.getBoundingClientRect();
+        return { x: (event.clientX - left) / width, y: (event.clientY - top) / height };
+    };
+    let held = [];
+    const click = (down) => (event) => {
+        const name = ["left", "middle", "right"][event.button];
+        if (!name)
+            return;
+        event.preventDefault();
+        focus();
+        if (down)
+            held = [...(event.shiftKey ? ["shift"] : []), ...heldWith(event)];
+        const keys = held.map((key) => ({ key, down }));
+        const press = { button: name, down };
+        act([place(event), ...(down ? [...keys, press] : [press, ...keys])]);
+        if (!down)
+            held = [];
+    };
+    canvas.addEventListener("mousedown", click(true));
+    canvas.addEventListener("mouseup", click(false));
+    // Somebody may let go of the button outside of the screen.
+    canvas.addEventListener("pointerdown", (event) => canvas.setPointerCapture(event.pointerId));
+    canvas.addEventListener("mousemove", (event) => act([place(event)]));
+    canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+    canvas.addEventListener("wheel", (event) => {
+        event.preventDefault();
+        const name = event.deltaY < 0 ? "wheel-up" : "wheel-down";
+        act([{ button: name, down: true }, { button: name, down: false }]);
+    }, { passive: false });
 }
 /** The page. It renews its picture itself. */
 export function screenPage(cube, overview, refresh) {
@@ -62,116 +218,82 @@ export function screenPage(cube, overview, refresh) {
         return [notice("warn", `There is no virtual machine ${cube}.`), back];
     if (one.state !== "running")
         return [notice("warn", `${cube} is not running.`), back];
-    const canvas = element("canvas", { class: "screen", tabindex: 0, width: 1024, height: 768 });
+    const canvas = element("canvas", { class: "screen", width: 1024, height: 768 });
     const state = element("p", { class: "quiet", role: "status" }, "Waiting for the first picture …");
+    const say = (words) => {
+        if (state.textContent !== words)
+            state.textContent = words;
+    };
     const may = overview.me.roles.some((role) => role.name === "commands" && role.minutesLeft !== null);
-    let worked = 0;
-    let waiting = [];
-    let sending = false;
-    const flush = async () => {
-        if (sending)
-            return;
-        sending = true;
-        try {
-            while (waiting.length > 0) {
-                const acts = JSON.stringify(waiting.splice(0, 200));
-                await text({ ask: "press", cube, acts });
-            }
-        }
-        catch (error) {
-            waiting = [];
-            tell(error);
-        }
-        finally {
-            sending = false;
-        }
-    };
-    const act = (...acts) => {
-        if (!may)
-            return;
+    let worked = Date.now();
+    let wake = () => { };
+    const rest = (time) => new Promise((done) => {
+        wake = done;
+        setTimeout(done, time);
+    });
+    const way = sender(cube);
+    const act = (acts) => {
         worked = Date.now();
-        // Only the latest place of the pointer matters.
-        const last = waiting.at(-1);
-        if (last && "x" in last && acts[0] && "x" in acts[0])
-            waiting.pop();
-        waiting.push(...acts);
-        setTimeout(() => void flush(), TOGETHER);
+        wake();
+        way.add(acts);
     };
-    const key = (down) => (event) => {
-        const { code, repeat } = event;
-        const key = keyOf(code);
-        event.preventDefault();
-        if (key && !(repeat && !down))
-            act({ key, down });
-    };
-    const place = (event) => {
-        const { left, top, width, height } = canvas.getBoundingClientRect();
-        return { x: (event.clientX - left) / width, y: (event.clientY - top) / height };
-    };
-    const click = (down) => (event) => {
-        const mouse = event;
-        const name = ["left", "middle", "right"][mouse.button];
-        if (!name)
-            return;
-        event.preventDefault();
-        canvas.focus();
-        act(place(mouse), { button: name, down });
-    };
-    canvas.addEventListener("keydown", key(true));
-    canvas.addEventListener("keyup", key(false));
-    canvas.addEventListener("mousedown", click(true));
-    canvas.addEventListener("mouseup", click(false));
-    canvas.addEventListener("mousemove", (event) => act(place(event)));
-    canvas.addEventListener("contextmenu", (event) => event.preventDefault());
-    canvas.addEventListener("wheel", (event) => {
-        event.preventDefault();
-        const name = event.deltaY < 0 ? "wheel-up" : "wheel-down";
-        act({ button: name, down: true }, { button: name, down: false });
-    }, { passive: false });
-    const draw = async () => {
-        const data = Uint8Array.from(atob(await text({ ask: "screen", cube })), (one) => one.charCodeAt(0));
-        const picture = await createImageBitmap(new Blob([data], { type: "image/png" }));
-        if (canvas.width !== picture.width)
-            canvas.width = picture.width;
-        if (canvas.height !== picture.height)
-            canvas.height = picture.height;
-        canvas.getContext("2d")?.drawImage(picture, 0, 0);
-        state.textContent = may
-            ? "Click on the screen to use the keyboard. Keys count by their place, so choose your keyboard in the machine."
-            : "You can look at it.";
+    // This browser remembers it for each machine.
+    const memory = `keyboard ${cube}`;
+    const known = [localStorage.getItem(memory), one.machine.keyboard, "us"];
+    const keyboard = choice("Keyboard of the machine", [
+        ...Object.entries(LAYOUTS).map(([key, { name }]) => [key, name]),
+        [BY_PLACE, "Another one: keys count by their place"],
+    ], known.find((key) => key && (key === BY_PLACE || key in LAYOUTS)) ?? "us", "As it is set in the machine, usually English (US). Your own may be another one: your characters are translated");
+    const typing = keyboardOf(() => keyboard.input.value, act, way.isBusy);
+    const focus = () => typing.focus({ preventScroll: true });
+    keyboard.input.addEventListener("change", () => {
+        localStorage.setItem(memory, keyboard.input.value);
+        focus();
+    });
+    if (may)
+        followMouse(canvas, act, focus);
+    let seen = "";
+    const draw = async (wait) => {
+        const changes = JSON.parse(await watch({ ask: "screen", cube, seen, wait }));
+        await paint(canvas, changes);
+        seen = changes.seen;
+        say(may ? "Click on the screen to use the keyboard." : "You can look at it.");
     };
     const follow = async () => {
         await new Promise((done) => requestAnimationFrame(done));
         while (canvas.isConnected) {
+            const works = Date.now() - worked < WORKING;
+            let calm = document.hidden || !works;
             if (!document.hidden) {
-                await draw().catch((error) => {
-                    state.textContent = error instanceof Error ? error.message : String(error);
+                await draw(works).catch((error) => {
+                    say(error instanceof Error ? error.message : String(error));
+                    calm = true;
                 });
             }
-            const pause = Date.now() - worked < WORKING ? QUICK : SLOW;
-            await new Promise((done) => setTimeout(done, pause));
+            if (calm)
+                await rest(CALM);
         }
     };
     follow().catch(tell);
-    const keys = (...names) => () => {
-        const down = names.map((key) => ({ key, down: true }));
-        act(...down, ...[...names].reverse().map((key) => ({ key, down: false })));
-        canvas.focus();
+    const keys = (key, ...held) => () => {
+        act(tap(key, held));
+        focus();
     };
-    const words = field("Type a text", {}, "For example a password. As on an American keyboard");
+    const words = field("Type a text", {}, "For example a password or a long command");
     const type = () => {
-        act(...typed(words.input.value));
+        const layout = keyboard.input.value;
+        act(typed(words.input.value, layout === BY_PLACE ? "us" : layout));
         words.input.value = "";
-        canvas.focus();
+        focus();
     };
     return [
         element("div", { class: "title" }, element("h1", {}, `Screen of ${cube}`), back),
         may
-            ? element("div", { class: "buttons left" }, button("Ctrl + Alt + Delete", keys("ctrl", "alt", "delete"), "plain"), button("Alt + Tab", keys("alt", "tab"), "plain"))
+            ? element("div", { class: "buttons left" }, button("Ctrl + Alt + Delete", keys("delete", "ctrl", "alt"), "plain"), button("Alt + Tab", keys("tab", "alt"), "plain"))
             : notice("", `You can only look. ${roleHint("commands")} `, button("Activate commands for 60 minutes", () => activate("commands").then(refresh))),
-        canvas,
+        element("div", { class: "display" }, may ? typing : null, canvas),
         state,
-        may ? element("div", { class: "fields" }, words.whole) : "",
+        may ? element("div", { class: "fields" }, keyboard.whole, words.whole) : "",
         may ? element("div", { class: "buttons left" }, button("Type it", type, "plain")) : "",
     ].filter((part) => part !== "");
 }

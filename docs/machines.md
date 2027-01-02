@@ -58,6 +58,7 @@ start of a machine, so for one that is there already, change it inside:
 | First password | For signing in at the screen. It has to be changed at the first time, because everybody who can sign in here can read it |
 | Accept the password over SSH as well | Otherwise SSH only accepts your key. If the port is open to the internet, everybody there can try passwords, so choose a long one |
 | UEFI and a security chip | The machine gets a virtual one of its own. Windows 11 asks for it |
+| Keyboard in the machine | English works with every keyboard of yours. Another one is set by cloud-init at the first start, if the system supports that |
 | Common devices | For systems that do not know the faster ones, such as Windows without further drivers |
 | Address of a disc | For installing a system yourself. Take it out again when the system is installed |
 
@@ -76,7 +77,33 @@ Everybody who can sign in can look at the screen, as with the output of a Cube. 
 uses the keyboard needs the role `commands`. The audit says who did that, but not what they
 have typed.
 
-Keys count by their place on the keyboard. Choose the matching keyboard in the machine.
+Click on the screen and type. Your characters are translated for the keyboard that is set in
+the machine, so it does not matter which one you have: on a German keyboard, `z` arrives as
+`z`, and `/` as `/`.
+
+| Below the screen | Meaning |
+|---|---|
+| Keyboard of the machine | The one that is **set in its system**, usually English (US). Your browser remembers it. With a wrong one, `z` and `y` or signs are mixed up |
+| Another one: keys count by their place | For systems with a keyboard that is not in the list. Then use the same one as in the machine |
+| Type a text | Types all of it at once, for example a password |
+
+**Characters such as ä or é** only exist if the system has a keyboard with them. For a new
+machine, choose it under **Keyboard in the machine**. In one that is there already, for example:
+
+```
+sudo localectl set-keymap de
+```
+
+On Ubuntu and Debian, `sudo dpkg-reconfigure keyboard-configuration` does that. Choose the
+same one below the screen afterwards.
+
+Every key is sent as a complete press. So it never hangs, however slow the way to the server is,
+but games that want a key to be held down do not work. Ctrl, Alt and Shift work together with
+other keys and with the mouse. Keys that your own system keeps for itself, such as Alt + Tab, have
+buttons above the screen.
+
+Only the parts of the picture that have changed are sent, as soon as they change. If nobody does
+anything for a minute, the page looks once per second.
 
 ## Stopping
 
@@ -123,7 +150,7 @@ possible at the moment.
 
 ## Not yet
 
-- Windows was not tested.
+- Windows was not tested, and keyboards other than the English one only with the translation.
 - Only servers with an x86-64 processor.
 - A running machine cannot move to another server.
 - Pausing, and pictures of its state to return to.

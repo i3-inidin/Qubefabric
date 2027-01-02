@@ -22,8 +22,8 @@ use crate::{say, serve};
 
 /// More simultaneous connections are closed at once. Each may bring several MiB.
 const MOST: usize = 96;
-/// Most of them from one address. A browser uses up to six.
-const SHARE: usize = 16;
+/// Most of them from one address. A browser keeps up to six.
+const SHARE: usize = 24;
 /// How often somebody looks for another certificate.
 const INTERVAL: Duration = Duration::from_secs(2);
 

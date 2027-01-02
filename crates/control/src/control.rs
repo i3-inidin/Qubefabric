@@ -180,7 +180,7 @@ impl<E: Executor, J: Journal> Control<E, J> {
             Command::Internet => self.look(&["internet"]),
             Command::ConnectionLog { cube } => self.look(&["connection-log", name(&cube)?]),
             Command::External => self.look(&["external"]),
-            Command::Screen { cube } => self.look(&["machine-screen", name(&cube)?]),
+            Command::Screen { cube, seen, wait } => self.screen(&cube, &seen, wait),
             Command::Press { cube, acts } => self.press(caller, &cube, &acts),
             command @ (Command::Assistant { .. }
             | Command::Ask { .. }

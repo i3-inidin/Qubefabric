@@ -1,7 +1,8 @@
 //! Passes messages on to `qf-api` without looking at them.
 //!
 //! `qf-api` greets every connection with a random number that has to be signed.
-//! A browser therefore opens a channel first, and sends its message afterwards.
+//! A browser therefore opens a channel first, and sends its messages afterwards, one
+//! after the other.
 
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -16,7 +17,7 @@ use serde_json::{Value, json};
 
 /// `qf-api` closes a silent connection after this time anyway.
 const LIFETIME: Duration = Duration::from_secs(10);
-/// So many channels may wait for a message, and so many of one address.
+/// So many channels may wait for their next message, and so many of one address.
 const MOST: usize = 16;
 const SHARE: usize = 8;
 
@@ -42,35 +43,41 @@ impl Relay {
         let stream = UnixStream::connect(SOCKET).or_fail(ErrorCode::Unavailable, what)?;
         let greeting: Greeting = receive(&stream, Some(LIFETIME))?;
         let channel = random_name()?;
+        self.keep(&channel, stream, who);
+        let answer = json!({ "channel": channel, "nonce": greeting.nonce });
+        Ok(answer.to_string().into_bytes())
+    }
+
+    /// Keeps a channel until its next message.
+    fn keep(&self, channel: &str, stream: UnixStream, who: IpAddr) {
         let mut channels = self.channels();
         channels.retain(|_, one| one.since.elapsed() < LIFETIME);
         make_room(&mut channels, SHARE, |one| one.who == who);
         make_room(&mut channels, MOST, |_| true);
         let since = Instant::now();
-        channels.insert(channel.clone(), Channel { stream, since, who });
-        drop(channels);
-        let answer = json!({ "channel": channel, "nonce": greeting.nonce });
-        Ok(answer.to_string().into_bytes())
+        channels.insert(channel.to_owned(), Channel { stream, since, who });
     }
 
-    /// Sends the only message of a channel and waits for the answer.
-    pub fn send(&self, channel: &str, message: &[u8]) -> Result<Vec<u8>, Failure> {
+    /// Sends a message and waits for the answer. Without an answer, there is no such
+    /// channel any more, and nobody got the message.
+    pub fn send(&self, channel: &str, message: &[u8]) -> Result<Option<Vec<u8>>, Failure> {
         let found = self.channels().remove(channel);
-        let Channel { stream, .. } = found.ok_or_else(|| {
-            let text = "the connection was closed, please try again";
-            Failure::new(ErrorCode::Unavailable, text)
-        })?;
+        let found = found.filter(|one| one.since.elapsed() < LIFETIME);
+        let Some(Channel { stream, who, .. }) = found else {
+            return Ok(None);
+        };
         let message: Value =
             serde_json::from_slice(message).or_fail(ErrorCode::Invalid, "message")?;
         send(&stream, &message)?;
         // Stopping a Cube takes as long as its manifest allows.
         let reply: Value = receive(&stream, None)?;
-        Ok(reply.to_string().into_bytes())
+        self.keep(channel, stream, who);
+        Ok(Some(reply.to_string().into_bytes()))
     }
 }
 
 /// Closes the oldest of these channels if there are too many. Nobody can lock others
-/// out, and a browser sends its message right after opening one.
+/// out, and a browser simply opens another one.
 fn make_room(channels: &mut HashMap<String, Channel>, most: usize, of: impl Fn(&Channel) -> bool) {
     let mut these: Vec<(Instant, String)> = channels
         .iter()

@@ -20,7 +20,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
-use http::{Request, Response};
+use http::{Request, Response, SILENCE};
 use line::{Line, Timed};
 use qf_desk::Crowd;
 use qf_protocol::{ORIGIN, WEB_PORT};
@@ -96,15 +96,22 @@ fn listen(address: SocketAddr, relay: &Arc<Relay>, crowd: &Arc<Crowd<IpAddr>>) {
     }
 }
 
-/// One question and one answer per connection, for the page at this address.
+/// Answers one question after the other, for the page at this address. Opening a line
+/// takes longer than most answers, so browsers keep it for a while.
 fn serve(mut line: impl Line, origin: &str, relay: &Relay, who: IpAddr) {
-    let response = match Request::read(&mut line) {
-        Ok(request) => answer(&request, origin, relay, who),
-        Err(status) => Response::empty(status),
-    };
-    line.renew();
-    // Somebody who leaves early only harms themselves.
-    let _ = response.write(&mut line);
+    loop {
+        let (response, stays) = match Request::read(&mut line) {
+            Ok(request) => (answer(&request, origin, relay, who), request.stays()),
+            Err(SILENCE) => return,
+            Err(status) => (Response::empty(status), false),
+        };
+        line.renew();
+        // Somebody who leaves early only harms themselves.
+        if response.write(&mut line, stays).is_err() || !stays {
+            return;
+        }
+        line.renew();
+    }
 }
 
 fn answer(request: &Request, origin: &str, relay: &Relay, who: IpAddr) -> Response {
@@ -127,7 +134,12 @@ fn answer(request: &Request, origin: &str, relay: &Relay, who: IpAddr) -> Respon
     let result = match request.path.strip_prefix("/api/") {
         Some("open") => relay.open(who),
         Some(path) => match path.strip_prefix("send/") {
-            Some(channel) => relay.send(channel, &request.body),
+            Some(channel) => match relay.send(channel, &request.body) {
+                // The page opens another channel then.
+                Ok(None) => return Response::empty(410),
+                Ok(Some(reply)) => Ok(reply),
+                Err(failure) => Err(failure),
+            },
             None => return Response::empty(404),
         },
         None => return Response::empty(404),

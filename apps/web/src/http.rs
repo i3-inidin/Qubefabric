@@ -1,7 +1,10 @@
-//! As much HTTP/1.1 as a browser needs here: one request per connection, known
+//! As much HTTP/1.1 as a browser needs here: one request after the other, known
 //! lengths only.
 
 use std::io::{self, Read, Write};
+
+/// Instead of a status: nobody has asked for anything, so nobody waits for an answer.
+pub const SILENCE: u16 = 0;
 
 const HEAD_LIMIT: usize = 16 * 1024;
 /// A manifest with a certificate fits easily.
@@ -16,8 +19,10 @@ Cross-Origin-Opener-Policy: same-origin\r\n\
 Cross-Origin-Resource-Policy: same-origin\r\n\
 Referrer-Policy: no-referrer\r\n\
 X-Content-Type-Options: nosniff\r\n\
-Cache-Control: no-store\r\n\
-Connection: close\r\n";
+Cache-Control: no-store\r\n";
+/// Shorter than somebody really waits, so that no request comes at the last moment.
+const STAY: &str = "Connection: keep-alive\r\nKeep-Alive: timeout=6\r\n";
+const LEAVE: &str = "Connection: close\r\n";
 
 /// A complete request.
 #[derive(Debug)]
@@ -34,6 +39,7 @@ impl Request {
         let data = &mut Vec::new();
         let mut part = [0; 8192];
         let mut more = |data: &mut Vec<u8>| match source.read(&mut part) {
+            Ok(0) | Err(_) if data.is_empty() => Err(SILENCE),
             Ok(0) | Err(_) => Err(408_u16),
             Ok(count) => {
                 data.extend_from_slice(&part[..count]);
@@ -64,7 +70,11 @@ impl Request {
         while data.len() < end + 4 + length {
             more(data)?;
         }
-        request.body = data[end + 4..end + 4 + length].to_vec();
+        // Nobody may hide a second request behind the first one.
+        if data.len() > end + 4 + length {
+            return Err(400);
+        }
+        request.body = data.split_off(end + 4);
         Ok(request)
     }
 
@@ -92,6 +102,13 @@ impl Request {
             headers,
             body: Vec::new(),
         })
+    }
+
+    /// Whether another request may follow on the same line.
+    pub fn stays(&self) -> bool {
+        !self
+            .header("connection")
+            .is_some_and(|word| word.eq_ignore_ascii_case("close"))
     }
 
     /// The value of a header, given in lowercase.
@@ -129,17 +146,18 @@ impl Response {
         }
     }
 
-    /// Sends it.
-    pub fn write(&self, mut stream: impl Write) -> io::Result<()> {
+    /// Sends it. If the browser `stays`, it can ask for more on the same line.
+    pub fn write(&self, mut stream: impl Write, stays: bool) -> io::Result<()> {
         // The words after the number are for people only.
         let head = format!(
-            "HTTP/1.1 {} .\r\nContent-Type: {}\r\nContent-Length: {}\r\n{PROTECTION}\r\n",
+            "HTTP/1.1 {} .\r\nContent-Type: {}\r\nContent-Length: {}\r\n{PROTECTION}{}\r\n",
             self.status,
             self.kind,
-            self.body.len()
+            self.body.len(),
+            if stays { STAY } else { LEAVE },
         );
-        stream.write_all(head.as_bytes())?;
-        stream.write_all(&self.body)?;
+        // In one piece, a short answer needs only one parcel.
+        stream.write_all(&[head.as_bytes(), &self.body].concat())?;
         stream.flush()
     }
 }
@@ -174,9 +192,14 @@ mod tests {
             ("POST / HTTP/1.1\r\nContent-Length: 99999999\r\n\r\n", 413),
             ("POST / HTTP/1.1\r\nContent-Length: 9\r\n\r\nshort", 408),
             ("GET / HTTP/1.1\r\n", 408),
+            ("GET / HTTP/1.1\r\n\r\nGET / HTTP/1.1\r\n\r\n", 400),
+            ("", SILENCE),
         ] {
             assert_eq!(parse(text).unwrap_err(), status, "{text}");
         }
+        assert!(parse("GET / HTTP/1.1\r\n\r\n").unwrap().stays());
+        let last = parse("GET / HTTP/1.1\r\nConnection: Close\r\n\r\n");
+        assert!(!last.unwrap().stays());
         let long = format!("GET / HTTP/1.1\r\nA: {}", "x".repeat(40_000));
         assert_eq!(parse(&long).unwrap_err(), 431);
     }

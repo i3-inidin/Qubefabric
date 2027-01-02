@@ -31,6 +31,7 @@ cat >"$work/first" <<'GUEST'
     wget -q -O - http://greeter:8000/
     wget -q -T 5 -O - http://example.org/ || echo "example.org is not reached"
 } >/dev/ttyS0 2>&1
+while read -r line; do echo "typed: $line" >/dev/ttyS0; done </dev/tty5 &
 GUEST
 jq -n --arg image "$image" --rawfile first "$work/first" '{
     version: 1, label: "L1", image: $image, memoryMib: 800, cpuPercent: 200, processes: 256,
@@ -69,14 +70,17 @@ check "but nothing that was not allowed" long writes "example.org is not reached
     "! '$bin/qf-runtime' output vm 1000 '' | grep -qi 'could not access KVM\|failed to initialize kvm'"
 banner() { nsenter -t "$(pid vm)" -n curl -s -m 5 telnet://127.0.0.1:22 </dev/null | grep -aq "^SSH-"; }
 check "its port is that of the Cube" long banner
-"$bin/qf-runtime" machine-screen vm | base64 -d >"$work/screen.png"
-check "its screen can be seen" sh -c "head -c 8 '$work/screen.png' | tail -c 7 | grep -aq '^PNG'"
+screen() { printf '%s' "$1" | "$bin/qf-runtime" machine-screen vm; }
+screen "" >"$work/screen.json"
+check "its screen can be seen" jq -e '.width > 300 and (.parts | length) > 0 and (.data | length) > 50' "$work/screen.json"
+screen "$(jq -r .seen "$work/screen.json")" >"$work/again.json"
+check "what was seen is not sent again" jq -e '[.parts[] | .[2] * .[3]] | (add // 0) <= 64 * 64 * 4' "$work/again.json"
 press() { printf '%s' "$1" | "$bin/qf-runtime" machine-press vm; }
 check "a key can be pressed" press '[{"key":"ret","down":true},{"key":"ret","down":false}]'
 check "and the pointer moved" press '[{"x":0.5,"y":0.5},{"button":"left","down":true},{"button":"left","down":false}]'
 refuses "an unknown key is refused" 1 press '[{"key":"nothing-like-that","down":true}]'
 refuses "other orders for QEMU are refused" 1 press '[{"execute":"quit"}]'
-refuses "a Cube without a machine has no screen" 1 "$bin/qf-runtime" machine-screen greeter
+refuses "a Cube without a machine has no screen" 1 sh -c "'$bin/qf-runtime' machine-screen greeter </dev/null"
 
 echo "Its screen in the browser"
 qf passkey add laptop >"$work/invited" 2>&1
@@ -85,6 +89,10 @@ check "a role can be missing" qf account roles admin \
     operation,forced-end,incidents,image-trust,connections,internet,keys,data-deletion,logs,accounts
 invitation=$(grep -o "http[^ ]*#invite=[0-9a-f]*" "$work/invited")
 node "$here/../web/machine.mjs" "$invitation" "${PICTURES:-$work}" || failed=1
+check "every key arrived, and none twice" long writes \
+    'typed: Hello: you? z_y "1" | ~ @ 100% (many more keys than it remembers)'
+check "a text that was typed at once as well" long writes \
+    "typed: from the field: a long text & more of it, without an end that gets lost"
 
 echo "Its end"
 check "it shuts down like with the power button" qf cube stop vm

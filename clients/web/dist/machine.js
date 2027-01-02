@@ -1,5 +1,6 @@
 // A Cube whose program is a virtual machine: its settings as a form.
 import { area, choice, element, field, notice, section } from "./page.js";
+import { LAYOUTS } from "./keyboard.js";
 import { data } from "./server.js";
 /** Operating systems that are ready to start, and who hands them out. */
 const SYSTEMS = {
@@ -91,10 +92,12 @@ export async function closed(cube, isNew, { machine, writable }) {
     return [...new Set(wanted)].filter((one) => !allowed.some((exit) => covers(exit, one)));
 }
 /** For cloud-init, JSON is as good as YAML. */
-function userData(host, user, key, password, remote) {
+function userData(host, user, key, password, remote, layout) {
     const keys = key.split("\n").map((line) => line.trim()).filter(Boolean);
     const data = {
         hostname: host,
+        // It is the usual one anyway.
+        ...(layout === "us" ? {} : { keyboard: { layout } }),
         users: [
             {
                 name: user,
@@ -140,6 +143,7 @@ export function machineSettings(name, before, { server }) {
     key.input.required = false;
     const password = field("First password", {}, "For signing in at its screen. It has to be changed then, because everybody here can read it");
     const remote = check("Accept the password over SSH as well", "Otherwise SSH only accepts your key. With an open port, everybody on the internet can try passwords");
+    const keyboard = choice("Keyboard in the machine", Object.entries(LAYOUTS).map(([key, { name }]) => [key, name]), "us", "English works with every keyboard of yours, because its screen here translates your keys. Choose another one for characters such as ä or é");
     // Otherwise somebody would only notice it in front of the running machine.
     const entrance = () => {
         // Only these systems certainly get their user from here.
@@ -164,7 +168,7 @@ export function machineSettings(name, before, { server }) {
         from.input.required = choice === DISK;
         media.input.required = choice === DISC;
         const ready = choice !== DISC && choice !== SAME;
-        for (const one of [user, key, password, remote])
+        for (const one of [user, key, password, keyboard, remote])
             one.whole.hidden = !ready;
         entrance();
         user.input.required = ready;
@@ -186,7 +190,7 @@ export function machineSettings(name, before, { server }) {
             from: source(),
             userData: chosen === DISC
                 ? null
-                : userData(host, user.input.value.trim(), key.input.value, password.input.value, remote.box.checked),
+                : userData(host, user.input.value.trim(), key.input.value, password.input.value, remote.box.checked, keyboard.input.value),
         };
         const gib = disk.input.valueAsNumber;
         const count = processors.input.valueAsNumber;
@@ -223,7 +227,7 @@ export function machineSettings(name, before, { server }) {
                 "Operating system",
                 [
                     isNew
-                        ? section("Operating system", fields(system.whole, from.whole, media.whole, user.whole, password.whole, key.whole, remote.whole, way))
+                        ? section("Operating system", fields(system.whole, from.whole, media.whole, user.whole, password.whole, key.whole, keyboard.whole, remote.whole, way))
                         : section("Operating system", element("p", { class: "quiet" }, "It is on its disk already, and not changed from here."), fields(media.whole)),
                 ],
             ],

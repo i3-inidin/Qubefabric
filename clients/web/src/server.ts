@@ -1,9 +1,12 @@
 // Talks to the server. Every request is signed here, in the browser, with a key
 // that cannot be read, not even by this page.
 
+import { send } from "./channel.js";
 import type { Extends } from "./extension.js";
 import { bytes, forPurpose, join, list } from "./format.js";
 import { expect } from "./pending.js";
+
+export { send };
 
 /** Any answer of the server. */
 export type Reply =
@@ -48,30 +51,6 @@ export class Refused extends Error {}
 /** The session has ended. */
 export class SignedOut extends Error {}
 
-async function post(path: string, body: unknown): Promise<unknown> {
-  const response = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  }).catch(() => {
-    throw new Error("The server cannot be reached.");
-  });
-  const answer = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(answer.failed ?? `The server answered with status ${response.status}.`);
-  }
-  return answer;
-}
-
-/** Sends one message. It may depend on the random number of the connection. */
-export async function send(
-  message: (nonce: string) => object | Promise<object>,
-): Promise<Reply> {
-  const opened = (await post("/api/open", {})) as { channel: string; nonce: string };
-  const content = await message(opened.nonce);
-  return (await post(`/api/send/${opened.channel}`, content)) as Reply;
-}
-
 let current: Session | undefined;
 /** How this person can confirm something. */
 let means: { passkey: boolean; service: IdentityService | null } = { passkey: true, service: null };
@@ -92,11 +71,15 @@ export function use(session: Session | undefined): void {
 }
 
 /** Asks for something within the session. */
-export async function request(command: Command): Promise<Reply> {
+export function request(command: Command): Promise<Reply> {
+  return expect(ask(command));
+}
+
+async function ask(command: Command): Promise<Reply> {
   const session = current;
   if (!session) throw new SignedOut("Please sign in.");
   const body = JSON.stringify(command);
-  const reply = await expect(send(async (nonce) => {
+  const reply = await send(async (nonce) => {
     const content = join(bytes(nonce), bytes(session.name), bytes(body));
     const signature = await crypto.subtle.sign(
       { name: "ECDSA", hash: "SHA-256" },
@@ -104,7 +87,7 @@ export async function request(command: Command): Promise<Reply> {
       forPurpose("request", content),
     );
     return { kind: "request", session: session.name, body, signature: list(signature) };
-  }));
+  });
   if (reply.kind === "result" && reply.code !== 0 && reply.text.includes("please sign in")) {
     throw new SignedOut(reply.text);
   }
@@ -113,7 +96,15 @@ export async function request(command: Command): Promise<Reply> {
 
 /** Asks for a text. */
 export async function text(command: Command): Promise<string> {
-  const reply = await request(command);
+  return words(await request(command));
+}
+
+/** The same, for an answer that may take its time. The page does not wait for it. */
+export async function watch(command: Command): Promise<string> {
+  return words(await ask(command));
+}
+
+function words(reply: Reply): string {
   if (reply.kind !== "result") throw new Error("The server gave an unexpected answer.");
   if (reply.code !== 0) throw new Refused(reply.text);
   return reply.text;
@@ -398,7 +389,13 @@ export interface Cube {
   state: "new" | "starting" | "running" | "ending" | "ended" | "waiting" | "planned" | "unclear";
   wanted: boolean;
   /** What it consists of, if it is a virtual machine. */
-  machine?: { processors: number; memoryMib: number; diskGib: number } | null;
+  machine?: {
+    processors: number;
+    memoryMib: number;
+    diskGib: number;
+    /** The layout of the keyboard that was chosen for its system. */
+    keyboard?: string | null;
+  } | null;
   extends?: Extends | null;
   /** Whether the version before its latest update is still there. */
   former: boolean;

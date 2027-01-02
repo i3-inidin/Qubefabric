@@ -7,7 +7,7 @@ builds refuse to deviate from it.
 
 | Package | Version | License | Purpose |
 |---|---|---|---|
-| `flate2` | 1.2.0 | MIT OR Apache-2.0 | Unpacks gzip layers of images. Only the `miniz_oxide` backend in safe Rust. |
+| `flate2` | 1.2.0 | MIT OR Apache-2.0 | Unpacks gzip layers of images, and packs what has changed on the screen of a virtual machine. Only the `miniz_oxide` backend in safe Rust. |
 | `nix` | 0.31.4 | MIT | Safe access to two kernel functions for UDP that `rustix` does not have: the address a parcel was sent to, and sockets that receive parcels for other addresses. |
 | `openssl` | 0.10.83 | Apache-2.0 | Safe access to the OpenSSL library of the system: ML-DSA signatures, TLS 1.3 between endpoints and to the key management service, and AES-256-GCM with Argon2id for the personal key. |
 | `rustix` | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Safe access to kernel functions: process handles, waiting, sessions, the caller of a local connection, giving up rights, entering the network of a Cube, and a hidden passphrase at the terminal. |

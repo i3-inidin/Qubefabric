@@ -25,7 +25,19 @@ pub struct Greeting {
     pub nonce: String,
 }
 
-/// The one message of a client.
+impl Greeting {
+    /// What the signature of a message covers. A connection can carry several, and each
+    /// of them has its own number. So none is accepted twice.
+    #[must_use]
+    pub fn of(&self, number: u64) -> String {
+        match number {
+            0 => self.nonce.clone(),
+            number => format!("{}.{number}", self.nonce),
+        }
+    }
+}
+
+/// What a client says.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -182,10 +194,16 @@ pub enum Command {
     },
     /// Shows the identity service and whom it lets in.
     External,
-    /// The screen of a virtual machine, as a PNG in Base64.
+    /// What has changed on the screen of a virtual machine, as JSON.
     Screen {
         /// Name of the Cube.
         cube: String,
+        /// What the latest answer has said about it. Empty: nothing was seen yet.
+        #[serde(default)]
+        seen: String,
+        /// Whether the answer may take a few seconds if nothing changes.
+        #[serde(default)]
+        wait: bool,
     },
     /// Uses its keyboard and mouse. Needs the role for commands.
     Press {
