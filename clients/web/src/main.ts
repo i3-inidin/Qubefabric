@@ -27,6 +27,7 @@ import { screenPage } from "./screen.js";
 import { storagePage } from "./storage.js";
 import { template } from "./templates.js";
 import { updatesPage } from "./updates.js";
+import { usersPage } from "./users.js";
 import { BACK, handBack } from "./voucher.js";
 
 /** Pages look again by themselves after so many milliseconds. */
@@ -86,7 +87,7 @@ function frame(page: string, rest: string[], overview: Overview | null, content:
   const tabs = menu.some(([place]) => place === sub)
     ? row(page, sub, menu, APART.includes(page) ? "" : "narrow")
     : null;
-  const sidebar = navigation(page, sub, overview, () => void show());
+  const sidebar = navigation(page, sub, overview, () => void show(), leave);
   const all = [above(page, rest), title, tabs, ...others];
   const inside = all.filter((one): one is Node => one instanceof Node);
   untouched(inside);
@@ -172,6 +173,8 @@ async function content(page: string, rest: string[], overview: Overview): Promis
       return assistantPage(detail, overview, refresh);
     case "logs":
       return logsPage(detail, overview, refresh);
+    case "users":
+      return usersPage(detail, overview, refresh);
     case "account":
       return accountPage(detail, overview, refresh, leave);
     default:

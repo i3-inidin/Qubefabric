@@ -75,11 +75,14 @@ const MENUS: Record<string, Entry[]> = {
     ["", "Questions"],
     ["model", "Language model"],
   ],
-  account: [
-    ["", "Roles"],
-    ["sign-in", "Sign-in"],
-    ["people", "People"],
+  users: [
+    ["", "People"],
+    ["roles", "Roles"],
     ["service", "Identity service"],
+  ],
+  account: [
+    ["", "You"],
+    ["sign-in", "Sign-in"],
   ],
 };
 

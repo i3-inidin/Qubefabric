@@ -1,38 +1,109 @@
 // The same links form a sidebar, a narrow rail or a menu above the page.
 
-import { activeRoles } from "./account.js";
 import { type Icon, icon } from "./icons.js";
 import { links, menuOf } from "./menus.js";
 import { hasIssue } from "./overview.js";
-import { element } from "./page.js";
+import { button, element } from "./page.js";
 import type { Overview } from "./server.js";
+import { endRole } from "./users.js";
 
 const GROUPS = [
   ["Resources", "Cubes", "Images", "Storage", "Backups"],
   ["Network", "Connections", "Ingress", "Egress", "Firewall"],
-  ["System", "Alerts", "Updates", "Logs"],
+  ["System", "Alerts", "Updates", "Logs", "Users"],
 ] as const;
 
 /** Pages that belong to Cubes. */
 const CUBE_PAGES = ["cube", "create", "change", "template", "docker", "adapt", "screen"];
 
-function profile(overview: Overview | null, current: boolean, refresh: () => void): HTMLElement {
+/** The account at the edge of every page, with a menu. Nobody should forget what they may do. */
+function profile(
+  overview: Overview | null,
+  current: boolean,
+  refresh: () => void,
+  leave: () => void,
+): HTMLDetailsElement {
   const name = overview?.me.account ?? "Account";
-  const account = element(
-    "a",
-    {
-      class: "me",
-      href: "#account",
-      title: `Your account: ${name}`,
-      "aria-label": `Your account: ${name}`,
-      "data-initial": Array.from(name)[0]?.toUpperCase() ?? "",
-      ...(current ? { "aria-current": "page" } : {}),
-    },
-    element("span", { class: "account-name" }, name),
+  const active = overview?.me.roles.filter(({ minutesLeft }) => minutesLeft !== null) ?? [];
+  const single = active.length === 1 ? active[0] : undefined;
+  const label = single ? `${single.name} · ${single.minutesLeft} min` : `${active.length} roles active`;
+  const title = `Your account: ${name}${active.length ? `. Active roles: ${label}` : ""}`;
+  const rows = active.map(({ name, minutesLeft }) =>
+    element(
+      "li",
+      {},
+      element("span", {}, name, element("span", { class: "hint" }, `${minutesLeft} min left`)),
+      button("End", () => endRole(name).then(refresh), "plain"),
+    ),
   );
-  const roles = overview && activeRoles(overview, refresh);
-  return element("div", { class: "profile" }, account, roles);
+  const menu = element(
+    "details",
+    { class: "profile" },
+    element(
+      "summary",
+      {
+        title,
+        "aria-label": title,
+        "data-initial": Array.from(name)[0]?.toUpperCase() ?? "",
+        ...(active.length ? { "data-count": active.length } : {}),
+        ...(current ? { "aria-current": "page" } : {}),
+      },
+      element("span", { class: "account-name" }, name),
+      active.length > 0 && element("span", { class: "account-roles" }, label),
+      icon("up"),
+    ),
+    element(
+      "div",
+      {},
+      ...links("account", "-", menuOf("account", overview)).map((link, place) => {
+        if (place === 0) link.textContent = "Account";
+        return link;
+      }),
+      rows.length > 0 && element("h3", {}, "Active roles"),
+      rows.length > 0 && element("ul", {}, ...rows),
+      rows.length > 1 && button("End all", () => endRole(null).then(refresh), "plain"),
+      button("Sign out", leave, "plain"),
+    ),
+  );
+  opensByItself(menu);
+  return menu;
 }
+
+/** With a mouse, it opens as soon as the mouse is there. A click keeps it open. */
+function opensByItself(menu: HTMLDetailsElement): void {
+  let kept = false;
+  let end = 0;
+  menu.addEventListener("pointerenter", ({ pointerType }) => {
+    clearTimeout(end);
+    if (pointerType !== "mouse" || menu.open) return;
+    kept = false;
+    menu.open = true;
+  });
+  menu.addEventListener("pointerleave", () => {
+    clearTimeout(end);
+    end = setTimeout(() => {
+      if (!kept && !menu.contains(document.activeElement)) menu.open = false;
+    }, 300);
+  });
+  menu.addEventListener("click", ({ target }) => {
+    if (!(target instanceof Element)) return;
+    if (target.closest("a")) menu.open = false;
+  });
+  menu.querySelector("summary")?.addEventListener("click", (event) => {
+    if (!menu.open || kept) {
+      kept = !menu.open;
+      return;
+    }
+    // It has only just opened by itself.
+    event.preventDefault();
+    kept = true;
+  });
+}
+
+document.addEventListener("click", ({ target }) => {
+  const menu = document.querySelector<HTMLDetailsElement>(".profile[open]");
+  if (menu && target instanceof Node && !menu.contains(target)) menu.open = false;
+});
 
 /** `sub` is the sub page that is open. */
 export function navigation(
@@ -40,6 +111,7 @@ export function navigation(
   sub: string,
   overview: Overview | null,
   refresh: () => void,
+  leave: () => void,
 ): HTMLElement {
   const here = CUBE_PAGES.includes(page) ? "" : page;
   const issues = overview?.server.cubes.filter(hasIssue).length ?? 0;
@@ -50,7 +122,9 @@ export function navigation(
     const failed = label === "Alerts" && failures > 0;
     const hint = failed
       ? `Alerts: ${issues} affected ${issues === 1 ? "Cube" : "Cubes"}, ${deliveries} failed deliveries`
-      : label;
+      : label === "Users"
+        ? "User management"
+        : label;
     const entries = target === page && page ? menuOf(page, overview) : [];
     const main = element(
       "a",
@@ -61,7 +135,7 @@ export function navigation(
         ...(failed ? { "data-failures": failures, title: hint } : {}),
       },
       icon(label),
-      element("span", {}, label),
+      element("span", {}, label === "Users" ? "User management" : label),
     );
     if (!entries.length) return [main];
     const below = { class: "submenu", role: "group", "aria-label": `Sub pages of ${label}` };
@@ -97,15 +171,14 @@ export function navigation(
       element("img", { src: "/brand.svg", alt: "Qubefabric" }),
     ),
   );
-  const user = profile(overview, page === "account", refresh);
+  const user = profile(overview, page === "account", refresh, leave);
   const place = `${page}/${sub}`;
   const header = element("header", { class: "sidebar", "data-place": place }, menu, brand, pages, user);
-  const roles = user.querySelector("details");
   const expanded = () => menu.getAttribute("aria-expanded") === "true";
   const setMenu = (open: boolean) => {
     menu.setAttribute("aria-expanded", String(open));
     menu.replaceChildren(icon(open ? "close" : "menu"));
-    if (open && roles) roles.open = false;
+    if (open) user.open = false;
   };
   menu.addEventListener("click", () => setMenu(!expanded()));
   header.addEventListener("click", (event) => {
@@ -113,9 +186,9 @@ export function navigation(
   });
   header.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    if (roles?.open) {
-      roles.open = false;
-      roles.querySelector("summary")?.focus();
+    if (user.open) {
+      user.open = false;
+      user.querySelector("summary")?.focus();
     } else if (expanded()) {
       setMenu(false);
       menu.focus();

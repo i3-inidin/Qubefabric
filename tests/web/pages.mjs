@@ -427,18 +427,34 @@ await step("the audit shows all of it", async () => {
 await step("every page and every page below it opens", () => everywhere({ page, visit }));
 await step("a page stays while nothing changes", () => stays({ page, visit }));
 await step("roles are decided anew, and one ends early", async () => {
-  await visit("account/people");
+  await visit("users");
   await page.press("Change roles");
   await page.press("Look at what will happen");
   await page.sees("holds exactly these roles already");
   await page.finish("Close");
-  await visit("account");
+  await visit("users/roles");
   await page.sees("Minutes");
+  await page.sees("Held by");
   await page.press("End it");
   await page.picture(join(pictures, "account.png"));
 });
 await assistant({ page, step, visit, confirm, pictures, service });
 await outside({ page, step, visit, confirm, pictures, service });
+await step("the menu of the account leads to it", async () => {
+  await visit("");
+  await page.sees("New Cube");
+  const open = () => page.run(() => document.querySelector(".profile").open);
+  await page.click(".profile summary");
+  if (!(await open())) throw new Error("the menu does not open");
+  const found = await page.run(() => {
+    const link = document.querySelector('.profile a[href="#account"]');
+    link?.click();
+    return Boolean(link);
+  });
+  if (!found) throw new Error("the account is missing in its menu");
+  await page.sees("ends in");
+  if (await open()) throw new Error("the menu stays open");
+});
 await step("signing out ends the session", async () => {
   await visit("account");
   await page.press("Sign out");

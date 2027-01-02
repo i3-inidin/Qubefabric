@@ -32,7 +32,7 @@ export async function outside({ page, step, visit, confirm, pictures, service })
   const byPasskey = async () => {
     await page.press("Sign in");
     await page.sees("Sign out");
-    await visit("account/service");
+    await visit("users/service");
     await page.sees("Optional. Lets people sign in");
   };
   const enter = async () => {
@@ -41,7 +41,7 @@ export async function outside({ page, step, visit, confirm, pictures, service })
   };
 
   await step("an identity service is connected", async () => {
-    await visit("account/service");
+    await visit("users/service");
     await page.sees("Optional. Lets people sign in");
     await page.press("Connect");
     await page.fill("Address of the service", `https://${NAME}`);
@@ -81,12 +81,12 @@ export async function outside({ page, step, visit, confirm, pictures, service })
   await step("the person signs in", async () => {
     await leave();
     await enter();
-    await visit("account/people");
+    await visit("users");
     await page.sees("mia, you");
   });
   await step("only somebody who has just proven themselves confirms", async () => {
     await writeFile(join(service, "forgetful"), "");
-    await visit("account/service");
+    await visit("users/service");
     await page.press("Let a group in, or change its roles");
     await page.fill("Name of the group", "watchers");
     await submit("Name of the group");
@@ -104,7 +104,7 @@ export async function outside({ page, step, visit, confirm, pictures, service })
     await someone("5678", "Ole", ["operators", "others"]);
     await leave();
     await enter();
-    await visit("account/people");
+    await visit("users");
     await page.sees("ole, you");
     await page.sees("through operators");
   });

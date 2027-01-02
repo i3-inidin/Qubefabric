@@ -72,7 +72,8 @@ below the page that is open. On a narrow one, they are in a row above the conten
 | Updates | Under way, Qubefabric, Packages, Daily check, Maintenance |
 | Logs | Audit, Orders, Folder and time, Forwarding |
 | Assistant | Questions, Language model |
-| Account | Roles, Sign-in, People, Identity service |
+| User management | People, Roles, Identity service |
+| Account | You, Sign-in |
 
 Each of them has an address of its own, such as `#storage/secrets`, for a bookmark.
 
@@ -93,7 +94,7 @@ address begins with it.
 
 Every device can have one of its own. `qf passkey remove <name>` ends sessions that
 were opened with it at once. Whoever is signed in can also do this on the page
-**Account**, **Sign-in**. It opens with a click on your name or avatar in the navigation.
+**Account**, **Sign-in**. Your name at the bottom of the navigation opens a menu that leads there.
 
 ## What a passkey can do
 
@@ -133,14 +134,15 @@ sign in. They create their key themselves with `qf account key <file>` and only
 hand over the public part. This is always optional. Whoever removes accounts can
 never remove the last one that decides about accounts.
 
-**Change roles** on the page **Account**, **People** decides anew what somebody may do. A role that is
+**Change roles** on the page **User management**, **People** decides anew what somebody may do. A role that is
 taken away does not count from that moment on, even if it was active. The same on the
 command line: `qf account roles kim operation,logs`.
 
 ## Your roles and your key
 
-Open the role indicator beside your account to see which roles are active and how much
-time is left. You can end one role early, or all of them.
+Your name at the bottom of the navigation opens a menu: your account, how you sign in, and
+which roles are active and for how long. You can end one role early, or all of them, and sign
+out. **User management**, **Roles** shows all roles, who holds them, and activates yours.
 
 Your personal key can be replaced, for example if somebody may have seen its file. Create
 a new one with `qf account key new.key` and hand over its public part, on the page

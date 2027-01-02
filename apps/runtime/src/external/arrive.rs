@@ -36,7 +36,7 @@ pub(super) fn sign_in() -> Result<String, Failure> {
                 ErrorCode::Denied,
                 format!(
                     "this server does not know {} yet. Whoever decides about its accounts can \
-                     let you in now, on the page Account",
+                     let you in now, under User management, Identity service",
                     person.name
                 ),
             ))
