@@ -56,7 +56,12 @@ pub(crate) fn cut(disk: &Device, start: u64, bytes: u64) -> Result<String, Failu
     let (begin, count) = (start / factor, bytes / SECTOR / factor);
     let gentle = ["--no-reread", "--no-tell-kernel"];
     let new = disk.table.as_deref() == Some("gpt");
-    let last = read(path)?["partitiontable"]["lastlba"].as_u64();
+    let table = read(path)?;
+    if overlaps(&table, begin, count) {
+        let text = format!("somebody has made a partition on {path} meanwhile. Nothing was changed");
+        return Err(Failure::new(ErrorCode::Conflict, text));
+    }
+    let last = table["partitiontable"]["lastlba"].as_u64();
     if new && last.is_some_and(|last| last < begin + count) {
         // The disk was copied from a smaller one, and its table ends too early.
         let mut words = gentle.to_vec();
@@ -113,6 +118,19 @@ pub(crate) fn uncut(disk: &str, node: &str) -> Result<bool, Failure> {
 fn read(disk: &str) -> Result<Value, Failure> {
     let text = run("sfdisk", &["--json", disk])?;
     serde_json::from_str(&text).or_fail(ErrorCode::Unavailable, "cannot read the partitions")
+}
+
+/// Whether a partition lies in this part of the disk already.
+fn overlaps(table: &Value, begin: u64, count: u64) -> bool {
+    let list = table["partitiontable"]["partitions"].as_array();
+    list.into_iter().flatten().any(|one| {
+        let (start, size) = (one["start"].as_u64(), one["size"].as_u64());
+        // What cannot be read counts as taken.
+        let (Some(start), Some(size)) = (start, size) else {
+            return true;
+        };
+        start < begin + count && begin < start + size
+    })
 }
 
 /// Device, start and name of each partition.

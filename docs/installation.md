@@ -21,14 +21,36 @@ shows what will happen before it changes anything. Then it
 1. installs the packages listed below,
 2. fetches the source code and builds it,
 3. creates your personal key and installs Qubefabric,
-4. adds [gVisor](labels.md#install-gvisor), if you want Cubes with the label L2,
-5. opens the web interface to the internet, if you want that,
-6. starts two example Cubes, if you want them,
-7. shows the address for your browser, and waits until your passkey works.
+4. takes the free room of your disks that you have chosen, and divides it into
+   [partitions](#disks),
+5. adds [gVisor](labels.md#install-gvisor), if you want Cubes with the label L2,
+6. opens the web interface to the internet, if you want that,
+7. starts two example Cubes, if you want them,
+8. shows the address for your browser, and waits until your passkey works.
 
 Source code, tools for building, your personal key and a log go into one folder of your
 choice, `/srv/qubefabric` if you do not say otherwise. Only you can look into it. The
 installed programs and the data have [fixed places](#what-it-adds).
+
+### Disks
+
+The script looks for room that nobody uses, and asks about each place:
+
+| It finds | It asks |
+|---|---|
+| A free part of a disk, next to the system | Whether Qubefabric may use it |
+| A disk without anything on it | The same |
+| A disk or a partition that is not open, but with something on it | Whether **everything on it may be deleted**. The usual answer is no |
+
+What the system uses is not offered. With room on two disks, you can have everything written to
+both, so that nothing is lost if one of them fails. Then you choose how much is for volumes of
+Cubes, disks of virtual machines, backups, logs and S3 storage. The proposed sizes leave some
+room, because partitions can grow later, but never shrink. With 0, something stays on the disk of
+the system.
+
+If everything is in use, the script says so and goes on. You can always do all of this later on
+the page **Storage**, see [disks and partitions](storage.md). After Qubefabric was removed, a new
+installation finds its earlier partitions and uses them again.
 
 ### The web interface on the internet
 

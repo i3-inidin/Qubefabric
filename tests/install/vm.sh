@@ -56,6 +56,9 @@ with_browser() {
 }
 opened() { curl -fsS --cacert "$work/root.pem" -o /dev/null "https://$name:7443/"; }
 
+# Root has two further disks. The other one has none, as on a small rented server.
+further=''
+[ "$2" != root ] || further="12G 12G"
 begin_machine "$2" 2048 12G ,hostfwd=tcp:127.0.0.1:5080-:80,hostfwd=tcp:127.0.0.1:7443-:7443 || exit 1
 check "the authority is there" begin_authority
 [ "$failed" = 0 ] || exit 1
@@ -67,6 +70,18 @@ if [ "$2" = root ]; then
     # Somebody has set up a firewall already. Without a name, the folder is the usual one.
     check "a firewall is there" vm "apt-get update -q && apt-get install -y -q ufw &&
         ufw allow 22/tcp && ufw --force enable"
+    vm 'cat >second-disk' <<'END'
+set -e
+apt-get install -y -q fdisk
+printf 'label: gpt\nsize=1G\n' | sfdisk /dev/vdd
+udevadm settle
+mkfs.ext4 -q /dev/vdd1
+mkdir /srv/present
+mount /dev/vdd1 /srv/present
+echo /dev/vdd1 /srv/present ext4 defaults 0 2 >>/etc/fstab
+echo "still here" >/srv/present/note
+END
+    check "a part of the second disk is in use" vm "sh second-disk"
     FOLDER='' ADDRESS=$name
     place=https://$name:7443
 else
@@ -103,6 +118,18 @@ if [ "$2" = root ]; then
 else
     check "it names the way to the server" shown "ssh -L 7480:localhost:7480 $person@"
     check "nobody else reaches it" sh -c "! curl -sk -m 5 https://$name:7443/"
+fi
+partitions_open() { vm "for one in cubes machines backups logs; do mountpoint /mnt/qubefabric/\$one || exit 1; done"; }
+if [ "$2" = root ]; then
+    check "it offers the empty disk" shown "Use the whole disk /dev/vdc, 12 GiB"
+    check "and only the free part of the other one" shown "Use the free part of /dev/vdd, 10 GiB"
+    check "the partitions are there" partitions_open
+    check "each one lies on two disks" vm "test \$(lvs --noheadings -o segtype qubefabric | grep -c raid1) = 4"
+    check "the logs are on theirs" vm "find /mnt/qubefabric/logs/logs -type f | grep -q ."
+    check "what was on the disk before is still there" vm "grep -q 'still here' /srv/present/note"
+else
+    check "it says that no room is free" shown "All disks are in use completely"
+    check "so there are no partitions" vm "! ls -d /mnt/qubefabric 2>/dev/null"
 fi
 check "nothing went wrong on the way" sh -c "! grep -q FAIL '$work/seen'"
 check "the passphrase was never shown" sh -c "! grep -q 'a passphrase for tests' '$work/seen'"
@@ -147,6 +174,9 @@ check "nothing is left" sh -c "! grep . '$work/left'"
 check "nothing is mounted any more" vm "! grep qubefabric /proc/self/mountinfo"
 check "the key is still there" vm test -s /srv/qubefabric/admin.key
 
+[ "$2" != root ] || check "the partitions keep the logs" vm \
+    "mount /dev/qubefabric/p-logs /mnt && find /mnt/logs -type f | grep -q . && umount /mnt"
+
 check "the firewall is as before" as_root \
     '! { ufw status; nft list ruleset; cat /etc/nftables.conf; } 2>/dev/null | grep -i "7443\|\"qubefabric"'
 
@@ -155,6 +185,10 @@ person stop
 check "the earlier key is used" shown "Your key from an earlier attempt"
 check "it says how to go on" shown "Interrupted"
 check "no session is left" vm "! ls -d /dev/shm/qubefabric* 2>/dev/null"
+if [ "$2" = root ]; then
+    check "the earlier partitions are found" shown "partitions of an earlier installation are used again"
+    check "and used" partitions_open
+fi
 check "both Cubes run" vm "pgrep -f '[n]ginx: master' && pgrep -f '[g]rep title'"
 seen | tail -n 25 | sed 's/^/        | /'
 [ "$failed" = 0 ] && echo "the installation works"

@@ -24,6 +24,7 @@ tunnel() { # tunnel <name> <port>: the port of the machine is there on this comp
         -N -L "$2:localhost:$2" "$person@127.0.0.1" &
     echo $! >"$work/$1.pid"
 }
+# In $further, a test can name the sizes of further disks. They are /dev/vdc, /dev/vdd …
 # begin_machine <person> <memory in MiB> <size of the disk> [<further ports>]
 begin_machine() {
     person=$1
@@ -44,9 +45,16 @@ users:
 END
     printf 'instance-id: test\nlocal-hostname: server\n' >"$work/meta"
     cloud-localds "$work/seed.img" "$work/user" "$work/meta"
+    drives=''
+    for size in ${further:-}; do
+        file=$work/further-${#drives}.img
+        truncate --size "$size" "$file"
+        drives="$drives -drive file=$file,if=virtio,format=raw"
+    done
+    # shellcheck disable=SC2086
     qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m "$2" -display none \
         -serial "file:$work/console.log" -pidfile "$work/vm.pid" -daemonize \
-        -drive "file=$work/disk.qcow2,if=virtio" -drive "file=$work/seed.img,if=virtio,format=raw" \
+        -drive "file=$work/disk.qcow2,if=virtio" -drive "file=$work/seed.img,if=virtio,format=raw" $drives \
         -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22${4:-}"
     reachable || return 1
     vm 'cloud-init status --wait' >/dev/null

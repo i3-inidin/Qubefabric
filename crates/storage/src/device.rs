@@ -18,7 +18,9 @@ use crate::tools::run;
 /// Less is not worth a partition.
 pub(crate) const LEAST: u64 = 1024 * 1024 * 1024;
 /// What the kernel shows about a device.
-const COLUMNS: &str = "PATH,KNAME,TYPE,SIZE,RO,MODEL,ROTA,FSTYPE,MOUNTPOINTS,PTTYPE,PARTTYPE,LABEL";
+/// Without the name, partitions would not appear below their disk.
+const COLUMNS: &str =
+    "NAME,PATH,KNAME,TYPE,SIZE,RO,MODEL,ROTA,FSTYPE,MOUNTPOINTS,PTTYPE,PARTTYPE,LABEL";
 
 /// A disk, or several that the system has joined to one.
 #[derive(Debug, Clone)]

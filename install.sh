@@ -16,6 +16,10 @@ installed=/opt/qubefabric-prototype
 
 passphrase=''
 session=''
+taken=''
+sizes=''
+mirror=''
+earlier=''
 ticker=''
 awake=''
 
@@ -246,6 +250,17 @@ ask_address() { # the name of the web interface on the internet, or nothing, is 
     done
 }
 
+# They are in a file of their own, which is needed before the source code is there.
+ask_about_disks() {
+    questions=$(mktemp) || return 0
+    from=https://raw.githubusercontent.com/i3-inidin/Qubefabric/$branch/tools/storage.sh
+    if curl -fsSL --proto '=https' --retry 3 -o "$questions" "$from" 2>/dev/null; then
+        # shellcheck source=/dev/null
+        . "$questions"
+        ask_storage
+    fi
+    rm -f "$questions"
+}
 ask_everything() {
     title "Your account"
     say "You are the first administrator. You will sign in to the web interface with a"
@@ -271,6 +286,7 @@ ask_everything() {
     passphrase=$reply
 
     ask_address
+    ask_about_disks
 
     title "Extras"
     say "A Cube can get a kernel of its own, which separates it better from the server"
@@ -300,6 +316,7 @@ ask_everything() {
     say "$packages" | fold -s -w 66 | sed 's/^/            /'
     [ "$gvisor" = no ] || say "            from Google: runsc"
     say "  Files     $base, for you only"
+    [ -z "$taken" ] || tell_storage
     say "  Programs  are built on this server, which takes a few minutes"
     say "  Services  one entry in systemd. Data in /var/lib/qubefabric-prototype"
     if [ -n "$address" ]; then
@@ -392,8 +409,8 @@ sign_in() {
 # Not named like a command of the system: as root, the function would take its place.
 load_tools() {
     # Those of an earlier version do not have all parts.
-    [ -e "$source/tools/manage.sh" ] || must "source code" get_source
-    for part in address browser example manage; do
+    [ -e "$source/tools/storage.sh" ] || must "source code" get_source
+    for part in address browser example manage storage; do
         # shellcheck source=/dev/null
         . "$source/tools/$part.sh"
     done
@@ -422,6 +439,7 @@ set_up() {
         say "        Everything else works without it. See docs/labels.md and $log"
     sign_in
     load_tools
+    set_up_storage
     [ -z "$address" ] || open_address
     if [ "$example" = yes ] && ! try "example with two Cubes" set_up_example; then
         example=no

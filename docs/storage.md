@@ -28,6 +28,11 @@ disk. Delete its content or never mount it. Then Qubefabric can take that one as
 
 A further disk, connected later, can be taken as a whole.
 
+## During the installation of Qubefabric
+
+`install.sh` [asks about free room](installation.md#disks) and creates the partitions as well.
+Everything below shows how to do it later, or to change it.
+
 ## 1. Take the room
 
 The page **Storage**, **Disks** shows every disk with its parts:

@@ -54,6 +54,6 @@ jobs:
       - name: Check the scripts
         run: >-
           shellcheck --severity=warning install.sh tools/address.sh tools/browser.sh tools/example.sh
-          tools/firewall.sh tools/manage.sh
+          tools/firewall.sh tools/manage.sh tools/storage.sh
       - name: Install and use it
         run: sh tests/install/vm.sh "$GITHUB_REF_NAME" ${{ matrix.person }}

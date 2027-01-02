@@ -17,7 +17,7 @@ export async function smallScreen({ page, step }) {
         return true;
       });
       if (!opened) throw new Error("Storage is missing from the small screen menu");
-      await page.sees("There are no volumes.");
+      await page.sees("Create a partition");
       const closed = await page.run(() =>
         document.querySelector("header.sidebar .menu-toggle")?.ariaExpanded === "false" &&
         !document.querySelector('header.sidebar nav a[href="#storage"]').checkVisibility(),
